@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 4.3.0
+COURSE DESIGNER STUDIO - release 4.4.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -7,12 +7,13 @@ Reads your .course files and makes printable products from them:
   - Terrain map: contours, relief and the routing for the whole course
     (PNG and PDF)
   - Hole sheets: a terrain sketch sheet per hole (PNG and PDF)
-  - Greens book: slope and fall of every green
+  - Greens book: slope and fall of every green, and each green in 3D
   - Yardage book, scorecard maps (thirteen styles) and course cards
     (including a Wind Card when the course has a wind rose)
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
-    pencil, or Fried Egg ink and washes on a landscape page (PNG and PDF)
+    pencil, Fried Egg ink and washes on a landscape page, Charcoal
+    mixed media or Engraved pen hatching (PNG and PDF)
   - Construction estimate: what the course might cost to build as a real
     course, with a low / likely / high range (illustrative, not a bid)
 And a Hole design simulator that plays one hole thousands of times, tee
@@ -231,6 +232,33 @@ USING IT
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
 
+NEW IN 4.4.0
+- Greens book in 3D. Tick "3D green" on the Greens book page:
+  - Each green study shows the green twice, side by side: from above
+    and as a 3D slab seen from the approach, coloured from low (blue) to
+    high (red), with contours, slope arrows and flags at the pins.
+  - A Magnification slider stretches the heights (x1, x3, x5, x8, x12)
+    so the shape shows; the stretch is printed on every view. Colour can
+    be elevation or slope.
+  - A 3D sheet with every green, and an interactive 3D viewer page:
+    pick a hole, drag to turn it, pinch to zoom, switch to a top-down
+    heat map. It works offline and on a phone. "Open 3D viewer" opens it.
+  - A green with no drawn outline, or one that comes out implausibly
+    steep, says so on the 3D view.
+- Publish readiness: a Macdonald score. How your course scores on C.B.
+  Macdonald's ideal course table (Golf Illustrated, 1907), as a card on
+  the readiness overview. Soil and turf are set by the game, so the
+  other 61 points are measured from your course and scaled to 100; the
+  card names your weakest lines. For information only: it never holds
+  the publish gate.
+- Hole illustrations in two more looks (tick them under Styles to build):
+  - Charcoal, an 18 x 24 in mixed-media plate: watercolour turf with ink
+    contours, paper-white bunkers, drips and splatter, yardage rulers
+    for every tee and a hand-lettered title. Illustration style inspired
+    by Charcoal Golf (@charcoalgolf).
+  - Engraved, an 11 x 14 in plate: turf in long pen strokes following
+    the line of play and the ground, on sandy dune ground, with a framed
+    cartouche. Inspired by engraved hole maps.
 NEW IN 4.3.0
 - Hole illustrations in a third look, inspired by Fried Egg Golf's hole
   sketches: a landscape page (15 x 10 in) with play running left to
