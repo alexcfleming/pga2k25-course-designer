@@ -34,8 +34,8 @@ public class HoleIllustrationTests
         var names = Products.All.Select(p => p.Name).ToList();
         Assert.Equal(names.IndexOf("Yardage book") + 1, names.IndexOf("Hole illustrations"));
         var p = Products.All.Single(x => x.Name == "Hole illustrations");
-        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png"], p.Pages);
-        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf"], p.Pdfs);
+        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png"], p.Pages);
+        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf"], p.Pdfs);
     }
 
     [Trait("Speed", "Slow")]
@@ -154,6 +154,12 @@ public class HoleIllustrationTests
         var fe = new IllustrationOptions { Look = IllustrationLook.FriedEgg };
         Assert.Equal(("Hole Illustrations (Fried Egg)", "Hole_05 (Fried Egg)"), (fe.ProductName, fe.PngName(5)));
         Assert.Equal("Inspired by Fried Egg Golf", FriedEggPlateRenderer.StyleCredit);
+        var ch = new IllustrationOptions { Look = IllustrationLook.Charcoal };
+        Assert.Equal(("Hole Illustrations (Charcoal)", "Hole_05 (Charcoal)"), (ch.ProductName, ch.PngName(5)));
+        Assert.Equal("Illustration style inspired by Charcoal Golf (@charcoalgolf)", CharcoalPlateRenderer.StyleCredit);
+        var en = new IllustrationOptions { Look = IllustrationLook.Engraved };
+        Assert.Equal(("Hole Illustrations (Engraved)", "Hole_05 (Engraved)"), (en.ProductName, en.PngName(5)));
+        Assert.Equal("Inspired by engraved hole maps", EngravedPlateRenderer.StyleCredit);
     }
 
     sealed class LogLines : IProgress<string>
@@ -183,6 +189,8 @@ public class HoleIllustrationTests
     [InlineData(IllustrationLook.Watercolour)]
     [InlineData(IllustrationLook.CooreCrenshaw)]
     [InlineData(IllustrationLook.FriedEgg)]
+    [InlineData(IllustrationLook.Charcoal)]
+    [InlineData(IllustrationLook.Engraved)]
     public void Green_CoversTheFairwayOutlineUnderIt(IllustrationLook look)
     {
         var a = Analyses[7].Value;
@@ -190,6 +198,8 @@ public class HoleIllustrationTests
         {
             IllustrationLook.CooreCrenshaw => new SketchPlateRenderer(Options with { Look = look }),
             IllustrationLook.FriedEgg => new FriedEggPlateRenderer(Options with { Look = look }),
+            IllustrationLook.Charcoal => new CharcoalPlateRenderer(Options with { Look = look }),
+            IllustrationLook.Engraved => new EngravedPlateRenderer(Options with { Look = look }),
             _ => new HoleIllustrationRenderer(Options),
         };
         using var plate = r.Render(a);
@@ -330,6 +340,89 @@ public class HoleIllustrationTests
             var pdf = Encoding.Latin1.GetString(File.ReadAllBytes(result.PdfPath!));
             Assert.Contains("/MediaBox [0 0 1080 720]", pdf);
             Assert.InRange(new FileInfo(result.PdfPath!).Length, 100_000, 10_000_000);
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    static bool SamePixels(SKImage a, SKImage b)
+    {
+        using var pa = a.PeekPixels() ?? SKBitmap.FromImage(a).PeekPixels();
+        using var pb = b.PeekPixels() ?? SKBitmap.FromImage(b).PeekPixels();
+        return pa.GetPixelSpan().SequenceEqual(pb.GetPixelSpan());
+    }
+
+    /// <summary>
+    /// The Charcoal look on a portrait page with the green at the top; every chance it takes is seeded from the hole,
+    /// so a render is identical each time and the reroll offset changes it; the title sits inside the margins on the
+    /// open side, and every tee set has its ruler.
+    /// </summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void Charcoal_GreenOnTop_SameTwice_RerollChangesIt()
+    {
+        var a = Analyses[5].Value;
+        var o = Options with { Look = IllustrationLook.Charcoal };
+        using var r = new CharcoalPlateRenderer(o);
+        using var plate = r.Render(a);
+        Assert.True(plate.Green.Y < plate.BackTee.Y - 300, $"green at y {plate.Green.Y:0}, back tee at y {plate.BackTee.Y:0}");
+        var layout = ((CharcoalPlateRenderer.PortraitProjection)plate.Projection).Layout!;
+        Assert.True(layout.Title.Left >= 0 && layout.Title.Right <= CharcoalPlateRenderer.PageWidth && layout.Title.Bottom <= CharcoalPlateRenderer.PageHeight);
+        Assert.Equal(a.TeeSets.Select(t => t.Yards).Distinct().Count(), layout.Rulers.Count);
+        using var again = r.Render(a);
+        Assert.True(SamePixels(plate.Art, again.Art), "two Charcoal renders of hole 5 differ");
+        using var other = new CharcoalPlateRenderer(o with { SeedOffset = 1 });
+        using var rerolled = other.Render(a);
+        Assert.False(SamePixels(plate.Art, rerolled.Art), "the reroll offset changed nothing");
+    }
+
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void Build_Charcoal_WritesItsOwnPortraitFilesAndALayerSheet()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), $"illustrations-{Guid.NewGuid():N}");
+        try
+        {
+            var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Options with { Look = IllustrationLook.Charcoal },
+                new IllustrationOutputs { Pngs = true, LayerSheets = true }, [5]);
+            var png = Assert.Single(result.PngPaths);
+            Assert.EndsWith(Path.Combine("Cassimbo - Hole Illustrations (Charcoal)", "Hole_05 (Charcoal).png"), png);
+            Assert.EndsWith("Cassimbo - Hole Illustrations (Charcoal).pdf", result.PdfPath);
+            using (var img = SKBitmap.Decode(png)) Assert.Equal((5400, 7200), (img.Width, img.Height));   // 18 × 24 in at 300 dpi
+            Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(png)!, "Hole_05 (Charcoal) - layers.png")), "layer contact sheet written");
+            var pdf = Encoding.Latin1.GetString(File.ReadAllBytes(result.PdfPath!));
+            Assert.Contains("/MediaBox [0 0 1296 1728]", pdf);
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    /// <summary>The Engraved look: green at the top of a portrait page, and every chance seeded from the hole, so a render is identical each time.</summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void Engraved_GreenOnTop_AndTheSameTwice()
+    {
+        var a = Analyses[5].Value;
+        using var r = new EngravedPlateRenderer(Options with { Look = IllustrationLook.Engraved });
+        using var plate = r.Render(a);
+        Assert.True(plate.Green.Y < plate.BackTee.Y - 200, $"green at y {plate.Green.Y:0}, back tee at y {plate.BackTee.Y:0}");
+        using var again = r.Render(a);
+        Assert.True(SamePixels(plate.Art, again.Art), "two Engraved renders of hole 5 differ");
+    }
+
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void Build_Engraved_WritesItsOwnPortraitFiles()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), $"illustrations-{Guid.NewGuid():N}");
+        try
+        {
+            var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Options with { Look = IllustrationLook.Engraved }, new IllustrationOutputs { Pngs = true }, [5]);
+            var png = Assert.Single(result.PngPaths);
+            Assert.EndsWith(Path.Combine("Cassimbo - Hole Illustrations (Engraved)", "Hole_05 (Engraved).png"), png);
+            Assert.EndsWith("Cassimbo - Hole Illustrations (Engraved).pdf", result.PdfPath);
+            using (var img = SKBitmap.Decode(png)) Assert.Equal((3300, 4200), (img.Width, img.Height));   // 11 × 14 in at 300 dpi
+            var pdf = Encoding.Latin1.GetString(File.ReadAllBytes(result.PdfPath!));
+            Assert.Contains("/MediaBox [0 0 792 1008]", pdf);
+            Assert.Contains("Lora", pdf);
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }

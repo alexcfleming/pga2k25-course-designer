@@ -1,10 +1,11 @@
 # Hole illustrations
 
-One illustrated plate per hole, in any of three looks: watercolour and ink (below), Coore & Crenshaw pencil (see **Coore & Crenshaw look**) and Fried Egg ink and washes on a landscape page (see **Fried Egg look**). The watercolour plate is on US Letter portrait (8.5 × 11 in), after the hole plates posted by Jim Ryan (`jimryangcdesign`), such as the Wakonda Club plates illustrated by Tyler J. Rae, and every plate credits both in its footer, before the designer credit, the same way the Plan Sheet scorecard map credits the RGD Artworks Course Graphics Dept.
+One illustrated plate per hole, in any of five looks: watercolour and ink (below), Coore & Crenshaw pencil (see **Coore & Crenshaw look**), Fried Egg ink and washes on a landscape page (see **Fried Egg look**), Charcoal mixed media on an 18 × 24 in portrait page (see **Charcoal look**) and Engraved flow-hatched pen work on an 11 × 14 in portrait page (see **Engraved look**). The watercolour plate is on US Letter portrait (8.5 × 11 in), after the hole plates posted by Jim Ryan (`jimryangcdesign`), such as the Wakonda Club plates illustrated by Tyler J. Rae, and every plate credits both in its footer, before the designer credit, the same way the Plan Sheet scorecard map credits the RGD Artworks Course Graphics Dept.
 
 ```
 pga2k25 illustrations <file.course> [-o <dir>] [--holes 1,4,11] [--png] [--no-pdf] [--waste]
-                      [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg] [--verbose]
+                      [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg|charcoal|engraved] [--verbose]
+                      [--seed-offset N] [--no-mowing] [--layers]          (Charcoal)
 ```
 
 Output: `<course> - Hole Illustrations.pdf` (one plate per page) and, with `--png`, `<course> - Hole Illustrations/Hole_NN.png` at 300 dpi (2550 × 3300 px). The Studio builds both from **Products → Hole illustrations**, with the designer credit from Settings.
@@ -59,3 +60,29 @@ Added in 4.3.0: ink and flat washes on yellow paper, inspired by Fried Egg Golf'
 - **Around the hole:** fescue tufts on the paper, thinning out away from play; trees and bushes near play as scalloped crowns (never on the fairway or green); rock outcrops in pale stone; water and walled water. The art fades into the paper at its edges.
 - **Type:** Lora italic: the course and its place lines top left (`PGA TOUR 2K25` when the course has no place), `Hole n · Par p` and the back-tee yards top right with the hole's name under them, the designer credit and year bottom left, and the course seal (when the course has a logo), "Inspired by Fried Egg Golf" and the Studio note bottom right. Small handwritten yardages (Caveat) along the top every 100 yds, or every 50 on a hole of 260 yds or less, measured straight across the page from the back tee.
 - The art is a raster; the type is vector. Seeded by the hole number, so a plate renders the same pixels every time.
+
+## Charcoal look
+
+Not released yet: a mixed-media plate, illustration style inspired by Charcoal Golf (@charcoalgolf) (`CharcoalPlateRenderer`, `IllustrationLook.Charcoal`, CLI `--look charcoal`; a **Charcoal** tick under **Styles to build**). It writes `<course> - Hole Illustrations (Charcoal).pdf` and `<course> - Hole Illustrations (Charcoal)/Hole_NN (Charcoal).png`. The look is built procedurally from the hole data: no Charcoal Golf artwork or lettering is traced, sampled or embedded, and no signature is drawn.
+
+- **Page:** portrait 18 × 24 in (5400 × 7200 px at 300 dpi). Green at the top, tees at the bottom, the turf set a little left of centre and fitted to about 68% of the page height, so plates don't share a scale. The right side is left open for the title.
+- **Turf:** one continuous mass: rough within about 30 yds of the line of play (round the green within 40 yds on a par 3), every fairway and green, and a spine along the line that holds the body together. Its edge swells and narrows organically. Tees float below as their own pads with two marker dots. The wash is laid as paint: mottling, brushwork along the hole, pigment grain and a dark, irregular rim where it pooled. An earthy halo of sienna, ochre, lavender and green bleeds into the paper behind it.
+- **Green:** the cleanest, lightest shape: a pale wash, a smooth double outline and a small flag tick.
+- **Bunkers:** paper-white (barely off the paper) with a jagged lip, heavy ink and a short hatch on the far lip (away from the tee) and a bleed round them. Sand over 1,500 sq yd is drawn as a scalloped white waste field. Water is a blue-grey wash with a darker edge.
+- **Ink:** wobbly contours with a thinner second pass along part of the length and short gaps; 45° hatching inside the edge on the shadow side (light from the upper left); clustered hair strokes; two to five seismograph lines running off the left and right edges into a burst of peaks. Trees near play are dark starbursts; a lone big tree is a pencil circle labelled TREE.
+- **Behind and on top:** pencil construction lines and topo arcs, dry-brush wash bands behind the title and rulers, three to seven translucent circles with pencil rims near the turf edge (kept off the green and the title), paint drips with bulb ends, ochre and grey splatter and a paper grain. A light mowing checker on fairway and green (`--no-mowing` turns it off).
+- **Type:** Studio's own single-stroke capitals (`StrokeCaps`), drawn with a seeded wobble on guide rules. A yardage ruler for each tee set from the margin to its tee, "NNN YDS" at the outer end, with a drop line when two rulers would share a height. The title block in the open side, placed so it touches neither turf nor tees: the course name, `NO. n  PAR p`, and the hole's name in Lora italic when the Holes card has one. The designer credit and year on a short rule under it. Along the bottom margin: "ILLUSTRATION STYLE INSPIRED BY CHARCOAL GOLF (@CHARCOALGOLF)" and the Studio note.
+- **Seed:** every chance the plate takes is seeded from the hole (its number and back-tee position), so a render is identical each time. `--seed-offset N` (`IllustrationOptions.SeedOffset`) rerolls it.
+- **Layer contact sheet:** `--layers` writes `Hole_NN (Charcoal) - layers.png` beside each PNG: a thumbnail after each band (paper, construction lines, wash bands, circles, halo, turf wash, water, green wash, mowing, bunkers, hatching, contours, hair strokes, seismographs, trees, tees, green ink, drips, splatter, grain), the finished page, then each band alone. It comes from one render, through `CharcoalPlateRenderer.OnBand`.
+- Colours, weights and counts are in `CharcoalPlateRenderer.Style`. The art is a raster; the rulers and lettering are vector.
+
+## Engraved look
+
+Not released yet: flow-hatched pen work on sandy dune ground, inspired by engraved hole maps (`EngravedPlateRenderer`, `IllustrationLook.Engraved`, CLI `--look engraved`; an **Engraved** tick under **Styles to build**). It writes `<course> - Hole Illustrations (Engraved).pdf` and `<course> - Hole Illustrations (Engraved)/Hole_NN (Engraved).png`.
+
+- **Page:** portrait 11 × 14 in (3300 × 4200 px). Green at the top, the hole fitted to about 86% of the page height, a little right of centre, so plates don't share a scale.
+- **Ground:** a sandy paper, mottled, covered in fine specks and short dry strokes. Dark scrub clumps built from many small dabs stand round the course's trees and bushes and are scattered over the dunes, a few in blue-black.
+- **Turf:** one body: rough within about 35 yds of the line of play, fairways within about 55 yds, and the green, kept on the page. It is built from thousands of long pen strokes that run along the line of play and turn to follow the ground's contours where it slopes, toned by a patch map into light and dark streaks with olive-brown earth, darker where the turf meets sand and dunes. On the green the strokes swirl round its centre. A fine ink line runs round turf, sand and green.
+- **Sand:** pale cream with faint parallel strokes and a soft darker edge. Sand over 1,500 sq yd is drawn only near play. **Water:** blue-black hatching. **Paths:** a fine double line.
+- **Cartouche:** bottom left, a framed panel with stepped corners in Lora: the course, the hole's name in italic when the Holes card has one, `Hole n`, the back-tee yards, `Par p` and `Architect: credit` when a designer credit is set. Bottom right: "Inspired by engraved hole maps" and the Studio note.
+- **Seed:** seeded from the hole (its number and back-tee position) and `--seed-offset`, so a render is identical each time. A plate takes about a minute: the turf is many thousands of strokes.

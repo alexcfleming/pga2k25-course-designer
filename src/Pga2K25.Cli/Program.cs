@@ -820,11 +820,14 @@ static int Illustrations(string path, string[] rest)
             case "--holes": holes = Next().Split(',').Select(int.Parse).ToList(); break;
             case "--verbose": verbose = true; break;
             case "--png": outputs = outputs with { Pngs = true }; break;
+            case "--layers": outputs = outputs with { Pngs = true, LayerSheets = true }; break;
             case "--no-pdf": outputs = outputs with { Pdf = false }; break;
             case "--waste": options = options with { Waste = true }; break;
             case "--credit": options = options with { Credit = Next() }; break;
             case "--year": options = options with { Year = int.Parse(Next(), CultureInfo.InvariantCulture) }; break;
-            case "--look": options = options with { Look = Next().ToLowerInvariant() switch { "coore" or "coore-crenshaw" or "cc" => IllustrationLook.CooreCrenshaw, "watercolour" or "watercolor" => IllustrationLook.Watercolour, "fried-egg" or "friedegg" or "fe" => IllustrationLook.FriedEgg, var l => throw new ArgumentException($"unknown look {l}") } }; break;
+            case "--seed-offset": options = options with { SeedOffset = int.Parse(Next(), CultureInfo.InvariantCulture) }; break;
+            case "--no-mowing": options = options with { Mowing = false }; break;
+            case "--look": options = options with { Look = Next().ToLowerInvariant() switch { "coore" or "coore-crenshaw" or "cc" => IllustrationLook.CooreCrenshaw, "watercolour" or "watercolor" => IllustrationLook.Watercolour, "fried-egg" or "friedegg" or "fe" => IllustrationLook.FriedEgg, "charcoal" => IllustrationLook.Charcoal, "engraved" => IllustrationLook.Engraved, var l => throw new ArgumentException($"unknown look {l}") } }; break;
             default: throw new ArgumentException($"unknown option {rest[i]}");
         }
     }

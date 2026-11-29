@@ -36,6 +36,12 @@ public sealed record IllustrationOptions
     public bool ShowTeeStrip { get; init; } = true;
     public bool ShowLineOfPlay { get; init; } = true;
 
+    /// <summary>Charcoal plates: the checker of a fresh cut on fairway and green.</summary>
+    public bool Mowing { get; init; } = true;
+
+    /// <summary>Added to the seed of the looks that draw with chance (Charcoal), to reroll a plate.</summary>
+    public int SeedOffset { get; init; }
+
     /// <summary>Also draw surface-15 waste areas, ribbons and brushes through the waste style.</summary>
     public bool Waste { get; init; }
 
@@ -51,7 +57,7 @@ public sealed record IllustrationOptions
     public GreensBook.CourseLogoArt? Logos { get; init; }
 
     /// <summary>The look's name in brackets after "Hole Illustrations" and on each PNG ("Coore &amp; Crenshaw", "Fried Egg"); null for watercolour.</summary>
-    public string? LookName => Look switch { IllustrationLook.CooreCrenshaw => "Coore & Crenshaw", IllustrationLook.FriedEgg => "Fried Egg", _ => null };
+    public string? LookName => Look switch { IllustrationLook.CooreCrenshaw => "Coore & Crenshaw", IllustrationLook.FriedEgg => "Fried Egg", IllustrationLook.Charcoal => "Charcoal", IllustrationLook.Engraved => "Engraved", _ => null };
 
     /// <summary>The files' name for this look: "Hole Illustrations", or "Hole Illustrations (Coore &amp; Crenshaw)" and so on, so every look can be built.</summary>
     public string ProductName => LookName is { } n ? $"Hole Illustrations ({n})" : "Hole Illustrations";

@@ -15,6 +15,9 @@ public sealed record IllustrationOutputs
 
     /// <summary>JPEG quality of the art raster embedded in the PDF (the type stays vector).</summary>
     public int PdfArtQuality { get; init; } = 90;
+
+    /// <summary>Charcoal only: a layer contact sheet per plate beside its PNG (a tuning aid).</summary>
+    public bool LayerSheets { get; init; }
 }
 
 public sealed record IllustrationResult(string? PdfPath, IReadOnlyList<string> PngPaths, IReadOnlyList<HoleAnalysis> Holes);
@@ -79,6 +82,8 @@ public static class HoleIllustrationBuilder
         {
             IllustrationLook.CooreCrenshaw => new SketchPlateRenderer(options, log),
             IllustrationLook.FriedEgg => new FriedEggPlateRenderer(options, log),
+            IllustrationLook.Charcoal => new CharcoalPlateRenderer(options, log),
+            IllustrationLook.Engraved => new EngravedPlateRenderer(options, log),
             _ => new HoleIllustrationRenderer(options, log),
         };
         var page = renderer.PageSize;
@@ -106,6 +111,8 @@ public static class HoleIllustrationBuilder
             {
                 var a = Analyze(course, layers, h, options, yardage, water);
                 analyses.Add(a);
+                using var sheet = outputs.LayerSheets && renderer is CharcoalPlateRenderer ? new LayerContactSheet(new CharcoalPlateRenderer.Style().Paper) : null;
+                if (renderer is CharcoalPlateRenderer charcoal) charcoal.OnBand = sheet is null ? null : sheet.Add;
                 using var plate = renderer.Render(a, options.Holes?.NameOf(h.Number), waste);
                 log?.Report($"Hole {h.Number,2}: par {h.Par}, {a.LengthYards} yds, ruler to {plate.RulerTop} yds" +
                             (plate.HoleName is { } n ? $", \"{n}\"" : "") + $", tees {string.Join(" / ", a.TeeSets.Select(t => $"{t.Name} {t.Yards}"))}.");
@@ -136,6 +143,12 @@ public static class HoleIllustrationBuilder
                     using var data = image.Encode(SKEncodedImageFormat.Png, 100);
                     string path = Path.Combine(pngDir, options.PngName(h.Number) + ".png");
                     using (var f = File.Create(path)) data.SaveTo(f);
+                    if (sheet is not null)
+                    {
+                        string sheetPath = Path.Combine(pngDir, options.PngName(h.Number) + " - layers.png");
+                        sheet.Save(sheetPath, image, $"{course.Name} hole {h.Number}");
+                        log?.Report($"    layer contact sheet: {sheetPath}");
+                    }
                     pngs.Add(path);
                 }
             }

@@ -14,6 +14,10 @@ public enum IllustrationLook
     CooreCrenshaw,
     /// <summary>Ink and flat washes on a landscape page, play left to right, inspired by Fried Egg Golf's hole sketches.</summary>
     FriedEgg,
+    /// <summary>Ink over loose watercolour with drips and spatter, portrait 18 × 24 in; illustration style inspired by Charcoal Golf (@charcoalgolf).</summary>
+    Charcoal,
+    /// <summary>Flow-hatched pen turf on sandy dune ground with scrub, an 11 × 14 in portrait plate and a framed cartouche; inspired by engraved hole maps.</summary>
+    Engraved,
 }
 
 /// <summary>What the builder needs from a plate style.</summary>
