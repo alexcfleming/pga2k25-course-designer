@@ -152,6 +152,8 @@ public sealed record ReadinessReport
     /// <summary>Median main-fairway start over the par 4s and 5s not marked shared (yds; 0 when none).</summary>
     public double MedianFairwayStartYards { get; init; }
     public double PlotRangeFeet { get; init; }
+    /// <summary>The course on C.B. Macdonald's ideal course table (Info only, never a gate).</summary>
+    public MacdonaldScore? Macdonald { get; init; }
 
     public IEnumerable<ReadinessCheck> Open => Checks.Where(c => !c.Passed);
     public ReadinessCheck? Check(string id) => Checks.FirstOrDefault(c => c.Id == id);

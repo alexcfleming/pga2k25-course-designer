@@ -36,12 +36,17 @@ public partial class ProductViewerViewModel : ObservableObject
     public IReadOnlyList<StyleChoiceViewModel> Styles { get; }
     public bool HasStyles => Styles.Count > 0;
 
+    /// <summary>The greens book's 3D green choices; null for every other product.</summary>
+    public Green3DChoicesViewModel? Green3D { get; }
+    public bool HasGreen3D => Green3D is not null;
+
     public ProductViewerViewModel(ProductDefinition product, ProductPlace place, Func<Task> build,
-        IReadOnlyList<StyleChoiceViewModel>? styles = null)
+        IReadOnlyList<StyleChoiceViewModel>? styles = null, Green3DChoicesViewModel? green3D = null)
     {
         Product = product;
         _build = build;
         Styles = styles ?? [];
+        Green3D = green3D;
         var pages = Products.PagesOf(product, place);
         _pdfs = Products.PdfsOf(product, place);
         foreach (var p in pages) Pages.Add(new PageItemViewModel(p));

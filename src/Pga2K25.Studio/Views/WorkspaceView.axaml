@@ -1052,6 +1052,22 @@
               </ItemsControl>
             </WrapPanel>
           </Border>
+          <!-- Greens book: the 3D green, its magnification and colours, and the interactive viewer -->
+          <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasGreen3D}">
+            <WrapPanel Orientation="Horizontal" ItemSpacing="16" LineSpacing="4" DataContext="{Binding Green3D}">
+              <CheckBox Content="3D green" IsChecked="{Binding Show3D}" ToolTip.Tip="Study pages show each green from above and as a 3D slab; adds the 3D sheet and the interactive viewer"/>
+              <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding Show3D}">
+                <TextBlock Text="Magnification" Classes="muted small" VerticalAlignment="Center"/>
+                <Slider Width="140" Minimum="0" Maximum="4" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Stop}" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding StopLabel}" Width="30" VerticalAlignment="Center"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding Show3D}">
+                <TextBlock Text="Colour" Classes="muted small" VerticalAlignment="Center"/>
+                <ComboBox ItemsSource="{x:Static vm:Green3DChoicesViewModel.Colours}" SelectedItem="{Binding Colour}" MinWidth="110"/>
+              </StackPanel>
+              <Button Content="Open 3D viewer" Command="{Binding OpenViewerCommand}" IsEnabled="{Binding ViewerBuilt}" MinHeight="30" Padding="10,0"/>
+            </WrapPanel>
+          </Border>
           <ListBox DockPanel.Dock="Left" Width="214" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}"
                    IsVisible="{Binding ManyPages}" Background="{StaticResource Ground}" BorderThickness="0">
             <ListBox.ItemTemplate>
@@ -1686,6 +1702,7 @@
 
           <!-- Overview -->
           <Grid ColumnDefinitions="*,340" ColumnSpacing="16" IsVisible="{Binding IsOverview}">
+            <StackPanel Spacing="16" VerticalAlignment="Top">
             <Border Classes="card" Padding="16" VerticalAlignment="Top">
               <StackPanel Spacing="4">
                 <DockPanel Margin="0,0,0,6">
@@ -1732,6 +1749,57 @@
                 </Border>
               </StackPanel>
             </Border>
+
+            <!-- Macdonald score: the course on C.B. Macdonald's ideal course table (Info only) -->
+            <Border Classes="card" Padding="16" IsVisible="{Binding HasMacdonald}">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
+                  <Border Width="96" Height="96" CornerRadius="48" BorderThickness="8" BorderBrush="{StaticResource AccentInk}" VerticalAlignment="Top">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding MacdonaldScore}" FontSize="30" FontWeight="Bold" HorizontalAlignment="Center"/>
+                      <TextBlock Text="of 100" Classes="muted small" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="h2" Text="Macdonald score"/>
+                      <Border Classes="chip" Background="#E3ECF7" VerticalAlignment="Center"><TextBlock Text="INFO" FontSize="11" FontWeight="SemiBold" Foreground="#1F4F8A"/></Border>
+                    </StackPanel>
+                    <TextBlock Text="{Binding MacdonaldSummary}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding MacdonaldWeakest}" TextWrapping="Wrap" FontWeight="Medium" Foreground="#7A3D0C"/>
+                    <TextBlock Text="{Binding MacdonaldCredit}" Classes="muted small" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding MacdonaldRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MacdonaldRowViewModel">
+                      <Panel>
+                        <DockPanel IsVisible="{Binding IsHeader}" Margin="0,10,0,2">
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Points}" FontWeight="SemiBold" Foreground="{StaticResource AccentInk}"/>
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource AccentInk}"/>
+                        </DockPanel>
+                        <Border IsVisible="{Binding IsLine}" BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,8">
+                          <Grid ColumnDefinitions="200,80,*" ColumnSpacing="14">
+                            <StackPanel Spacing="5">
+                              <TextBlock Text="{Binding Name}" FontWeight="Medium" TextWrapping="Wrap" Foreground="{Binding TextBrush}"/>
+                              <Border Width="160" Height="6" CornerRadius="3" Background="{StaticResource Tint}" HorizontalAlignment="Left">
+                                <Border Width="{Binding BarWidth}" Height="6" CornerRadius="3" Background="{Binding BarBrush}" HorizontalAlignment="Left"/>
+                              </Border>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding Points}" HorizontalAlignment="Right" Foreground="{Binding TextBrush}"/>
+                            <StackPanel Grid.Column="2" Spacing="2">
+                              <TextBlock Text="{Binding Earned}" TextWrapping="Wrap" Foreground="{Binding TextBrush}"/>
+                              <TextBlock Text="{Binding Rule}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding HasRule}"/>
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </Panel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            </StackPanel>
 
             <StackPanel Grid.Column="1" Spacing="16">
               <Border Classes="card" Padding="16">

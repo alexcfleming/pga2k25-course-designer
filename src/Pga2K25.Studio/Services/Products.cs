@@ -84,11 +84,22 @@ public static class Products
         {
             Pages = ["{0} - Course Difficulty.png"], Pdfs = ["{0} - Course Difficulty.pdf"], InBuildAll = false,
         },
+        // With "3D green" ticked: side-by-side study pages, the 3D sheet and the interactive viewer page.
         new("Greens book", " - Greens Book.png", c =>
-            GreensBookBuilder.Build(c.CoursePath, c.OutputDir, new GreensBookOptions { Credit = c.Settings.Credit },
-                new GreensBookOutputs { GreenStudies = true, Pdf = true }, log: c.Log).SheetPath)
         {
-            Pages = ["{0} - Greens Book.png", "{0} - Green Studies/*.png"], Pdfs = ["{0} - Greens Book.pdf"],
+            var options = new GreensBookOptions
+            {
+                Credit = c.Settings.Credit, Show3D = c.Extras.Green3D,
+                Exaggeration = c.Extras.GreenExaggeration is double e && Green3DOptions.Stops.Contains(e) ? e : 5,
+                ColourMode = string.Equals(c.Extras.GreenColour, "Slope", StringComparison.OrdinalIgnoreCase) ? GreenColourMode.Slope : null,
+            };
+            string? sheet = GreensBookBuilder.Build(c.CoursePath, c.OutputDir, options,
+                new GreensBookOutputs { GreenStudies = true, Pdf = true, Sheet3DPng = c.Extras.Green3D }, log: c.Log).SheetPath;
+            if (c.Extras.Green3D) Pga2K25.View3D.Greens3DViewerBuilder.Build(c.CoursePath, c.OutputDir, options, log: c.Log);
+            return sheet;
+        })
+        {
+            Pages = ["{0} - Greens Book.png", "{0} - Greens Book 3D.png", "{0} - Green Studies/*.png"], Pdfs = ["{0} - Greens Book.pdf"],
         },
         new("Yardage book", " - Yardage Book.pdf", c =>
         {

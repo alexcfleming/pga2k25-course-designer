@@ -107,6 +107,15 @@ public sealed class CourseExtras
     /// </summary>
     public List<string>? IllustrationLooks { get; set; }
 
+    /// <summary>The greens book adds the 3D green: side-by-side study pages, the 3D sheet and the interactive viewer.</summary>
+    public bool Green3D { get; set; }
+
+    /// <summary>The 3D green's vertical stretch (1, 3, 5, 8 or 12); null is 5.</summary>
+    public double? GreenExaggeration { get; set; }
+
+    /// <summary>"Elevation" or "Slope" colouring for the 3D pages; null is elevation.</summary>
+    public string? GreenColour { get; set; }
+
     /// <summary>The hole illustration styles "Build" makes for this course, in menu order; empty until one is ticked.</summary>
     public IReadOnlyList<Pga2K25.HoleIllustrations.IllustrationLook> IllustrationLookKinds() =>
         IllustrationLooks is null ? []

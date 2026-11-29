@@ -12,6 +12,9 @@ public sealed record GreensBookOutputs
     /// <summary>Pixels per logical unit for the sheet (1600×1000 logical → 4800×3000 px at 3).</summary>
     public float SheetScale { get; init; } = 3;
 
+    /// <summary>All greens as 3D slabs on a single PNG page (and as the PDF's second page).</summary>
+    public bool Sheet3DPng { get; init; }
+
     /// <summary>One high-resolution study PNG per green.</summary>
     public bool GreenStudies { get; init; }
 
@@ -73,6 +76,13 @@ public static class GreensBookBuilder
                 c => renderer.DrawSheet(c, course.Name, greens));
             log?.Report($"Sheet: {sheetPath}");
         }
+        if (outputs.Sheet3DPng)
+        {
+            string path3d = Path.Combine(outputDir, $"{baseName} - Greens Book 3D.png");
+            WritePng(path3d, GreensBookRenderer.SheetWidth, GreensBookRenderer.SheetHeight, outputs.SheetScale,
+                c => renderer.Draw3DSheet(c, course.Name, greens));
+            log?.Report($"3D sheet (vertical ×{options.Exaggeration:0}): {path3d}");
+        }
 
         var studies = new List<string>();
         if (outputs.GreenStudies)
@@ -104,6 +114,12 @@ public static class GreensBookBuilder
             renderer.DrawSheet(doc.BeginPage(GreensBookRenderer.PageWidth, GreensBookRenderer.PageHeight), course.Name, greens,
                 GreensBookRenderer.PageWidth, GreensBookRenderer.PageHeight);
             doc.EndPage();
+            if (outputs.Sheet3DPng)
+            {
+                renderer.Draw3DSheet(doc.BeginPage(GreensBookRenderer.PageWidth, GreensBookRenderer.PageHeight), course.Name, greens,
+                    GreensBookRenderer.PageWidth, GreensBookRenderer.PageHeight);
+                doc.EndPage();
+            }
             foreach (var g in greens)
             {
                 renderer.DrawHolePage(doc.BeginPage(GreensBookRenderer.PageWidth, GreensBookRenderer.PageHeight), course.Name, g, sizes);

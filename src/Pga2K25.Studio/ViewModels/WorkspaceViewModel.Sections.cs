@@ -78,10 +78,12 @@ public partial class WorkspaceViewModel
     {
         ScorecardProduct => new(product, _place, () => BuildAsync([product]), ScorecardStyles()),
         IllustrationsProduct => new(product, _place, () => BuildAsync([product]), IllustrationStyles()),
+        GreensBookProduct => new(product, _place, () => BuildAsync([product]),
+            green3D: new Green3DChoicesViewModel(Settings.ExtrasFor(Entry.Path), _place, Settings.Save)),
         _ => new(product, _place, () => BuildAsync([product])),
     };
 
-    const string ScorecardProduct = "Scorecard map", IllustrationsProduct = "Hole illustrations";
+    const string ScorecardProduct = "Scorecard map", IllustrationsProduct = "Hole illustrations", GreensBookProduct = "Greens book";
 
     /// <summary>A tick per hole illustration style, saved for this course, none ticked to start with, like the scorecard maps'.</summary>
     List<StyleChoiceViewModel> IllustrationStyles()

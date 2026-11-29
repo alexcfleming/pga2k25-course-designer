@@ -13,7 +13,7 @@ namespace Pga2K25.Readiness;
 /// width warnings, measured from a 300–350 yd design tee shot. Judgement calls (waypoints, sand,
 /// realism, cameras) stay with the designer. Terrain figures come from the replayed brushes, so they say "confirm in game".
 /// </summary>
-public static class ReadinessChecker
+public static partial class ReadinessChecker
 {
     public const double YardsPerMetre = 1.0936133, FeetPerMetre = 3.2808399;
 
@@ -196,10 +196,12 @@ public static class ReadinessChecker
         checks.AddRange(SettingChecks(course, stimp, L));
         checks.AddRange(DesignerChecks(course, meters));
         checks.AddRange(PromptChecks(measures, medGreen, medStart, L));
+        var macdonald = Macdonald(inputs, measures, teeSets, checks, L);
+        checks.Add(MacdonaldCheck(macdonald));
 
         return new ReadinessReport
         {
-            CourseName = course.Name, Limits = L, Holes = measures, TeeSets = teeSets, Runs = runs, Checks = checks,
+            CourseName = course.Name, Limits = L, Holes = measures, TeeSets = teeSets, Runs = runs, Checks = checks, Macdonald = macdonald,
             Atmosphere = course.Atmosphere, Stimp = stimp, MedianGreenSquareFeet = medGreen,
             PlotRangeFeet = plotRange, MedianFairwayStartYards = medStart,
         };

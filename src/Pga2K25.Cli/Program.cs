@@ -14,6 +14,7 @@ const string Usage = """
     pga2k25 info <file.course>
     pga2k25 greensbook <file.course> [-o <dir>] [--studies] [--pdf] [--no-sheet] [--mono]
                        [--holes 1,2,3] [--hardness 0.85] [--blur 1.0] [--bunker-depths] [--credit "NAME"]
+                       [--3d] [--3d-sheet] [--html3d] [--exaggeration 1|3|5|8|12] [--colour elevation|slope]
     pga2k25 yardage <file.course> [-o <dir>] [--holes 1,2] [--png] [--no-pdf]
                     [--verbose] [--credit "NAME"]
       default output: one PDF workbook, a portrait 4.25 x 11 in page per hole
@@ -69,12 +70,12 @@ const string Usage = """
       the roll-up to a total budget, low/likely/high and a fidelity sweep. Writes the report
       ("<course> - Estimate.pdf" + page PNGs) and line items ("<course> - Estimate.json/.csv");
       per-course choices from <dir>/Estimate.json
-    pga2k25 readiness <file.course> [--tee-shot 300-350] [--drive 360] [--limits limits.json] [--holes] [--json report.json]
+    pga2k25 readiness <file.course> [--tee-shot 300-350] [--drive 360] [--limits limits.json] [--holes] [--macdonald] [--json report.json]
       publish-readiness checks the course file can answer: scorecard and same-par runs, drivable
       par 4s and the par-5 test (needs --drive, the power-profile test drive in yds), green size
       and landing width against the median, elevation and green relief, corridors, green speed,
       fringe and lighting. Yardages from the back tees. --limits overrides any ReadinessLimits
-      value; --holes adds the per-hole table; --json writes the whole report
+      value; --holes adds the per-hole table; --macdonald the Macdonald score line by line; --json writes the whole report
     pga2k25 calibrate <file.course> <captures.json> [--hardness 0.85] [--blur 1.0]
     pga2k25 scorecard <file.course> [-o <dir>] [--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|both|all, or a comma list] [--title TEXT] [--year N] [--no-coast] [--landscape|--portrait]
                       [--north-up] [--waste] [--raw-bunkers] [--no-paths]
@@ -537,7 +538,7 @@ static int Readiness(string path, string[] rest)
     double? drive = null;
     (double Min, double Max)? tee = null;
     string? json = null;
-    bool table = false;
+    bool table = false, macdonald = false;
     var jsonOptions = new System.Text.Json.JsonSerializerOptions
     {
         WriteIndented = true, PropertyNameCaseInsensitive = true,
@@ -556,6 +557,7 @@ static int Readiness(string path, string[] rest)
             case "--limits": limits = System.Text.Json.JsonSerializer.Deserialize<ReadinessLimits>(File.ReadAllText(Next()), jsonOptions) ?? limits; break;
             case "--json": json = Next(); break;
             case "--holes": table = true; break;
+            case "--macdonald": macdonald = true; break;
             default: throw new ArgumentException($"unknown option {rest[i]}");
         }
     }
@@ -595,6 +597,21 @@ static int Readiness(string path, string[] rest)
                 h.Number, h.Par, h.Yards, h.StraightYards, green, widths, start, steady, h.ChangeFeet, relief, near, hz, wood));
         }
         Console.WriteLine("  Strt: straight-line yards from the back tee. Widths: across the built fairway (not built = no fairway spline by the line). Start: where the main fairway starts (60 = 60 or less). Steady: wide over narrow past 200 yds.");
+    }
+
+    if (macdonald && report.Macdonald is { } mac)
+    {
+        Console.WriteLine();
+        Console.WriteLine(string.Format(inv, "Macdonald score {0:0} of 100 ({1:0.0} of {2:0} measurable points). {3}.", mac.Score, mac.Measured, mac.MeasurableWeight, Pga2K25.Readiness.MacdonaldScore.Credit));
+        foreach (var g in mac.Lines.GroupBy(l => l.Group))
+        {
+            Console.WriteLine($"  {g.Key}");
+            foreach (var l in g)
+            {
+                Console.WriteLine(string.Format(inv, "    {0,-36} {1,11}  {2}", l.Name, l.Points is double p ? $"{p.ToString("0.0", inv)} / {l.Weight:0}" : $"- / {l.Weight:0}", l.Earned));
+                if (l.Rule.Length > 0) Console.WriteLine($"    {"",-36} {"",11}  {l.Rule}");
+            }
+        }
     }
 
     if (json is not null)
@@ -687,6 +704,7 @@ static int GreensBook(string path, string[] rest)
     string outDir = Path.GetDirectoryName(Path.GetFullPath(path))!;
     var outputs = new GreensBookOutputs();
     List<int>? holes = null;
+    bool html3d = false;
 
     for (int i = 0; i < rest.Length; i++)
     {
@@ -704,12 +722,25 @@ static int GreensBook(string path, string[] rest)
             case "--bunker-depths": terrain = terrain with { BunkerDepths = true }; break;
             case "--blur": terrain = terrain with { BlurSigmaMetres = NextDouble() }; break;
             case "--credit": options = options with { Credit = Next() }; break;
+            case "--3d": options = options with { Show3D = true }; break;
+            case "--3d-sheet": outputs = outputs with { Sheet3DPng = true }; break;
+            case "--html3d": html3d = true; break;
+            case "--exaggeration":
+                double stretch = NextDouble();
+                if (!Green3DOptions.Stops.Contains(stretch))
+                    throw new ArgumentException($"--exaggeration is one of {string.Join(", ", Green3DOptions.Stops)}");
+                options = options with { Exaggeration = stretch };
+                break;
+            case "--colour": case "--color":
+                options = options with { ColourMode = Next().ToLowerInvariant() switch { "elevation" => GreenColourMode.Elevation, "slope" => GreenColourMode.Slope, var c => throw new ArgumentException($"unknown colour {c} (elevation or slope)") } };
+                break;
             default: throw new ArgumentException($"unknown option {rest[i]}");
         }
     }
     options = options with { Terrain = terrain };
 
     GreensBookBuilder.Build(path, outDir, options, outputs, holes, new SyncProgress(Console.WriteLine));
+    if (html3d) Pga2K25.View3D.Greens3DViewerBuilder.Build(path, outDir, options, holes, new SyncProgress(Console.WriteLine));
     return 0;
 }
 

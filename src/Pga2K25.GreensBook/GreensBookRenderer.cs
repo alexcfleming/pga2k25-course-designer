@@ -67,13 +67,41 @@ public sealed class GreensBookRenderer : IDisposable
         Text(canvas, "checked on 4 in-game greens (spot RMS ≤ 12 %)", PageWidth - margin, 67, 8, _italic, Grey, SKTextAlign.Right);
         Text(canvas, CourseFormat.Attribution.Text, PageWidth - margin, 78, 7, _regular, Grey, SKTextAlign.Right);
 
-        var view = new GreenView(a, greenRect);
-        DrawGreen(canvas, a, view, detail: true, scale: 1);
-        DrawScaleBar(canvas, view, new SKPoint(greenRect.Left, greenRect.Bottom + 18));
-        DrawApproachMark(canvas, new SKPoint(greenRect.MidX, greenRect.Bottom + 18), 1);
+        if (_options.Show3D)
+        {
+            // Side by side: the top-down map on the left, the 3D slab seen from the approach on the right.
+            var flat = new SKRect(greenRect.Left, greenRect.Top + 14, greenRect.MidX - 6, greenRect.Bottom - 22);
+            var solid = new SKRect(greenRect.MidX + 6, greenRect.Top + 14, greenRect.Right, greenRect.Bottom - 22);
+            Text(canvas, "FROM ABOVE", flat.MidX, greenRect.Top + 6, 7.5f, _bold, Grey, SKTextAlign.Center, tracking: 1.2f);
+            Text(canvas, $"3D  ·  VERTICAL ×{_options.Exaggeration:0}", solid.MidX, greenRect.Top + 6, 7.5f, _bold, Grey, SKTextAlign.Center, tracking: 1.2f);
+            var flatView = new GreenView(a, flat);
+            DrawGreen(canvas, a, flatView, detail: true, scale: 1);
+            Green3DRenderer.Draw(canvas, a, solid, new Green3DOptions
+            {
+                Exaggeration = _options.Exaggeration, Colour = _options.EffectiveColour, InColour = _options.ColourSlopes,
+                SteepThresholdDegrees = _options.SteepThresholdDegrees, ArrowSpacingMetres = _options.ArrowSpacingMetres,
+            }, _bold);
+            // The 3D view stretches whatever the replay made, so a doubtful green says so on the view itself.
+            var doubts = new List<string>();
+            if (a.OutlineEstimated) doubts.Add("Estimated outline: game-generated green, no spline");
+            if (a.Warnings.Any(w => w.StartsWith("Implausibly"))) doubts.Add($"Implausibly steep (p95 {a.P95SlopePct:0.#}%): terrain model likely off");
+            for (int i = 0; i < doubts.Count; i++)
+                Text(canvas, doubts[i], solid.MidX, greenRect.Top + 19 + i * 10, 7.5f, _italic, Over, SKTextAlign.Center);
+            DrawScaleBar(canvas, flatView, new SKPoint(flat.Left, greenRect.Bottom + 4));
+            DrawApproachMark(canvas, new SKPoint(flat.Right - 70, greenRect.Bottom + 4), 1);
+            Text(canvas, $"falls {a.FallInches:0} in.  ·  median {a.MedianSlopePct:0.0}%  ·  heights stretched ×{_options.Exaggeration:0} to show the shape",
+                solid.MidX, greenRect.Bottom + 7, 7.5f, _italic, Grey, SKTextAlign.Center);
+        }
+        else
+        {
+            var view = new GreenView(a, greenRect);
+            DrawGreen(canvas, a, view, detail: true, scale: 1);
+            DrawScaleBar(canvas, view, new SKPoint(greenRect.Left, greenRect.Bottom + 18));
+            DrawApproachMark(canvas, new SKPoint(greenRect.MidX, greenRect.Bottom + 18), 1);
+        }
 
         DrawStatsPanel(canvas, a, panel, sizes);
-        DrawLegend(canvas, new SKRect(margin, PageHeight - 40, PageWidth - margin, PageHeight - 20), overview: false, u: 1);
+        DrawLegend(canvas, new SKRect(margin, PageHeight - 40, PageWidth - margin, PageHeight - 20), overview: false, u: 1, green: a);
     }
 
     /// <summary>
@@ -129,6 +157,63 @@ public sealed class GreensBookRenderer : IDisposable
         var legend = new SKRect(margin, height - 44 * u, width - margin, height - 20 * u);
         DrawLegend(canvas, legend, overview: true, u: u);
         DrawSheetScaleBar(canvas, k, new SKPoint(legend.Right, legend.MidY + 3 * u), u);
+    }
+
+    /// <summary>
+    /// All greens as 3D slabs on one page (6 × 3 for 18 holes), each seen from its approach and fitted to its own cell,
+    /// with the vertical stretch printed. Colours are relative within each green, so the legend reads low → high.
+    /// </summary>
+    public void Draw3DSheet(SKCanvas canvas, string courseName, IReadOnlyList<GreenAnalysis> greens,
+        float width = SheetWidth, float height = SheetHeight)
+    {
+        canvas.Clear(SKColors.White);
+        float u = width / SheetWidth;
+        float margin = 44 * u;
+        float titleX = margin;
+        if (_options.Logos?.Get(CourseFormat.LogoKind.Seal, CourseFormat.LogoTone.Colour) is { } seal)
+            titleX = CourseLogoArt.Draw(canvas, seal.Image, new SKRect(margin, 20 * u, margin + 80 * u, 100 * u)).Right + 16 * u;
+        Text(canvas, courseName.ToUpperInvariant(), titleX, 62 * u, 38 * u, _bold, Ink);
+        Text(canvas, $"Greens book in 3D  ·  each green seen from its approach  ·  heights stretched ×{_options.Exaggeration:0}  ·  colour from low to high on each green",
+            titleX, 90 * u, 15 * u, _italic, Grey);
+        Header(canvas, width - margin, 52 * u, u);
+
+        int cols = greens.Count <= 9 ? 3 : 6;
+        int rows = (int)Math.Ceiling(greens.Count / (double)cols);
+        float top = 112 * u, bottom = height - 74 * u;
+        float cw = (width - 2 * margin) / cols, ch = (bottom - top) / rows;
+        var options = new Green3DOptions
+        {
+            Exaggeration = _options.Exaggeration, Colour = _options.ColourMode ?? GreenColourMode.Elevation, InColour = _options.ColourSlopes,
+            SteepThresholdDegrees = _options.SteepThresholdDegrees, ArrowSpacingMetres = _options.ArrowSpacingMetres,
+        };
+        for (int i = 0; i < greens.Count; i++)
+        {
+            var g = greens[i];
+            float x = margin + (i % cols) * cw, y = top + (i / cols) * ch;
+            Text(canvas, g.Hole.Number.ToString(), x + 8 * u, y + 24 * u, 22 * u, _bold, Ink);
+            Text(canvas, $"PAR {g.Hole.Par}", x + 8 * u, y + 40 * u, 10 * u, _regular, Grey, tracking: 1.2f * u);
+            Green3DRenderer.Draw(canvas, g, new SKRect(x + 10 * u, y + 30 * u, x + cw - 10 * u, y + ch - 26 * u), options, _bold, labels: false);
+            string size = g.OutlineEstimated ? "est. outline" : $"{g.AreaSquareMetres * GreenSizes.SquareFeetPerSquareMetre:N0} sq ft";
+            // An implausibly steep green says so in place of its median, so the caption stays inside its cell.
+            string tail = g.Warnings.Any(w => w.StartsWith("Implausibly")) ? "implausibly steep" : $"median {g.MedianSlopePct:0.0}%";
+            Text(canvas, $"{size}  ·  falls {g.FallInches:0} in.  ·  {tail}",
+                x + cw / 2, y + ch - 8 * u, 11 * u, _italic, Grey, SKTextAlign.Center);
+        }
+        // Legend: the low-to-high bar and the stretch.
+        var legend = new SKRect(margin, height - 44 * u, width - margin, height - 20 * u);
+        using (var rule = Stroke(Faint, 0.5f * u)) canvas.DrawLine(legend.Left, legend.Top - 8 * u, legend.Right, legend.Top - 8 * u, rule);
+        if (_options.ColourSlopes)
+        {
+            var bar = new SKRect(legend.Left, legend.MidY - 6 * u, legend.Left + 260 * u, legend.MidY + 4 * u);
+            using (var shader = SKShader.CreateLinearGradient(new SKPoint(bar.Left, 0), new SKPoint(bar.Right, 0), ElevationPalette.Stops, SKShaderTileMode.Clamp))
+            using (var fill = new SKPaint { Shader = shader, IsAntialias = true })
+                canvas.DrawRect(bar, fill);
+            Text(canvas, "low", bar.Left, bar.Top - 3 * u, 10 * u, _regular, Grey);
+            Text(canvas, "high", bar.Right, bar.Top - 3 * u, 10 * u, _regular, Grey, SKTextAlign.Right);
+            Text(canvas, "height within each green", bar.Right + 10 * u, bar.Bottom, 12 * u, _regular, Ink);
+        }
+        Text(canvas, $"Vertical ×{_options.Exaggeration:0}  ·  arrows point downhill, heavier above {_options.SteepThresholdDegrees:0.0}°  ·  flags at the pins",
+            legend.Right, legend.MidY + 4 * u, 12 * u, _regular, Ink, SKTextAlign.Right);
     }
 
     /// <summary>Least page distance (logical sheet units) between slope arrows on the one-scale sheet.</summary>
@@ -216,7 +301,7 @@ public sealed class GreensBookRenderer : IDisposable
     void DrawHeatMap(SKCanvas canvas, GreenAnalysis a, GreenView view)
     {
         if (!_heatMaps.TryGetValue(a, out var image))
-            _heatMaps[a] = image = BuildHeatMap(a.Field);
+            _heatMaps[a] = image = _options.EffectiveColour == GreenColourMode.Elevation ? BuildElevationMap(a) : BuildHeatMap(a.Field);
 
         var f = a.Field;
         var p00 = view.Map(f.Origin);
@@ -231,6 +316,22 @@ public sealed class GreensBookRenderer : IDisposable
         canvas.Concat(in matrix);
         canvas.DrawImage(image, 0, 0, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
         canvas.Restore();
+    }
+
+    /// <summary>Elevation heat map: each cell's height within the green, blue lowest to red highest (the 3D view's colours).</summary>
+    static SKImage BuildElevationMap(GreenAnalysis a)
+    {
+        var f = a.Field;
+        double lo = a.LowInches, hi = a.HighInches;
+        var info = new SKImageInfo(f.Width, f.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var bitmap = new SKBitmap(info);
+        for (int iz = 0; iz < f.Height; iz++)
+            for (int ix = 0; ix < f.Width; ix++)
+            {
+                double inches = (f[ix, iz] - a.ReferenceMetres) * 39.3700787;
+                bitmap.SetPixel(ix, iz, ElevationPalette.Colour((inches - lo) / Math.Max(1e-6, hi - lo)));
+            }
+        return SKImage.FromBitmap(bitmap);
     }
 
     static SKImage BuildHeatMap(Heightfield f)
@@ -438,7 +539,7 @@ public sealed class GreensBookRenderer : IDisposable
 
     static string Ordinal(int n) => n + ((n % 100) is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 
-    void DrawLegend(SKCanvas canvas, SKRect r, bool overview, float u)
+    void DrawLegend(SKCanvas canvas, SKRect r, bool overview, float u, GreenAnalysis? green = null)
     {
         using var rule = Stroke(Faint, 0.5f * u);
         canvas.DrawLine(r.Left, r.Top - 8 * u, r.Right, r.Top - 8 * u, rule);
@@ -447,7 +548,14 @@ public sealed class GreensBookRenderer : IDisposable
         float steepDeg = (float)_options.SteepThresholdDegrees;
         float gap = 22 * (overview ? u * 1.4f : 1);
 
-        if (_options.ColourSlopes)
+        if (_options.ColourSlopes && _options.EffectiveColour == GreenColourMode.Elevation)
+        {
+            float barW = (overview ? 260 : 150) * (overview ? u : 1), barH = (overview ? 10 : 6) * (overview ? u : 1);
+            var bar = new SKRect(x, y - barH - 2 * u, x + barW, y - 2 * u);
+            if (green is not null) Green3DRenderer.DrawElevationLegend(canvas, green, bar, _options.Exaggeration, _regular);
+            x += barW + gap;
+        }
+        else if (_options.ColourSlopes)
         {
             float barW = (overview ? 260 : 150) * (overview ? u : 1), barH = (overview ? 10 : 6) * (overview ? u : 1);
             var bar = new SKRect(x, y - barH - 2 * u, x + barW, y - 2 * u);

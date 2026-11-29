@@ -34,9 +34,33 @@ With a course logo (see [Course logo](course-logo.md)), the colour seal leads th
 dotnet run --project src/Pga2K25.Cli -- greensbook "path/to/course.course" -o out --studies
 ```
 
-Other options: `--pdf`, `--mono`, `--no-sheet`, `--holes 1,18`, `--hardness 0.85`, `--blur 1.0`, `--credit "NAME"`.
+Other options: `--pdf`, `--mono`, `--no-sheet`, `--holes 1,18`, `--hardness 0.85`, `--blur 1.0`, `--credit "NAME"`, and the 3D green's `--3d`, `--3d-sheet`, `--html3d`, `--exaggeration`, `--colour` (see **3D Green**).
 
-[Course Designer Studio](studio.md) builds the sheet, a study per green and the PDF, and shows them in its viewer. The other options are on the command line.
+[Course Designer Studio](studio.md) builds the sheet, a study per green and the PDF, and shows them in its viewer. Its **3D green** tick, magnification slider and colour choice (saved per course) add the 3D green below; the other options are on the command line.
+
+## 3D Green
+
+The green as a solid slab seen from the approach, like a phone app's 3D green map, alongside the top-down map.
+
+```bash
+dotnet run --project src/Pga2K25.Cli -- greensbook "path/to/course.course" -o out --studies --3d --3d-sheet --html3d
+```
+
+| Option | What it does |
+|---|---|
+| `--3d` | Each study page shows the green twice, side by side: **from above** (left) and **in 3D** (right), the stats panel as before |
+| `--3d-sheet` | `<Course> - Greens Book 3D.png`: every green as a 3D slab, 6 × 3, each fitted to its cell (and the PDF's second page) |
+| `--html3d` | `<Course> - Greens 3D.html`: the interactive viewer (below) |
+| `--exaggeration 1\|3\|5\|8\|12` | The vertical stretch, 5 by default. Printed on every 3D view ("Vertical ×5") |
+| `--colour elevation\|slope` | Elevation (blue low → red high within the green) is the default on 3D pages; slope keeps the heat map's ramp. Plain study pages stay on slope unless asked |
+
+- **The slab:** the surface coloured by height within the green and lit from the upper left, so relief reads without the colour; a grey skirt down to a flat base below the lowest point; FRONT and BACK where the approach line meets the outline; a flag at each pin. Seen from about 33° above the approach, in perspective, front at the bottom like the top-down map (both use the same green frame, `GreenMesh` and `GreenView`).
+- **Contours and arrows** come from the true heights (the same 2 in. / 6 in. contours as the study) and are only drawn on the stretched surface. The 3D view thins the arrows to about 40 a green; steep ones (over 3.3°) are heavier. The legend gives the green's low and high in feet and inches.
+- **Exaggeration:** a green falls 15–18 in. over 30 yds, so true scale reads as flat. The stretch makes a bad replay look dramatic too, so a doubtful green says so on the 3D view itself: "Estimated outline" for a game-generated green (drawn dashed) and "Implausibly steep" when its 95th-percentile slope is over 12 %. On the 3D sheet an implausibly steep green says so in its caption.
+- **Mono** (`--mono`) draws the slab in greys with ink contours and arrows.
+- **Limits:** contours and arrows aren't hidden behind ridges, which can show at 12× on a bumpy green. No floor grid in print.
+
+**Interactive viewer:** one self-contained page per course (three.js r159 inlined, no network), sized for a phone: pick a hole, drag to turn the green, pinch or scroll to zoom, a five-stop magnification slider, elevation or slope colours, and a top-down **Heat map** view. A floor grid under the slab, pin labels with their heights, the warnings as a banner. The surface is the greens book's own, sampled every 0.5 m (about 3.4 MB for 18 greens), its edge snapped to the outline. Studio's **Open 3D viewer** button opens it once built.
 
 ## How the surface is built (and why it's experimental)
 

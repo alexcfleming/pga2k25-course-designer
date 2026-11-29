@@ -46,6 +46,13 @@ public partial class ReadinessViewModel : ObservableObject
     // Overview.
     public ObservableCollection<FindingViewModel> Findings { get; } = [];
     public ObservableCollection<string> Passes { get; } = [];
+    /// <summary>The Macdonald score card: the course on C.B. Macdonald's ideal course table (Info, never a gate).</summary>
+    public ObservableCollection<MacdonaldRowViewModel> MacdonaldRows { get; } = [];
+    [ObservableProperty] private bool _hasMacdonald;
+    [ObservableProperty] private string _macdonaldScore = "";
+    [ObservableProperty] private string _macdonaldSummary = "";
+    [ObservableProperty] private string _macdonaldWeakest = "";
+    public string MacdonaldCredit => Pga2K25.Readiness.MacdonaldScore.Credit +". The weights are his; how each line is measured is Studio's.";
     public ObservableCollection<StageRowViewModel> Stages { get; } = [];
     public ObservableCollection<LimitRowViewModel> Limits { get; } = [];
     [ObservableProperty] private string _gateTitle = "";
@@ -217,13 +224,37 @@ public partial class ReadinessViewModel : ObservableObject
 
     // ───────────────────────── overview ─────────────────────────
 
+    void RebuildMacdonald()
+    {
+        MacdonaldRows.Clear();
+        var s = _report?.Macdonald;
+        HasMacdonald = s is not null;
+        if (s is null) return;
+        MacdonaldScore = s.Score.ToString("0", Inv);
+        MacdonaldSummary = $"How the course scores on C.B. Macdonald's ideal course table, from what the course file shows: {s.Measured.ToString("0.0", Inv)} of the {s.MeasurableWeight.ToString("0", Inv)} points Studio can measure, scaled to 100. Soil and turf are set by the game and left out.";
+        MacdonaldWeakest = "Weakest: " + string.Join(" · ", s.Weakest.Select(l => $"{l.Name} {((l.Share ?? 0) * 100).ToString("0", Inv)}%"));
+        string? group = null;
+        foreach (var l in s.Lines)
+        {
+            if (l.Group != group)
+            {
+                group = l.Group;
+                var scored = s.Lines.Where(x => x.Group == l.Group && x.Scored).ToList();
+                MacdonaldRows.Add(MacdonaldRowViewModel.Header(l.Group, $"{scored.Sum(x => x.Points!.Value).ToString("0.0", Inv)} / {scored.Sum(x => x.Weight).ToString("0", Inv)}"));
+            }
+            MacdonaldRows.Add(MacdonaldRowViewModel.Line(l));
+        }
+    }
+
     void RebuildFindings()
     {
+        RebuildMacdonald();
         Findings.Clear();
         Passes.Clear();
         if (_report is null) return;
         foreach (var c in _report.Checks.OrderByDescending(c => c.Severity).ThenBy(c => c.Title))
         {
+            if (c.Id == "macdonald") continue;   // shown as its own card
             if (c.Severity == Severity.Pass) { Passes.Add($"{c.Title}. {c.Detail}"); continue; }
             Findings.Add(new FindingViewModel(c, _state, _showHole, changed => { Save(); RefreshSummary(); RebuildItems(); RebuildGateItems(); }));
         }
@@ -1016,4 +1047,37 @@ public partial class ProfileViewModel : ObservableObject
     partial void OnStyleChanged(string value) { _p.Style = value; _changed(); }
     partial void OnWindChanged(string value) { _p.Wind = value; _changed(); }
     partial void OnPlayerChanged(string value) { _p.Player = value; _changed(); }
+}
+
+
+/// <summary>One row of the Macdonald score card: a group heading, or one of Macdonald's lines with its points and a bar.</summary>
+public sealed class MacdonaldRowViewModel
+{
+    static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    public bool IsHeader { get; private init; }
+    public bool IsLine => !IsHeader;
+    public string Name { get; private init; } = "";
+    public string Points { get; private init; } = "";
+    public string Earned { get; private init; } = "";
+    public string Rule { get; private init; } = "";
+    public bool HasRule => Rule.Length > 0;
+    /// <summary>Bar length in px (of 160), 0 for a line the game sets.</summary>
+    public double BarWidth { get; private init; }
+    public IBrush BarBrush { get; private init; } = Brushes.Transparent;
+    public IBrush TextBrush { get; private init; } = Brush.Parse("#1D211C");
+
+    public static MacdonaldRowViewModel Header(string group, string total) => new() { IsHeader = true, Name = group, Points = total };
+
+    public static MacdonaldRowViewModel Line(MacdonaldLine l)
+    {
+        double share = l.Share ?? 0;
+        return new()
+        {
+            Name = l.Name, Earned = l.Earned, Rule = l.Rule,
+            Points = l.Points is double p ? $"{p.ToString("0.0", Inv)} / {l.Weight.ToString("0", Inv)}" : $"— / {l.Weight.ToString("0", Inv)}",
+            BarWidth = 160 * share,
+            BarBrush = Brush.Parse(share < 0.5 ? "#C26A1B" : share < 0.75 ? "#B39027" : "#2F5D34"),
+            TextBrush = Brush.Parse(l.Scored ? "#1D211C" : "#7B8279"),
+        };
+    }
 }

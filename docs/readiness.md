@@ -63,7 +63,8 @@ pga2k25 readiness <file.course> --tee-shot 300-350 --holes
 | `--drive` | none | The test drive measured with the power profile (yds), recorded only |
 | `--limits` | defaults | A JSON file overriding any `ReadinessLimits` value, e.g. `{"MedianPar4MinYards": 420, "CorridorYards": 30}` |
 | `--holes` | off | Adds the per-hole table: card and straight-line yards, green size against the median, widths at 3-wood and driver distance ("not built" where no fairway spline lies by the line), fairway start, width swing, tee-to-green change, green relief, nearest other green, hazards in the landing zone |
-| `--json` | off | Writes the whole report |
+| `--macdonald` | off | Prints the Macdonald score line by line (below) |
+| `--json` | off | Writes the whole report (the Macdonald score included) |
 
 The exit code is 1 when any check is High (a line of play crossing another green), otherwise 0.
 
@@ -146,6 +147,26 @@ Elevation, plot range and green relief come from the replayed terrain, so they s
 - It fills only pins you haven't set. A rated pin shows ◆ after its difficulty and its putting figures in its tip; clicking it makes it yours, and rating again never replaces it (`PinState.FromGreens`, `ReadinessState.FillPinsFromGreens`). Rating again does replace the earlier ratings.
 - The run is saved with the course file's stamp (`ReadinessState.PinRatings`); after the course is saved again the status line says to rate again. Rated pins count as set for the Pins tally and the gate, like ones you set.
 - Cassimbo's 72 pins take about half a minute.
+
+## Macdonald score
+
+The course scored on C.B. Macdonald's ideal course table (*Golf Illustrated*, 1907, reprinted in George Bahto's *The Evangelist of Golf*): his weights, Studio's measures (`MacdonaldScore`, check `macdonald`). It is **Info only**, never a gate. Studio shows it as its own card under "From the course file" on the readiness overview; the CLI prints it with `--macdonald`.
+
+Soil (23), green turf (10) and fair-green turf (6) are set by the game, so they're listed and not scored. The other 61 points are measured from the course file, and the score scales them to 100. The card names the three weakest lines.
+
+| Macdonald's line | Weight | How Studio measures it |
+|---|---|---|
+| Undulation and hillocks | 22 | The median, over the holes, of the highest minus lowest ground within 15 m of points along the line in the landing zone (275–360 yds) and the last 100 yds to the green. Full marks for 4–10 ft; nothing under 1 ft, rising evenly to 4 ft; above 10 ft easing to half at 20 ft and never below half. Holes scoring under half are named |
+| Putting greens: nature of undulation | 5 | Share of greens inside the `green-relief` range (1.5–3 ft) |
+| Putting greens: variety | 3 | Half for size spread (90th over 10th percentile, full at 2×), half for how many of four ways the greens fall (away, toward the player, left, right; greens under 0.5 % overall don't count) |
+| Bunkers: nature, size and variety | 4 | 2 for par 4s and 5s with both greenside (within 45 yds of the green) and fairway sand; 1.5 for bunker size spread (full at 6×); 0.5 for any water or waste |
+| Bunkers: proper placing | 9 | Share of par 4s and 5s with a hazard in the landing zone (the per-hole table's landing-zone hazards) |
+| Best length of holes | 8 | Two points for each of `length-total`, `median-par4`, `par4-under400`, `shortest-par5`: full when the check passes, part marks by how close (100 yds of slack, or half a point per extra short par 4) |
+| Variety and arrangement of length | 5 | `same-par-range` and `same-par` runs, half each (a warning scores half) |
+| Width of fair green, 45–60 yds | 3 | Share of holes whose median width at the driver stations is 45–60 yds. Macdonald meant the whole fair green, so the readiness width check keeps its own range |
+| Teeing grounds, close to greens | 2 | Half for tees on flat ground (within 1 ft over 4 m on the terrain model), half for the median walk from green to next tee (full under 60 yds, none at 150) |
+
+Cassimbo scores 81: full marks for undulation (8.5 ft), weakest on width (4 of 13 holes) and green relief (8 of 18).
 
 ## The Cassimbo test
 

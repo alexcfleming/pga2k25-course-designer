@@ -107,7 +107,7 @@ public static class View3DBuilder
     /// three.js r159 as shipped, licence comment included, less the opening console warning that this classic
     /// (non-module) build is deprecated: the page needs that build, since a module can't be inlined in one file.
     /// </summary>
-    static string ThreeJs()
+    internal static string ThreeJs()
     {
         string js = Resource("three.min.js");
         int licence = js.IndexOf("/**", StringComparison.Ordinal);
@@ -116,7 +116,7 @@ public static class View3DBuilder
         return js.Replace("</script", "<\\/script");
     }
 
-    static string Resource(string name)
+    internal static string Resource(string name)
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name)
             ?? throw new InvalidOperationException($"Missing embedded resource {name}.");

@@ -29,6 +29,18 @@ public sealed record GreensBookOptions
 
     /// <summary>Colour the putting surface by slope (reference-app style heat map).</summary>
     public bool ColourSlopes { get; init; } = true;
+
+    /// <summary>Study pages show the green twice, side by side: the top-down map and a 3D view of the slab.</summary>
+    public bool Show3D { get; init; }
+
+    /// <summary>The 3D view's vertical stretch (one of <see cref="Green3DOptions.Stops"/>: 1, 3, 5, 8 or 12).</summary>
+    public double Exaggeration { get; init; } = 5;
+
+    /// <summary>Slope or elevation colouring; null means elevation on 3D pages and slope everywhere else.</summary>
+    public GreenColourMode? ColourMode { get; init; }
+
+    /// <summary>The colouring a page uses: the chosen mode, else elevation on 3D pages and slope otherwise.</summary>
+    public GreenColourMode EffectiveColour => ColourMode ?? (Show3D ? GreenColourMode.Elevation : GreenColourMode.Slope);
 }
 
 public sealed record SlopeArrow(Vec2 Position, Vec2 Downhill, double SlopePct, bool Steep);

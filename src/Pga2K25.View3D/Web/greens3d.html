@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>{{TITLE}} · Greens in 3D</title>
+<style>
+  :root { --ink:#1f1d1a; --grey:#6b665e; --paper:#faf9f6; --line:#d9d5cc; --warn:#9e3b28; }
+  html, body { margin:0; height:100%; background:#25282b; color:var(--ink); font-family:Lora, Georgia, serif; overflow:hidden; }
+  #view { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  header { position:fixed; left:12px; right:12px; top:10px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; pointer-events:none; }
+  header > * { pointer-events:auto; }
+  .card { background:rgba(250,249,246,.94); border-radius:10px; padding:8px 12px; box-shadow:0 2px 10px rgba(0,0,0,.25); }
+  h1 { font-size:17px; margin:0; }
+  .sub { font-size:12px; color:var(--grey); font-style:italic; }
+  select, button { font:inherit; font-size:14px; min-height:40px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); padding:0 10px; }
+  button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .seg { display:inline-flex; gap:4px; }
+  footer { position:fixed; left:12px; right:12px; bottom:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
+  #mag { display:flex; align-items:center; gap:10px; }
+  #mag input { width:180px; }
+  #legend .bar { width:200px; height:9px; border-radius:2px; background:linear-gradient(90deg,#2b5cb5,#3aa5d3,#56b864,#e3d243,#ec8b35,#cf3a2c); }
+  #legend .ends { display:flex; justify-content:space-between; font-size:12px; width:200px; }
+  #warn { color:var(--warn); font-size:12px; font-style:italic; max-width:340px; }
+  .tag { position:fixed; font:600 12px Lora, Georgia, serif; color:var(--ink); background:rgba(255,255,255,.85); padding:1px 5px; border-radius:4px; transform:translate(-50%,-50%); pointer-events:none; white-space:nowrap; }
+  .credit { font-size:11px; color:var(--grey); }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<header>
+  <div class="card"><h1>{{TITLE}}</h1><div class="sub" id="caption"></div></div>
+  <label class="card"><span class="sub">Hole </span><select id="hole" aria-label="Hole"></select></label>
+  <div class="card seg" role="group" aria-label="View">
+    <button id="v3d" class="on">3D</button><button id="vheat">Heat map</button>
+  </div>
+  <div class="card seg" role="group" aria-label="Colour">
+    <button id="celev" class="on">Elevation</button><button id="cslope">Slope</button>
+  </div>
+</header>
+<footer>
+  <div class="card" id="mag">
+    <label for="stretch" class="sub">Magnification</label>
+    <input id="stretch" type="range" min="0" max="4" step="1" value="2">
+    <span id="stretchLabel"></span>
+  </div>
+  <div class="card" id="legend"><div class="ends"><span id="lo"></span><span id="hi"></span></div><div class="bar" id="bar"></div><div class="sub" id="legendNote">height on the green, vs centre</div></div>
+  <div class="card" id="warn" hidden></div>
+  <div class="card credit" id="credit"></div>
+</footer>
+<script>/*{{THREE}}*/</script>
+<script>
+const DATA = /*{{DATA}}*/null;
+const ELEV = ['#2b5cb5','#3aa5d3','#56b864','#e3d243','#ec8b35','#cf3a2c'].map(h => new THREE.Color(h));
+const SLOPE = [[0,'#237040'],[1.25,'#308b43'],[2.25,'#4da044'],[3,'#74b142'],[3.3,'#a0bb3f'],[3.5,'#cfc23a'],[4.25,'#ebab32'],[5.25,'#ee7f2d'],[6.25,'#e0512a'],[7.25,'#c7332b'],[8,'#a1232b']].map(([p,h]) => [p, new THREE.Color(h)]);
+function ramp(t) { t = Math.min(1, Math.max(0, t)) * (ELEV.length - 1); const i = Math.min(Math.floor(t), ELEV.length - 2); return ELEV[i].clone().lerp(ELEV[i + 1], t - i); }
+function slopeColour(p) { if (p <= 0) return SLOPE[0][1].clone(); for (let i = 1; i < SLOPE.length; i++) if (p <= SLOPE[i][0]) { const [a, ca] = SLOPE[i - 1], [b, cb] = SLOPE[i]; return ca.clone().lerp(cb, (p - a) / (b - a)); } return SLOPE[SLOPE.length - 1][1].clone(); }
+
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#25282b');
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 2000);
+scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(-30, 40, 20); scene.add(sun);
+let group = new THREE.Group(); scene.add(group);
+let tags = [];
+
+const state = { i: 0, stop: 2, colour: 'elevation', heat: false, az: 0, el: 33, zoom: 1 };
+const holeSel = document.getElementById('hole');
+DATA.greens.forEach((g, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${g.hole} · par ${g.par}`; holeSel.appendChild(o); });
+document.getElementById('credit').textContent = (DATA.credit ? DATA.credit + ' · ' : '') + 'Terrain model rebuilt from the brush stamps; confirm in game';
+
+// Green frame (u right, v away from the player, z up) → three.js (x right, y up, z toward the viewer).
+const V = (u, v, z, e) => new THREE.Vector3(u, z * e, -v);
+
+function build() {
+  scene.remove(group); group.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); });
+  tags.forEach(t => t.el.remove()); tags = [];
+  group = new THREE.Group(); scene.add(group);
+  const g = DATA.greens[state.i], e = state.heat ? 1 : DATA.stops[state.stop];
+  const n = g.verts.length / 4, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  const span = Math.max(1, g.highM - g.lowM);
+  for (let k = 0; k < n; k++) {
+    const [u, v, z, s] = g.verts.slice(4 * k, 4 * k + 4);
+    const p = V(u, v, z, e); pos.set([p.x, p.y, p.z], 3 * k);
+    const c = state.colour === 'slope' ? slopeColour(s) : ramp((z - g.lowM) / span);
+    col.set([c.r, c.g, c.b], 3 * k);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setIndex(g.tris); geo.computeVertexNormals();
+  group.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+
+  // Skirt down to a flat base below the lowest point, and the outline (dashed when estimated).
+  const out = g.outline, radius = Math.max(...out.map(p => Math.hypot(p[0], p[1])));
+  const base = g.lowM * e - Math.max(0.6, radius * 0.05);
+  const sk = [];
+  for (let k = 0; k < out.length; k++) {
+    const a = out[k], b = out[(k + 1) % out.length];
+    const A = V(a[0], a[1], a[2], e), B = V(b[0], b[1], b[2], e), Ab = V(a[0], a[1], 0, 1), Bb = V(b[0], b[1], 0, 1);
+    Ab.y = base; Bb.y = base;
+    sk.push(A, B, Bb, A, Bb, Ab);
+  }
+  const skirt = new THREE.BufferGeometry().setFromPoints(sk); skirt.computeVertexNormals();
+  group.add(new THREE.Mesh(skirt, new THREE.MeshLambertMaterial({ color: 0xa8a49c, side: THREE.DoubleSide })));
+  const edge = new THREE.BufferGeometry().setFromPoints(out.concat([out[0]]).map(p => V(p[0], p[1], p[2], e).add(new THREE.Vector3(0, 0.02, 0))));
+  const edgeLine = new THREE.Line(edge, g.estimated ? new THREE.LineDashedMaterial({ color: 0x1f1d1a, dashSize: 0.8, gapSize: 0.6 }) : new THREE.LineBasicMaterial({ color: 0x1f1d1a }));
+  if (g.estimated) edgeLine.computeLineDistances();
+  group.add(edgeLine);
+
+  // Contours on true heights, raised with the surface: white, heavier every 6 in.
+  for (const c of g.contours) {
+    const pts = c.p.map(q => V(q[0], q[1], c.z, e).add(new THREE.Vector3(0, 0.03, 0)));
+    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: c.heavy ? 0.9 : 0.4 })));
+  }
+  // Arrows lying on the surface, downhill; heads as flat triangles.
+  for (const a of g.arrows) {
+    const P = a.p.map(q => V(q[0], q[1], q[2], e).add(new THREE.Vector3(0, 0.05, 0)));
+    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([P[0], P[1]]), new THREE.LineBasicMaterial({ color: 0x1f1d1a })));
+    const head = new THREE.BufferGeometry().setFromPoints([P[2], P[3], P[4]]);
+    group.add(new THREE.Mesh(head, new THREE.MeshBasicMaterial({ color: 0x1f1d1a, side: THREE.DoubleSide })));
+  }
+  // Flags at the pins.
+  for (const p of g.pins) {
+    const foot = V(p.at[0], p.at[1], p.at[2], e), top = foot.clone().add(new THREE.Vector3(0, 2.2, 0));
+    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([foot, top]), new THREE.LineBasicMaterial({ color: 0x1f1d1a })));
+    const flag = new THREE.BufferGeometry().setFromPoints([top, top.clone().add(new THREE.Vector3(0.9, -0.3, 0)), top.clone().add(new THREE.Vector3(0, -0.6, 0))]);
+    group.add(new THREE.Mesh(flag, new THREE.MeshBasicMaterial({ color: 0xc8302a, side: THREE.DoubleSide })));
+    tag(`P${p.n} ${p.label}`, top.clone().add(new THREE.Vector3(1.4, -0.2, 0)));
+  }
+  // FRONT and BACK where the approach line meets the outline.
+  const front = out.filter(p => p[1] < 0).sort((a, b) => Math.abs(a[0]) - Math.abs(b[0]))[0];
+  const back = out.filter(p => p[1] > 0).sort((a, b) => Math.abs(a[0]) - Math.abs(b[0]))[0];
+  if (front) tag('FRONT', V(front[0], front[1] - 1.5, 0, 1).setY(base));
+  if (back) tag('BACK', V(back[0], back[1] + 1.5, back[2], e));
+  // A floor grid under the slab, in yards.
+  const grid = new THREE.GridHelper(Math.ceil(radius * 3 / 9.144) * 9.144, Math.ceil(radius * 3 / 9.144) * 2, 0x55595e, 0x3a3e42);
+  grid.position.y = base - 0.01; group.add(grid);
+
+  document.getElementById('caption').textContent = `Hole ${g.hole} · par ${g.par} · ${g.estimated ? 'est. outline' : g.sqft.toLocaleString() + ' sq ft'} · falls ${g.fall} in. · median ${g.median}%`;
+  document.getElementById('lo').textContent = state.colour === 'slope' ? '0%' : `Low ${g.low}`;
+  document.getElementById('hi').textContent = state.colour === 'slope' ? '8%+' : `High ${g.high}`;
+  document.getElementById('bar').style.background = state.colour === 'slope'
+    ? 'linear-gradient(90deg,#237040,#4da044,#a0bb3f,#ebab32,#e0512a,#a1232b)'
+    : 'linear-gradient(90deg,#2b5cb5,#3aa5d3,#56b864,#e3d243,#ec8b35,#cf3a2c)';
+  document.getElementById('legendNote').textContent = state.colour === 'slope' ? 'slope' : 'height on the green, vs centre';
+  document.getElementById('stretchLabel').textContent = state.heat ? 'top-down' : `Vertical ×${DATA.stops[state.stop]}`;
+  const warn = document.getElementById('warn');
+  warn.hidden = g.warnings.length === 0; warn.textContent = g.warnings.join(' ');
+  state.radius = radius;
+  place();
+}
+
+function tag(text, at) { const el = document.createElement('div'); el.className = 'tag'; el.textContent = text; document.body.appendChild(el); tags.push({ el, at }); }
+
+function place() {
+  // On a tall, narrow screen (a phone held upright) the camera stands further back so the green still fits across.
+  const aspect = window.innerWidth / window.innerHeight;
+  const r = state.radius || 20, d = r * 3.4 / state.zoom / Math.min(1, aspect * 1.4);
+  const el = (state.heat ? 89.9 : state.el) * Math.PI / 180, az = (state.heat ? 0 : state.az) * Math.PI / 180;
+  camera.position.set(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d);
+  camera.up.set(0, 1, 0); camera.lookAt(0, 0, 0);
+  draw();
+}
+
+function draw() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  for (const t of tags) { const p = t.at.clone().project(camera); t.el.style.left = ((p.x + 1) / 2 * w) + 'px'; t.el.style.top = ((1 - p.y) / 2 * h) + 'px'; t.el.style.display = p.z < 1 ? '' : 'none'; }
+}
+
+// Drag to turn, pinch or wheel to zoom.
+const pointers = new Map(); let pinch = 0;
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); });
+canvas.addEventListener('pointerup', e => { pointers.delete(e.pointerId); pinch = 0; });
+canvas.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); pinch = 0; });
+canvas.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  const [x, y] = pointers.get(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()], dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) state.zoom = Math.min(4, Math.max(0.5, state.zoom * dist / pinch));
+    pinch = dist;
+  } else if (!state.heat) {
+    state.az -= (e.clientX - x) * 0.4; state.el = Math.min(85, Math.max(10, state.el + (e.clientY - y) * 0.3));
+  }
+  place();
+});
+canvas.addEventListener('wheel', e => { e.preventDefault(); state.zoom = Math.min(4, Math.max(0.5, state.zoom * (e.deltaY < 0 ? 1.1 : 0.9))); place(); }, { passive: false });
+window.addEventListener('resize', place);
+
+holeSel.addEventListener('change', () => { state.i = +holeSel.value; state.az = 0; state.zoom = 1; build(); });
+document.getElementById('stretch').addEventListener('input', e => { state.stop = +e.target.value; build(); });
+function seg(onId, offId, apply) { document.getElementById(onId).addEventListener('click', () => { document.getElementById(onId).classList.add('on'); document.getElementById(offId).classList.remove('on'); apply(); build(); }); }
+seg('v3d', 'vheat', () => state.heat = false);
+seg('vheat', 'v3d', () => state.heat = true);
+seg('celev', 'cslope', () => state.colour = 'elevation');
+seg('cslope', 'celev', () => state.colour = 'slope');
+build();
+</script>
+</body>
+</html>
