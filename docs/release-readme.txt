@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 4.4.0
+COURSE DESIGNER STUDIO - release 4.5.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -8,7 +8,7 @@ Reads your .course files and makes printable products from them:
     (PNG and PDF)
   - Hole sheets: a terrain sketch sheet per hole (PNG and PDF)
   - Greens book: slope and fall of every green, and each green in 3D
-  - Yardage book, scorecard maps (thirteen styles) and course cards
+  - Yardage book, scorecard maps (fourteen styles) and course cards
     (including a Wind Card when the course has a wind rose)
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
@@ -232,6 +232,31 @@ USING IT
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
 
+NEW IN 4.5.0
+- Wind in the Hole design simulator. A Wind choice on the bar, beside
+  the player, used by every step (drives, second shots, approaches, the
+  approach maps and the whole hole):
+  - Calm (as before), Prevailing (the busiest direction on the course's
+    wind rose at its usual speed), Set... (a direction and mph), or
+    Across the year: every shot draws its own wind from the rose, as
+    often as each direction and speed blows, so you see how the hole
+    plays over a season.
+  - Drives take the wind in full, and the aim sweep finds the best line
+    in it. Other shots allow for the wind and misjudge it a little;
+    into a strong wind a long shot comes up short when the club runs out.
+  - How far the wind moves a shot is set by four new Wind rows on the
+    Assumptions tab (placeholders until measured in playtest).
+  - The rose comes from the Place card. A course without one offers
+    Calm and Set... only.
+- Yardage book: a 3D green card. Tick "3D green card" on the Yardage
+  book page. Each page gets a small card with the green as a 3D slab
+  (seen from the approach, heights x5), in green-to-gold to suit the
+  page, with the green's fall. It goes in the map corner that keeps
+  clearest of the hole and its numbers.
+- Scorecard maps: Night, a fourteenth style. Modern's flat colour on a
+  night-blue ground, with pale greens, sand bunkers, cream type and the
+  light version of your course seal. Made for screens: posts,
+  announcements and wallpapers. Tick it under Styles to build.
 NEW IN 4.4.0
 - Greens book in 3D. Tick "3D green" on the Greens book page:
   - Each green study shows the green twice, side by side: from above
