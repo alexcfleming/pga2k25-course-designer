@@ -192,9 +192,9 @@ public sealed class AssumptionSheet
     /// The placeholder rows a tee-shot run actually leans on: the chosen player's rows only (a Power Drive run doesn't
     /// use the Normal player's carry), the ground and scoring rows, and the terrain rows only when the run used terrain.
     /// </summary>
-    public IReadOnlyList<AssumptionRow> PlaceholdersFor(string playerId, bool terrain) => Rows.Where(r =>
+    public IReadOnlyList<AssumptionRow> PlaceholdersFor(string playerId, bool terrain, bool wind = false) => Rows.Where(r =>
         r.IsPlaceholder
-        && (r.Group == "Player" ? r.Id.StartsWith($"player.{playerId}.") : r.Group is "Ground" or "Scoring")
+        && (r.Group == "Player" ? r.Id.StartsWith($"player.{playerId}.") : r.Group is "Ground" or "Scoring" || (wind && r.Group == "Wind" && r.Id != "wind.judge"))
         && (terrain || !TerrainOnly.Contains(r.Id))).ToList();
 
     // Typed views for the engine.
@@ -238,6 +238,13 @@ public sealed class AssumptionSheet
         var d = this["approach.drive"].Numbers; var g = new GolferParams();
         return g with { SidePct = g.DistPct * this["approach.sideShare"].Number, HeavyMult = this["approach.heavyMult"].Number, TourDriveCarrySd = d[0], TourDriveSideSd = d[1] };
     }
+
+    /// <summary>How far the wind moves a shot (the Wind rows, entered as percentages).</summary>
+    public WindEffect WindEffect() => new()
+    {
+        HeadPerMph = this["wind.head"].Number / 100, TailPerMph = this["wind.tail"].Number / 100,
+        CrossPerMph = this["wind.cross"].Number / 100, JudgeSd = this["wind.judge"].Number / 100,
+    };
 
     public LieMap Lies() => new(
         Enum.Parse<Lie>(this["lie.native"].Value, true), Enum.Parse<Lie>(this["lie.heavyRough"].Value, true),

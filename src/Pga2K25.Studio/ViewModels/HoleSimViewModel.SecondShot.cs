@@ -111,7 +111,7 @@ public partial class HoleSimViewModel
         double skill = Num(SecondSkillText) is { } sk && sk > 0.2 && sk < 5 ? sk : 1;
         var m = _model; int pin = _secondPin; var green = _greenSurface; var fairway = CurrentTerrain()?.Model; var sheet = _sheet; double stimp = StimpNow;
         double reach = _sheet.Reach(_player); string playerId = _player;
-        string key = ShotKey();
+        string key = ShotKey(); var wind = HoleWindFor(m);
         if (key != _shotKey) { _shotContext = null; _shotKey = key; }
         var baseCtx = _shotContext; var putts = _puttingMaps.ToList();
         // Step 9's heat map for this pin is the third-shot value field when it was built for the fitted golfer.
@@ -129,7 +129,7 @@ public partial class HoleSimViewModel
                 var ctx = baseCtx; GolferFit? fit = _golferFit;
                 if (ctx is null)
                 {
-                    (ctx, fit) = ApproachSetup.Build(m, green, fairway, sheet, TableBaseline.LoadShipped(sheet.BaselineId), stimp, FitCacheFolder, progress, cancel.Token);
+                    (ctx, fit) = ApproachSetup.Build(m, green, fairway, sheet, TableBaseline.LoadShipped(sheet.BaselineId), stimp, FitCacheFolder, progress, cancel.Token, wind);
                     foreach (var (k, v) in putts) ctx.PuttingMaps[k] = v;
                 }
                 var run = Math.Abs(skill - 1) < 1e-9 ? ctx : ctx.WithGolfer(ctx.Golfer with { Skill = skill });
@@ -164,7 +164,7 @@ public partial class HoleSimViewModel
         SecondMap = new Bitmap(new MemoryStream(png));
         string player = playerId == "power" ? "Power Drive" : "Normal";
         SecondTitle = $"Hole {m.Number} · pin {_secondPin} · {player} · {plan.Yards:0} yds from the {Grounds.Name(plan.Lie).ToLowerInvariant()} · longest club {plan.Reach:0}"
-            + (Math.Abs(skill - 1) > 1e-9 ? $" · spreads ×{skill:0.##}" : "");
+            + (Math.Abs(skill - 1) > 1e-9 ? $" · spreads ×{skill:0.##}" : "") + WindTitle();
         SecondBadge = (_greenGate is null || _greenGate.Band == GateBand.Check ? "Green contours unverified" : $"Green contours {_greenGate.BandText}")
             + (CurrentTerrain() is { } tu ? $" · terrain {tu.Label}" : " · flat outside the green") + " · placeholder club distance and physics";
         var b = plan.BestLayup!;

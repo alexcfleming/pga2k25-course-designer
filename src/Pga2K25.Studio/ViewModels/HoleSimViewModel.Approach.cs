@@ -160,7 +160,7 @@ public partial class HoleSimViewModel
     }
 
     string ShotKey() => FormattableString.Invariant(
-        $"{_greenSurface?.TerrainId}|{_greenSurface?.SquareYards}|{CurrentTerrain()?.Model.Id}|{StimpNow:F2}|{_sheet.BaselineId}|{_sheet.Putting()}|{_sheet.ShotRules()}|{_sheet.GolferStart()}|{string.Join(",", _sheet.GroundRules(GreenFriction).ByGround.Select(kv => $"{kv.Key}:{kv.Value}"))}|{_sheet.Lies()}");
+        $"{_greenSurface?.TerrainId}|{_greenSurface?.SquareYards}|{CurrentTerrain()?.Model.Id}|{StimpNow:F2}|{_sheet.BaselineId}|{_sheet.Putting()}|{_sheet.ShotRules()}|{_sheet.GolferStart()}|{string.Join(",", _sheet.GroundRules(GreenFriction).ByGround.Select(kv => $"{kv.Key}:{kv.Value}"))}|{_sheet.Lies()}|{WindKey()}");
 
     /// <summary>Drops the approach context (another hole, green, terrain or assumptions).</summary>
     void ResetApproach()
@@ -182,7 +182,7 @@ public partial class HoleSimViewModel
         string aimMode = _aimMode; double aimDist = Num(AimDistanceText) ?? pinAt.DistanceTo(from.Value);
         double aimRight = Num(AimRightText) ?? 0, aimLong = Num(AimLongText) ?? 0;
         var green = _greenSurface; var fairway = CurrentTerrain()?.Model; var sheet = _sheet; double stimp = StimpNow;
-        string key = ShotKey();
+        string key = ShotKey(); var wind = HoleWindFor(m);
         if (key != _shotKey) { _shotContext = null; _shotKey = key; }
         var baseCtx = _shotContext;
         var maps = _puttingMaps.ToList();   // the Green read step's maps roll on this same green
@@ -199,7 +199,7 @@ public partial class HoleSimViewModel
                 if (ctx is null)
                 {
                     var baseline = TableBaseline.LoadShipped(sheet.BaselineId);
-                    (ctx, fit) = ApproachSetup.Build(m, green, fairway, sheet, baseline, stimp, FitCacheFolder, progress, cancel.Token);
+                    (ctx, fit) = ApproachSetup.Build(m, green, fairway, sheet, baseline, stimp, FitCacheFolder, progress, cancel.Token, wind);
                     foreach (var (k, v) in maps) ctx.PuttingMaps[k] = v;
                 }
                 var run = Math.Abs(skill - 1) < 1e-9 ? ctx : ctx.WithGolfer(ctx.Golfer with { Skill = skill });
@@ -280,7 +280,7 @@ public partial class HoleSimViewModel
         string aimText = Math.Abs(aimLong) < 0.5 && Math.Abs(aimSide) < 0.5 ? "at the pin"
             : string.Join(", ", new[] { Math.Abs(aimSide) >= 0.5 ? $"{Math.Abs(aimSide):0} yds {(aimSide > 0 ? "right" : "left")}" : null, Math.Abs(aimLong) >= 0.5 ? $"{Math.Abs(aimLong):0} {(aimLong > 0 ? "beyond" : "short of")}" : null }.Where(s => s is not null)) + " the pin";
         string lie = r.Lie == Ground.Fairway && _fromMode == "tee" ? "tee" : Grounds.Name(r.Lie).ToLowerInvariant();
-        ApproachTitle = $"Hole {m.Number} · pin {r.Pin} · {r.Yards:0} yds from the {lie} · plays like {r.PlaysLike:0} · {r.Samples} shots · aim {aimText}" + (Math.Abs(skill - 1) > 1e-9 ? $" · spreads ×{skill:0.##}" : "");
+        ApproachTitle = $"Hole {m.Number} · pin {r.Pin} · {r.Yards:0} yds from the {lie} · plays like {r.PlaysLike:0} · {r.Samples} shots · aim {aimText}" + WindTitle() + (Math.Abs(skill - 1) > 1e-9 ? $" · spreads ×{skill:0.##}" : "");
         ApproachBadge = (_greenGate is null || _greenGate.Band == GateBand.Check ? "Green contours unverified" : $"Green contours {_greenGate.BandText}")
             + (CurrentTerrain() is { } t ? $" · terrain {t.Label}" : " · flat outside the green") + " · placeholder physics, sparse secondary baseline";
         ApproachHeadline = $"{r.GreenHit:P0} finish on the green, {(double.IsNaN(r.ProximityFt) ? "—" : $"{r.ProximityFt:0} ft")} from the hole on average when they do. Expected strokes to hole out from here: {r.Expected:0.00} (± {r.SgCi95:0.00}).";

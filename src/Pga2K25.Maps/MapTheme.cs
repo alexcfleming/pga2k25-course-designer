@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -36,6 +36,12 @@ public sealed record MapTheme
     public bool Landscape { get; init; }
     /// <summary>Tree canopy fill when <see cref="Landscape"/> is on.</summary>
     public SKColor CrownFill { get; init; } = SKColor.Parse("#efe6cb");
+
+    /// <summary>Modern's flat-colour drawing (solid cart paths, thin muted rules, painted rocks), in its own colours or Night's.</summary>
+    public bool Flat => Kind is MapThemeKind.Modern or MapThemeKind.Night;
+
+    /// <summary>A dark ground: the course logo is drawn in its light version.</summary>
+    public bool Dark => Kind is MapThemeKind.Night;
 
     /// <summary>Ink on parchment, after classic course-guide engravings (e.g. the Lido card).</summary>
     public static MapTheme Vintage { get; } = new()
@@ -88,6 +94,29 @@ public sealed record MapTheme
         Frame = false,
         TitleFonts = ["Segoe UI Semibold", "Segoe UI", "Arial"],
         BodyFonts = ["Segoe UI", "Arial"],
+    };
+
+    /// <summary>
+    /// Modern after dark (4.5): the same flat drawing on a night-blue ground, deep fairways, pale greens that stand out,
+    /// sand bunkers and cream type. Made for screens (posts, announcements, wallpapers) more than for print.
+    /// </summary>
+    public static MapTheme Night { get; } = Modern with
+    {
+        Kind = MapThemeKind.Night,
+        Name = "Night",
+        Background = SKColor.Parse("#16222c"),
+        Ink = SKColor.Parse("#e6dfc6"),
+        MutedInk = SKColor.Parse("#93a0a6"),
+        GrassFill = SKColor.Parse("#3f5f48"),
+        GreenFill = SKColor.Parse("#c6d999"),
+        TeeFill = SKColor.Parse("#6a8a5a"),
+        BunkerFill = SKColor.Parse("#cfae72"),
+        WasteFill = SKColor.Parse("#2b3a42"),
+        WasteStipple = SKColor.Parse("#cfae72"),
+        WaterFill = SKColor.Parse("#2c5966"),
+        PathColour = SKColor.Parse("#4c5a62"),
+        RoadColour = SKColor.Parse("#5a6870"),
+        RouteColour = SKColor.Parse("#d8d1b6"),
     };
 
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
@@ -224,6 +253,7 @@ public sealed record MapTheme
         MapThemeKind.CoursePortrait => CoursePortrait,
         MapThemeKind.RoutingPlan => RoutingPlan,
         MapThemeKind.Modern => Modern,
+        MapThemeKind.Night => Night,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,

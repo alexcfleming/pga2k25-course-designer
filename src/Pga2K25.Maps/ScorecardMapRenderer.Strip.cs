@@ -129,11 +129,11 @@ public sealed partial class ScorecardMapRenderer
         }
         else
         {
-            if (_t.Kind == MapThemeKind.Modern) using (var box = Fill(_t.Background)) canvas.DrawRect(table, box);
+            if (_t.Flat) using (var box = Fill(_t.Background)) canvas.DrawRect(table, box);
             // Ruled like the side tables: a frame, a rule under the header, and lines either side of the totals.
-            using var frame = Stroke(_t.Kind == MapThemeKind.Modern ? _t.MutedInk : _t.Ink, 0.9f);
+            using var frame = Stroke(_t.Flat ? _t.MutedInk : _t.Ink, 0.9f);
             canvas.DrawRect(table, frame);
-            using var line = Stroke(_t.Kind == MapThemeKind.Modern ? _t.MutedInk.WithAlpha(160) : _t.Ink, 0.7f);
+            using var line = Stroke(_t.Flat ? _t.MutedInk.WithAlpha(160) : _t.Ink, 0.7f);
             canvas.DrawLine(table.Left, table.Top + rowH, table.Right, table.Top + rowH, line);
             canvas.DrawLine(table.Left + labelW, table.Top, table.Left + labelW, table.Bottom, line);
             for (int c = 0; c < cols.Count; c++)

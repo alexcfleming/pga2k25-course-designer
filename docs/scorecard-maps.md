@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -144,6 +144,15 @@ A blueprint after Stanley Thompson's course plans, added in 3.6.0 (`MapThemeKind
 - **Property** as a ruled line; **fairways** (the mown corridor) as a white outline with a stippled rim inside it, the blue left open in the middle; **trees and bushes** as clumps of stippled crowns with fine rings; **bunkers** and **tee boxes** in white line; **roads** as double lines; ponds with a bank and level dashes.
 - **Greens** outlined, each in a circle holding its hole number and a flag. No shot lines, as on the original.
 - **Furniture:** "PROPOSED / NAME", the place lines and "SCALE 1" = N'" hand-lettered (Architects Daughter) in a top corner, the credit with "GOLF & LANDSCAPE ARCHITECT" between two rules, and a chalk card of the longest tees in another corner. Both sit on a patch of plain blueprint so no tree stipple runs through the chalk, and the map is fitted round them, as on the architect plans.
+
+## Night
+
+Modern after dark, added in 4.5 (`MapThemeKind.Night`, CLI `--theme night`). It is Modern's flat drawing and layout in a dark palette, made for screens (Discord posts, course announcements, a phone wallpaper) more than for print. A full dark page uses a lot of ink.
+
+- **Ground** night blue. **Fairways** deep green, **greens** pale green so they stand out, **bunkers** sand, **water** deep teal, paths a blue-grey.
+- **Type, rules, shot lines and the compass** in cream, the muted ink a blue-grey.
+- **The course seal** is the logo set's light version, kept since 2.3 for a dark style.
+- Rocks keep their painted look.
 
 ## Illustrated landscape
 

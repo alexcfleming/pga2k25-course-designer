@@ -147,6 +147,7 @@ public sealed class YardagePageRenderer : IDisposable
         canvas.Restore();
 
         using (var frame = Stroke(SKColor.Parse("#e6e2d8"), 0.6f)) canvas.DrawRect(MapRect, frame);
+        if (a.Green3D is { } green) DrawGreenCard(canvas, green, GreenCardRect(proj, a));
         DrawHeader(canvas, courseName, a, proj);
         DrawFooter(canvas, a);
     }
@@ -603,6 +604,85 @@ public sealed class YardagePageRenderer : IDisposable
         using (var f = Fill(SKColors.White)) canvas.DrawCircle(hn, 20, f);
         using (var s = Stroke(Gold, 1.6f)) canvas.DrawCircle(hn, 20, s);
         Label(canvas, a.Hole.Number.ToString(), hn.X, hn.Y + 7, 20, _bold, Gold, SKTextAlign.Center);
+    }
+
+    // ───────────────────────────── 3D green card (4.5) ─────────────────────────────
+
+    public const float GreenCardWidth = 124, GreenCardHeight = 156;
+
+    /// <summary>
+    /// Where the 3D green card goes: the map corner that covers least of this hole. The card stays inside the arc
+    /// label columns at the map's edges. Each corner is scored on what it would hide: this hole's fairways, greens,
+    /// bunkers and line of play, and (weighted far more) its numbers: carries, widths, aim points, spot heights,
+    /// tees and the green itself. Ties go to the top right, then top left.
+    /// </summary>
+    public static SKRect GreenCardRect(MapProjection p, HoleAnalysis a)
+    {
+        const float inset = 34, gap = 8;   // clear of the arc labels at the sides, a little below the frame
+        var m = MapRect;
+        var corners = new[]
+        {
+            new SKRect(m.Right - inset - GreenCardWidth, m.Top + gap, m.Right - inset, m.Top + gap + GreenCardHeight),
+            new SKRect(m.Left + inset, m.Top + gap, m.Left + inset + GreenCardWidth, m.Top + gap + GreenCardHeight),
+            new SKRect(m.Right - inset - GreenCardWidth, m.Bottom - gap - GreenCardHeight, m.Right - inset, m.Bottom - gap),
+            new SKRect(m.Left + inset, m.Bottom - gap - GreenCardHeight, m.Left + inset + GreenCardWidth, m.Bottom - gap),
+        };
+        using var own = new SKPathBuilder();
+        foreach (var s in a.Fairways.Concat(a.Greens).Concat(a.Bunkers).Where(s => !a.Foreign.Contains(s) && s.Count >= 3)) p.AddPolyline(own, s, true);
+        using var ownPath = own.Detach();
+        var marks = a.BunkerLabels.Select(l => l.Point).Concat(a.Widths.Select(w => w.Centre)).Concat(a.AimPoints.Select(x => x.Point))
+            .Concat(a.Spots.Select(s => s.Point)).Append(a.Green).Select(p.Map).ToList();
+        // Tee labels run about 55 units to the right of each tee and stack downward.
+        foreach (var t in a.TeeSets.Select(t => p.Map(t.Tee)))
+            for (int dx = 0; dx <= 60; dx += 15) marks.Add(new SKPoint(t.X + dx, t.Y));
+        var route = new List<SKPoint>();
+        for (int i = 0; i + 1 < a.Route.Count; i++)
+            for (int k = 0; k < 40; k++) route.Add(p.Map(a.Route[i] + (a.Route[i + 1] - a.Route[i]) * (k / 40.0)));
+
+        double Busy(SKRect r)
+        {
+            double score = 0;
+            for (int i = 0; i < 12; i++)
+                for (int j = 0; j < 12; j++)
+                    if (ownPath.Contains(r.Left + (i + 0.5f) * r.Width / 12, r.Top + (j + 0.5f) * r.Height / 12)) score += 1;
+            var near = SKRect.Inflate(r, 12, 12);
+            score += 25 * marks.Count(near.Contains) + 3 * route.Count(r.Contains);
+            return score;
+        }
+        return corners.Select((r, i) => (r, i, s: Busy(r))).OrderBy(c => c.s).ThenBy(c => c.i).First().r;
+    }
+
+    /// <summary>The card: GREEN, the slab seen from the approach (×5, Clubhouse colours), a low-to-high bar and the fall.</summary>
+    void DrawGreenCard(SKCanvas canvas, GreensBook.GreenAnalysis g, SKRect card)
+    {
+        using (var shadow = Fill(SKColor.Parse("#23302a").WithAlpha(28))) canvas.DrawRoundRect(SKRect.Create(card.Left + 1.2f, card.Top + 1.6f, card.Width, card.Height), 8, 8, shadow);
+        using (var f = Fill(SKColors.White)) canvas.DrawRoundRect(card, 8, 8, f);
+        using (var s = Stroke(Gold, 1.2f)) canvas.DrawRoundRect(card, 8, 8, s);
+        float x = card.Left + 8;
+        Label(canvas, "GREEN", x, card.Top + 14, 8.5f, _heavy, DeepGreen);
+        Label(canvas, "from the approach · ×5", x + Measure("GREEN ", 8.5f, _heavy), card.Top + 14, 6.2f, _regular, Muted);
+
+        var slab = new SKRect(card.Left + 4, card.Top + 20, card.Right - 4, card.Bottom - 36);
+        GreensBook.Green3DRenderer.Draw(canvas, g, slab,
+            // About 18 arrows (the greens book draws about 40), at half the line weight: the card is a fifth of the sheet's size.
+            new GreensBook.Green3DOptions
+            {
+                Exaggeration = 5, Palette = GreensBook.ElevationPalette.Clubhouse, MinFlag = 9, LineScale = 0.5f,
+                ArrowSpacingMetres = Math.Max(3.5, Math.Sqrt(g.AreaSquareMetres / 18)),
+            }, _regular, labels: false);
+
+        var bar = new SKRect(x, card.Bottom - 30, card.Right - 8, card.Bottom - 26);
+        using (var shader = SKShader.CreateLinearGradient(new SKPoint(bar.Left, 0), new SKPoint(bar.Right, 0), GreensBook.ElevationPalette.Clubhouse, SKShaderTileMode.Clamp))
+        using (var fill = new SKPaint { Shader = shader, IsAntialias = true })
+            canvas.DrawRoundRect(bar, 2, 2, fill);
+        Label(canvas, "low", bar.Left, bar.Bottom + 8, 6.2f, _regular, Muted);
+        Label(canvas, "high", bar.Right, bar.Bottom + 8, 6.2f, _regular, Muted, SKTextAlign.Right);
+        Label(canvas, $"falls {g.FallInches:0} in.", bar.MidX, bar.Bottom + 8, 6.4f, _bold, Gold, SKTextAlign.Center);
+        // The greens book's own cautions, small, under the bar.
+        var notes = new List<string>();
+        if (g.OutlineEstimated) notes.Add("est. outline");
+        if (g.Warnings.Any(w => w.StartsWith("Implausibly"))) notes.Add("implausibly steep");
+        if (notes.Count > 0) Label(canvas, string.Join(" · ", notes), bar.MidX, bar.Bottom + 17, 5.8f, _regular, Downhill, SKTextAlign.Center);
     }
 
     // ───────────────────────────── primitives ─────────────────────────────

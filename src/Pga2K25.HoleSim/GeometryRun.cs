@@ -76,6 +76,9 @@ public sealed record GeometryRunResult(
     /// <summary>The terrain the run rolled on; null for a geometry-only run.</summary>
     public TerrainUse? Terrain { get; init; }
 
+    /// <summary>The wind the drives flew in.</summary>
+    public WindSetting Wind { get; init; } = WindSetting.Calm;
+
     public AimResult Best => Aims.OrderByDescending(a => a.MeanSg).First();
 }
 
@@ -93,12 +96,20 @@ public static class GeometryRun
     /// side drawn from the player's spreads (in that order, so runs and play-outs share draws), the elevation carry when
     /// terrain is on, then the roll. Returns where it lands and where it finishes.
     /// </summary>
-    public static (FramePoint Landing, FramePoint Finish) Drive(HoleModel hole, SurfaceGrid grid, GroundTable ground, PlayerProfile player, double aim, Random rng, TerrainUse? terrain = null)
+    public static (FramePoint Landing, FramePoint Finish) Drive(HoleModel hole, SurfaceGrid grid, GroundTable ground, PlayerProfile player, double aim, Random rng, TerrainUse? terrain = null, ShotWind? wind = null)
     {
         var aimDir = hole.AimFrame.Length > 1e-6 ? hole.AimFrame * (1 / hole.AimFrame.Length) : new FramePoint(0, 1);
         var aimRight = new FramePoint(aimDir.Along, -aimDir.Lat);
-        double carry = player.Carry + ShotDraws.Normal(rng) * player.CarrySd;
-        double side = aim + ShotDraws.Normal(rng) * player.SideSd;
+        double carryDraw = ShotDraws.Normal(rng), sideDraw = ShotDraws.Normal(rng);
+        double carry = player.Carry + carryDraw * player.CarrySd;
+        double side = aim + sideDraw * player.SideSd;
+        if (wind is { IsCalm: false })
+        {
+            // A driver can't be clubbed for the wind: the carry takes all of it. The side is allowed for by the aim
+            // (the sweep finds the best aim in this wind), so the drift is added in full too.
+            var (dc, ds) = wind.Effect.Push(wind.For(carryDraw, sideDraw), aimDir, carry);
+            carry += dc; side += ds;
+        }
         var landing = aimDir * carry + aimRight * side;
         if (terrain is not null)
         {
@@ -111,8 +122,9 @@ public static class GeometryRun
     }
 
     public static GeometryRunResult Run(HoleModel hole, PlayerProfile player, int pin, GroundTable ground, LieMap lies,
-        IBaseline baseline, RunSettings? settings = null, SurfaceGrid? grid = null, TerrainUse? terrain = null)
+        IBaseline baseline, RunSettings? settings = null, SurfaceGrid? grid = null, TerrainUse? terrain = null, ShotWind? wind = null)
     {
+        if (wind is { IsCalm: true }) wind = null;
         settings ??= new RunSettings();
         grid ??= hole.Grid;
         var pinF = hole.Pins.Count > 0 ? hole.Pins[Math.Clamp(pin - 1, 0, hole.Pins.Count - 1)].Frame : hole.GreenFrame;
@@ -133,7 +145,7 @@ public static class GeometryRun
             for (int i = 0; i < n; i++)
             {
                 var rng = new Random(unchecked(settings.Seed * 1_000_003 + i));   // same draws for every aim
-                var (landing, finish) = Drive(hole, grid, ground, player, aim, rng, terrain);
+                var (landing, finish) = Drive(hole, grid, ground, player, aim, rng, terrain, wind);
                 var g = grid.At(finish);
                 counts[(int)g]++;
                 double d = finish.DistanceTo(pinF);
@@ -150,10 +162,11 @@ public static class GeometryRun
                 1.96 * sd / Math.Sqrt(n), tee.Value - mean, outside / (double)n, keep));
         }
 
+        string windText = wind is null ? "no wind" : WindNote(wind);
         var notes = new List<string>
         {
-            terrain is null ? "Geometry only: flat ground, no slope roll, no carry change for elevation, no wind."
-                : $"Terrain: {terrain.Model.Name} ({terrain.Label}). Slope roll and elevation carry on; no wind.",
+            terrain is null ? $"Geometry only: flat ground, no slope roll, no carry change for elevation, {windText}."
+                : $"Terrain: {terrain.Model.Name} ({terrain.Label}). Slope roll and elevation carry on; {windText}.",
             $"Baseline {baseline.Id}" + (baseline.Secondary ? " (secondary anchors, sparse)" : "") + ". " + StrokesGained.SignConvention,
         };
         if (!tee.Covered) notes.Add($"The tee distance ({pinF.Length:0} yds) is outside the baseline's tee rows; the nearest row was used.");
@@ -161,7 +174,15 @@ public static class GeometryRun
         if (best == aims[0] || best == aims[^1]) notes.Add($"The best aim ({best.Aim:+0;-0;0}) is at the edge of the sweep; the true best may lie further out.");
         double worstOutside = aims.Max(a => a.OutsideTableShare);
         if (worstOutside >= 0.005) notes.Add($"Up to {worstOutside:P0} of finishes at one aim fall outside the baseline's rows for their lie (valued at the nearest row, not extrapolated).");
-        return new GeometryRunResult(player, pin, baseline.Id, tee.Value, tee.Coverage, aims, settings, notes) { Terrain = terrain };
+        return new GeometryRunResult(player, pin, baseline.Id, tee.Value, tee.Coverage, aims, settings, notes) { Terrain = terrain, Wind = wind?.Setting ?? WindSetting.Calm };
+    }
+
+    /// <summary>The wind line for a run's notes, e.g. "wind NW 16 mph (placeholder push: 1% of carry per mph into it…)".</summary>
+    public static string WindNote(ShotWind wind)
+    {
+        var e = wind.Effect;
+        string what = wind.Setting.Mode == WindMode.Year ? "wind across the year: each shot draws its own wind from the course's wind rose" : $"wind {wind.Setting.Label}";
+        return FormattableString.Invariant($"{what} (push per mph: {e.HeadPerMph * 100:0.##}% of carry into it, {e.TailPerMph * 100:0.##}% with it, {e.CrossPerMph * 100:0.##}% drift across)");
     }
 
     /// <summary>

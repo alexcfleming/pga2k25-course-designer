@@ -119,6 +119,7 @@ public partial class HoleSimViewModel : ObservableObject
                 Dispatcher.UIThread.Post(() =>
                 {
                     _course = course; _desc = file.Description; _layers = layers; _stamp = stamp; _water = water;
+                    LoadWind();
                     _watcher = new CourseSaveWatcher(stamp);
                     UpdateFileText();
                     BuildHoleButtons();
@@ -434,14 +435,14 @@ public partial class HoleSimViewModel : ObservableObject
         _sheet.SavePriors(_priorsPath);
         Busy = true;
         Show("Running…");
-        var m = _model; var sheet = _sheet; int pin = _pin; string player = _player; var settings = RunSettingsNow; var terrain = CurrentTerrain(); double greenFriction = GreenFriction;
+        var m = _model; var sheet = _sheet; int pin = _pin; string player = _player; var settings = RunSettingsNow; var terrain = CurrentTerrain(); double greenFriction = GreenFriction; var wind = HoleWindFor(m);
         Task.Run(() =>
         {
             try
             {
                 var baseline = TableBaseline.LoadShipped(sheet.BaselineId);
                 var profile = sheet.Profile(player);
-                var run = GeometryRun.Run(m, profile, pin, sheet.GroundRules(greenFriction), sheet.Lies(), baseline, settings, terrain: terrain);
+                var run = GeometryRun.Run(m, profile, pin, sheet.GroundRules(greenFriction), sheet.Lies(), baseline, settings, terrain: terrain, wind: wind);
                 var best = run.Best;
                 var colours = new[] { SKColor.Parse("#E06A3A"), SKColor.Parse("#1F1D1A"), SKColor.Parse("#3A6EA5") };
                 var picks = new[] { best.Aim - 20, best.Aim, best.Aim + 20 }
@@ -477,7 +478,7 @@ public partial class HoleSimViewModel : ObservableObject
             PatternLegend.Add(new LegendItemViewModel($"aim {aim:+0;-0;0}{(aim == run.Best.Aim ? " (best)" : "")}", new SolidColorBrush(Color.FromRgb(c.Red, c.Green, c.Blue))));
         AimRows.Clear();
         foreach (var a in run.Aims) AimRows.Add(new AimRowViewModel(a, a == run.Best));
-        ResultTitle = $"{run.Player.Name} · {m.TeeLabel} · pin {run.Pin} · {run.Settings.SamplesPerAim:#,0} drives per aim · seed {run.Settings.Seed} · {_stamp!.ModifiedUtc.ToLocalTime():d MMM HH:mm} save";
+        ResultTitle = $"{run.Player.Name} · {m.TeeLabel} · pin {run.Pin} · {run.Settings.SamplesPerAim:#,0} drives per aim · seed {run.Settings.Seed} · {_stamp!.ModifiedUtc.ToLocalTime():d MMM HH:mm} save" + (run.Wind.IsCalm ? "" : $" · wind {run.Wind.Label}");
         ResultBadge = run.Terrain is null ? "Geometry only · placeholder physics and a sparse secondary baseline"
             : run.Terrain.Label == "terrain unverified" ? "TERRAIN UNVERIFIED (override) · placeholder physics and a sparse secondary baseline"
             : $"Terrain {run.Terrain.Label} · placeholder physics and a sparse secondary baseline";
@@ -486,7 +487,7 @@ public partial class HoleSimViewModel : ObservableObject
             + $"{b.MeanSg:+0.000;-0.000} strokes gained off the tee (± {b.SgCi95:0.000}), {b.ExpectedStrokes:0.00} expected strokes for the hole.";
         RunNotes.Clear();
         foreach (var n in run.Notes) RunNotes.Add(n);
-        var ph = _sheet.PlaceholdersFor(run.Player.Id, run.Terrain is not null).Select(r => r.Label).ToList();
+        var ph = _sheet.PlaceholdersFor(run.Player.Id, run.Terrain is not null, !run.Wind.IsCalm).Select(r => r.Label).ToList();
         DependsText = ph.Count == 0 ? "" : $"Depends on {ph.Count} placeholder values: {string.Join("; ", ph)}.";
         HasResults = true;
         LogDrive(run);

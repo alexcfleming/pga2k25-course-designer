@@ -16,9 +16,11 @@ const string Usage = """
                        [--holes 1,2,3] [--hardness 0.85] [--blur 1.0] [--bunker-depths] [--credit "NAME"]
                        [--3d] [--3d-sheet] [--html3d] [--exaggeration 1|3|5|8|12] [--colour elevation|slope]
     pga2k25 yardage <file.course> [-o <dir>] [--holes 1,2] [--png] [--no-pdf]
-                    [--verbose] [--credit "NAME"]
+                    [--verbose] [--credit "NAME"] [--green-3d]
       default output: one PDF workbook, a portrait 4.25 x 11 in page per hole
       --png       also write a 1275 x 3300 px PNG per hole
+      --green-3d  a card on each page with the green in 3D (from the approach, heights x5), in the
+                  map corner that keeps clearest of the hole
     pga2k25 illustrations <file.course> [-o <dir>] [--holes 1,4,11] [--png] [--no-pdf] [--waste]
                           [--credit "NAME"] [--year 2026] [--look watercolour|coore] [--verbose]
       hole illustrations: one watercolour-and-ink plate per hole, 8.5 x 11 in portrait
@@ -94,6 +96,7 @@ const string Usage = """
 
     pga2k25 holesim <file.course> --hole 8 [--tee T4|4] [--pin 1] [--player power|normal]
                     [--samples 2000] [--seed 7] [--treat 15=native,16=bunker] [--png map.png] [--json run.json]
+                    [--wind calm|prevailing|year|NW:16|315:16] [--place <products folder>]
       hole design simulator, one hole: the read-back (par, yards, aim marker, widths, green,
       pins, hazards near the line, unknown surfaces) and a geometry-only tee-shot sweep over
       aims right (+) / left (-) of the game's aim marker, valued with strokes gained against
@@ -115,6 +118,10 @@ const string Usage = """
       fairway spot in reach, each valued by the third shot it leaves
       --whole plays every pin tee to cup for --player (strokes gained by phase); --experiments plays design
       changes (landing zone 5 yds wider or narrower, hazards near play taken out) against the hole as it is
+      --wind plays every shot in a wind: prevailing (the wind rose's busiest direction at its usual speed),
+      year (each shot draws its own wind from the rose, by how often it blows), or a direction and mph.
+      The rose comes from Place.json in --place (the course's products folder); without one only a
+      direction and mph work. The push per mph is a PLACEHOLDER (the Wind assumption rows)
     pga2k25 view3d <file.course> [-o <dir>] [--margin 200] [--full-plot] [--grid 1024] [--texture 4096]
                    [--plants 60000] [--cell 1.0] [--bunker-depths]
       3D view (first look): one self-contained page, "<course> - 3D View.html", with the replayed ground,
@@ -213,6 +220,28 @@ static int HoleSimTerrainCommand(string path, string[] rest)
     return 0;
 }
 
+/// <summary>The --wind choice: calm, prevailing or year (from the rose in the products folder's Place.json), or "NW:16" / "315:16".</summary>
+static Pga2K25.HoleSim.WindSetting HoleSimWind(string arg, string? placeDir, CourseModel course)
+{
+    var inv = CultureInfo.InvariantCulture;
+    arg = arg.Trim().ToLowerInvariant();
+    if (arg == "calm") return Pga2K25.HoleSim.WindSetting.Calm;
+    if (arg is "prevailing" or "year")
+    {
+        if (placeDir is null) throw new ArgumentException("--wind prevailing|year needs --place <products folder> (where Place.json is)");
+        var place = CoursePlaces.Load(placeDir);
+        var rose = place.Rose(OceanFinder.SeaBearing(place, course))
+            ?? throw new ArgumentException($"{CoursePlaces.PathFor(placeDir)} has no wind (set a wind on the Place card first)");
+        return arg == "year" ? Pga2K25.HoleSim.WindSetting.Year(rose) : Pga2K25.HoleSim.WindSetting.Prevailing(rose);
+    }
+    var parts = arg.Split(':');
+    if (parts.Length != 2 || !double.TryParse(parts[1], NumberStyles.Float, inv, out var mph)) throw new ArgumentException($"--wind: use calm, prevailing, year or a direction and mph like NW:16 (got '{arg}')");
+    int sector = Array.FindIndex(WindRose.SectorNames, n => n.Equals(parts[0], StringComparison.OrdinalIgnoreCase));
+    double from = sector >= 0 ? sector * 22.5 : double.TryParse(parts[0], NumberStyles.Float, inv, out var deg) ? deg
+        : throw new ArgumentException($"--wind: '{parts[0]}' isn't a compass point or a bearing");
+    return Pga2K25.HoleSim.WindSetting.Fixed(from, mph);
+}
+
 static int HoleSimCommand(string path, string[] rest)
 {
     var inv = CultureInfo.InvariantCulture;
@@ -222,6 +251,7 @@ static int HoleSimCommand(string path, string[] rest)
     bool heat = false, angles = false, teeShots = false; string? heatPng = null, leavePng = null;
     bool secondShot = false; string? secondPng = null; bool fromSet = false;
     bool wholeHole = false, experiments = false;
+    string windArg = "calm"; string? placeDir = null;
     var settings = new Pga2K25.HoleSim.RunSettings();
     var treat = new Dictionary<int, Pga2K25.HoleSim.Ground?>();
     for (int i = 0; i < rest.Length; i++)
@@ -261,6 +291,8 @@ static int HoleSimCommand(string path, string[] rest)
             case "--second-png": secondShot = true; secondPng = Next(); break;
             case "--whole": wholeHole = true; break;
             case "--experiments": experiments = true; break;
+            case "--wind": windArg = Next(); break;
+            case "--place": placeDir = Next(); break;
             case "--treat":
                 foreach (var kv in Next().Split(',', StringSplitOptions.RemoveEmptyEntries))
                 {
@@ -299,7 +331,10 @@ static int HoleSimCommand(string path, string[] rest)
 
     var sheet = Pga2K25.HoleSim.AssumptionSheet.Load();
     var baseline = Pga2K25.HoleSim.TableBaseline.LoadShipped(sheet.BaselineId);
-    var run = Pga2K25.HoleSim.GeometryRun.Run(m, sheet.Profile(player), pin, sheet.GroundRules(Pga2K25.HoleSim.GreenPhysics.RollingFriction(Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10)), sheet.Lies(), baseline, settings);
+    var windSetting = HoleSimWind(windArg, placeDir, course);
+    var wind = new Pga2K25.HoleSim.ShotWind(windSetting, m.Frame, sheet.WindEffect());
+    if (!wind.IsCalm) Console.WriteLine($"Wind: {windSetting.Label}");
+    var run = Pga2K25.HoleSim.GeometryRun.Run(m, sheet.Profile(player), pin, sheet.GroundRules(Pga2K25.HoleSim.GreenPhysics.RollingFriction(Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10)), sheet.Lies(), baseline, settings, wind: wind);
     Console.WriteLine();
     Console.WriteLine($"Geometry-only tee shots, {run.Player.Name} ({run.Player.Carry:0} carry, SD {run.Player.CarrySd:0} / {run.Player.SideSd:0}), {settings.SamplesPerAim:#,0} per aim, seed {settings.Seed}");
     Console.WriteLine($"E(tee, {m.Pins[Math.Clamp(pin - 1, 0, m.Pins.Count - 1)].Frame.Length:0} yds) = {run.TeeExpected:0.000} [{run.TeeCoverage}]");
@@ -347,7 +382,7 @@ static int HoleSimCommand(string path, string[] rest)
         var terr = Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number);
         var surface = Pga2K25.HoleSim.GreenSurface.Build(m, terr);
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
-        var (ctx, fit) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache);
+        var (ctx, fit) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
         Console.WriteLine();
         Console.WriteLine($"Golfer fitted to {fit.BaselineId}: RMS {fit.RmsError:0.00} strokes over {fit.Rows.Count} anchors (worst {fit.MaxError:0.00}), {fit.Evaluations} tries");
         foreach (var r in fit.Rows) Console.WriteLine($"  {r.Lie,-9} {r.Yards,4:0} yds  anchor {r.Anchor:0.00}  golfer {r.Model:0.00}  {r.Error,5:+0.00;-0.00;0.00}");
@@ -395,7 +430,7 @@ static int HoleSimCommand(string path, string[] rest)
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var surface = Pga2K25.HoleSim.GreenSurface.Build(m, Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number));
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
-        var (ctx, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache);
+        var (ctx, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
         var plan = new Pga2K25.HoleSim.HolePlan { Context = ctx, Player = run.Player, Reach = sheet.Reach(run.Player.Id), DriveAim = m.Par == 3 ? 0 : run.Best.Aim };
         Console.WriteLine();
         Console.WriteLine($"Whole hole, {run.Player.Name}" + (m.Par == 3 ? "" : $", drive aimed {plan.DriveAim:+0;-0;0} off the aim marker") + ":");
@@ -426,7 +461,7 @@ static int HoleSimCommand(string path, string[] rest)
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var surface = Pga2K25.HoleSim.GreenSurface.Build(m, Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number));
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
-        var (ctx, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache);
+        var (ctx, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
         int pn = Math.Clamp(pin, 1, m.Pins.Count);
         var pinAt2 = m.Pins[pn - 1].Frame;
         Pga2K25.HoleSim.FramePoint from2;
@@ -459,7 +494,7 @@ static int HoleSimCommand(string path, string[] rest)
         var terr = Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number);
         var surface = Pga2K25.HoleSim.GreenSurface.Build(m, terr);
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
-        var (ctx, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache);
+        var (ctx, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
         int pn = Math.Clamp(pin, 1, m.Pins.Count);
         Console.WriteLine();
         if (heat)
@@ -796,6 +831,7 @@ static int Yardage(string path, string[] rest)
             case "--no-pdf": outputs = outputs with { Pdf = false }; break;
             case "--pdf": break;   // default; accepted for compatibility
             case "--credit": options = options with { Credit = Next() }; break;
+            case "--green-3d": options = options with { Green3D = true }; break;
             default: throw new ArgumentException($"unknown option {rest[i]}");
         }
     }
@@ -1023,6 +1059,7 @@ static int Scorecard(string path, string[] rest)
                 {
                     "vintage" => [MapThemeKind.Vintage],
                     "modern" => [MapThemeKind.Modern],
+                    "night" or "dark" => [MapThemeKind.Night],
                     "illustrated" => [MapThemeKind.Illustrated],
                     "plansheet" or "plan-sheet" or "plan" or "rgd1" or "rgd-style-1" => [MapThemeKind.PlanSheet],
                     "modernillustrated" or "modern-illustrated" => [MapThemeKind.ModernIllustrated],

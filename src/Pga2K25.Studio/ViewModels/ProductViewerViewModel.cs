@@ -36,14 +36,18 @@ public partial class ProductViewerViewModel : ObservableObject
     public IReadOnlyList<StyleChoiceViewModel> Styles { get; }
     public bool HasStyles => Styles.Count > 0;
 
+    /// <summary>The label before the ticks: "Styles to build:" for looks, something else for a product's extras.</summary>
+    public string StylesLabel { get; }
+
     /// <summary>The greens book's 3D green choices; null for every other product.</summary>
     public Green3DChoicesViewModel? Green3D { get; }
     public bool HasGreen3D => Green3D is not null;
 
     public ProductViewerViewModel(ProductDefinition product, ProductPlace place, Func<Task> build,
-        IReadOnlyList<StyleChoiceViewModel>? styles = null, Green3DChoicesViewModel? green3D = null)
+        IReadOnlyList<StyleChoiceViewModel>? styles = null, Green3DChoicesViewModel? green3D = null, string stylesLabel = "Styles to build:")
     {
         Product = product;
+        StylesLabel = stylesLabel;
         _build = build;
         Styles = styles ?? [];
         Green3D = green3D;

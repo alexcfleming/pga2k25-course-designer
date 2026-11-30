@@ -80,10 +80,18 @@ public partial class WorkspaceViewModel
         IllustrationsProduct => new(product, _place, () => BuildAsync([product]), IllustrationStyles()),
         GreensBookProduct => new(product, _place, () => BuildAsync([product]),
             green3D: new Green3DChoicesViewModel(Settings.ExtrasFor(Entry.Path), _place, Settings.Save)),
+        YardageProduct => new(product, _place, () => BuildAsync([product]), YardageChoices(), stylesLabel: "Add:"),
         _ => new(product, _place, () => BuildAsync([product])),
     };
 
-    const string ScorecardProduct = "Scorecard map", IllustrationsProduct = "Hole illustrations", GreensBookProduct = "Greens book";
+    const string ScorecardProduct = "Scorecard map", IllustrationsProduct = "Hole illustrations", GreensBookProduct = "Greens book", YardageProduct = "Yardage book";
+
+    /// <summary>The yardage book's one choice: a 3D green card on each page (off to start with).</summary>
+    List<StyleChoiceViewModel> YardageChoices()
+    {
+        var extras = Settings.ExtrasFor(Entry.Path);
+        return [new StyleChoiceViewModel("3D green card", extras.YardageGreen3D, on => { extras.YardageGreen3D = on; Settings.Save(); return true; })];
+    }
 
     /// <summary>A tick per hole illustration style, saved for this course, none ticked to start with, like the scorecard maps'.</summary>
     List<StyleChoiceViewModel> IllustrationStyles()

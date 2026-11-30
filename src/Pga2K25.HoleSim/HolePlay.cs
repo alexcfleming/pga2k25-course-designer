@@ -61,7 +61,7 @@ public static class HolePlay
         }
         else if (m.Par >= 5)
         {
-            var fins = Enumerable.Range(0, 200).Select(i => GeometryRun.Drive(m, m.Grid, c.Ground, plan.Player, plan.DriveAim, new Random(unchecked(seed * 7 + i)), plan.Terrain).Finish)
+            var fins = Enumerable.Range(0, 200).Select(i => GeometryRun.Drive(m, m.Grid, c.Ground, plan.Player, plan.DriveAim, new Random(unchecked(seed * 7 + i)), plan.Terrain, c.Wind).Finish)
                 .Where(f => m.Grid.At(f) == Ground.Fairway).OrderBy(f => f.DistanceTo(pinAt)).ToList();
             if (fins.Count > 0)
             {
@@ -119,7 +119,7 @@ public static class HolePlay
             FramePoint fin; Ground g; int phase;   // 0 tee, 1 approach, 2 short game
             if (onTee && m.Par > 3)
             {
-                fin = GeometryRun.Drive(m, m.Grid, c.Ground, plan.Player, plan.DriveAim, r, plan.Terrain).Finish;
+                fin = GeometryRun.Drive(m, m.Grid, c.Ground, plan.Player, plan.DriveAim, r, plan.Terrain, c.Wind).Finish;
                 g = m.Grid.At(fin); fairway = g == Ground.Fairway; phase = 0;
             }
             else

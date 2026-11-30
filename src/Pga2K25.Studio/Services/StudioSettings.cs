@@ -110,6 +110,9 @@ public sealed class CourseExtras
     /// <summary>The greens book adds the 3D green: side-by-side study pages, the 3D sheet and the interactive viewer.</summary>
     public bool Green3D { get; set; }
 
+    /// <summary>The yardage book adds a 3D green card to each hole page (4.5).</summary>
+    public bool YardageGreen3D { get; set; }
+
     /// <summary>The 3D green's vertical stretch (1, 3, 5, 8 or 12); null is 5.</summary>
     public double? GreenExaggeration { get; set; }
 

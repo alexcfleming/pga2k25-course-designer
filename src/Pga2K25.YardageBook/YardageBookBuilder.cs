@@ -50,6 +50,8 @@ public static class YardageBookBuilder
         foreach (var h in holes)
         {
             var a = HoleAnalysis.Analyze(course, layers, h, options, aspect, water);
+            // The greens book's own reading of the green (its finer cell), on the same terrain model as the page.
+            if (options.Green3D) a.Green3D = GreensBook.GreenAnalyzer.Analyze(course, h, new GreensBook.GreensBookOptions { Terrain = options.Terrain with { CellMetres = new GreensBook.TerrainModelOptions().CellMetres } });
             analyses.Add(a);
             log?.Report($"Hole {h.Number,2}: par {h.Par}, {a.LengthYards} yds, {a.BunkerLabels.Count} hazard numbers, " +
                         $"{a.Widths.Count} widths, {a.Spots.Count} spot heights, green {a.GreenDepthYards} deep, " +

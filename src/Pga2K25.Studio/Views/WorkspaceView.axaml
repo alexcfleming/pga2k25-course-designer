@@ -1039,7 +1039,7 @@
           </Border>
           <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasStyles}">
             <WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="4">
-              <TextBlock Text="Styles to build:" Classes="muted small" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding StylesLabel}" Classes="muted small" VerticalAlignment="Center"/>
               <ItemsControl ItemsSource="{Binding Styles}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="14"/></ItemsPanelTemplate>

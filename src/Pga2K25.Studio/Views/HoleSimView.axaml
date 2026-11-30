@@ -46,7 +46,21 @@
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               </ItemsControl>
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="Wind" Classes="muted small" VerticalAlignment="Center"/>
+              <ItemsControl ItemsSource="{Binding WindButtons}" ItemTemplate="{StaticResource PillTemplate}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding WindSetVisible}">
+                <TextBlock Text="from" Classes="muted small" VerticalAlignment="Center"/>
+                <ComboBox ItemsSource="{Binding WindDirections}" SelectedItem="{Binding WindDirection}" MinWidth="76" AutomationProperties.Name="Wind from"/>
+                <TextBox Text="{Binding WindMphText}" Width="56" AutomationProperties.Name="Wind speed in mph"/>
+                <TextBlock Text="mph" Classes="muted small" VerticalAlignment="Center"/>
+              </StackPanel>
+            </StackPanel>
           </WrapPanel>
+          <TextBlock Text="{Binding WindNote}" Classes="muted small" TextWrapping="Wrap"
+                     IsVisible="{Binding WindNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <TextBlock Text="{Binding FileText}" Classes="muted small" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding WatchText}" Classes="muted small" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding Message}" Foreground="{Binding MessageBrush}" TextWrapping="Wrap"

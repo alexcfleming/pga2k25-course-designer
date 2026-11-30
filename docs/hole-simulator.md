@@ -261,6 +261,35 @@ The method follows Broadie, as set out in the Strokes Gained method prompt (4 No
 
 Tests cover the prompt's acceptance tests A (four-shot birdie, +0.65), B (OB, −2.00) and C (interpolation and coverage), plus the telescoping invariant. Tests D–G concern imported round data, which the simulator doesn't use.
 
+## Wind (4.5)
+
+The bar has a **Wind** choice beside the player. Every view uses it: the drive sweep, the second shot, approaches, the approach maps and the whole hole. Changing it clears results like changing the player, and every result title says the wind it was run in.
+
+- **Calm** is what the simulator did before 4.5, and the results are unchanged.
+- **Prevailing** is the busiest direction on the course's wind rose, at that direction's usual speed (the share-weighted middle of its speed bands), e.g. "NW 14 mph" on Sagan-Khushun.
+- **Set…** takes a compass point and a speed in mph.
+- **Across the year** gives every shot its own wind, drawn from the rose as often as each direction and speed blows (calm hours included). The results are the hole as it plays over a season. Each shot's wind comes from that shot's own random draws, so paired aims still compare fairly.
+
+The rose is the Place card's (`Place.json`): the real hourly record for a real place, else the climate model, as on the course card and scorecard maps. A course without one offers only Calm and Set….
+
+**How the wind moves a shot**: the Wind assumption rows, all PLACEHOLDER until measured in playtest.
+
+| Row | Default | Meaning |
+|---|---|---|
+| Head wind: carry lost | 1 % per mph | a 10 mph head wind takes 10 % off the carry |
+| Tail wind: carry gained | 0.5 % per mph | a tail wind helps half as much |
+| Cross wind: drift | 0.5 % per mph | a 10 mph cross wind drifts a 280-yd drive about 14 yds |
+| Golfer misjudges the wind by | 25 % of its effect (SD) | for every shot except the drive |
+
+- **Drives** take the wind in full: a driver can't be clubbed for it. The sweep across aims finds the best line in the wind, so in a cross wind the best aim moves into it.
+- **Every other shot** (approaches, chips, par 5 second shots) allows for the wind. The golfer clubs up or down so the ball lands where planned, as far as the longest club reaches, and aims off for the drift. Then they misjudge the wind by the last row's share of its effect. Into a strong wind a long shot can come up short when the club runs out. Otherwise the wind adds spread, not a bias.
+- Putts ignore the wind. Roll after landing is unchanged.
+- In the session record a finding made in a wind gets its own entry ("In the wind (NW 14 mph): …"). A verdict on the calm hole doesn't carry over to a windy one.
+
+To measure the push in playtest, hit the same club in calm and into or across a known wind, and type the difference into the rows. Values you change are tagged ALEX and kept for the next session like the other rows.
+
+On Cassimbo hole 3 from T4 (Power Drive, flat ground, Sagan-Khushun's rose as a stand-in, placeholder push), the best drive line moves from 20 yds left of the marker in calm to 40 yds left in NW 14 mph. A NE 15 mph wind costs about 50 yds of drive.
+
 ## CLI
 
 ```
@@ -270,10 +299,11 @@ pga2k25 holesim <file.course> --hole 8 [--tee T4|4] [--pin 1] [--player power|no
                 [--approach --from 153[,side]|tee --aim best|pin|centre|right,long [--aim-distance 150] [--approach-png a.png]]
                 [--heat [--heat-png heat.png]] [--angles] [--tee-shots] [--leave-png leave.png]
                 [--second-shot [--from 230[,side]] [--second-png second.png]] [--whole] [--experiments]
+                [--wind calm|prevailing|year|NW:16|315:16] [--place <products folder>]
 pga2k25 holesim-terrain <file.course> --holes 11,3,4 [--smooth 8] [--readings 10] [--fit-length 25]
 ```
 
-`holesim` always runs on flat ground (the gate needs in-game readings, which are a Studio step) and uses the shipped defaults as they are, most of them PLACEHOLDER. The Studio section is where they get confirmed. `holesim-terrain` is the terrain study, for courses whose distance markers carry the game's heights.
+`--wind` plays every shot in a wind (see [Wind](#wind-45)). `prevailing` and `year` read the rose from `Place.json` in `--place`, the course's products folder. `holesim` always runs on flat ground (the gate needs in-game readings, which are a Studio step) and uses the shipped defaults as they are, most of them PLACEHOLDER. The Studio section is where they get confirmed. `holesim-terrain` is the terrain study, for courses whose distance markers carry the game's heights.
 
 ## Fixtures
 
@@ -282,4 +312,4 @@ pga2k25 holesim-terrain <file.course> --holes 11,3,4 [--smooth 8] [--readings 10
 
 ## Not yet
 
-Sightlines from the tee (the visibility map) wait on a trusted terrain and the sightline answers collected in Live checks. Stage 4 (proposal: https://claude.ai/artifact/7KdJjbPdzKH2tbabsoMX8Q) is complete. The original Stage 4 list: approaches, the approach map by pin, design experiments (paired edits of the hole), in-game verdicts and the session record. Stage 5: wind, comparing session records across days, sightlines from the tee, and picking an approach spot on the map. (The par 5 lay-up decision, first planned for Stage 5, arrived in 4d.)
+Sightlines from the tee (the visibility map) wait on a trusted terrain and the sightline answers collected in Live checks. Stage 4 (proposal: https://claude.ai/artifact/7KdJjbPdzKH2tbabsoMX8Q) is complete. The original Stage 4 list: approaches, the approach map by pin, design experiments (paired edits of the hole), in-game verdicts and the session record. Stage 5: wind (built in 4.5, see [Wind](#wind-45)), comparing session records across days, sightlines from the tee, and picking an approach spot on the map. (The par 5 lay-up decision, first planned for Stage 5, arrived in 4d.)

@@ -62,7 +62,7 @@ public partial class HoleSimViewModel
         MapPinButtons.Clear();
         foreach (var p in _model.Pins) { int n = p.Number; MapPinButtons.Add(new TabViewModel($"Pin {n}  {p.Where}", n == _mapPin, () => SelectMapPin(n))); }
         IsPar3Map = _model.Par == 3;
-        MapTitle = IsPar3Map ? $"Hole {_model.Number} (par 3): tee shots and where to leave them" : $"Hole {_model.Number} (par {_model.Par}): where to approach from";
+        MapTitle = (IsPar3Map ? $"Hole {_model.Number} (par 3): tee shots and where to leave them" : $"Hole {_model.Number} (par {_model.Par}): where to approach from") + WindTitle();
         if (ShotKey() != _pinMapsKey) { _pinMaps.Clear(); _pinMapsKey = ShotKey(); }
         if (_pinMaps.TryGetValue(_mapPin, out var maps)) ShowPinMaps(maps); else BuildPinMaps(_mapPin);
     }
@@ -88,7 +88,7 @@ public partial class HoleSimViewModel
         if (_model is null) return;
         if (_greenSurface is null) { MapStatus = "The green is still building; open the step again in a moment."; return; }
         var m = _model; var green = _greenSurface; var fairway = CurrentTerrain()?.Model; var sheet = _sheet; double stimp = StimpNow;
-        string key = ShotKey();
+        string key = ShotKey(); var wind = HoleWindFor(m);
         if (key != _shotKey) { _shotContext = null; _shotKey = key; }
         var baseCtx = _shotContext; var putts = _puttingMaps.ToList();
         _pinMapCancel?.Cancel();
@@ -104,7 +104,7 @@ public partial class HoleSimViewModel
                 var ctx = baseCtx; GolferFit? fit = _golferFit;
                 if (ctx is null)
                 {
-                    (ctx, fit) = ApproachSetup.Build(m, green, fairway, sheet, TableBaseline.LoadShipped(sheet.BaselineId), stimp, FitCacheFolder, progress, cancel.Token);
+                    (ctx, fit) = ApproachSetup.Build(m, green, fairway, sheet, TableBaseline.LoadShipped(sheet.BaselineId), stimp, FitCacheFolder, progress, cancel.Token, wind);
                     foreach (var (k, v) in putts) ctx.PuttingMaps[k] = v;
                 }
                 report.Report($"Building the short game round pin {pin}…");

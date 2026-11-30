@@ -43,18 +43,18 @@ public partial class HoleSimViewModel
     };
 
     /// <summary>The drive aim: the Drive tab's best line when it ran for this player and pin, else a quick sweep.</summary>
-    static double DriveAimFor(HoleModel m, AssumptionSheet sheet, string playerId, int pin, GroundTable ground, IBaseline baseline, TerrainUse? terrain, GeometryRunResult? last)
+    static double DriveAimFor(HoleModel m, AssumptionSheet sheet, string playerId, int pin, GroundTable ground, IBaseline baseline, TerrainUse? terrain, GeometryRunResult? last, ShotWind wind)
     {
         if (m.Par == 3) return 0;
-        if (last is not null && last.Player.Id == playerId && last.Pin == pin) return last.Best.Aim;
-        return GeometryRun.Run(m, sheet.Profile(playerId), pin, ground, sheet.Lies(), baseline, new RunSettings { SamplesPerAim = 400 }, terrain: terrain).Best.Aim;
+        if (last is not null && last.Player.Id == playerId && last.Pin == pin && last.Wind == wind.Setting) return last.Best.Aim;
+        return GeometryRun.Run(m, sheet.Profile(playerId), pin, ground, sheet.Lies(), baseline, new RunSettings { SamplesPerAim = 400 }, terrain: terrain, wind: wind).Best.Aim;
     }
 
     (ShotContext Ctx, GolferFit? Fit) ContextNow(HoleModel m, GreenSurface green, ITerrainModel? fairway, AssumptionSheet sheet, double stimp,
-        ShotContext? baseCtx, List<KeyValuePair<int, PuttingMap>> putts, IProgress<string> progress, CancellationToken cancel)
+        ShotContext? baseCtx, List<KeyValuePair<int, PuttingMap>> putts, IProgress<string> progress, CancellationToken cancel, ShotWind wind)
     {
         if (baseCtx is not null) return (baseCtx, _golferFit);
-        var (ctx, fit) = ApproachSetup.Build(m, green, fairway, sheet, TableBaseline.LoadShipped(sheet.BaselineId), stimp, FitCacheFolder, progress, cancel);
+        var (ctx, fit) = ApproachSetup.Build(m, green, fairway, sheet, TableBaseline.LoadShipped(sheet.BaselineId), stimp, FitCacheFolder, progress, cancel, wind);
         foreach (var (k, v) in putts) ctx.PuttingMaps[k] = v;
         return (ctx, fit);
     }
@@ -68,7 +68,7 @@ public partial class HoleSimViewModel
         if (_greenSurface is null) { HoleStatus = "The green is still building; try again in a moment."; return; }
         var m = _model; var green = _greenSurface; var terrain = CurrentTerrain(); var sheet = _sheet; double stimp = StimpNow;
         string playerId = _player; int pin = _pin; var last = _lastRun;
-        string key = ShotKey();
+        string key = ShotKey(); var wind = HoleWindFor(m);
         if (key != _shotKey) { _shotContext = null; _shotKey = key; }
         var baseCtx = _shotContext; var putts = _puttingMaps.ToList();
         _sheet.SavePriors(_priorsPath);
@@ -81,9 +81,9 @@ public partial class HoleSimViewModel
         {
             try
             {
-                var (ctx, fit) = ContextNow(m, green, terrain?.Model, sheet, stimp, baseCtx, putts, progress, cancel.Token);
+                var (ctx, fit) = ContextNow(m, green, terrain?.Model, sheet, stimp, baseCtx, putts, progress, cancel.Token, wind);
                 report.Report("Finding the drive's best line…");
-                double aim = DriveAimFor(m, sheet, playerId, pin, ctx.Ground, ctx.Baseline, terrain, last);
+                double aim = DriveAimFor(m, sheet, playerId, pin, ctx.Ground, ctx.Baseline, terrain, last, wind);
                 var plan = PlanFor(ctx, sheet, playerId, aim, terrain);
                 var list = new List<HoleSummary>();
                 foreach (var p in m.Pins)
@@ -113,7 +113,7 @@ public partial class HoleSimViewModel
         foreach (var s in list) SummaryRows.Add(new SummaryRowViewModel(s, m.Pins[s.Pin - 1].Where));
         double avg = list.Average(s => s.Expected);
         var hard = list.MaxBy(s => s.Expected)!; var easy = list.MinBy(s => s.Expected)!;
-        SummaryTitle = $"Hole {m.Number} · par {m.Par} · {m.TeeLabel} · {player} · every pin played 600 times";
+        SummaryTitle = $"Hole {m.Number} · par {m.Par} · {m.TeeLabel} · {player} · every pin played 600 times" + WindTitle();
         HoleBadge = HoleBadgeText();
         SummaryHeadline = $"{avg:0.00} on average over the {list.Count} pins ({avg - m.Par:+0.00;-0.00;0.00} to par)."
             + (list.Count > 1 ? $" Hardest: pin {hard.Pin} ({hard.Expected:0.00}); easiest: pin {easy.Pin} ({easy.Expected:0.00}), {hard.Expected - easy.Expected:0.00} apart." : "");
@@ -136,7 +136,7 @@ public partial class HoleSimViewModel
         var m = _model; var green = _greenSurface; var terrain = CurrentTerrain(); var sheet = _sheet; double stimp = StimpNow;
         string playerId = _player; int pin = _pin; var last = _lastRun; var course = _course;
         var prev = _previousSave is { } ps && ps.Model.Number == m.Number && ps.Model.TeeIndex == m.TeeIndex ? ps : ((CourseModel, HoleModel, FileStamp)?)null;
-        string key = ShotKey();
+        string key = ShotKey(); var wind = HoleWindFor(m);
         if (key != _shotKey) { _shotContext = null; _shotKey = key; }
         var baseCtx = _shotContext; var putts = _puttingMaps.ToList();
         _sheet.SavePriors(_priorsPath);
@@ -149,9 +149,9 @@ public partial class HoleSimViewModel
         {
             try
             {
-                var (ctx, fit) = ContextNow(m, green, terrain?.Model, sheet, stimp, baseCtx, putts, progress, cancel.Token);
+                var (ctx, fit) = ContextNow(m, green, terrain?.Model, sheet, stimp, baseCtx, putts, progress, cancel.Token, wind);
                 report.Report("Finding the drive's best line…");
-                double aim = DriveAimFor(m, sheet, playerId, pin, ctx.Ground, ctx.Baseline, terrain, last);
+                double aim = DriveAimFor(m, sheet, playerId, pin, ctx.Ground, ctx.Baseline, terrain, last, wind);
                 var plan = PlanFor(ctx, sheet, playerId, aim, terrain);
                 report.Report("Playing the hole as it is…");
                 var before = m.Pins.Select(p => HolePlay.Play(plan, p.Number, 400, cancel: cancel.Token)).ToList();
@@ -169,8 +169,8 @@ public partial class HoleSimViewModel
                     var oldGreen = GreenSurface.Build(pv.Item2, ReplayTerrain.Smoothed(pv.Item1, pv.Item2, smooth));
                     var newGreen = GreenSurface.Build(m, ReplayTerrain.Smoothed(course, m, smooth));
                     var baseline = TableBaseline.LoadShipped(sheet.BaselineId);
-                    var oldCtx = ApproachSetup.Build(pv.Item2, oldGreen, null, sheet, baseline, stimp, FitCacheFolder).Context;
-                    var newCtx = ApproachSetup.Build(m, newGreen, null, sheet, baseline, stimp, FitCacheFolder).Context;
+                    var oldCtx = ApproachSetup.Build(pv.Item2, oldGreen, null, sheet, baseline, stimp, FitCacheFolder, wind: new ShotWind(wind.Setting, pv.Item2.Frame, wind.Effect)).Context;
+                    var newCtx = ApproachSetup.Build(m, newGreen, null, sheet, baseline, stimp, FitCacheFolder, wind: wind).Context;
                     var oldPlan = PlanFor(oldCtx, sheet, playerId, aim, null); var newPlan = PlanFor(newCtx, sheet, playerId, aim, null);
                     results.Insert(0, Experiments.Compare($"Your last save ({_stamp?.ModifiedUtc.ToLocalTime():HH:mm}) against the one before ({pv.Item3.ModifiedUtc.ToLocalTime():HH:mm})",
                         "Both played with the replay's green contours and flat ground outside the green, so only your edit differs.", oldPlan, newPlan, null, 400, progress, cancel.Token));

@@ -85,7 +85,7 @@ public sealed partial class ScorecardMapRenderer : IDisposable
         _italic = SKTypeface.FromFamilyName(bodyFamily, SKFontStyle.Italic);
         (_display, _label) = PlanSheetFaces();
         // The seal before the course name: in colour on Modern's flat colour and the Routing Plan, in ink on the engraved styles.
-        _logo = options.Logos?.Get(LogoKind.Seal, _t.Kind is MapThemeKind.Modern or MapThemeKind.ModernIllustrated or MapThemeKind.RoutingPlan or MapThemeKind.HanseDesign ? LogoTone.Colour : LogoTone.Ink)?.Image;
+        _logo = options.Logos?.Get(LogoKind.Seal, _t.Dark ? LogoTone.Light : _t.Kind is MapThemeKind.Modern or MapThemeKind.ModernIllustrated or MapThemeKind.RoutingPlan or MapThemeKind.HanseDesign ? LogoTone.Colour : LogoTone.Ink)?.Image;
     }
 
     /// <summary>The course seal, or null without a logo set (the set owns the image).</summary>
@@ -296,7 +296,7 @@ public sealed partial class ScorecardMapRenderer : IDisposable
         FillUnion(canvas, l.Grass, p, _t.GrassFill, _t.GrassOutline, 1.1f);
         // Walled water over the grass drawn before it (surfaces drawn after the wall stay on top).
         WaterWall.Draw(canvas, l, p, _t.WaterFill, _t.Ink.WithAlpha(220), _t.Background, 1.1f);
-        DrawRocks(canvas, p, _t.Kind == MapThemeKind.Modern ? RockStyle.Painted() : RockStyle.Ink(_t.Background, _t.Ink, 0.6f));
+        DrawRocks(canvas, p, _t.Flat ? RockStyle.Painted() : RockStyle.Ink(_t.Background, _t.Ink, 0.6f));
 
         // Tee boxes: small pads at each tee marker, aligned with the hole.
         foreach (var h in l.Holes)
@@ -334,12 +334,12 @@ public sealed partial class ScorecardMapRenderer : IDisposable
             using var road = Stroke(_t.RoadColour, 1);
             foreach (var r in l.TrimToPlay(l.Roads, _o.PathReachMetres)) { road.StrokeWidth = Math.Max(1f, (float)(r.Width * k)); using var path = p.Path(r.Points, false); canvas.DrawPath(path, road); }
             using var cart = Stroke(_t.PathColour, 1);
-            if (_t.Kind != MapThemeKind.Modern) cart.PathEffect = SKPathEffect.CreateDash([1.5f, 1.5f], 0);
+            if (!_t.Flat) cart.PathEffect = SKPathEffect.CreateDash([1.5f, 1.5f], 0);
             foreach (var r in l.TrimToPlay(l.Paths, _o.PathReachMetres)) { cart.StrokeWidth = Math.Max(0.6f, (float)(r.Width * k)); using var path = p.Path(r.Points, false); canvas.DrawPath(path, cart); }
         }
 
         // Ball-flight routes: back tee → aim points → green.
-        using var route = Stroke(_t.RouteColour, _t.Kind != MapThemeKind.Modern ? 0.8f : 0.7f);
+        using var route = Stroke(_t.RouteColour, !_t.Flat ? 0.8f : 0.7f);
         if (_t.RouteDash is { } dash) route.PathEffect = SKPathEffect.CreateDash(dash, 0);
         if (IsPlanSheet) { foreach (var h in l.Holes) DrawFlightArrows(canvas, h.Route.Select(p.Map).ToList()); return; }
         foreach (var h in l.Holes) { using var path = p.Path(h.Route, false); canvas.DrawPath(path, route); }
@@ -449,7 +449,7 @@ public sealed partial class ScorecardMapRenderer : IDisposable
 
     float DrawTitle(SKCanvas canvas, string name, float x, float y, float width)
     {
-        bool vintage = _t.Kind != MapThemeKind.Modern;
+        bool vintage = !_t.Flat;
         string title = vintage ? name.ToUpperInvariant() : name;
         float size = vintage ? 26 : 28;
         // Long names break onto a second line at the space nearest the middle, then shrink if still too wide.
@@ -537,8 +537,8 @@ public sealed partial class ScorecardMapRenderer : IDisposable
             float ColRight(int i) => r.Left + holeW + nameW + teeW * (i + 1) - pad;
             float parRight = r.Right - 8 * k;
             int rows = block.Count + (grandTotal ? 3 : 2);
-            using var line = Stroke(_t.Kind != MapThemeKind.Modern ? _t.Ink : _t.MutedInk.WithAlpha(160), 0.7f);
-            if (_t.Kind == MapThemeKind.Modern)
+            using var line = Stroke(!_t.Flat ? _t.Ink : _t.MutedInk.WithAlpha(160), 0.7f);
+            if (_t.Flat)
             {
                 using var box = Fill(_t.Background);
                 canvas.DrawRect(new SKRect(r.Left, y - 2, r.Right, y + rowH * rows + 7), box);
@@ -585,7 +585,7 @@ public sealed partial class ScorecardMapRenderer : IDisposable
             Row(totalLabel, i => block.Sum(h => yards(h, i)), block.Sum(h => h.Par), true);
             if (grandTotal) Row("Total", i => holes.Sum(h => yards(h, i)), holes.Sum(h => h.Par), true);
 
-            using var frame = Stroke(_t.Kind != MapThemeKind.Modern ? _t.Ink : _t.MutedInk, 0.9f);
+            using var frame = Stroke(!_t.Flat ? _t.Ink : _t.MutedInk, 0.9f);
             canvas.DrawRect(new SKRect(r.Left, r.Top - 2, r.Right, y + 2), frame);
             canvas.DrawLine(r.Left + holeW, r.Top - 2, r.Left + holeW, y + 2, line);
             if (named) canvas.DrawLine(r.Left + holeW + nameW, r.Top - 2, r.Left + holeW + nameW, y + 2, line);

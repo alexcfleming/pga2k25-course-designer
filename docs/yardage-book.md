@@ -38,6 +38,7 @@ CLI options:
 - `--no-pdf`: PNGs only, together with `--png`.
 - `--verbose`: explains why each hazard was or wasn't labelled.
 - `--credit "NAME"`.
+- `--green-3d`: the 3D green card on each page (see below).
 
 Tee set names and hole names come from `Holes.json` in the output folder (`-o`), which the Studio's Holes card writes: the tee names label the tee table (T1…Tn without them) and a hole's name goes in its page header after the number. Yardages always come from the course file. (Earlier releases took tee names from a `--data` workbook; it is retired.)
 
@@ -71,6 +72,20 @@ With a course logo (`Logos.json`, see [Course logo](course-logo.md)), the header
   - Aim points (dogleg and lay-up) show the yards from the back tee and to the green.
   - Green depth, front and back.
 - **Footer:** par disc, then a row for each tee set with name, yards and elevation change to the green, then the hole number. The designer credit and the Studio note are at the bottom right.
+
+## 3D green card (4.5)
+
+With **3D green card** ticked on the Yardage book page (Studio: the **Add:** row, saved per course in `CourseExtras.YardageGreen3D`, off to start with; CLI `--green-3d`), each page gets a small card with the green as a 3D slab:
+
+- **The slab** is the greens book's 3D view: seen from the approach, heights stretched ×5, with contours, slope arrows (about 18, at half the greens book's line weight) and a flag at each pin. It is drawn as vectors in the PDF.
+- **Colours** run from deep green at the green's lowest point, through sage and straw, to the page's gold at its highest (`ElevationPalette.Clubhouse`). That keeps the card with the Clubhouse look; the greens book keeps its blue-to-red.
+- **Under the slab** are a low-to-high bar and the green's fall in inches. The greens book's cautions ("est. outline", "implausibly steep") follow in small type.
+- **Where it goes**: the map corner that covers least of the hole (`YardagePageRenderer.GreenCardRect`). Each corner is scored on this hole's fairways, greens, bunkers and line of play, and far more heavily on its numbers: carries, widths, aim points, spot heights, the tee labels and the green marker. Ties go to the top right, then the top left. The card stays inside the arc label columns at the sides, so no yardage on the arcs is hidden.
+- The green is read with the greens book's own finer cell, on the same terrain model as the page.
+
+```bash
+dotnet run --project src/Pga2K25.Cli -- yardage samples/courses/cassimbo.course -o out --green-3d
+```
 
 ## Rock footprints
 

@@ -40,6 +40,14 @@ public partial class HoleSimViewModel
     {
         if (_record is null || _model is null) return;
         var now = DateTime.Now;
+        // Results in a wind are their own findings: a verdict on the calm hole doesn't carry over to a windy one.
+        var w = WindNow();
+        if (!w.IsCalm)
+        {
+            title += $", wind {w.Label}";
+            string tag = w.Mode == WindMode.Year ? "year" : FormattableString.Invariant($"{w.FromDegrees:0}-{w.Mph:0}");
+            findings = findings.Select(f => ($"{f.Id}@wind-{tag}", $"In the wind ({w.Label}): {f.Text}", f.How)).ToArray();
+        }
         _record.Baseline = _sheet.BaselineId;
         _record.Placeholders = _sheet.Rows.Where(r => r.IsPlaceholder).Select(r => r.Label).ToList();
         _record.Log(now, kind, title, lines, badge, _stamp);

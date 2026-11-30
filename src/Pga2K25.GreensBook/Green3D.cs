@@ -18,14 +18,25 @@ public static class ElevationPalette
         SKColor.Parse("#e3d243"), SKColor.Parse("#ec8b35"), SKColor.Parse("#cf3a2c"),
     ];
 
-    /// <summary>Colour at <paramref name="t"/> (0 = lowest, 1 = highest), clamped.</summary>
-    public static SKColor Colour(double t)
+    /// <summary>
+    /// The yardage book's quieter ramp (4.5): deep green at the green's lowest point, through sage and straw, to the
+    /// Clubhouse gold at its highest, so the 3D card sits with the page's own colours.
+    /// </summary>
+    public static readonly SKColor[] Clubhouse =
+    [
+        SKColor.Parse("#2f5a3d"), SKColor.Parse("#5f8c55"), SKColor.Parse("#a3bf7c"),
+        SKColor.Parse("#ddd59a"), SKColor.Parse("#d2a957"), SKColor.Parse("#a8721f"),
+    ];
+
+    /// <summary>Colour at <paramref name="t"/> (0 = lowest, 1 = highest), clamped, on <paramref name="stops"/> (the blue-to-red ramp when null).</summary>
+    public static SKColor Colour(double t, SKColor[]? stops = null)
     {
+        var s = stops ?? Stops;
         if (!double.IsFinite(t)) t = 0.5;
-        t = Math.Clamp(t, 0, 1) * (Stops.Length - 1);
-        int i = Math.Min((int)t, Stops.Length - 2);
+        t = Math.Clamp(t, 0, 1) * (s.Length - 1);
+        int i = Math.Min((int)t, s.Length - 2);
         double f = t - i;
-        var (a, b) = (Stops[i], Stops[i + 1]);
+        var (a, b) = (s[i], s[i + 1]);
         return new SKColor(L(a.Red, b.Red, f), L(a.Green, b.Green, f), L(a.Blue, b.Blue, f));
         static byte L(byte x, byte y, double f) => (byte)Math.Round(x + (y - x) * f);
     }
@@ -109,6 +120,15 @@ public sealed record Green3DOptions
     public double ElevationDegrees { get; init; } = 33;
     public double SteepThresholdDegrees { get; init; } = 3.3;
     public double ArrowSpacingMetres { get; init; } = 3.5;
+
+    /// <summary>Elevation colours, low to high; null is the greens book's blue-to-red (<see cref="ElevationPalette.Stops"/>).</summary>
+    public SKColor[]? Palette { get; init; }
+
+    /// <summary>The shortest a pin flag is drawn on the page (units), so it reads on a small green.</summary>
+    public float MinFlag { get; init; } = 16;
+
+    /// <summary>Multiplies the arrows', contours' and outline's line widths: below 1 for a small view such as the yardage card.</summary>
+    public float LineScale { get; init; } = 1;
 
     /// <summary>The magnification stops offered: 1×, 3×, 5×, 8× and 12×.</summary>
     public static readonly double[] Stops = [1, 3, 5, 8, 12];
@@ -224,7 +244,7 @@ public static class Green3DRenderer
                 double shade = 0.62 + 0.45 * lambert;
                 SKColor baseColour;
                 if (!o.InColour) baseColour = SKColor.Parse("#d9d6cf");
-                else if (o.Colour == GreenColourMode.Elevation) baseColour = ElevationPalette.Colour((v.Z - lo) / Math.Max(1e-6, hi - lo));
+                else if (o.Colour == GreenColourMode.Elevation) baseColour = ElevationPalette.Colour((v.Z - lo) / Math.Max(1e-6, hi - lo), o.Palette);
                 else baseColour = SlopePalette.Colour(Math.Sqrt(Sq((zr - zl) / (2 * cell)) + Sq((zu - zd) / (2 * cell))) * 100);
                 col3.Add(new SKColor(Clip(baseColour.Red * shade), Clip(baseColour.Green * shade), Clip(baseColour.Blue * shade)));
                 _ = world;
@@ -258,8 +278,8 @@ public static class Green3DRenderer
 
         // 3. Contours on true heights, drawn on the stretched surface: white on colour, ink in mono.
         var contourInk = o.InColour ? SKColors.White : Ink;
-        using (var hair = Stroke(contourInk.WithAlpha((byte)(o.InColour ? 95 : 100)), 0.3f))
-        using (var heavy = Stroke(contourInk.WithAlpha((byte)(o.InColour ? 200 : 210)), 0.6f))
+        using (var hair = Stroke(contourInk.WithAlpha((byte)(o.InColour ? 95 : 100)), 0.3f * o.LineScale))
+        using (var heavy = Stroke(contourInk.WithAlpha((byte)(o.InColour ? 200 : 210)), 0.6f * o.LineScale))
             foreach (var c in a.Contours)
             {
                 if (c.Points.Count < 2) continue;
@@ -277,7 +297,7 @@ public static class Green3DRenderer
         canvas.Restore();
 
         // The outline: solid for a drawn green, dashed for an estimated one.
-        using (var edge = Stroke(Ink, 1.1f))
+        using (var edge = Stroke(Ink, 1.1f * o.LineScale))
         {
             if (a.OutlineEstimated) edge.PathEffect = SKPathEffect.CreateDash([4f, 3f], 0);
             canvas.DrawPath(drape, edge);
@@ -290,8 +310,8 @@ public static class Green3DRenderer
         {
             var foot = PW(pin.Position);
             var top = PW(pin.Position, 2.2);
-            if (foot.Y - top.Y < 16) top = new SKPoint(foot.X, foot.Y - 16);   // a readable flag on a small green
-            using var pole = Stroke(Ink, 1.0f);
+            if (foot.Y - top.Y < o.MinFlag) top = new SKPoint(foot.X, foot.Y - o.MinFlag);   // a readable flag on a small green
+            using var pole = Stroke(Ink, 1.0f * Math.Max(0.6f, o.LineScale));
             canvas.DrawLine(foot, top, pole);
             using var flag = new SKPath();
             float fl = (top.Y - foot.Y) * -0.42f;
@@ -324,14 +344,14 @@ public static class Green3DRenderer
         var baseW = tipW - d * headM;
         var tail = pw(tailW, 0.02); var tip = pw(tipW, 0.02); var bse = pw(baseW, 0.02);
         var l = pw(baseW + n * (headM * 0.5), 0.02); var r = pw(baseW - n * (headM * 0.5), 0.02);
-        float shaft = arrow.Steep ? 1.9f : 1.1f;
+        float shaft = (arrow.Steep ? 1.9f : 1.1f) * o.LineScale;
         using var head = new SKPath();
         head.MoveTo(tip); head.LineTo(l); head.LineTo(r); head.Close();
         if (halo)
         {
-            using var white = new SKPaint { IsAntialias = true, Color = SKColors.White.WithAlpha(210), Style = SKPaintStyle.Stroke, StrokeWidth = shaft + 2f, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
+            using var white = new SKPaint { IsAntialias = true, Color = SKColors.White.WithAlpha(210), Style = SKPaintStyle.Stroke, StrokeWidth = shaft + 2f * o.LineScale, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
             canvas.DrawLine(tail, bse, white);
-            white.StrokeWidth = 2f;
+            white.StrokeWidth = 2f * o.LineScale;
             canvas.DrawPath(head, white);
         }
         using var ink = new SKPaint { IsAntialias = true, Color = Ink, Style = SKPaintStyle.Stroke, StrokeWidth = shaft };

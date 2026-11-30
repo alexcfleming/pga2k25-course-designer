@@ -31,7 +31,7 @@ public static class Experiments
     public static (double From, double To) LandingZone(HolePlan plan, int samples = 300)
     {
         var m = plan.Context.Hole;
-        var along = Enumerable.Range(0, samples).Select(i => GeometryRun.Drive(m, m.Grid, plan.Context.Ground, plan.Player, plan.DriveAim, new Random(unchecked(97 * 1_000_003 + i)), plan.Terrain).Finish.Along)
+        var along = Enumerable.Range(0, samples).Select(i => GeometryRun.Drive(m, m.Grid, plan.Context.Ground, plan.Player, plan.DriveAim, new Random(unchecked(97 * 1_000_003 + i)), plan.Terrain, plan.Context.Wind).Finish.Along)
             .OrderBy(a => a).ToList();
         return (along[samples / 10] - 10, along[samples * 9 / 10] + 10);
     }
@@ -113,7 +113,7 @@ public static class Experiments
     public static HolePlan OnGrid(HolePlan plan, SurfaceGrid grid)
     {
         var c = plan.Context; var hole = c.Hole.WithGrid(grid);
-        var ctx = new ShotContext { Hole = hole, Grid = grid, Ground = c.Ground, Terrain = c.Terrain, Golfer = c.Golfer, Rules = c.Rules, Baseline = c.Baseline, Lies = c.Lies, Putting = c.Putting, Green = c.Green };
+        var ctx = new ShotContext { Hole = hole, Grid = grid, Ground = c.Ground, Terrain = c.Terrain, Golfer = c.Golfer, Rules = c.Rules, Baseline = c.Baseline, Lies = c.Lies, Putting = c.Putting, Green = c.Green, Wind = c.Wind };
         foreach (var (k, v) in c.PuttingMaps) ctx.PuttingMaps[k] = v;
         return new HolePlan { Context = ctx, Player = plan.Player, Reach = plan.Reach, Terrain = plan.Terrain, DriveAim = plan.DriveAim };
     }

@@ -95,6 +95,9 @@ public sealed class ShotContext
     public required LieMap Lies { get; init; }
     public required PuttingModel Putting { get; init; }
     public required GreenSurface Green { get; init; }
+
+    /// <summary>The wind every shot flies in (calm unless a wind is chosen). Maps built with this context include it.</summary>
+    public ShotWind Wind { get; init; } = ShotWind.Calm;
     // Maps are read from many threads at once and built under a lock, once each (another step may be building too).
     public System.Collections.Concurrent.ConcurrentDictionary<int, PuttingMap> PuttingMaps { get; } = new();
     public System.Collections.Concurrent.ConcurrentDictionary<int, ShortGameMap> ShortMaps { get; } = new();
@@ -121,7 +124,15 @@ public sealed class ShotContext
     /// <summary>The same hole with another golfer: putting maps carry over (they don't depend on the golfer), short-game maps don't.</summary>
     public ShotContext WithGolfer(GolferParams golfer)
     {
-        var c = new ShotContext { Hole = Hole, Grid = Grid, Ground = Ground, Terrain = Terrain, Golfer = golfer, Rules = Rules, Baseline = Baseline, Lies = Lies, Putting = Putting, Green = Green };
+        var c = new ShotContext { Hole = Hole, Grid = Grid, Ground = Ground, Terrain = Terrain, Golfer = golfer, Rules = Rules, Baseline = Baseline, Lies = Lies, Putting = Putting, Green = Green, Wind = Wind };
+        foreach (var (k, v) in PuttingMaps) c.PuttingMaps[k] = v;
+        return c;
+    }
+
+    /// <summary>The same hole in another wind: putting maps carry over (putts ignore the wind), the shot maps don't.</summary>
+    public ShotContext WithWind(ShotWind wind)
+    {
+        var c = new ShotContext { Hole = Hole, Grid = Grid, Ground = Ground, Terrain = Terrain, Golfer = Golfer, Rules = Rules, Baseline = Baseline, Lies = Lies, Putting = Putting, Green = Green, Wind = wind };
         foreach (var (k, v) in PuttingMaps) c.PuttingMaps[k] = v;
         return c;
     }
@@ -182,7 +193,22 @@ public static class ShotEngine
         double reach = c.Golfer.MaxFrom(lie, fromTee);
         double carryGround = Math.Min(d - release, reach - release);   // can't carry further than the club allows
         var (sdD, sdS) = c.Golfer.Spread(plays, c.Golfer.Mult(lie, fromTee));
-        var land = from + dir * (carryGround + distanceDraw * sdD) + right * (sideDraw * sdS);
+        double windCarry = 0, windSide = 0;
+        if (!c.Wind.IsCalm)
+        {
+            // The golfer allows for the wind: clubs up or down so the carry lands where planned (as far as the club
+            // reaches) and aims off by the drift, then misjudges the wind by a share of its effect.
+            var w = c.Wind.For(distanceDraw, sideDraw);
+            // The still-air carry the golfer swings for: club + its push = the planned carry (two passes settle it).
+            double club = carryGround;
+            for (int k = 0; k < 3; k++) club = carryGround - c.Wind.Effect.Push(w, dir, Math.Max(club, 1)).Carry;
+            club = Math.Min(club, reach - release);
+            var (ac, asd) = c.Wind.Effect.Push(w, dir, Math.Max(club, 1));
+            double miss = 1 + ShotWind.JudgeDraw(distanceDraw, sideDraw) * c.Wind.Effect.JudgeSd;
+            windCarry = club + ac * miss - carryGround;   // where it lands against the plan
+            windSide = asd * (miss - 1);                  // the drift less the allowance aimed off for it
+        }
+        var land = from + dir * (carryGround + windCarry + distanceDraw * sdD) + right * (windSide + sideDraw * sdS);
         double mu = c.Ground.For(Ground.Green).Friction;
         double speed = Math.Sqrt(2 * mu * GreenPhysics.Gravity * Math.Max(0.05, release * HoleFrame.Yard - HopOnGreen));
         var fin = GeometryRun.Roll(c.Grid, c.Ground, land, dir, speed, c.Terrain);
@@ -390,7 +416,7 @@ public static class ApproachSim
 public static class ApproachSetup
 {
     public static (ShotContext Context, GolferFit Fit) Build(HoleModel hole, GreenSurface green, ITerrainModel? fairway, AssumptionSheet sheet, IBaseline baseline,
-        double stimp, string? cacheFolder = null, IProgress<string>? progress = null, CancellationToken cancel = default)
+        double stimp, string? cacheFolder = null, IProgress<string>? progress = null, CancellationToken cancel = default, ShotWind? wind = null)
     {
         var putting = PuttingModel.Create(stimp, baseline, sheet.Putting());
         var ground = sheet.GroundRules(putting.Friction);
@@ -399,7 +425,7 @@ public static class ApproachSetup
         var c = new ShotContext
         {
             Hole = hole, Grid = hole.Grid, Ground = ground, Terrain = new CompositeTerrain(green, fairway), Golfer = fit.Golfer, Rules = rules,
-            Baseline = baseline, Lies = lies, Putting = putting, Green = green,
+            Baseline = baseline, Lies = lies, Putting = putting, Green = green, Wind = wind ?? ShotWind.Calm,
         };
         return (c, fit);
     }

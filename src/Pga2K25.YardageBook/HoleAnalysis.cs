@@ -62,6 +62,12 @@ public sealed record YardageOptions
     public double MinLabelledHazardArea { get; init; } = 30;
     public TerrainModelOptions Terrain { get; init; } = new() { CellMetres = 0.5 };
     public string Credit { get; init; } = "";
+
+    /// <summary>
+    /// A small card on each page with the green as a 3D slab (the greens book's view from the approach, heights ×5) in
+    /// the Clubhouse green-to-gold, placed in the corner of the map that keeps clearest of the hole (4.5, off by default).
+    /// </summary>
+    public bool Green3D { get; init; }
 }
 
 public sealed record TeeSet(string Name, int Yards, Vec2 Tee, double ElevationFt);
@@ -78,6 +84,9 @@ public sealed class HoleAnalysis
 
     public required Hole Hole { get; init; }
     public required IReadOnlyList<Vec2> Route { get; init; }          // back tee → aim points → green anchor
+
+    /// <summary>The green's contours for the 3D card (<see cref="YardageOptions.Green3D"/>); null when the card is off.</summary>
+    public GreenAnalysis? Green3D { get; set; }
     public required Vec2 BackTee { get; init; }
     public required Vec2 Green { get; init; }
     public required Vec2 Forward { get; init; }                        // unit, back tee → green
