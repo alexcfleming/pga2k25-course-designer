@@ -338,21 +338,68 @@
   scene.add(routes, labels, furniture);
 
   // ---- camera: a position and the point it looks at; every control moves those two ----
-  const P = new THREE.Vector3(), L = new THREE.Vector3();
-  let dirty = true, raf = 0, anim = null, shadowKey = '';
-  const invalidate = () => { dirty = true; if (!raf) raf = requestAnimationFrame(frame); };
+  // Controls move a target (TP, TL). The drawn camera (P, L) follows it on a critically damped spring
+  // with time constant `tau`, so a move can be redirected mid-way (another hole, a drag, a scroll)
+  // and keeps its speed instead of restarting from a standstill.
+  const P = new THREE.Vector3(), L = new THREE.Vector3(), TP = new THREE.Vector3(), TL = new THREE.Vector3();
+  const VP = new THREE.Vector3(), VL = new THREE.Vector3(), E = new THREE.Vector3(), M = new THREE.Vector3();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const HAND = 0.03, WHEEL = 0.11, FLIGHT = 0.18, COAST = 0.18;   // seconds
+  let tau = HAND, dirty = true, raf = 0, last = 0, anim = null, coast = null, shadowKey = '';
+  const invalidate = () => { dirty = true; if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
   const overview = () => {
     const look = at(centre.x, centre.z), d = span * 0.95;
     return { p: new THREE.Vector3(look.x + d * 0.35, look.y + d * 0.62, look.z + d * 0.75), l: look };
   };
+  // A glide of about `seconds`: the spring is within a few per cent of the target after five time constants.
   function glide(to, seconds) {
-    const p0 = P.clone(), l0 = L.clone(), t0 = performance.now(), ms = (seconds || 1.1) * 1000;
-    anim = now => {
-      const t = clamp((now - t0) / ms, 0, 1), e = t * t * (3 - 2 * t);
-      P.lerpVectors(p0, to.p, e); L.lerpVectors(l0, to.l, e);
-      return t >= 1;
-    };
+    anim = null; coast = null;
+    TP.copy(to.p); TL.copy(to.l); tau = (seconds || 1.1) / 5;
     invalidate();
+  }
+  // Take hold of the camera. A drag grabs it where it is (speed gone); a scroll keeps its speed
+  // but drops a glide's far target, so the zoom works from where the camera is now.
+  function hold(keepSpeed) {
+    anim = null; coast = null;
+    if (!keepSpeed || tau > WHEEL) { TP.copy(P); TL.copy(L); }
+    if (!keepSpeed) { VP.set(0, 0, 0); VL.set(0, 0, 0); }
+    tau = HAND;
+  }
+  const floorOf = v => { const f = (inside(v.x, -v.z) ? ground(v.x, -v.z) : base) + 1.7; if (v.y < f) v.y = f; };
+  function orbit(dTheta, dPhi) {
+    const off = E.subVectors(TP, TL), sph = new THREE.Spherical().setFromVector3(off);
+    sph.theta += dTheta; sph.phi = clamp(sph.phi + dPhi, 0.06, 1.54);
+    TP.copy(TL).add(off.setFromSpherical(sph));
+  }
+  function panBy(move) {
+    const off = E.subVectors(TP, TL);
+    TL.add(move); TL.x = clamp(TL.x, G.minX, maxX); TL.z = clamp(TL.z, -maxZ, -G.minZ);
+    TL.y = ground(TL.x, -TL.z);
+    TP.copy(TL).add(off);
+  }
+  // After a flick the camera carries on and slows to a stop over about COAST seconds.
+  function drift(dt) {
+    const k = Math.exp(-dt / COAST);
+    if (coast.pan) {
+      panBy(M.copy(coast.pan).multiplyScalar(dt)); coast.pan.multiplyScalar(k);
+      return coast.pan.length() > TP.distanceTo(TL) * 0.01;
+    }
+    orbit(coast.theta * dt, coast.phi * dt); coast.theta *= k; coast.phi *= k;
+    return Math.hypot(coast.theta, coast.phi) > 0.05;
+  }
+  // v += (w²·error − 2w·v)·h in four sub-steps per frame; returns true while the camera still moves.
+  function step(dt) {
+    const w = 1 / tau, h = dt / 4;
+    for (let i = 0; i < 4; i++) {
+      VP.multiplyScalar(1 - 2 * w * h).addScaledVector(E.subVectors(TP, P), w * w * h); P.addScaledVector(VP, h);
+      VL.multiplyScalar(1 - 2 * w * h).addScaledVector(E.subVectors(TL, L), w * w * h); L.addScaledVector(VL, h);
+    }
+    const near = Math.max(0.005, TP.distanceTo(TL) * 5e-4);   // under a pixel at any zoom
+    if (P.distanceTo(TP) < near && L.distanceTo(TL) < near && VP.length() < near * 10 && VL.length() < near * 10) {
+      P.copy(TP); L.copy(TL); VP.set(0, 0, 0); VL.set(0, 0, 0);
+      return false;
+    }
+    return true;
   }
   const v3 = p => new THREE.Vector3(p[0], 0, -p[1]);
   function teeView(h) {
@@ -367,7 +414,9 @@
   function fly(h) {
     const path = h.path, total = (path.length - 1) * 4, speed = 38, t0 = performance.now();
     const pt = s => { const f = clamp(s / 4, 0, path.length - 1.001), i = f | 0, k = f - i; return [path[i][0] + (path[i + 1][0] - path[i][0]) * k, path[i][1] + (path[i + 1][1] - path[i][1]) * k]; };
-    const from = { p: P.clone(), l: L.clone() }, lead = 1200;
+    hold(true);
+    const from = { p: TP.clone(), l: TL.clone() }, lead = 1200;
+    tau = FLIGHT;
     anim = now => {
       const ms = now - t0, s = Math.max(0, (ms - lead) / 1000 * speed);
       const here = pt(s - 30), ahead = pt(Math.min(total, s + 70)), dir = v3(ahead).sub(v3(here));
@@ -377,7 +426,7 @@
       p.y = Math.max(ground(p.x, -p.z) + 7, ground(here[0], here[1]) + 13);
       const l = at(ahead[0], ahead[1], 1);
       const e = clamp(ms / lead, 0, 1), k = e * e * (3 - 2 * e);
-      P.lerpVectors(from.p, p, k); L.lerpVectors(from.l, l, k);
+      TP.lerpVectors(from.p, p, k); TL.lerpVectors(from.l, l, k);
       if (s >= total + 20) { glide(greenView(h), 1.6); return false; }
       return false;
     };
@@ -386,17 +435,23 @@
 
   function frame(now) {
     raf = 0;
-    if (anim) { const a = anim; if (a(now) && anim === a) anim = null; dirty = true; }
-    if (dirty) {
+    const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
+    last = now;
+    if (anim) { const a = anim; if (a(now) && anim === a) anim = null; }
+    if (coast && (calm.matches || !drift(dt))) coast = null;
+    floorOf(TP);
+    let moving = false;
+    if (calm.matches) { P.copy(TP); L.copy(TL); VP.set(0, 0, 0); VL.set(0, 0, 0); dirty = true; }
+    else moving = step(dt);
+    floorOf(P);
+    if (moving || dirty) {
       dirty = false;
-      const floor = (inside(P.x, -P.z) ? ground(P.x, -P.z) : base) + 1.7;
-      if (P.y < floor) P.y = floor;
       camera.position.copy(P); camera.lookAt(L);
       sky.position.copy(P);
       shade();
       renderer.render(scene, camera);
     }
-    if (anim || dirty) raf = requestAnimationFrame(frame);
+    if (anim || coast || moving) raf = requestAnimationFrame(frame);
   }
 
   // ---- sun and shadows ----
@@ -465,38 +520,45 @@
   }
 
   // ---- controls ----
+  // A drag moves the target and the camera follows it closely. The drag's speed is tracked, and a
+  // release while still moving (a flick) lets the camera coast on; a release after stopping doesn't.
   let drag = null, hover = null;
-  const stop = () => { anim = null; };
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
-    stop(); canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging');
-    drag = { x: e.clientX, y: e.clientY, pan: e.button !== 0 || e.shiftKey };
+    hold(false); canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging');
+    drag = { x: e.clientX, y: e.clientY, t: e.timeStamp, pan: e.button !== 0 || e.shiftKey, theta: 0, phi: 0, move: new THREE.Vector3() };
   });
-  canvas.addEventListener('pointerup', e => { drag = null; canvas.classList.remove('dragging'); });
+  const release = flick => e => {
+    if (drag && flick && !calm.matches && e.timeStamp - drag.t < 80) {
+      coast = drag.pan ? { pan: drag.move.clone() } : { theta: clamp(drag.theta, -3, 3), phi: clamp(drag.phi, -1.5, 1.5) };
+      invalidate();
+    }
+    drag = null; canvas.classList.remove('dragging');
+  };
+  canvas.addEventListener('pointerup', release(true));
+  canvas.addEventListener('pointercancel', release(false));
   canvas.addEventListener('pointermove', e => {
     if (!drag) { hover = [e.clientX, e.clientY]; if (!raf) requestAnimationFrame(readout); return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    drag.x = e.clientX; drag.y = e.clientY;
-    const off = P.clone().sub(L), dist = off.length();
+    const dt = Math.max(4, e.timeStamp - drag.t) / 1000, blend = 1 - Math.exp(-dt / 0.05);
+    drag.x = e.clientX; drag.y = e.clientY; drag.t = e.timeStamp;
     if (drag.pan) {
-      const k = dist * Math.tan(camera.fov * Math.PI / 360) * 2 / canvas.clientHeight;
+      const k = TP.distanceTo(TL) * Math.tan(camera.fov * Math.PI / 360) * 2 / canvas.clientHeight;
       const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), fwd = new THREE.Vector3().crossVectors(camera.up, right);
       const move = right.multiplyScalar(-dx * k).addScaledVector(fwd, dy * k);
-      const y0 = L.y;
-      L.add(move); L.x = clamp(L.x, G.minX, maxX); L.z = clamp(L.z, -maxZ, -G.minZ);
-      L.y = ground(L.x, -L.z);
-      P.copy(L).add(off);
+      panBy(move);
+      drag.move.lerp(move.divideScalar(dt), blend);
     } else {
-      const sph = new THREE.Spherical().setFromVector3(off);
-      sph.theta -= dx * 0.005; sph.phi = clamp(sph.phi - dy * 0.005, 0.06, 1.54);
-      P.copy(L).add(off.setFromSpherical(sph));
+      orbit(-dx * 0.005, -dy * 0.005);
+      drag.theta += (-dx * 0.005 / dt - drag.theta) * blend;
+      drag.phi += (-dy * 0.005 / dt - drag.phi) * blend;
     }
     invalidate();
   });
   canvas.addEventListener('wheel', e => {
-    e.preventDefault(); stop();
-    const off = P.clone().sub(L), d = clamp(off.length() * Math.exp(e.deltaY * 0.0012), 12, span * 3);
-    P.copy(L).add(off.setLength(d));
+    e.preventDefault(); hold(true); tau = WHEEL;
+    const off = E.subVectors(TP, TL), d = clamp(off.length() * Math.exp(e.deltaY * 0.0012), 12, span * 3);
+    TP.copy(TL).add(off.setLength(d));
     invalidate();
   }, { passive: false });
   canvas.addEventListener('dblclick', e => {
@@ -555,7 +617,7 @@
   window.addEventListener('resize', resize);
 
   const start = overview();
-  P.copy(start.p); L.copy(start.l);
+  P.copy(start.p); L.copy(start.l); TP.copy(P); TL.copy(L);
   // Opens lit by the course's own sun when the file has one; the slider then moves it through the day.
   if (S.sun) setGameSun(S.sun[0], S.sun[1]); else setSun(hour0);
   resize();
@@ -563,7 +625,7 @@
   // A host (Studio's web view) hides the page's own course heading and picks holes from outside.
   if (new URLSearchParams(location.search).get('host')) document.body.classList.add('hosted');
   const showHole = (n, view) => { const h = S.holes.find(x => x.n === n); if (h) choose(h, view || 'tee'); else choose(null); };
-  window.view3d = { scene, camera, renderer, choose, showHole, holes: S.holes, state: () => ({ p: P.toArray(), l: L.toArray(), plants: S.plants.length / 4, tris: renderer.info.render.triangles }) };
+  window.view3d = { scene, camera, renderer, choose, showHole, holes: S.holes, state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, plants: S.plants.length / 4, tris: renderer.info.render.triangles }) };
 })();
 </script>
 </body>

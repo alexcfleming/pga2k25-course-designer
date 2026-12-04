@@ -8,7 +8,8 @@ It is one web page. Studio shows it in place of the terrain map; the command lin
 
 On the **Terrain map** page, **3D view** swaps the map for the model. The first time takes a few seconds while the page is built.
 
-- **Drag** to orbit, **right-drag** (or Shift + drag) to move, **scroll** to zoom, **double-click** the ground to centre on it.
+- **Drag** to orbit, **right-drag** (or Shift + drag) to move, **scroll** to zoom, **double-click** the ground to centre on it. Let go of a drag while still moving and the view carries on briefly and slows to a stop; stop first and it stays put.
+- Every move eases: picking another hole, or scrolling, part-way through a move carries on from the camera's current speed instead of starting again from a standstill. With Windows' "show animations" turned off, the view jumps straight to each place.
 - **Pick a hole** in the Holes strip to stand behind its back tee. The box at the top left then offers **From the tee**, **At the green** and **Fly the hole**.
 - **Hole view** goes to the selected hole's tee again; **Whole map** backs out to the whole course.
 - The panel at the top right turns trees, contour lines, routing lines, hole numbers and shadows on and off, and moves the sun through the day.
