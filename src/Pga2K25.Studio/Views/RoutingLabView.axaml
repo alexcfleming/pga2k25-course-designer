@@ -1,0 +1,224 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Pga2K25.Studio.ViewModels"
+             x:Class="Pga2K25.Studio.Views.RoutingLabView"
+             x:DataType="vm:RoutingLabViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="PillTemplate" x:DataType="vm:TabViewModel">
+      <Button Classes="pill" Classes.selected="{Binding IsSelected}" Content="{Binding Label}" Command="{Binding SelectCommand}" MinHeight="30"/>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="12" Margin="0,0,12,24">
+
+      <!-- Header -->
+      <Border Classes="card" Padding="16">
+        <StackPanel Spacing="8">
+          <DockPanel>
+            <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top">
+              <Button Content="Duplicate routing" Command="{Binding DuplicateCommand}" MinHeight="32"/>
+              <Button Content="Export routing card (PDF)" Command="{Binding ExportCardCommand}" MinHeight="32"/>
+              <Button Content="Suggest sequences…" Command="{Binding OpenSuggestCommand}" MinHeight="32"/>
+              <Button Classes="primary" Content="+ New routing from pool" Command="{Binding NewRoutingCommand}" MinHeight="32"/>
+            </WrapPanel>
+            <StackPanel Spacing="2">
+              <TextBlock FontSize="20" FontWeight="SemiBold">
+                <Run Text="Routing Lab"/><Run Text="  ·  " Foreground="#8a867e"/><Run Text="{Binding CourseName}"/>
+              </TextBlock>
+              <TextBlock Text="{Binding FileText}" Classes="muted small" TextWrapping="Wrap"/>
+            </StackPanel>
+          </DockPanel>
+          <Border Background="#FDF1EA" BorderBrush="#E8B79E" BorderThickness="1" CornerRadius="6" Padding="10,6"
+                  IsVisible="{Binding StaleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock Text="{Binding StaleText}" TextWrapping="Wrap" Classes="small"/>
+          </Border>
+          <TextBlock Text="{Binding Status}" Foreground="{Binding StatusInk}" Classes="small" TextWrapping="Wrap"
+                     IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
+      </Border>
+
+      <!-- Suggester, only when asked -->
+      <Border Classes="card" Padding="16" IsVisible="{Binding SuggestOpen}">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Suggest sequences" FontSize="16" FontWeight="SemiBold"/>
+          <TextBlock Text="Searches orders of the holes you have, shortest walking first, keeping every constraint you set. It only runs when you press Search; nothing is saved until you save a result." Classes="muted small" TextWrapping="Wrap"/>
+          <WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="8">
+            <StackPanel Spacing="2"><TextBlock Text="Must play (clubs)" Classes="muted small"/><TextBox Text="{Binding SMustPlay}" Width="120" Watermark="e.g. 19"/></StackPanel>
+            <StackPanel Spacing="2"><TextBlock Text="Must rest" Classes="muted small"/><TextBox Text="{Binding SMustRest}" Width="100" Watermark="e.g. 10"/></StackPanel>
+            <StackPanel Spacing="2"><TextBlock Text="Par out / in" Classes="muted small"/>
+              <StackPanel Orientation="Horizontal" Spacing="4"><TextBox Text="{Binding SParOut}" Width="50"/><TextBox Text="{Binding SParIn}" Width="50"/></StackPanel></StackPanel>
+            <StackPanel Spacing="2"><TextBlock Text="First / last hole" Classes="muted small"/>
+              <StackPanel Orientation="Horizontal" Spacing="4"><TextBox Text="{Binding SFirst}" Width="50"/><TextBox Text="{Binding SLast}" Width="50"/></StackPanel></StackPanel>
+            <StackPanel Spacing="2"><TextBlock Text="Turn and finish within (yds of clubhouse)" Classes="muted small"/><TextBox Text="{Binding STurnWithin}" Width="80"/></StackPanel>
+            <StackPanel Spacing="2"><TextBlock Text="Longest walk (yds)" Classes="muted small"/><TextBox Text="{Binding SMaxWalk}" Width="80"/></StackPanel>
+            <StackPanel Spacing="2"><TextBlock Text="Longest same-par run" Classes="muted small"/><TextBox Text="{Binding SMaxRun}" Width="60"/></StackPanel>
+            <StackPanel Spacing="2"><TextBlock Text="Results" Classes="muted small"/><TextBox Text="{Binding SResults}" Width="50"/></StackPanel>
+          </WrapPanel>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Classes="primary" Content="Search" Command="{Binding RunSuggestCommand}" IsEnabled="{Binding !Searching}" MinWidth="110"/>
+            <TextBlock Text="Save a result as" VerticalAlignment="Center" Classes="muted small"/>
+            <TextBox Text="{Binding SSaveName}" Width="180" Watermark="name (optional)"/>
+          </StackPanel>
+          <TextBlock Text="{Binding SuggestStatus}" TextWrapping="Wrap" IsVisible="{Binding SuggestStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <ItemsControl ItemsSource="{Binding Suggestions}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SuggestionRowViewModel">
+                <DockPanel Margin="0,3">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                    <Button Content="Preview" Command="{Binding PreviewCommand}"/>
+                    <Button Content="Save as routing" Command="{Binding SaveCommand}"/>
+                  </StackPanel>
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="{Binding Order}" Classes="mono"/>
+                    <TextBlock Text="{Binding Line}" Classes="muted small"/>
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Grid ColumnDefinitions="260,*,330" ColumnSpacing="12">
+        <!-- Left: routings and the pool -->
+        <StackPanel Spacing="10">
+          <ItemsControl ItemsSource="{Binding Routings}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:RoutingCardViewModel">
+                <Button Command="{Binding SelectCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="0" Background="Transparent">
+                  <Border Background="White" BorderBrush="{Binding Border}" BorderThickness="{Binding BorderWidth}" CornerRadius="8" Padding="12,10">
+                    <StackPanel Spacing="2">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Tag}" Classes="muted small"/>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                      </DockPanel>
+                      <TextBlock Text="{Binding Line}" Classes="small"/>
+                      <TextBlock Text="{Binding OutOfPlay}" Classes="muted small" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Problem}" Foreground="#B4471F" Classes="small" TextWrapping="Wrap" IsVisible="{Binding HasProblem}"/>
+                    </StackPanel>
+                  </Border>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="Saved by Studio in its own folder. The .course file is never changed." Classes="muted small" TextWrapping="Wrap"/>
+          <Border Classes="card" Padding="12">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Selected routing" FontWeight="SemiBold"/>
+              <TextBox Text="{Binding RoutingNameText}" IsEnabled="{Binding CanEditName}" Watermark="name"/>
+              <TextBox Text="{Binding RoutingTagText}" IsEnabled="{Binding CanEditName}" Watermark="tag, e.g. Event"/>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Content="Rename" Command="{Binding RenameCommand}" IsEnabled="{Binding CanEditName}"/>
+                <Button Content="Delete" Command="{Binding DeleteRoutingCommand}" IsEnabled="{Binding CanEditName}"/>
+              </StackPanel>
+              <TextBlock Text="The course order is fixed: moving a hole in it starts a new routing." Classes="muted small" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="card" Padding="12">
+            <StackPanel Spacing="4">
+              <TextBlock Text="Hole pool" FontWeight="SemiBold"/>
+              <TextBlock Text="Drag a hole onto a slot in the sequence to play it there." Classes="muted small" TextWrapping="Wrap"/>
+              <ItemsControl ItemsSource="{Binding Pool}" Name="PoolList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PoolRowViewModel">
+                    <Border Background="Transparent" Padding="0,3" Cursor="Hand" Classes="pool">
+                      <Grid ColumnDefinitions="30,6,*,Auto" ColumnSpacing="6">
+                        <TextBlock Text="{Binding Club}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Background="{Binding ParBar}" CornerRadius="2" Height="18"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Line}" Classes="small" VerticalAlignment="Center"/>
+                        <Border Grid.Column="3" Background="{Binding ChipInk}" CornerRadius="9" Padding="8,1">
+                          <TextBlock Text="{Binding Chip}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Centre: the map -->
+        <Border Grid.Column="1" Classes="card" Padding="12" VerticalAlignment="Top">
+          <StackPanel Spacing="8">
+            <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
+              <ItemsControl ItemsSource="{Binding RoutingPills}" ItemTemplate="{StaticResource PillTemplate}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+              <Button Content="End preview" Command="{Binding EndPreviewCommand}" IsVisible="{Binding Previewing}"/>
+            </WrapPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="Tee" Classes="muted small" VerticalAlignment="Center"/>
+              <ItemsControl ItemsSource="{Binding TeePills}" ItemTemplate="{StaticResource PillTemplate}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </StackPanel>
+            <TextBlock Text="{Binding MapTitle}" Classes="mono small" TextWrapping="Wrap"/>
+            <Image Source="{Binding Map}" Stretch="Uniform" MaxHeight="720" AutomationProperties.Name="Routing map"/>
+            <TextBlock Text="Numbers are the routing's slots, ringed by par (green 3, orange 4, violet 5). Dotted gold: the walk from each green to the next tee. Dashed grey: holes out of play." Classes="muted small" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+
+        <!-- Right: checks -->
+        <Border Grid.Column="2" Classes="card" Padding="12" VerticalAlignment="Top">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Routing checks" FontWeight="SemiBold"/>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="Compare with" Classes="muted small" VerticalAlignment="Center"/>
+              <ComboBox ItemsSource="{Binding CompareNames}" SelectedItem="{Binding CompareName}" MinWidth="160" AutomationProperties.Name="Compare with"/>
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding Checks}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CheckRowViewModel">
+                  <Grid ColumnDefinitions="*,92,92" Margin="0,2">
+                    <TextBlock Text="{Binding Label}" Classes="small" TextWrapping="Wrap" FontWeight="{Binding Weight}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Mine}" Classes="small" TextWrapping="Wrap" FontWeight="{Binding Weight}" Margin="6,0,0,0"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Theirs}" Classes="muted small" TextWrapping="Wrap" FontWeight="{Binding Weight}" Margin="6,0,0,0"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding RunsText}" Classes="small" TextWrapping="Wrap"/>
+            <TextBlock Text="Walks are straight lines, green to the next back tee (≈). Not checked yet: sun and wind exposure, crossing lines of play, buffers between corridors." Classes="muted small" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- The sequence strip -->
+      <Border Classes="card" Padding="12">
+        <StackPanel Spacing="6">
+          <TextBlock Text="Sequence" FontWeight="SemiBold"/>
+          <TextBlock Text="Drag a card onto another slot to move it there, or use the arrows. Gold edge: the slot plays another club number. The gap marks the turn." Classes="muted small" TextWrapping="Wrap"/>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Sequence}" Name="SequenceList">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SequenceCardViewModel">
+                  <Border Margin="{Binding Gap}" Background="Transparent">
+                    <Border Background="White" BorderBrush="{Binding Edge}" BorderThickness="{Binding EdgeWidth}" CornerRadius="8" Padding="8,6" Width="104" Cursor="SizeAll" Classes="slot">
+                      <StackPanel Spacing="2">
+                        <DockPanel>
+                          <Border DockPanel.Dock="Left" Background="{Binding ParBar}" CornerRadius="2" Width="5" Height="22" Margin="0,0,6,0"/>
+                          <TextBlock Text="{Binding SlotText}" FontSize="18" FontWeight="Bold"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding From}" Classes="muted small"/>
+                        <TextBlock Text="{Binding Line}" Classes="small"/>
+                        <TextBlock Text="{Binding Walk}" Classes="muted small"/>
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <Button Content="◀" Command="{Binding LeftCommand}" Padding="6,0" FontSize="11"/>
+                          <Button Content="▶" Command="{Binding RightCommand}" Padding="6,0" FontSize="11"/>
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

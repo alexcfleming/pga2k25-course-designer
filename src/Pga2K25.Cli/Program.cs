@@ -127,6 +127,14 @@ const string Usage = """
       grid of aims for the approach from --from (or the tee on a par 3), each costed in strokes against the
       best play, grouped into lines, banded Best / Good / Questionable / Costly / Big mistake, with the
       single-ideal-line flag. --lines-wind repeats it with the game's wind from its eight directions at H
+    pga2k25 routing <file.course> --list | --report [--routing NAME] [--tee N|NAME] [--pdf out.pdf] [-o <dir>]
+                    | --suggest [--must-play 19] [--must-rest 10] [--par 72] [--par-out 36] [--par-in 36]
+                      [--first 1] [--last 18] [--turn-within 150] [--max-walk 250] [--max-run 2] [--results 5]
+      Routing Lab: the course's holes as a pool, played in other orders. --list shows the saved
+      routings (Studio's AppData, never the course file); --report gives a routing's scorecard,
+      walks (straight lines, green to next back tee), turn, clubhouse distances and same-par runs
+      to review, and --pdf writes the routing card; --suggest searches for orders that meet the
+      constraints, best first. -o is the products folder, for the Holes card's tee names
     pga2k25 view3d <file.course> [-o <dir>] [--margin 200] [--full-plot] [--grid 1024] [--texture 4096]
                    [--plants 60000] [--cell 1.0] [--bunker-depths]
       3D view (first look): one self-contained page, "<course> - 3D View.html", with the replayed ground,
@@ -161,6 +169,7 @@ try
         case "holesim": return HoleSimCommand(args[1], args[2..]);
         case "holesim-terrain": return HoleSimTerrainCommand(args[1], args[2..]);
         case "view3d": return View3DCommand(args[1], args[2..]);
+        case "routing": return RoutingCommand(args[1], args[2..]);
         default: Console.Error.WriteLine(Usage); return 2;
     }
 }
@@ -168,6 +177,95 @@ catch (Exception ex)
 {
     Console.Error.WriteLine(Environment.GetEnvironmentVariable("PGA2K25_DEBUG") is null ? $"error: {ex.Message}" : ex.ToString());
     return 1;
+}
+
+static int RoutingCommand(string path, string[] rest)
+{
+    var inv = CultureInfo.InvariantCulture;
+    Console.OutputEncoding = System.Text.Encoding.UTF8;
+    string mode = "list", routingName = Pga2K25.Routing.CourseRouting.CourseOrderName; string? tee = null, pdf = null, outDir = null;
+    var o = new Pga2K25.Routing.SuggestOptions();
+    HashSet<int> Ids(string v) => v.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => int.Parse(x, inv)).ToHashSet();
+    for (int i = 0; i < rest.Length; i++)
+    {
+        string Next() => i + 1 < rest.Length ? rest[++i] : throw new ArgumentException($"{rest[i]} needs a value");
+        switch (rest[i])
+        {
+            case "--list": mode = "list"; break;
+            case "--report": mode = "report"; break;
+            case "--suggest": mode = "suggest"; break;
+            case "--routing": routingName = Next(); break;
+            case "--tee": tee = Next(); break;
+            case "--pdf": pdf = Next(); break;
+            case "-o": case "--out": outDir = Next(); break;
+            case "--must-play": o = o with { MustPlay = Ids(Next()) }; break;
+            case "--must-rest": o = o with { MustRest = Ids(Next()) }; break;
+            case "--par": o = o with { ParTotal = int.Parse(Next(), inv) }; break;
+            case "--par-out": o = o with { ParOut = int.Parse(Next(), inv) }; break;
+            case "--par-in": o = o with { ParIn = int.Parse(Next(), inv) }; break;
+            case "--first": o = o with { FirstHole = int.Parse(Next(), inv) }; break;
+            case "--last": o = o with { LastHole = int.Parse(Next(), inv) }; break;
+            case "--turn-within": o = o with { TurnWithinYards = int.Parse(Next(), inv) }; break;
+            case "--max-walk": o = o with { MaxWalkYards = int.Parse(Next(), inv) }; break;
+            case "--max-run": o = o with { MaxParRun = int.Parse(Next(), inv) }; break;
+            case "--results": o = o with { Results = int.Parse(Next(), inv) }; break;
+            default: throw new ArgumentException($"unknown option {rest[i]}");
+        }
+    }
+    var course = CourseFile.Load(path).ReadModel();
+    var pool = Pga2K25.Routing.HolePool.From(course);
+    var file = Pga2K25.Routing.RoutingStore.Load(course.Name ?? Path.GetFileNameWithoutExtension(path), path, pool, out bool stale);
+    var teeNames = outDir is null ? (IReadOnlyList<string>)[] : CourseHolesFile.Load(outDir).Tees;
+    Console.WriteLine($"{course.Name}: {pool.Holes.Count} holes in the pool, {pool.TeeSets} tee sets, routings play {pool.Plays}.");
+    if (stale) Console.WriteLine("The course file has changed since these routings were saved; every figure below is from the file as it is now.");
+
+    void Print(Pga2K25.Routing.RoutingReport r)
+    {
+        Console.WriteLine($"{r.Routing.Name}{(r.Routing.Tag.Length > 0 ? $" ({r.Routing.Tag})" : "")}: par {r.Par}, " +
+            string.Join(" / ", Enumerable.Range(0, pool.TeeSets).Reverse().Select(t => $"{(t < teeNames.Count ? teeNames[t] : $"Tee {t + 1}")} {r.YardsTotal[t]:N0}")) +
+            (r.Routing.OutOfPlay.Count > 0 ? "; out of play " + string.Join(", ", r.Routing.OutOfPlay.Select(x => $"{Pga2K25.Routing.RoutingMap.Ordinal(x.Id)} ({x.Kind})")) : ""));
+        Console.WriteLine("  slot  club  par   yds   walk after");
+        foreach (var s in r.Slots) Console.WriteLine($"  {s.Slot,4}  {s.Hole.Id,4}{(s.Moved ? "*" : " ")} {s.Hole.Par,3}  {s.Hole.YardsAt(r.TeeSet),5}   {(s.WalkAfter is { } w ? $"≈{w}" : "")}");
+        foreach (var (label, value) in Pga2K25.Routing.RoutingCardExport.Checks(r)) Console.WriteLine($"  {label,-38} {value}");
+        Console.WriteLine($"  Clubhouse: {r.Clubhouse.Label}{(r.Clubhouse.Asset is { } a ? $" ({a})" : "")}");
+    }
+
+    switch (mode)
+    {
+        case "list":
+            foreach (var r in file.Routings)
+            {
+                var rep = Pga2K25.Routing.RoutingMetrics.Report(course, pool, r);
+                string? problem = r.IsCourseOrder ? null : r.Problem(pool);
+                Console.WriteLine($"  {r.Name,-24} par {rep.Par}, {rep.YardsTotal.LastOrDefault():N0} yds, walks ≈{rep.TotalWalk:N0}{(problem is null ? "" : $"  INVALID: {problem}")}");
+            }
+            Console.WriteLine($"Saved in {Pga2K25.Routing.RoutingStore.PathFor(file.Course)}");
+            return 0;
+        case "report":
+        {
+            var r = file.Routings.FirstOrDefault(x => x.Name.Equals(routingName, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ArgumentException($"no routing \"{routingName}\" (have: {string.Join(", ", file.Routings.Select(x => x.Name))})");
+            int? set = tee is null ? null : int.TryParse(tee, inv, out var t) ? t - 1 : teeNames.ToList().FindIndex(x => x.Equals(tee, StringComparison.OrdinalIgnoreCase)) is var k and >= 0 ? k : throw new ArgumentException($"no tee {tee}");
+            var rep = Pga2K25.Routing.RoutingMetrics.Report(course, pool, r, set);
+            Print(rep);
+            if (pdf is not null)
+            {
+                Pga2K25.Routing.RoutingCardExport.WritePdf(pdf, course.Name ?? "", CourseLayers.From(course), pool, rep, teeNames);
+                Console.WriteLine($"Wrote {pdf}");
+            }
+            return 0;
+        }
+        default:
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var results = Pga2K25.Routing.SequenceSuggester.Suggest(course, pool, o);
+            Console.WriteLine($"{results.Count} suggestion(s) in {sw.Elapsed.TotalSeconds:0.0} s");
+            foreach (var s in results)
+                Console.WriteLine($"  {string.Join(" ", s.Order)}  pars {s.ParString}  walks ≈{s.Report.TotalWalk:N0}, turn ≈{s.Report.TurnWalk}, longest ≈{s.Report.LongestWalk}" +
+                    (s.Report.Runs.Count > 0 ? $", runs {string.Join(" ", s.Report.Runs.Select(x => $"{x.FromSlot}-{x.ToSlot}"))}" : ""));
+            return 0;
+        }
+    }
 }
 
 static int View3DCommand(string path, string[] rest)

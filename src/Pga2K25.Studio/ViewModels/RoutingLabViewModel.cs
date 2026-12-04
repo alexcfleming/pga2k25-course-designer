@@ -1,0 +1,431 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Pga2K25.CourseFormat;
+using Pga2K25.Maps;
+using Pga2K25.Routing;
+
+namespace Pga2K25.Studio.ViewModels;
+
+/// <summary>
+/// Routing Lab (4.6): the course's holes as a pool, played in other orders. Routings are saved by Studio in its own
+/// folder; the course file is never written. Every edit recomputes the scorecard, walks, turn, clubhouse distances and
+/// same-par runs. The course order is fixed: editing it starts a new routing from it.
+/// </summary>
+public partial class RoutingLabViewModel : ObservableObject
+{
+    static readonly IBrush Gold = Brush.Parse("#B09766"), GreenChip = Brush.Parse("#2f7a46"), GreyChip = Brush.Parse("#8a867e"), Warn = Brush.Parse("#B4471F");
+
+    readonly string _coursePath, _outputDir, _credit;
+    CourseModel? _course;
+    CourseLayers? _layers;
+    HolePool? _pool;
+    RoutingFile _file = new();
+    IReadOnlyList<string> _teeNames = [];
+    int _selected, _compare, _teeSet;
+    CourseRouting? _preview;
+
+    public RoutingLabViewModel(string coursePath, string courseName, string outputDir, string credit)
+    {
+        _coursePath = coursePath; _outputDir = outputDir; _credit = credit;
+        CourseName = courseName;
+        Load();
+    }
+
+    public string CourseName { get; }
+    [ObservableProperty] private string _fileText = "";
+    [ObservableProperty] private string _staleText = "";
+    [ObservableProperty] private string _status = "";
+    [ObservableProperty] private IBrush _statusInk = Brushes.Black;
+    [ObservableProperty] private Bitmap? _map;
+    [ObservableProperty] private string _mapTitle = "";
+    [ObservableProperty] private string _routingNameText = "";
+    [ObservableProperty] private string _routingTagText = "";
+    [ObservableProperty] private bool _canEditName;
+    [ObservableProperty] private string _compareName = "";
+    [ObservableProperty] private string _runsText = "";
+    [ObservableProperty] private bool _suggestOpen;
+    [ObservableProperty] private bool _previewing;
+
+    public ObservableCollection<RoutingCardViewModel> Routings { get; } = [];
+    public ObservableCollection<TabViewModel> RoutingPills { get; } = [];
+    public ObservableCollection<TabViewModel> TeePills { get; } = [];
+    public ObservableCollection<string> CompareNames { get; } = [];
+    public ObservableCollection<PoolRowViewModel> Pool { get; } = [];
+    public ObservableCollection<CheckRowViewModel> Checks { get; } = [];
+    public ObservableCollection<SequenceCardViewModel> Sequence { get; } = [];
+    public ObservableCollection<SuggestionRowViewModel> Suggestions { get; } = [];
+
+    CourseRouting Current => _preview ?? _file.Routings[Math.Clamp(_selected, 0, _file.Routings.Count - 1)];
+
+    void Load()
+    {
+        try
+        {
+            _course = CourseFile.Load(_coursePath).ReadModel();
+            _layers = CourseLayers.From(_course);
+            _pool = HolePool.From(_course);
+            _teeNames = CourseHolesFile.Load(_outputDir).Tees;
+            _file = RoutingStore.Load(CourseName, _coursePath, _pool, out bool stale);
+            StaleText = stale ? "The course file has changed since these routings were saved. Every figure is from the file as it is now; a routing naming a hole that's gone is marked invalid." : "";
+            _teeSet = Math.Max(0, _pool.TeeSets - 1);
+            FileText = $"{Path.GetFileName(_coursePath)} · {_pool.Holes.Count} holes in the file · read only · routings saved in {Path.GetDirectoryName(RoutingStore.PathFor(CourseName))}";
+            BuildTeePills();
+            Refresh();
+        }
+        catch (Exception ex) { Show($"Could not read the course: {ex.Message}", true); }
+    }
+
+    void Show(string text, bool warn = false) { Status = text; StatusInk = warn ? Warn : Brush.Parse("#1F4D30"); }
+
+    string TeeName(int set) => set < _teeNames.Count ? _teeNames[set] : $"Tee {set + 1}";
+
+    void BuildTeePills()
+    {
+        TeePills.Clear();
+        for (int s = _pool!.TeeSets - 1; s >= 0; s--) { int set = s; TeePills.Add(new TabViewModel(TeeName(s), s == _teeSet, () => { _teeSet = set; BuildTeePills(); Refresh(); })); }
+    }
+
+    /// <summary>
+    /// Recomputes everything from the current routing. An error here is shown on the page and written to the crash
+    /// log rather than taken to the top: a preview that fails is dropped, and the saved routings are left as they are.
+    /// </summary>
+    void Refresh()
+    {
+        try { RefreshCore(); }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+            bool wasPreview = _preview is not null;
+            _preview = null;
+            Show($"Routing Lab hit an error{(wasPreview ? " previewing that suggestion" : "")}: {ex.Message} (details in the crash log).", true);
+            if (wasPreview) { try { RefreshCore(); } catch (Exception again) { Program.LogCrash(again); } }
+        }
+    }
+
+    void RefreshCore()
+    {
+        if (_course is null || _pool is null || _layers is null) return;
+        _selected = Math.Clamp(_selected, 0, _file.Routings.Count - 1);
+        _compare = Math.Clamp(_compare, 0, _file.Routings.Count - 1);
+        var cur = Current;
+        var report = RoutingMetrics.Report(_course, _pool, cur, _teeSet);
+        var other = RoutingMetrics.Report(_course, _pool, _file.Routings[_compare], _teeSet);
+
+        Routings.Clear();
+        RoutingPills.Clear();
+        for (int i = 0; i < _file.Routings.Count; i++)
+        {
+            int idx = i; var r = _file.Routings[i];
+            var rep = RoutingMetrics.Report(_course, _pool, r, _teeSet);
+            Routings.Add(new RoutingCardViewModel(r, rep, r.IsCourseOrder ? null : r.Problem(_pool), i == _selected && _preview is null, () => Select(idx)));
+            RoutingPills.Add(new TabViewModel(r.Name, i == _selected && _preview is null, () => Select(idx)));
+        }
+        CompareNames.Clear();
+        foreach (var r in _file.Routings) CompareNames.Add(r.Name);
+        _compareName = _file.Routings[_compare].Name; OnPropertyChanged(nameof(CompareName));
+
+        _routingNameText = cur.Name; _routingTagText = cur.Tag;
+        OnPropertyChanged(nameof(RoutingNameText)); OnPropertyChanged(nameof(RoutingTagText));
+        CanEditName = _preview is null && !cur.IsCourseOrder;
+
+        Pool.Clear();
+        var slotOf = cur.Order.Select((id, i) => (id, i)).ToDictionary(t => t.id, t => t.i + 1);
+        foreach (var h in _pool.Holes)
+        {
+            var oop = cur.OutOfPlay.FirstOrDefault(o => o.Id == h.Id);
+            string chip = slotOf.TryGetValue(h.Id, out var slot) ? $"Plays {slot}" : oop?.Kind == "rested" ? "Rested" : "Spare";
+            var ink = slotOf.TryGetValue(h.Id, out var sl) ? sl == h.Id ? GreenChip : Gold : GreyChip;
+            Pool.Add(new PoolRowViewModel(h, h.YardsAt(_teeSet), chip, ink, !slotOf.ContainsKey(h.Id)));
+        }
+
+        Checks.Clear();
+        var mine = RoutingCardExport.Checks(report).ToList();
+        var theirs = RoutingCardExport.Checks(other).ToList();
+        Checks.Add(new CheckRowViewModel("", cur.Name, _file.Routings[_compare].Name, true));
+        Checks.Add(new CheckRowViewModel($"Yards from {TeeName(_teeSet)}", report.YardsTotal[_teeSet].ToString("N0", CultureInfo.InvariantCulture), other.YardsTotal[_teeSet].ToString("N0", CultureInfo.InvariantCulture), false));
+        for (int i = 0; i < mine.Count - 1; i++) Checks.Add(new CheckRowViewModel(mine[i].Label, mine[i].Value, theirs[i].Value, false));
+        RunsText = report.Runs.Count == 0 ? "No same-par runs of three or more."
+            : "Same-par runs to review: " + string.Join("; ", report.Runs.Select(x => $"slots {x.FromSlot}–{x.ToSlot}, {x.Count} par {x.Par}s, {x.SpreadYards} yd spread"))
+              + ". Whether they play differently is a design call; the lab only flags them.";
+
+        Sequence.Clear();
+        foreach (var s in report.Slots)
+            Sequence.Add(new SequenceCardViewModel(s, s.Hole.YardsAt(_teeSet), RoutingMap.ParColour(s.Hole.Par), s.Slot == 9 && report.Slots.Count > 9, this));
+
+        MapTitle = $"{cur.Name}{(_preview is not null ? " (preview, not saved)" : "")} · par {report.Par} · {report.YardsTotal[_teeSet]:N0} yds from {TeeName(_teeSet)} · clubhouse: {report.Clubhouse.Label}";
+        Map = new Bitmap(new MemoryStream(RoutingMap.RenderPng(_layers, _pool, report, 1300, 900)));
+        Previewing = _preview is not null;
+    }
+
+    void Select(int index) { _preview = null; _selected = index; Refresh(); }
+
+    partial void OnCompareNameChanged(string value)
+    {
+        int i = _file.Routings.FindIndex(r => r.Name == value);
+        if (i >= 0 && i != _compare) { _compare = i; Refresh(); }
+    }
+
+    /// <summary>Saves when every routing is valid; otherwise says what's wrong and keeps the edit unsaved.</summary>
+    void Save()
+    {
+        try { RoutingStore.Save(_file, _coursePath, _pool!); Show($"Saved · {DateTime.Now:HH:mm}"); }
+        catch (Exception ex) { Show(ex.Message, true); }
+    }
+
+    /// <summary>The routing to edit: the selected one, or a new copy when it's the fixed course order.</summary>
+    CourseRouting Editable()
+    {
+        _preview = null;
+        var cur = _file.Routings[_selected];
+        if (!cur.IsCourseOrder) return cur;
+        var copy = cur with { Name = NextName("Routing"), Tag = "", OutOfPlay = [.. cur.OutOfPlay] };
+        _file.Routings.Add(copy);
+        _selected = _file.Routings.Count - 1;
+        return copy;
+    }
+
+    void Replace(CourseRouting r) { _file.Routings[_selected] = r.WithOutOfPlay(_pool!); Save(); Refresh(); }
+
+    string NextName(string stem) { int n = 1; while (_file.Routings.Any(r => r.Name == $"{stem} {n}")) n++; return $"{stem} {n}"; }
+
+    /// <summary>Moves the hole in slot <paramref name="from"/> to slot <paramref name="to"/> (1-based); the others shift.</summary>
+    public void MoveSlot(int from, int to) => Guarded("moving that hole", () => MoveSlotCore(from, to));
+
+    /// <summary>Puts pool hole <paramref name="id"/> into slot <paramref name="slot"/>; the hole there goes out of play.</summary>
+    public void SwapIn(int id, int slot) => Guarded("swapping that hole in", () => SwapInCore(id, slot));
+
+    /// <summary>Runs an edit; an error is shown on the page and written to the crash log instead of closing Studio.</summary>
+    void Guarded(string what, Action edit)
+    {
+        try { edit(); }
+        catch (Exception ex) { Program.LogCrash(ex); Show($"Routing Lab hit an error {what}: {ex.Message} (details in the crash log).", true); }
+    }
+
+    void MoveSlotCore(int from, int to)
+    {
+        if (from == to || from < 1 || to < 1) return;
+        var r = Editable();
+        var order = r.Order.ToList();
+        if (from > order.Count || to > order.Count) return;
+        int id = order[from - 1]; order.RemoveAt(from - 1); order.Insert(to - 1, id);
+        Replace(r with { Order = order });
+    }
+
+    void SwapInCore(int id, int slot)
+    {
+        var r = Editable();
+        var order = r.Order.ToList();
+        if (slot < 1 || slot > order.Count) return;
+        int at = order.IndexOf(id);
+        if (at >= 0) { (order[at], order[slot - 1]) = (order[slot - 1], order[at]); }   // already playing: swap the two slots
+        else order[slot - 1] = id;
+        Replace(r with { Order = order });
+    }
+
+    [RelayCommand] private void Duplicate()
+    {
+        _preview = null;
+        var cur = _file.Routings[_selected];
+        _file.Routings.Add(cur with { Name = NextName(cur.IsCourseOrder ? "Routing" : cur.Name + " copy"), OutOfPlay = [.. cur.OutOfPlay] });
+        _selected = _file.Routings.Count - 1;
+        Save(); Refresh();
+    }
+
+    [RelayCommand] private void NewRouting()
+    {
+        _preview = null;
+        _file.Routings.Add(CourseRouting.CourseOrder(_pool!) with { Name = NextName("Routing"), Tag = "" });
+        _selected = _file.Routings.Count - 1;
+        Save(); Refresh();
+    }
+
+    [RelayCommand] private void DeleteRouting()
+    {
+        if (_preview is not null || _file.Routings[_selected].IsCourseOrder) return;
+        _file.Routings.RemoveAt(_selected);
+        _selected = Math.Max(0, _selected - 1); _compare = 0;
+        Save(); Refresh();
+    }
+
+    [RelayCommand] private void Rename()
+    {
+        if (!CanEditName) return;
+        string name = RoutingNameText.Trim();
+        if (name.Length == 0 || name == CourseRouting.CourseOrderName || _file.Routings.Where((_, i) => i != _selected).Any(r => r.Name == name))
+        { Show("Choose a name no other routing has.", true); return; }
+        _file.Routings[_selected] = _file.Routings[_selected] with { Name = name, Tag = RoutingTagText.Trim() };
+        Save(); Refresh();
+    }
+
+    [RelayCommand] private void ExportCard()
+    {
+        if (_course is null || _pool is null || _layers is null) return;
+        var report = RoutingMetrics.Report(_course, _pool, Current, _teeSet);
+        string safe = string.Concat(Current.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        string path = Path.Combine(_outputDir, $"{CourseName} - Routing Card ({safe}).pdf");
+        try
+        {
+            RoutingCardExport.WritePdf(path, CourseName, _layers, _pool, report, _teeNames, _credit);
+            Show($"Wrote {path}");
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex) { Show($"Could not write the routing card: {ex.Message}", true); }
+    }
+
+    // ───────── suggester (only when asked) ─────────
+    [ObservableProperty] private string _sMustPlay = "";
+    [ObservableProperty] private string _sMustRest = "";
+    [ObservableProperty] private string _sParOut = "";
+    [ObservableProperty] private string _sParIn = "";
+    [ObservableProperty] private string _sFirst = "";
+    [ObservableProperty] private string _sLast = "";
+    [ObservableProperty] private string _sTurnWithin = "";
+    [ObservableProperty] private string _sMaxWalk = "";
+    [ObservableProperty] private string _sMaxRun = "2";
+    [ObservableProperty] private string _sResults = "5";
+    [ObservableProperty] private string _sSaveName = "";
+    [ObservableProperty] private string _suggestStatus = "";
+
+    [RelayCommand] private void OpenSuggest()
+    {
+        SuggestOpen = !SuggestOpen;
+        if (SuggestOpen && SParOut.Length == 0 && _course is not null && _pool is not null)
+        {
+            var rep = RoutingMetrics.Report(_course, _pool, Current, _teeSet);
+            SParOut = rep.ParOut.ToString(); SParIn = rep.ParIn.ToString();
+        }
+    }
+
+    static HashSet<int> Ids(string text) => text.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries).Select(t => int.TryParse(t, out var v) ? v : -1).Where(v => v > 0).ToHashSet();
+    static int? Num(string text) => int.TryParse(text.Trim(), out var v) ? v : null;
+
+    [ObservableProperty] private bool _searching;
+
+    /// <summary>
+    /// Runs the suggester in the background, one search at a time. Any error comes back as a message on the page and
+    /// in the crash log; it never escapes the task.
+    /// </summary>
+    [RelayCommand] private void RunSuggest()
+    {
+        if (_course is null || _pool is null || Searching) return;
+        var o = new SuggestOptions
+        {
+            MustPlay = Ids(SMustPlay), MustRest = Ids(SMustRest), ParOut = Num(SParOut), ParIn = Num(SParIn),
+            FirstHole = Num(SFirst), LastHole = Num(SLast), TurnWithinYards = Num(STurnWithin), MaxWalkYards = Num(SMaxWalk),
+            MaxParRun = Num(SMaxRun), Results = Math.Clamp(Num(SResults) ?? 5, 1, 20),
+        };
+        var course = _course; var pool = _pool;
+        SuggestStatus = "Searching…"; Suggestions.Clear(); Searching = true;
+        Task.Run(() =>
+        {
+            try
+            {
+                var results = SequenceSuggester.Suggest(course, pool, o);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    try
+                    {
+                        Suggestions.Clear();
+                        foreach (var s in results) Suggestions.Add(new SuggestionRowViewModel(s, this));
+                        SuggestStatus = results.Count == 0 ? "No order meets those constraints. Loosen one (a longer walk, a longer run, no turn distance) and try again." : "";
+                    }
+                    catch (Exception ex) { Program.LogCrash(ex); SuggestStatus = $"Couldn't show the suggestions: {ex.Message} (details in the crash log)."; }
+                    finally { Searching = false; }
+                });
+            }
+            catch (Exception ex)
+            {
+                Program.LogCrash(ex);
+                Dispatcher.UIThread.Post(() => { Searching = false; SuggestStatus = $"The search failed: {ex.Message} (details in the crash log)."; });
+            }
+        });
+    }
+
+    public void Preview(Suggestion s) => Guarded("previewing that suggestion", () => PreviewCore(s));
+
+    public void SaveSuggestion(Suggestion s) => Guarded("saving that suggestion", () => SaveSuggestionCore(s));
+
+    void PreviewCore(Suggestion s)
+    {
+        _preview = new CourseRouting { Name = "Suggestion", Tag = "Preview", Order = [.. s.Order] }.WithOutOfPlay(_pool!);
+        Refresh();
+    }
+
+    void SaveSuggestionCore(Suggestion s)
+    {
+        string name = SSaveName.Trim().Length > 0 ? SSaveName.Trim() : NextName("Suggested");
+        if (_file.Routings.Any(r => r.Name == name)) { SuggestStatus = $"A routing called \"{name}\" exists already."; return; }
+        _preview = null;
+        _file.Routings.Add(new CourseRouting { Name = name, Tag = "Suggested", Order = [.. s.Order] }.WithOutOfPlay(_pool!));
+        _selected = _file.Routings.Count - 1;
+        SSaveName = "";
+        Save(); Refresh();
+    }
+
+    [RelayCommand] private void EndPreview() { _preview = null; Refresh(); }
+}
+
+public sealed class RoutingCardViewModel(CourseRouting r, RoutingReport rep, string? problem, bool selected, Action select)
+{
+    public string Name { get; } = r.Name;
+    public string Tag { get; } = r.Tag;
+    public string Line { get; } = $"Par {rep.Par} · {rep.YardsTotal.LastOrDefault():N0} yds · walks ≈{rep.TotalWalk:N0}";
+    public string OutOfPlay { get; } = r.OutOfPlay.Count == 0 ? "All holes play" : "Out of play: " + string.Join(", ", r.OutOfPlay.Select(o => $"{RoutingMap.Ordinal(o.Id)} ({o.Kind})"));
+    public string Problem { get; } = problem ?? "";
+    public bool HasProblem => Problem.Length > 0;
+    public IBrush Border { get; } = selected ? Brush.Parse("#1f1d1a") : Brush.Parse("#E1E4DC");
+    public Thickness BorderWidth { get; } = new(selected ? 2 : 1);
+    public IRelayCommand SelectCommand { get; } = new RelayCommand(select);
+}
+
+public sealed class PoolRowViewModel(PoolHole h, int yards, string chip, IBrush chipInk, bool outOfPlay)
+{
+    public int Id { get; } = h.Id;
+    public string Club { get; } = h.Id.ToString();
+    public IBrush ParBar { get; } = ToBrush(RoutingMap.ParColour(h.Par));
+    public string Line { get; } = $"Par {h.Par} · {yards} yds";
+    public string Chip { get; } = chip;
+    public IBrush ChipInk { get; } = chipInk;
+    public bool OutOfPlay { get; } = outOfPlay;
+    internal static IBrush ToBrush(SkiaSharp.SKColor c) => new SolidColorBrush(Color.FromRgb(c.Red, c.Green, c.Blue));
+}
+
+public sealed class CheckRowViewModel(string label, string mine, string theirs, bool head)
+{
+    public string Label { get; } = label;
+    public string Mine { get; } = mine;
+    public string Theirs { get; } = theirs;
+    public FontWeight Weight { get; } = head ? FontWeight.SemiBold : FontWeight.Normal;
+}
+
+/// <summary>One slot in the sequence strip. Moved cards (playing another club number) get a gold edge.</summary>
+public sealed partial class SequenceCardViewModel(SlotInfo s, int yards, SkiaSharp.SKColor par, bool turnAfter, RoutingLabViewModel lab) : ObservableObject
+{
+    public int Slot { get; } = s.Slot;
+    public string SlotText { get; } = s.Slot.ToString();
+    public string From { get; } = $"from club {s.Hole.Id}";
+    public IBrush ParBar { get; } = PoolRowViewModel.ToBrush(par);
+    public string Line { get; } = $"Par {s.Hole.Par} · {yards}";
+    public string Walk { get; } = s.WalkAfter is { } w ? $"walk ≈{w}" + (w > RoutingMetrics.LongWalkYards ? " !" : "") : "";
+    public IBrush Edge { get; } = s.Moved ? Brush.Parse("#B09766") : Brush.Parse("#D6D3CB");
+    public Thickness EdgeWidth { get; } = new(s.Moved ? 2 : 1);
+    public Thickness Gap { get; } = new(0, 0, turnAfter ? 22 : 0, 0);
+    public bool TurnAfter { get; } = turnAfter;
+    [RelayCommand] private void Left() => lab.MoveSlot(Slot, Slot - 1);
+    [RelayCommand] private void Right() => lab.MoveSlot(Slot, Slot + 1);
+}
+
+public sealed class SuggestionRowViewModel(Suggestion s, RoutingLabViewModel lab)
+{
+    public string Order { get; } = string.Join(" ", s.Order);
+    public string Line { get; } = $"pars {s.ParString} · walks ≈{s.Report.TotalWalk:N0} · turn ≈{s.Report.TurnWalk} · longest ≈{s.Report.LongestWalk}" +
+        (s.Report.Runs.Count > 0 ? " · runs " + string.Join(" ", s.Report.Runs.Select(r => $"{r.FromSlot}–{r.ToSlot}")) : "");
+    public IRelayCommand PreviewCommand { get; } = new RelayCommand(() => lab.Preview(s));
+    public IRelayCommand SaveCommand { get; } = new RelayCommand(() => lab.SaveSuggestion(s));
+}

@@ -14,7 +14,7 @@ public partial class WorkspaceViewModel
 {
     public const string TerrainSection = "Terrain map", MeasurementsSection = "Measurements", SettingsSection = "Course settings",
         EstimateInputsSection = "Estimate inputs", EstimateProduct = "Construction estimate", ReadinessSection = "Publish readiness",
-        HoleSimSection = "Hole design simulator";
+        HoleSimSection = "Hole design simulator", RoutingLabSection = "Routing Lab";
 
     [ObservableProperty] private string _section = TerrainSection;
     public bool IsTerrain => Section == TerrainSection;
@@ -23,6 +23,10 @@ public partial class WorkspaceViewModel
     public bool IsEstimateInputs => Section == EstimateInputsSection;
     public bool IsReadiness => Section == ReadinessSection;
     public bool IsHoleSim => Section == HoleSimSection;
+    public bool IsRoutingLab => Section == RoutingLabSection;
+
+    /// <summary>Routing Lab, made when the section first opens (it reads the course and its saved routings).</summary>
+    [ObservableProperty] private RoutingLabViewModel? _routingLab;
     /// <summary>The height strip (the sea datum) beside the page title: only where heights are read, the terrain map and measurements.</summary>
     public bool ShowsHeightStrip => IsTerrain || IsMeasurements;
     public bool ShowsModelCheck => ShowsHeightStrip && HasModelCheck;
@@ -52,6 +56,7 @@ public partial class WorkspaceViewModel
         OnPropertyChanged(nameof(IsEstimateInputs));
         OnPropertyChanged(nameof(IsReadiness));
         OnPropertyChanged(nameof(IsHoleSim));
+        OnPropertyChanged(nameof(IsRoutingLab));
         OnPropertyChanged(nameof(ShowsHeightStrip));
         OnPropertyChanged(nameof(ShowsModelCheck));
         if (!Busy) Status = "";   // the last page's status line doesn't carry over
@@ -61,6 +66,7 @@ public partial class WorkspaceViewModel
             HoleSim.ShowIn3D = ShowShotsIn3D;
         }
         HoleSim?.SetActive(value == HoleSimSection);
+        if (value == RoutingLabSection && RoutingLab is null) RoutingLab = new RoutingLabViewModel(Entry.Path, Entry.Name, OutputFolder, Settings.Credit);
         if (value == EstimateInputsSection) OpenEstimateInputs();
         if (value == SettingsSection) { LoadCourseFileNotes(); RefreshSettingsSummaries(); }
         if (value == ReadinessSection && Readiness is null)

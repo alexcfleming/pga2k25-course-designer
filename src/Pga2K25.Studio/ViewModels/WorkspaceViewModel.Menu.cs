@@ -27,7 +27,7 @@ public partial class WorkspaceViewModel
 
     static readonly Dictionary<string, string> Icons = new()
     {
-        [TerrainSection] = Glyph.Terrain, [HoleSimSection] = Glyph.Simulator, [MeasurementsSection] = Glyph.Measure,
+        [TerrainSection] = Glyph.Terrain, [HoleSimSection] = Glyph.Simulator, [RoutingLabSection] = "", [MeasurementsSection] = Glyph.Measure,
         [ReadinessSection] = Glyph.Readiness, [SettingsSection] = Glyph.Settings, [EstimateInputsSection] = Glyph.EstimateInputs,
         ["Hole sheets"] = Glyph.Sheets, ["Course cards"] = Glyph.Cards, ["Greens book"] = Glyph.Greens, ["Yardage book"] = Glyph.Yardage,
         ["Hole illustrations"] = Glyph.Illustrations, [EstimateProduct] = Glyph.Estimate, ["Scorecard map"] = Glyph.Scorecard,
@@ -76,7 +76,7 @@ public partial class WorkspaceViewModel
             });
 
         TerrainNav = Item(TerrainSection);
-        Design = Group(DesignGroup, Glyph.Readiness, new[] { HoleSimSection, MeasurementsSection, ReadinessSection }.Select(Item));
+        Design = Group(DesignGroup, Glyph.Readiness, new[] { HoleSimSection, RoutingLabSection, MeasurementsSection, ReadinessSection }.Select(Item));
         ProductNav = Group(ProductsGroup, Glyph.Products, Products.All.Where(p => p.Name != TerrainSection).Select(p => Item(p.Name)));
         Setup = Group(SetupGroup, Glyph.Settings, new[] { SettingsSection, EstimateInputsSection }.Select(Item));
         RecentNav = Group(RecentGroup, Glyph.Recent, []);
