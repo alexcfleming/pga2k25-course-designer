@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 4.5.0
+COURSE DESIGNER STUDIO - release 4.6.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -8,7 +8,7 @@ Reads your .course files and makes printable products from them:
     (PNG and PDF)
   - Hole sheets: a terrain sketch sheet per hole (PNG and PDF)
   - Greens book: slope and fall of every green, and each green in 3D
-  - Yardage book, scorecard maps (fourteen styles) and course cards
+  - Yardage book, scorecard maps (sixteen styles) and course cards
     (including a Wind Card when the course has a wind rose)
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
@@ -17,7 +17,8 @@ Reads your .course files and makes printable products from them:
   - Construction estimate: what the course might cost to build as a real
     course, with a low / likely / high range (illustrative, not a bid)
 And a Hole design simulator that plays one hole thousands of times, tee
-to cup, and values every shot in strokes gained, to test design changes.
+to cup, and values every shot in strokes gained, to test design changes,
+and a Routing Lab for trying the holes in a different playing order.
 It is read only. It never changes or writes a course file. It works
 offline: the one online feature (wind data) is off unless you turn it on.
 
@@ -26,7 +27,8 @@ INSTALL
 2. Run CourseDesignerStudio.exe. Nothing else needs installing.
    Keep the "fonts" and "estimate" folders next to the exe; the course
    cards, the yardage book, the hole illustrations, the Plan Sheet, Travis,
-   MacKenzie and Hanse maps and the construction estimate use them.
+   MacKenzie, Hanse and Course Record maps and the construction estimate
+   use them.
 3. Windows may show "Windows protected your PC" because the app is not
    signed. Click "More info", then "Run anyway".
 Needs 64-bit Windows 10 or 11.
@@ -232,6 +234,46 @@ USING IT
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
 
+NEW IN 4.6.0
+- Routing Lab (left menu, Design). Your holes become a pool you can play
+  in any order without touching the course file:
+  - Drag holes into a new sequence, or swap in a hole from the pool;
+    holes left out are marked rested. Save each order as a named routing
+    (kept in Studio's own folder, never in the course file).
+  - For each routing: par out, in and total, yardage for every tee set,
+    the walk from each green to the next tee (long walks over 150 yds
+    flagged), the turn, and runs of three or more holes of the same par.
+  - Suggest sequences: set par out and in, first and last hole, the
+    longest walk and the longest same-par run, and Studio searches for
+    the orders that fit best. Preview a suggestion or save it.
+  - Export a one-page routing card (PDF): the map in the new order with
+    its numbers and checks.
+- Hole design simulator: a Lines tab grades a hole's strategy. Tee shots
+  (driver, 3-wood, 5-iron across the aim sweep) and approaches (a grid
+  of aims round the pin) are costed in strokes against the best play
+  from the same spot and banded Best, Good, Questionable, Costly or Big
+  mistake. Neighbouring good aims group into lettered lines, and a hole
+  with a single ideal line is flagged. Runs for every pin in the bar's
+  wind and for the game's wind from its eight directions.
+- Game-style wind in the simulator: set the direction the wind blows
+  toward and a strength (L, M, H, VH), as the game shows it. Wind-rose
+  winds still say "from".
+- Scorecard maps: two new styles, sixteen in all.
+  - Gallery Print: each hole a soft olive island on bare paper, with
+    butter-yellow bunkers, grey water and hairline routes. 16 x 20 in.
+  - Course Record: a sepia architect's record on parchment, with
+    stippled bunkers, scalloped tree stands, hand-lettered holes and a
+    card of every tee set. 16 x 12 in.
+  Tick them under Styles to build.
+- 3D view:
+  - Water takes its colour from the depth under it: pale shallows, dark
+    deep water and a soft shoreline, reflecting the sky when seen low.
+  - Walk the course: a near-ground walk of the routing, tee to green and
+    on to the next tee. Space pauses, + and - change the pace, Esc stops.
+  - "See drives in 3D" in the simulator replays the best line's drives
+    (flight, roll and where they finish).
+  - Smoother camera moves: a move can change course part-way without
+    stopping, and a released drag coasts to a stop.
 NEW IN 4.5.0
 - Wind in the Hole design simulator. A Wind choice on the bar, beside
   the player, used by every step (drives, second shots, approaches, the
