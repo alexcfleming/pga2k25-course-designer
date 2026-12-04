@@ -73,11 +73,12 @@ public partial class HoleSimViewModel : ObservableObject
         OnPropertyChanged(nameof(IsReadBack)); OnPropertyChanged(nameof(IsAssumptions));
         OnPropertyChanged(nameof(IsLiveChecks)); OnPropertyChanged(nameof(IsGate)); OnPropertyChanged(nameof(IsRun));
         OnPropertyChanged(nameof(IsGreen)); OnPropertyChanged(nameof(IsApproach)); OnPropertyChanged(nameof(IsApproachMap)); OnPropertyChanged(nameof(IsSecondShot));
-        OnPropertyChanged(nameof(IsApproachGroup)); OnPropertyChanged(nameof(IsSummary)); OnPropertyChanged(nameof(IsExperiments)); OnPropertyChanged(nameof(IsRecord));
+        OnPropertyChanged(nameof(IsApproachGroup)); OnPropertyChanged(nameof(IsSummary)); OnPropertyChanged(nameof(IsExperiments)); OnPropertyChanged(nameof(IsRecord)); OnPropertyChanged(nameof(IsLines));
         if (value == GreenStep) RefreshGreenRead();
         if (value == ApproachStep) RefreshApproach();
         if (value == ApproachMapStep) RefreshApproachMap();
         if (value == SecondShotStep) RefreshSecondShot();
+        if (value == LinesStep) RefreshLines();
     }
     [RelayCommand] private void GoReadBack() => Step = ReadBackStep;
     [RelayCommand] private void GoAssumptions() => Step = AssumptionsStep;
@@ -426,6 +427,7 @@ public partial class HoleSimViewModel : ObservableObject
     void ClearResults()
     {
         _lastRun = null;
+        ClearLines();
         HasResults = false; PatternMap = null; AimRows.Clear(); RunNotes.Clear(); PatternLegend.Clear(); BestText = ""; ResultTitle = ""; DependsText = "";
     }
 

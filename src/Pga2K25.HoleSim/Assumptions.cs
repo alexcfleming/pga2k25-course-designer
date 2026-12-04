@@ -194,7 +194,7 @@ public sealed class AssumptionSheet
     /// </summary>
     public IReadOnlyList<AssumptionRow> PlaceholdersFor(string playerId, bool terrain, bool wind = false) => Rows.Where(r =>
         r.IsPlaceholder
-        && (r.Group == "Player" ? r.Id.StartsWith($"player.{playerId}.") : r.Group is "Ground" or "Scoring" || (wind && r.Group == "Wind" && r.Id != "wind.judge"))
+        && (r.Group == "Player" ? r.Id.StartsWith($"player.{playerId}.") && !r.Id.EndsWith("3wood") && !r.Id.EndsWith("5iron") : r.Group is "Ground" or "Scoring" || (wind && r.Group == "Wind" && r.Id != "wind.judge"))
         && (terrain || !TerrainOnly.Contains(r.Id))).ToList();
 
     // Typed views for the engine.
@@ -204,6 +204,14 @@ public sealed class AssumptionSheet
         "power" => new PlayerProfile("power", "Power Drive", this["player.power.carry"].Number, this["player.power.carrySd"].Number, this["player.power.sideSd"].Number),
         _ => new PlayerProfile("normal", "Normal", this["player.normal.carry"].Number, this["player.normal.carrySd"].Number, this["player.normal.sideSd"].Number),
     };
+
+    /// <summary>The clubs line grading tries from the tee: the player's driver, then the 3-wood and 5-iron lay-ups (placeholder rows).</summary>
+    public IReadOnlyList<(string Club, PlayerProfile Profile)> TeeClubs(string playerId)
+    {
+        var p = Profile(playerId);
+        PlayerProfile Club(string club) { var v = this[$"player.{p.Id}.{club}"].Numbers; return new PlayerProfile(p.Id, p.Name, v[0], v[1], v[2]); }
+        return [("Driver", p), ("3-wood", Club("3wood")), ("5-iron", Club("5iron"))];
+    }
 
     /// <summary>Ground rules for a run. The green's rolling friction comes from the Stimp reading (<see cref="GreenPhysics"/>).</summary>
     public GroundTable GroundRules(double greenFriction = 0.0545)
@@ -245,6 +253,12 @@ public sealed class AssumptionSheet
         HeadPerMph = this["wind.head"].Number / 100, TailPerMph = this["wind.tail"].Number / 100,
         CrossPerMph = this["wind.cross"].Number / 100, JudgeSd = this["wind.judge"].Number / 100,
     };
+
+    /// <summary>The game's wind strength names, lightest first.</summary>
+    public static readonly string[] GameStrengths = ["L", "M", "H", "VH"];
+
+    /// <summary>Mph for one of the game's wind strengths (the "wind.game" row).</summary>
+    public double GameWindMph(string strength) => this["wind.game"].Numbers[Math.Max(0, Array.IndexOf(GameStrengths, strength.ToUpperInvariant()))];
 
     public LieMap Lies() => new(
         Enum.Parse<Lie>(this["lie.native"].Value, true), Enum.Parse<Lie>(this["lie.heavyRough"].Value, true),

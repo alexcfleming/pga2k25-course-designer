@@ -96,7 +96,7 @@ const string Usage = """
 
     pga2k25 holesim <file.course> --hole 8 [--tee T4|4] [--pin 1] [--player power|normal]
                     [--samples 2000] [--seed 7] [--treat 15=native,16=bunker] [--png map.png] [--json run.json]
-                    [--wind calm|prevailing|year|NW:16|315:16] [--place <products folder>]
+                    [--wind calm|prevailing|year|NW:16|to:SE:H] [--place <products folder>] [--lines] [--lines-wind] [--lines-png prefix]
       hole design simulator, one hole: the read-back (par, yards, aim marker, widths, green,
       pins, hazards near the line, unknown surfaces) and a geometry-only tee-shot sweep over
       aims right (+) / left (-) of the game's aim marker, valued with strokes gained against
@@ -119,9 +119,14 @@ const string Usage = """
       --whole plays every pin tee to cup for --player (strokes gained by phase); --experiments plays design
       changes (landing zone 5 yds wider or narrower, hazards near play taken out) against the hole as it is
       --wind plays every shot in a wind: prevailing (the wind rose's busiest direction at its usual speed),
-      year (each shot draws its own wind from the rose, by how often it blows), or a direction and mph.
+      year (each shot draws its own wind from the rose, by how often it blows), NW:16 (from a direction,
+      mph) or to:SE:H (the game's way: blowing toward a direction, at L, M, H, VH or mph).
       The rose comes from Place.json in --place (the course's products folder); without one only a
       direction and mph work. The push per mph is a PLACEHOLDER (the Wind assumption rows)
+      --lines grades the hole's strategy: every club and aim from the tee (driver, 3-wood, 5-iron) and a
+      grid of aims for the approach from --from (or the tee on a par 3), each costed in strokes against the
+      best play, grouped into lines, banded Best / Good / Questionable / Costly / Big mistake, with the
+      single-ideal-line flag. --lines-wind repeats it with the game's wind from its eight directions at H
     pga2k25 view3d <file.course> [-o <dir>] [--margin 200] [--full-plot] [--grid 1024] [--texture 4096]
                    [--plants 60000] [--cell 1.0] [--bunker-depths]
       3D view (first look): one self-contained page, "<course> - 3D View.html", with the replayed ground,
@@ -235,6 +240,17 @@ static Pga2K25.HoleSim.WindSetting HoleSimWind(string arg, string? placeDir, Cou
         return arg == "year" ? Pga2K25.HoleSim.WindSetting.Year(rose) : Pga2K25.HoleSim.WindSetting.Prevailing(rose);
     }
     var parts = arg.Split(':');
+    if (parts.Length == 3 && parts[0] == "to")
+    {
+        // The game's way: the direction the wind blows toward, and a strength name or mph.
+        int ti = Array.FindIndex(WindRose.SectorNames, n => n.Equals(parts[1], StringComparison.OrdinalIgnoreCase));
+        double toward = ti >= 0 ? ti * 22.5 : double.TryParse(parts[1], NumberStyles.Float, inv, out var tdeg) ? tdeg
+            : throw new ArgumentException($"--wind: '{parts[1]}' isn't a compass point or a bearing");
+        string strength = Pga2K25.HoleSim.AssumptionSheet.GameStrengths.FirstOrDefault(s => s.Equals(parts[2], StringComparison.OrdinalIgnoreCase)) ?? "";
+        double tmph = strength.Length > 0 ? Pga2K25.HoleSim.AssumptionSheet.Load().GameWindMph(strength)
+            : double.TryParse(parts[2], NumberStyles.Float, inv, out var m2) ? m2 : throw new ArgumentException($"--wind: '{parts[2]}' isn't L, M, H, VH or mph");
+        return Pga2K25.HoleSim.WindSetting.Toward(toward, tmph, strength);
+    }
     if (parts.Length != 2 || !double.TryParse(parts[1], NumberStyles.Float, inv, out var mph)) throw new ArgumentException($"--wind: use calm, prevailing, year or a direction and mph like NW:16 (got '{arg}')");
     int sector = Array.FindIndex(WindRose.SectorNames, n => n.Equals(parts[0], StringComparison.OrdinalIgnoreCase));
     double from = sector >= 0 ? sector * 22.5 : double.TryParse(parts[0], NumberStyles.Float, inv, out var deg) ? deg
@@ -251,7 +267,7 @@ static int HoleSimCommand(string path, string[] rest)
     bool heat = false, angles = false, teeShots = false; string? heatPng = null, leavePng = null;
     bool secondShot = false; string? secondPng = null; bool fromSet = false;
     bool wholeHole = false, experiments = false;
-    string windArg = "calm"; string? placeDir = null;
+    string windArg = "calm"; string? placeDir = null; bool lines = false, linesWind = false; string? linesPng = null;
     var settings = new Pga2K25.HoleSim.RunSettings();
     var treat = new Dictionary<int, Pga2K25.HoleSim.Ground?>();
     for (int i = 0; i < rest.Length; i++)
@@ -292,6 +308,9 @@ static int HoleSimCommand(string path, string[] rest)
             case "--whole": wholeHole = true; break;
             case "--experiments": experiments = true; break;
             case "--wind": windArg = Next(); break;
+            case "--lines": lines = true; break;
+            case "--lines-wind": lines = true; linesWind = true; break;
+            case "--lines-png": lines = true; linesPng = Next(); break;
             case "--place": placeDir = Next(); break;
             case "--treat":
                 foreach (var kv in Next().Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -375,6 +394,52 @@ static int HoleSimCommand(string path, string[] rest)
             Console.WriteLine($"Wrote {greenPng}");
         }
     }
+    if (lines)
+    {
+        static void PrintGrade(Pga2K25.HoleSim.LineGrade g, bool tee)
+        {
+            Console.WriteLine($"{g.Shot}, pin {g.Pin}, {g.Condition}: {g.Lines.Count} line{(g.Lines.Count == 1 ? "" : "s")} worth taking"
+                + (g.SingleIdealLine ? "  ** single ideal line **" : "") + (g.NextBestCost is { } nb ? $"  (next best play costs {nb:0.00})" : "") + (g.BestAtEdge ? "  [best at the edge of the aims tried]" : ""));
+            foreach (var l in g.Lines)
+                Console.WriteLine($"  {l.Letter}  {Pga2K25.HoleSim.LineGrading.Describe(l, tee),-48} best {(tee ? $"{l.Best.Offset.Lat:+0;-0;0}" : $"{l.Best.Offset.Lat:+0;-0;0},{l.Best.Offset.Along:+0;-0;0}"),-7} exp {l.Best.Expected:0.000}{(tee ? $" ±{l.Best.Ci95:0.000}" : "")}  cost {l.Cost:0.00}  {Pga2K25.HoleSim.LineBands.Name(l.Band)}");
+        }
+        string cond = wind.IsCalm ? "calm" : windSetting.Label;
+        double h = sheet.GameWindMph("H");
+        if (m.Par > 3)
+        {
+            Console.WriteLine();
+            var clubs = sheet.TeeClubs(player);
+            var ls = settings with { SamplesPerAim = Math.Min(settings.SamplesPerAim, 1500) };
+            var grade = Pga2K25.HoleSim.LineGrading.TeeShots(m, clubs, pin, sheet.GroundRules(Pga2K25.HoleSim.GreenPhysics.RollingFriction(Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10)), sheet.Lies(), baseline, ls, null, wind, cond);
+            PrintGrade(grade, true);
+            if (linesPng is not null) { File.WriteAllBytes(linesPng + "-tee.png", Pga2K25.HoleSim.LineChartRenderer.RenderPng(grade)); Console.WriteLine($"Wrote {linesPng}-tee.png"); }
+            if (linesWind)
+                foreach (var w in Pga2K25.HoleSim.LineGrading.GameWindSweep(h, "H"))
+                {
+                    var g2 = Pga2K25.HoleSim.LineGrading.TeeShots(m, clubs, pin, sheet.GroundRules(Pga2K25.HoleSim.GreenPhysics.RollingFriction(Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10)), sheet.Lies(), baseline, ls, null,
+                        new Pga2K25.HoleSim.ShotWind(w, m.Frame, sheet.WindEffect()), w.Label);
+                    PrintGrade(g2, true);
+                }
+        }
+        {
+            double stimp = Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10;
+            var terr = Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number);
+            var surface = Pga2K25.HoleSim.GreenSurface.Build(m, terr);
+            var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
+            var (ctx, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
+            bool teeShot = m.Par == 3 || fromTee;
+            var from = teeShot ? new Pga2K25.HoleSim.FramePoint(0, 0) : Pga2K25.HoleSim.ApproachSetup.SpotOnRoute(m, pin, fromYards, fromSide);
+            Console.WriteLine();
+            Console.WriteLine(teeShot ? "From the tee:" : $"From {fromYards:0} yds{(fromSide != 0 ? $", {fromSide:+0;-0} yds off the line" : "")}:");
+            var ag = Pga2K25.HoleSim.LineGrading.Approach(ctx, from, pin, teeShot, cond);
+            PrintGrade(ag, false);
+            if (linesPng is not null) { File.WriteAllBytes(linesPng + "-approach.png", Pga2K25.HoleSim.LineChartRenderer.RenderPng(ag)); Console.WriteLine($"Wrote {linesPng}-approach.png"); }
+            if (linesWind)
+                foreach (var w in Pga2K25.HoleSim.LineGrading.GameWindSweep(h, "H"))
+                    PrintGrade(Pga2K25.HoleSim.LineGrading.Approach(ctx.WithWind(new Pga2K25.HoleSim.ShotWind(w, m.Frame, sheet.WindEffect())), from, pin, teeShot, w.Label), false);
+        }
+    }
+
     if (approach)
     {
         double stimp = Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10;

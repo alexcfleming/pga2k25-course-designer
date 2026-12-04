@@ -18,14 +18,16 @@ public partial class HoleSimViewModel
     string _windMode = "calm";
 
     public ObservableCollection<TabViewModel> WindButtons { get; } = [];
-    public IReadOnlyList<string> WindDirections { get; } = WindRose.SectorNames;
-    [ObservableProperty] private string _windDirection = "W";
-    [ObservableProperty] private string _windMphText = "10";
+    /// <summary>The game's eight directions; a set wind blows TOWARD the one picked, as in the game.</summary>
+    public IReadOnlyList<string> WindDirections { get; } = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    public IReadOnlyList<string> WindStrengths { get; } = AssumptionSheet.GameStrengths;
+    [ObservableProperty] private string _windDirection = "E";
+    [ObservableProperty] private string _windStrength = "M";
     [ObservableProperty] private bool _windSetVisible;
     [ObservableProperty] private string _windNote = "";
 
     partial void OnWindDirectionChanged(string value) { if (_windMode == "set") WindChanged(); }
-    partial void OnWindMphTextChanged(string value) { if (_windMode == "set") WindChanged(); }
+    partial void OnWindStrengthChanged(string value) { if (_windMode == "set") WindChanged(); }
 
     /// <summary>Reads the course's wind rose (Place card) once the course is loaded, and builds the choices.</summary>
     void LoadWind()
@@ -78,6 +80,7 @@ public partial class HoleSimViewModel
         {
             "calm" => rose,
             "year" => $"Every shot draws its own wind, as often as each direction and speed blows. {push} {rose}",
+            "set" => $"Set the game's way: the wind blows toward {WindDirection} at {WindStrength} ({_sheet.GameWindMph(WindStrength):0} mph{(_sheet["wind.game"].IsPlaceholder ? ", PLACEHOLDER" : "")}). {push} Drives take the wind in full; other shots allow for it and misjudge it by {_sheet["wind.judge"].Value}%.",
             _ => $"{push} Drives take the wind in full; other shots allow for it and misjudge it by {_sheet["wind.judge"].Value}%. {rose}",
         };
     }
@@ -87,8 +90,7 @@ public partial class HoleSimViewModel
     {
         "prevailing" when _rose is not null => WindSetting.Prevailing(_rose),
         "year" when _rose is not null => WindSetting.Year(_rose),
-        "set" when double.TryParse(WindMphText, NumberStyles.Float, CultureInfo.InvariantCulture, out var mph) && mph > 0 && mph < 80
-            => WindSetting.Fixed(Math.Max(0, Array.IndexOf(WindRose.SectorNames, WindDirection)) * 22.5, mph),
+        "set" => WindSetting.Toward(Math.Max(0, Array.IndexOf(WindDirections.ToArray(), WindDirection)) * 45, _sheet.GameWindMph(WindStrength), WindStrength),
         _ => WindSetting.Calm,
     };
 
@@ -96,7 +98,7 @@ public partial class HoleSimViewModel
     ShotWind HoleWindFor(HoleModel m) => new(WindNow(), m.Frame, _sheet.WindEffect());
 
     /// <summary>Part of the shot context's key: another wind (or another push) needs new shot maps.</summary>
-    string WindKey() { var w = WindNow(); return w.IsCalm ? "calm" : FormattableString.Invariant($"{w.Mode}:{w.FromDegrees:0.#}:{w.Mph:0.#}:{_sheet.WindEffect()}"); }
+    string WindKey() { var w = WindNow(); return w.IsCalm ? "calm" : FormattableString.Invariant($"{w.Mode}:{w.FromDegrees:0.#}:{w.Mph:0.#}:{w.GameStyle}:{_sheet.WindEffect()}"); }
 
     /// <summary>" · wind NW 14 mph" for result titles, empty in calm.</summary>
     string WindTitle() { var w = WindNow(); return w.IsCalm ? "" : $" · wind {w.Label}"; }

@@ -42,7 +42,23 @@ public sealed record WindSetting
     public double Mph { get; init; }
     public WindRose? Rose { get; init; }
 
+    /// <summary>
+    /// True when the wind was set the game's way: PGA 2K25 names the direction the wind blows TOWARD (N blows north).
+    /// Only the label changes; <see cref="FromDegrees"/> always holds the FROM bearing.
+    /// </summary>
+    public bool GameStyle { get; init; }
+
+    /// <summary>The game's strength name for this wind (L, M, H, VH), shown in the label; empty when set in mph.</summary>
+    public string Strength { get; init; } = "";
+
     public static WindSetting Fixed(double fromDegrees, double mph) => mph <= 0 ? Calm : new() { Mode = WindMode.Fixed, FromDegrees = (fromDegrees % 360 + 360) % 360, Mph = mph };
+
+    /// <summary>A wind set the game's way: blowing TOWARD <paramref name="towardDegrees"/> (the game's N = 0).</summary>
+    public static WindSetting Toward(double towardDegrees, double mph, string strength = "") =>
+        mph <= 0 ? Calm : Fixed(towardDegrees + 180, mph) with { GameStyle = true, Strength = strength };
+
+    /// <summary>Degrees the wind blows toward (the game's direction).</summary>
+    public double TowardDegrees => (FromDegrees + 180) % 360;
     public static WindSetting Year(WindRose rose) => new() { Mode = WindMode.Year, Rose = rose };
 
     /// <summary>The rose's busiest direction at its typical speed there (the share-weighted middle of its speed bands).</summary>
@@ -61,10 +77,11 @@ public sealed record WindSetting
 
     public bool IsCalm => Mode == WindMode.Calm || (Mode == WindMode.Fixed && Mph <= 0);
 
-    /// <summary>Short text for titles and notes, e.g. "NW 16 mph", "across the year (Sagan-Khushun rose)".</summary>
+    /// <summary>Short text for titles and notes: "from NW 14 mph" (a rose wind), "toward SE 14 mph" or "toward SE, H (18 mph)" (set the game's way), "across the year".</summary>
     public string Label => Mode switch
     {
-        WindMode.Fixed when Mph > 0 => $"{WindRose.SectorNames[WindRose.SectorOf(FromDegrees)]} {Mph:0} mph",
+        WindMode.Fixed when Mph > 0 && GameStyle => $"toward {WindRose.SectorNames[WindRose.SectorOf(TowardDegrees)]}" + (Strength.Length > 0 ? $", {Strength} ({Mph:0} mph)" : $" {Mph:0} mph"),
+        WindMode.Fixed when Mph > 0 => $"from {WindRose.SectorNames[WindRose.SectorOf(FromDegrees)]} {Mph:0} mph",
         WindMode.Year => "across the year",
         _ => "calm",
     };

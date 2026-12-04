@@ -22,7 +22,7 @@ The section has a bar along the top and three sections under it (since 6 Nov 202
 
 - **The bar:** hole, tee, pin and player. Every view uses them: change the pin there and the green read, approach, map and second shot follow. Changing the hole or tee clears the read-back confirmation and results; changing the pin or player clears results.
 - **Set up**, done once per hole: Hole, Assumptions, Live checks, Terrain. The section's label counts how many are done ("2 of 4") and each finished tab gets a tick. Shots and Hole stay open while setup is unfinished, but they say what's left and every result carries its warnings.
-- **Shots**, by what the hole's par has: Drive, Second shot (par 5s), Approach (called Tee shot on a par 3) and Green. Approach has a switch between **Play a shot** and **Map**.
+- **Shots**, by what the hole's par has: Drive, Second shot (par 5s), Approach (called Tee shot on a par 3), Green and Lines (since 4.6, see [Lines](#lines-46)). Approach has a switch between **Play a shot** and **Map**.
 - **Hole:** Summary and Experiments, the whole hole tee to cup, and the session Record.
 
 Each section remembers the tab it was left on.
@@ -266,8 +266,10 @@ Tests cover the prompt's acceptance tests A (four-shot birdie, +0.65), B (OB, �
 The bar has a **Wind** choice beside the player. Every view uses it: the drive sweep, the second shot, approaches, the approach maps and the whole hole. Changing it clears results like changing the player, and every result title says the wind it was run in.
 
 - **Calm** is what the simulator did before 4.5, and the results are unchanged.
-- **Prevailing** is the busiest direction on the course's wind rose, at that direction's usual speed (the share-weighted middle of its speed bands), e.g. "NW 14 mph" on Sagan-Khushun.
-- **Set…** takes a compass point and a speed in mph.
+- **Prevailing** is the busiest direction on the course's wind rose, at that direction's usual speed (the share-weighted middle of its speed bands), e.g. "from NW 14 mph" on Sagan-Khushun.
+- **Set…** is the game's way (since 4.6): one of its eight directions and a strength, L, M, H or VH. **The game names the direction the wind blows toward**, so "toward SE" blows from the north-west. The mph for each strength comes from the **The game's wind strengths** row (5, 10, 18, 25 mph, PLACEHOLDER until measured).
+
+Labels say which convention they use: rose winds read "from NW 14 mph", winds set the game's way read "toward SE, M (10 mph)".
 - **Across the year** gives every shot its own wind, drawn from the rose as often as each direction and speed blows (calm hours included). The results are the hole as it plays over a season. Each shot's wind comes from that shot's own random draws, so paired aims still compare fairly.
 
 The rose is the Place card's (`Place.json`): the real hourly record for a real place, else the climate model, as on the course card and scorecard maps. A course without one offers only Calm and Set….
@@ -284,11 +286,38 @@ The rose is the Place card's (`Place.json`): the real hourly record for a real p
 - **Drives** take the wind in full: a driver can't be clubbed for it. The sweep across aims finds the best line in the wind, so in a cross wind the best aim moves into it.
 - **Every other shot** (approaches, chips, par 5 second shots) allows for the wind. The golfer clubs up or down so the ball lands where planned, as far as the longest club reaches, and aims off for the drift. Then they misjudge the wind by the last row's share of its effect. Into a strong wind a long shot can come up short when the club runs out. Otherwise the wind adds spread, not a bias.
 - Putts ignore the wind. Roll after landing is unchanged.
-- In the session record a finding made in a wind gets its own entry ("In the wind (NW 14 mph): …"). A verdict on the calm hole doesn't carry over to a windy one.
+- In the session record a finding made in a wind gets its own entry ("In the wind (from NW 14 mph): …"). A verdict on the calm hole doesn't carry over to a windy one.
 
 To measure the push in playtest, hit the same club in calm and into or across a known wind, and type the difference into the rows. Values you change are tagged ALEX and kept for the next session like the other rows.
 
-On Cassimbo hole 3 from T4 (Power Drive, flat ground, Sagan-Khushun's rose as a stand-in, placeholder push), the best drive line moves from 20 yds left of the marker in calm to 40 yds left in NW 14 mph. A NE 15 mph wind costs about 50 yds of drive.
+On Cassimbo hole 3 from T4 (Power Drive, flat ground, Sagan-Khushun's rose as a stand-in, placeholder push), the best drive line moves from 20 yds left of the marker in calm to 40 yds left in a wind from NW at 14 mph. A NE 15 mph wind costs about 50 yds of drive.
+
+## Lines (4.6)
+
+**Shots › Lines** grades the hole's strategy in strokes: how many plays are worth taking from a spot, and whether the hole has a single ideal line.
+
+- **What it tries.**
+  - On a par 4 or 5, **Tee shot** tries the driver (the bar's player), then 3-wood and 5-iron lay-ups across the aim sweep. Lay-ups play like drives: same roll rules, the club's own carry and spreads.
+  - **Approach** tries a 9 × 9 grid of aims, 5 yds apart round the pin, from a spot on the line of play the yards you type from the pin.
+  - On a par 3 the tee shot is graded as an approach from the tee.
+- **Cost and bands.** Each play's cost is its expected strokes less the best play's. The bands are Best (≤ 0.03), Good (≤ 0.15, a real alternative), Questionable (≤ 0.30), Costly (≤ 0.60) and Big mistake.
+- **Noise.** A play counts as **viable** when its cost, less its own noise, is no more than 0.15.
+  - On approaches the noise is the 95 % range of the paired difference from the best aim, since every aim plays the same shots.
+  - On tee shots it is each aim's own 95 % range, which is small.
+- **Lines.**
+  - On the tee, a line is neighbouring viable aims with one club.
+  - On approaches, a line is a group of touching viable aims (side by side or one behind the other).
+  - Lines are lettered A, B, C… from the cheapest.
+- **The flag.** A **single ideal line** means one line, with every other play at least 0.30 behind. It is judged per condition, that is per pin and wind. One line with the next play closer than 0.30 isn't flagged. A spot where every aim tried is viable reads **Forgiving**.
+- **Grade every pin** grades each pin in the bar's wind. The table under the chart shows each pin's lines and flag; the chart and map show the bar's pin.
+- **Wind sweep** repeats the bar's pin with the game's wind at H blowing toward each of its eight directions.
+- When the best play is at the edge of the aims tried, the note says the true best may lie further out.
+- A single ideal line goes in the session record as a finding to check in playtest.
+- **Assumption rows.** The 3-wood and 5-iron use the **Power Drive / Normal: 3-wood (5-iron) off the tee** Player rows: carry, carry spread and side spread, PLACEHOLDER until measured. The driver keeps the player's own rows. Line grading doesn't change any other step.
+
+On Cassimbo hole 3 from T4 (Power Drive, flat ground, placeholder physics):
+- **In calm:** one driver line, aims 40 yds left to 5 right of the marker. The next play costs 0.16, so it isn't flagged.
+- **In the game's wind at H:** the 3-wood becomes a second line in six of the eight directions (costs 0.08 to 0.14). The driver's best aim swings from 50 yds left (toward E) to 15 right (toward W).
 
 ## CLI
 
@@ -299,11 +328,12 @@ pga2k25 holesim <file.course> --hole 8 [--tee T4|4] [--pin 1] [--player power|no
                 [--approach --from 153[,side]|tee --aim best|pin|centre|right,long [--aim-distance 150] [--approach-png a.png]]
                 [--heat [--heat-png heat.png]] [--angles] [--tee-shots] [--leave-png leave.png]
                 [--second-shot [--from 230[,side]] [--second-png second.png]] [--whole] [--experiments]
-                [--wind calm|prevailing|year|NW:16|315:16] [--place <products folder>]
+                [--wind calm|prevailing|year|NW:16|to:SE:H] [--place <products folder>]
+                [--lines] [--lines-wind] [--lines-png prefix]
 pga2k25 holesim-terrain <file.course> --holes 11,3,4 [--smooth 8] [--readings 10] [--fit-length 25]
 ```
 
-`--wind` plays every shot in a wind (see [Wind](#wind-45)). `prevailing` and `year` read the rose from `Place.json` in `--place`, the course's products folder. `holesim` always runs on flat ground (the gate needs in-game readings, which are a Studio step) and uses the shipped defaults as they are, most of them PLACEHOLDER. The Studio section is where they get confirmed. `holesim-terrain` is the terrain study, for courses whose distance markers carry the game's heights.
+`--wind` plays every shot in a wind (see [Wind](#wind-45)); `to:SE:H` sets it the game's way (toward a direction, at L, M, H, VH or mph). `--lines` grades the tee shot and an approach from `--from` (see [Lines](#lines-46)), `--lines-wind` adds the eight-direction sweep at H, and `--lines-png` writes the charts. `prevailing` and `year` read the rose from `Place.json` in `--place`, the course's products folder. `holesim` always runs on flat ground (the gate needs in-game readings, which are a Studio step) and uses the shipped defaults as they are, most of them PLACEHOLDER. The Studio section is where they get confirmed. `holesim-terrain` is the terrain study, for courses whose distance markers carry the game's heights.
 
 ## Fixtures
 

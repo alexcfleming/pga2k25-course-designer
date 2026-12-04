@@ -67,8 +67,8 @@ public class HoleSimWindTests
         // A 15 mph wind from the east pushes right on this hole: the best line is left of the marker.
         var run = GeometryRun.Run(c.Hole, player, 1, c.Ground, c.Lies, c.Baseline, new RunSettings { SamplesPerAim = 400, AimMin = -40, AimMax = 40 }, wind: Wind(c, WindSetting.Fixed(90, 15)));
         Assert.True(run.Best.Aim < 0, $"best aim {run.Best.Aim}");
-        Assert.Contains(run.Notes, n => n.Contains("wind E 15 mph"));
-        Assert.Equal("E 15 mph", run.Wind.Label);
+        Assert.Contains(run.Notes, n => n.Contains("wind from E 15 mph"));
+        Assert.Equal("from E 15 mph", run.Wind.Label);
     }
 
     [Fact]
@@ -160,7 +160,12 @@ public class HoleSimWindTests
         Assert.Equal(WindMode.Fixed, p.Mode);
         Assert.Equal(90, p.FromDegrees, 6);
         Assert.Equal(10, p.Mph, 6);        // 8–13 band's middle, rounded
-        Assert.Equal("E 10 mph", p.Label);
+        Assert.Equal("from E 10 mph", p.Label);
+        // Set the game's way: the game names where the wind blows TO.
+        var game = WindSetting.Toward(0, 18, "H");
+        Assert.Equal(180, game.FromDegrees, 6);
+        Assert.Equal("toward N, H (18 mph)", game.Label);
+        Assert.Equal("toward SE 12 mph", WindSetting.Toward(135, 12).Label);
         Assert.True(WindSetting.Fixed(200, 0).IsCalm);
     }
 
