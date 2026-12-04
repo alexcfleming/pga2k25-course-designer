@@ -97,6 +97,7 @@ const string Usage = """
     pga2k25 holesim <file.course> --hole 8 [--tee T4|4] [--pin 1] [--player power|normal]
                     [--samples 2000] [--seed 7] [--treat 15=native,16=bunker] [--png map.png] [--json run.json]
                     [--wind calm|prevailing|year|NW:16|to:SE:H] [--place <products folder>] [--lines] [--lines-wind] [--lines-png prefix]
+                    [--sightlines] [--sightlines-png file.png]
       hole design simulator, one hole: the read-back (par, yards, aim marker, widths, green,
       pins, hazards near the line, unknown surfaces) and a geometry-only tee-shot sweep over
       aims right (+) / left (-) of the game's aim marker, valued with strokes gained against
@@ -127,6 +128,9 @@ const string Usage = """
       grid of aims for the approach from --from (or the tee on a par 3), each costed in strokes against the
       best play, grouped into lines, banded Best / Good / Questionable / Costly / Big mistake, with the
       single-ideal-line flag. --lines-wind repeats it with the game's wind from its eight directions at H
+      --sightlines works out what each tee can see near the line of play on the smoothed replay (unverified
+      terrain): the 300-350 fairway (the green on a par 3) as All / Most / Some / None, where the line of play
+      drops out of view and which flags show; --sightlines-png file.png draws the chosen tee's hidden ground
     pga2k25 routing <file.course> --list | --report [--routing NAME] [--tee N|NAME] [--pdf out.pdf] [-o <dir>]
                     | --suggest [--must-play 19] [--must-rest 10] [--par 72] [--par-out 36] [--par-in 36]
                       [--first 1] [--last 18] [--turn-within 150] [--max-walk 250] [--max-run 2] [--results 5]
@@ -362,7 +366,7 @@ static int HoleSimCommand(string path, string[] rest)
     Console.OutputEncoding = System.Text.Encoding.UTF8;
     int hole = 0, pin = 1; string? tee = null, png = null, json = null, greenPng = null; string player = "power"; bool green = false;
     bool approach = false; double fromYards = 150, fromSide = 0; string aimArg = "best"; double? aimDistance = null; string? approachPng = null; bool fromTee = false;
-    bool heat = false, angles = false, teeShots = false; string? heatPng = null, leavePng = null;
+    bool heat = false, angles = false, teeShots = false, sightlines = false; string? heatPng = null, leavePng = null, sightPng = null;
     bool secondShot = false; string? secondPng = null; bool fromSet = false;
     bool wholeHole = false, experiments = false;
     string windArg = "calm"; string? placeDir = null; bool lines = false, linesWind = false; string? linesPng = null;
@@ -397,6 +401,8 @@ static int HoleSimCommand(string path, string[] rest)
             case "--aim-distance": aimDistance = double.Parse(Next(), inv); break;
             case "--approach-png": approach = true; approachPng = Next(); break;
             case "--heat": heat = true; break;
+            case "--sightlines": sightlines = true; break;
+            case "--sightlines-png": sightlines = true; sightPng = Next(); break;
             case "--heat-png": heat = true; heatPng = Next(); break;
             case "--angles": angles = true; break;
             case "--tee-shots": teeShots = true; break;
@@ -463,6 +469,19 @@ static int HoleSimCommand(string path, string[] rest)
     }
     foreach (var note in run.Notes) Console.WriteLine("  " + note);
     Console.WriteLine($"  Placeholders in use: {sheet.Placeholders.Count} of {sheet.Rows.Count} assumption rows.");
+
+    if (sightlines)
+    {
+        var terr = Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number);
+        var ss = sheet.Sightline();
+        Console.WriteLine();
+        Console.WriteLine($"Sightlines (eye {ss.EyeFeet:0.#} ft, flag {ss.FlagFeet:0.#} ft, PLACEHOLDER; smoothed replay, terrain unverified)");
+        foreach (var r in Pga2K25.HoleSim.Sightlines.FromEveryTee(m, terr, ss))
+            Console.WriteLine($"  {r.Tee,-4} {(m.Par == 3 ? "green" : "300-350 fairway")} {r.AnswerShare,4:P0} in view ({r.Answer ?? "no fairway there"}), " +
+                $"line of play {(r.LineHiddenFrom is { } lf ? $"out of view from {lf:0} yds" : "in view to the green")}, green {r.GreenShare:P0}, " +
+                $"flags {r.FlagsSeen} of {r.Pins.Count}{(r.FlagsSeen > 0 ? " (pin " + string.Join(", ", r.Pins.Where(p => p.Flag).Select(p => p.Pin)) + ")" : "")}");
+        if (sightPng is not null) { File.WriteAllBytes(sightPng, Pga2K25.HoleSim.Sightlines.RenderPng(m, Pga2K25.HoleSim.Sightlines.FromTee(m, terr, ss), pin)); Console.WriteLine($"Wrote {sightPng}"); }
+    }
 
     if (green)
     {

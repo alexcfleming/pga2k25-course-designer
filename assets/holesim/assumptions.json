@@ -55,6 +55,9 @@
 
     { "id": "surfaces.brushes", "group": "Surfaces", "label": "Painted surface brushes", "kind": "text", "value": "Count where strength ≥ 0.5, as circles of the brush size", "source": "PLACEHOLDER", "date": "2026-11-04" },
     { "id": "surfaces.vegetation", "group": "Surfaces", "label": "Bushes, trees and rocks", "kind": "text", "value": "The yardage book's fused masses, played as scrub", "source": "PLACEHOLDER", "date": "2026-11-04" },
-    { "id": "surfaces.paths", "group": "Surfaces", "label": "Cart paths and roads", "kind": "text", "value": "Ignored: the ball plays the ground beneath", "source": "PLACEHOLDER", "date": "2026-11-04" }
+    { "id": "surfaces.paths", "group": "Surfaces", "label": "Cart paths and roads", "kind": "text", "value": "Ignored: the ball plays the ground beneath", "source": "PLACEHOLDER", "date": "2026-11-04" },
+
+    { "id": "sight.eye", "group": "Sightlines", "label": "Golfer's eye above the tee", "kind": "number", "value": "5.5", "unit": "ft", "source": "PLACEHOLDER", "date": "2026-12-04", "note": "Used only by the Sightlines view." },
+    { "id": "sight.flag", "group": "Sightlines", "label": "Flag top above the cup", "kind": "number", "value": "7", "unit": "ft", "source": "PLACEHOLDER", "date": "2026-12-04", "note": "Used only by the Sightlines view." }
   ]
 }

@@ -182,6 +182,20 @@ public sealed class AssumptionSheet
     public void Confirm(string id, DateTime now) { var r = this[id]; r.ConfirmedAt ??= now; }
     public void ConfirmGroup(string group, DateTime now) { foreach (var r in Rows.Where(r => r.Group == group)) r.ConfirmedAt ??= now; }
 
+    /// <summary>
+    /// Confirms every row not yet confirmed, as its value stands (no value changes), and returns the rows this call
+    /// confirmed so <see cref="Unconfirm"/> can take back exactly those.
+    /// </summary>
+    public IReadOnlyList<AssumptionRow> ConfirmAll(DateTime now)
+    {
+        var fresh = Rows.Where(r => !r.Confirmed).ToList();
+        foreach (var r in fresh) r.ConfirmedAt = now;
+        return fresh;
+    }
+
+    /// <summary>Takes back a <see cref="ConfirmAll"/>: those rows are unconfirmed again, values untouched.</summary>
+    public void Unconfirm(IEnumerable<AssumptionRow> rows) { foreach (var r in rows) r.ConfirmedAt = null; }
+
     /// <summary>Ids of placeholder rows, for the "depends on" note on each result.</summary>
     public IReadOnlyList<AssumptionRow> Placeholders => Rows.Where(r => r.IsPlaceholder).ToList();
 
@@ -198,6 +212,9 @@ public sealed class AssumptionSheet
         && (terrain || !TerrainOnly.Contains(r.Id))).ToList();
 
     // Typed views for the engine.
+
+    /// <summary>The Sightlines rows: eye above the tee and flag top above the cup.</summary>
+    public SightlineSettings Sightline() => new() { EyeFeet = this["sight.eye"].Number, FlagFeet = this["sight.flag"].Number };
 
     public PlayerProfile Profile(string id) => id switch
     {

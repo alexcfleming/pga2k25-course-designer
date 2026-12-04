@@ -209,6 +209,7 @@ public partial class HoleSimViewModel
         AngleNote = $"Degrees right (R) or left (L) of {line}, seen looking at the green, all from {yds:0} yds with each direction's best aim."
             + (maps.TeeAngles.Count > 0 ? " The tees: " + string.Join(", ", maps.TeeAngles.Select(t => $"{t.Tee} {(Math.Abs(t.Degrees) < 0.5 ? "0°" : $"{Math.Abs(t.Degrees):0}° {(t.Degrees > 0 ? "R" : "L")}")}")) + "." : "");
         HasPinMaps = true;
+        ShowPick();
     }
 
     static string AimWords(FramePoint o) => o.Length < 1e-9 ? "at the pin"

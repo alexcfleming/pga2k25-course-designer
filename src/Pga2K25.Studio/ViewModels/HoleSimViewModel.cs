@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -69,16 +69,18 @@ public partial class HoleSimViewModel : ObservableObject
     public bool IsRun => Step == RunStep;
     partial void OnStepChanged(string value)
     {
+        if (value != AssumptionsStep) ClearConfirmAll();
         UpdateNav();
         OnPropertyChanged(nameof(IsReadBack)); OnPropertyChanged(nameof(IsAssumptions));
         OnPropertyChanged(nameof(IsLiveChecks)); OnPropertyChanged(nameof(IsGate)); OnPropertyChanged(nameof(IsRun));
         OnPropertyChanged(nameof(IsGreen)); OnPropertyChanged(nameof(IsApproach)); OnPropertyChanged(nameof(IsApproachMap)); OnPropertyChanged(nameof(IsSecondShot));
-        OnPropertyChanged(nameof(IsApproachGroup)); OnPropertyChanged(nameof(IsSummary)); OnPropertyChanged(nameof(IsExperiments)); OnPropertyChanged(nameof(IsRecord)); OnPropertyChanged(nameof(IsLines));
+        OnPropertyChanged(nameof(IsApproachGroup)); OnPropertyChanged(nameof(IsSummary)); OnPropertyChanged(nameof(IsExperiments)); OnPropertyChanged(nameof(IsRecord)); OnPropertyChanged(nameof(IsLines)); OnPropertyChanged(nameof(IsSightlines));
         if (value == GreenStep) RefreshGreenRead();
         if (value == ApproachStep) RefreshApproach();
         if (value == ApproachMapStep) RefreshApproachMap();
         if (value == SecondShotStep) RefreshSecondShot();
         if (value == LinesStep) RefreshLines();
+        if (value == SightlinesStep) RefreshSightlines();
     }
     [RelayCommand] private void GoReadBack() => Step = ReadBackStep;
     [RelayCommand] private void GoAssumptions() => Step = AssumptionsStep;
@@ -392,6 +394,34 @@ public partial class HoleSimViewModel : ObservableObject
         if (i >= 0 && i < groups.Count - 1) Group = groups[i + 1]; else RefreshAssumptions();
     }
 
+    // Confirm all (4.7): one click confirms every row as it stands; Undo takes back only the rows that click confirmed,
+    // until you leave the step.
+    IReadOnlyList<AssumptionRow>? _confirmedByAll;
+    [ObservableProperty] private string _confirmAllText = "";
+    [ObservableProperty] private bool _canUndoConfirmAll;
+
+    [RelayCommand] private void ConfirmAll()
+    {
+        var rows = _sheet.ConfirmAll(DateTime.Now);
+        if (rows.Count == 0) { ConfirmAllText = "Every row was already confirmed."; CanUndoConfirmAll = false; _confirmedByAll = null; return; }
+        _confirmedByAll = rows;
+        int ph = rows.Count(r => r.IsPlaceholder);
+        ConfirmAllText = $"All {_sheet.Rows.Count} confirmed: {rows.Count} by this click" + (ph > 0 ? $", {ph} of them placeholders accepted as they are" : "")
+            + ". No value was changed; rows you edited keep your values.";
+        CanUndoConfirmAll = true;
+        RefreshAssumptions();
+    }
+
+    [RelayCommand] private void UndoConfirmAll()
+    {
+        if (_confirmedByAll is null) return;
+        _sheet.Unconfirm(_confirmedByAll);
+        ClearConfirmAll();
+        RefreshAssumptions();
+    }
+
+    void ClearConfirmAll() { _confirmedByAll = null; CanUndoConfirmAll = false; ConfirmAllText = ""; }
+
     // ───────── run ─────────
     [ObservableProperty] private bool _canRun;
     [ObservableProperty] private string _runBlockers = "";
@@ -428,6 +458,7 @@ public partial class HoleSimViewModel : ObservableObject
     {
         _lastRun = null;
         ClearLines();
+        ClearSightlines();
         HasResults = false; PatternMap = null; AimRows.Clear(); RunNotes.Clear(); PatternLegend.Clear(); BestText = ""; ResultTitle = ""; DependsText = "";
     }
 

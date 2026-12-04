@@ -86,6 +86,7 @@ public partial class HoleSimViewModel
         if (par3) FromButtons.Add(new TabViewModel("The tee", _fromMode == "tee", () => SetFrom("tee")));
         else FromButtons.Add(new TabViewModel("Where the best drive finishes", _fromMode == "drive", () => SetFrom("drive")));
         FromButtons.Add(new TabViewModel("Yards and side", _fromMode == "yards", () => SetFrom("yards")));
+        if (!par3) FromButtons.Add(new TabViewModel("Picked on the map", _fromMode == "map", () => SetFrom("map")));
         AimButtons.Clear();
         foreach (var (id, label) in new[] { ("best", "Best aim"), ("pin", "The pin"), ("centre", "Green centre"), ("distance", "Aim distance"), ("point", "A point off the pin") })
             AimButtons.Add(new TabViewModel(label, _aimMode == id, () => SetAim(id)));
@@ -108,7 +109,7 @@ public partial class HoleSimViewModel
     void SetFrom(string mode)
     {
         _fromMode = mode;
-        foreach (var b in FromButtons) b.IsSelected = (mode, b.Label) is ("tee", "The tee") or ("drive", "Where the best drive finishes") or ("yards", "Yards and side");
+        foreach (var b in FromButtons) b.IsSelected = (mode, b.Label) is ("tee", "The tee") or ("drive", "Where the best drive finishes") or ("yards", "Yards and side") or ("map", "Picked on the map");
         OnPropertyChanged(nameof(ShowFromYards));
         UpdateFromText();
     }
@@ -144,6 +145,10 @@ public partial class HoleSimViewModel
                 var ordered = finishes.OrderBy(f => f.DistanceTo(pinAt)).ToList();
                 var mid = ordered[ordered.Count / 2];
                 return (mid, false, $"From the typical finish of the best line ({best.Aim:+0;-0;0} off the aim marker, {_lastRun.Player.Name}): the median of its fairway finishes, {mid.DistanceTo(pinAt):0} yds from pin {_approachPin}.");
+            case "map":
+                if (PickFor(m, _approachPin) is not { } picked)
+                    return (null, false, $"Pick a spot on the Approach map for pin {_approachPin} first (Approach › Map, click a coloured square).");
+                return (picked.Where, false, $"Picked on the map: {Describe(m, _approachPin, picked.Where)}: {Grounds.Name(picked.Lie).ToLowerInvariant()}.");
             default:
                 if (Num(FromYards) is not { } y || y < 5) return (null, false, "Enter the yards to the pin (5 or more).");
                 double side = Num(FromSide) ?? 0;

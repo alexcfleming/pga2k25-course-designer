@@ -36,6 +36,12 @@ public partial class HoleSimViewModel
     [ObservableProperty] private bool _hasLineWind;
     [ObservableProperty] private bool _linesFromVisible;
     [ObservableProperty] private string _linesYards = "150";
+    [ObservableProperty] private string _linesPickText = "";
+
+    /// <summary>A spot picked on the Approach map (4.7): the approach is graded from there for every pin until cleared.</summary>
+    (FramePoint Where, int Pin)? _linesPick;
+    partial void OnLinesYardsChanged(string value) { if (_linesPick is not null) { _linesPick = null; RefreshLines(); } }
+    [RelayCommand] private void ClearLinesPick() { _linesPick = null; ClearLines(); RefreshLines(); }
     [ObservableProperty] private string _linesIntro = "";
     [ObservableProperty] private string _linesTitle = "";
     [ObservableProperty] private string _linesCount = "";
@@ -56,7 +62,9 @@ public partial class HoleSimViewModel
         LinesShotButtons.Clear();
         if (!par3) LinesShotButtons.Add(new TabViewModel("Tee shot", _linesShot == "tee", () => SelectLinesShot("tee")));
         LinesShotButtons.Add(new TabViewModel(par3 ? "Tee shot" : "Approach", _linesShot == "approach", () => SelectLinesShot("approach")));
-        LinesFromVisible = !par3 && _linesShot == "approach";
+        LinesFromVisible = !par3 && _linesShot == "approach" && _linesPick is null;
+        LinesPickText = !par3 && _linesShot == "approach" && _linesPick is { } lp && _model is { } lm
+            ? $"From the spot picked on the map: {Describe(lm, lp.Pin, lp.Where)}. Every pin is graded from this same spot." : "";
         LinesIntro = par3
             ? "A grid of aims round the pin from the tee, 5 yds apart. Each aim is played with the same shots and costed against the best aim."
             : _linesShot == "tee"
@@ -77,6 +85,7 @@ public partial class HoleSimViewModel
     {
         if (m.Par == 3) return (true, new FramePoint(0, 0), "from the tee");
         if (_linesShot == "tee") return (false, new FramePoint(0, 0), "from the tee");
+        if (_linesPick is { } lp) return (false, lp.Where, $"from the spot picked on the map ({Describe(m, pin, lp.Where)})");
         if (!double.TryParse(LinesYards, NumberStyles.Float, CultureInfo.InvariantCulture, out var y) || y < 20 || y > 400) return null;
         return (false, ApproachSetup.SpotOnRoute(m, pin, y), $"from {y:0} yds on the line of play");
     }

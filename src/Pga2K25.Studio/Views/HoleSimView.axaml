@@ -206,10 +206,17 @@
           <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
               <Button Content="Confirm this group" Command="{Binding ConfirmGroupCommand}"/>
+              <Button Content="Confirm all assumptions" Command="{Binding ConfirmAllCommand}" ToolTip.Tip="Confirms every row as it stands, in every group. Values don't change; placeholders stay marked."/>
               <Button Classes="primary" Content="Next: live checks" Command="{Binding GoLiveChecksCommand}"/>
             </StackPanel>
             <TextBlock Text="{Binding AssumptionProgress}" Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center"/>
           </DockPanel>
+          <Border Classes="card" Background="#E4EFE6" Padding="12,8" IsVisible="{Binding CanUndoConfirmAll}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Undo" Command="{Binding UndoConfirmAllCommand}" MinHeight="30" Padding="12,0"/>
+              <TextBlock Text="{Binding ConfirmAllText}" Foreground="#1F4D30" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+          </Border>
         </StackPanel>
       </Border>
 
@@ -711,12 +718,40 @@
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" IsVisible="{Binding ShowHeat}">
           <Border Classes="card" Padding="8" VerticalAlignment="Top">
             <StackPanel Spacing="6">
-              <Image Source="{Binding HeatImage}" Stretch="Uniform" MaxHeight="640" MaxWidth="520" AutomationProperties.Name="Approach heat map"/>
-              <TextBlock Text="Green: better than the other spots the same distance away · red: worse · ringed: the best angle" Classes="muted small" TextWrapping="Wrap" MaxWidth="520"/>
+              <Image Name="HeatPicture" Source="{Binding HeatImage}" Stretch="Uniform" MaxHeight="640" MaxWidth="520" Cursor="Cross" AutomationProperties.Name="Approach heat map"/>
+              <TextBlock Text="{Binding HeatHover}" Classes="small" TextWrapping="Wrap" MaxWidth="520" MinHeight="32"/>
+              <TextBlock Text="Green: better than the other spots the same distance away · red: worse · ringed: the best angle · blue: your pick. Hover to read a spot, click to pick it, Esc clears." Classes="muted small" TextWrapping="Wrap" MaxWidth="520"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="1" Classes="card" Padding="16" VerticalAlignment="Top">
             <StackPanel Spacing="10">
+              <Border Background="#EEF3FB" CornerRadius="6" Padding="12,10" IsVisible="{Binding HasPick}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding PickTitle}" FontWeight="SemiBold" Foreground="#1E5AC8" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding PickLie}" Classes="small" TextWrapping="Wrap"/>
+                  <Grid ColumnDefinitions="110,90,80,*" RowDefinitions="Auto,Auto,Auto">
+                    <TextBlock Grid.Column="1" Text="Expected" Classes="muted small"/>
+                    <TextBlock Grid.Column="2" Text="On green" Classes="muted small"/>
+                    <TextBlock Grid.Column="3" Text="Against its 10-yd band" Classes="muted small"/>
+                    <TextBlock Grid.Row="1" Text="Your spot" Foreground="#1E5AC8" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PickYourExpected}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding PickYourGreen}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding PickYourRelative}"/>
+                    <TextBlock Grid.Row="2" Text="{Binding PickBestLabel}" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PickBestExpected}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding PickBestGreen}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="3" Text="{Binding PickBestRelative}" TextWrapping="Wrap"/>
+                  </Grid>
+                  <TextBlock Text="{Binding PickVerdict}" TextWrapping="Wrap"/>
+                  <WrapPanel ItemSpacing="8" LineSpacing="6">
+                    <Button Classes="primary" Content="Play 600 shots from here" Command="{Binding PlayFromPickCommand}"
+                            ToolTip.Tip="Opens Play a shot with From set to Picked on the map, and plays it."/>
+                    <Button Content="Grade lines from here" Command="{Binding GradeLinesFromPickCommand}"
+                            ToolTip.Tip="Opens Lines and grades the approach from this spot for every pin."/>
+                    <Button Content="Clear the pick" Command="{Binding ClearPickCommand}"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
               <TextBlock Text="Where to approach from" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding HeatBest}" TextWrapping="Wrap" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding HeatSummary}" TextWrapping="Wrap"/>
@@ -831,6 +866,10 @@
                 <TextBox Text="{Binding LinesYards}" Width="70" MinHeight="30" AutomationProperties.Name="Approach yards to the pin"/>
                 <TextBlock Text="yds to the pin, on the line of play" VerticalAlignment="Center" Classes="small"/>
               </StackPanel>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding LinesPickText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <TextBlock Text="{Binding LinesPickText}" Foreground="#1E5AC8" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="640"/>
+              <Button Content="Use yards instead" Command="{Binding ClearLinesPickCommand}" MinHeight="30" Padding="10,0"/>
             </StackPanel>
             <TextBlock Text="{Binding LinesIntro}" Classes="small" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" Spacing="12">
@@ -1007,6 +1046,87 @@
           </Border>
         </Grid>
       </StackPanel>
+
+      <!-- Sightlines (4.7): what the tee can see of the hole -->
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" IsVisible="{Binding IsSightlines}">
+        <Border Classes="card" Padding="8" VerticalAlignment="Top" IsVisible="{Binding HasSight}">
+          <StackPanel Spacing="6">
+            <Image Source="{Binding SightMap}" Stretch="Uniform" MaxHeight="900" MaxWidth="300" AutomationProperties.Name="The hole with the ground hidden from the tee shaded"/>
+            <TextBlock Width="280" Classes="muted small" TextWrapping="Wrap"
+                       Text="Dark shade: ground you can't see from the tee, near the line of play. Orange: hidden fairway between 300 and 350. Rings: green when the flag shows, red when it's hidden."/>
+          </StackPanel>
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="14">
+          <Border Classes="card" Padding="12,8" Background="#FAEEDA" BorderBrush="#E7D9B0" IsVisible="{Binding SightTerrainWarn}">
+            <TextBlock Text="{Binding SightTerrainNote}" TextWrapping="Wrap" Foreground="#3F4A43"/>
+          </Border>
+          <TextBlock Text="{Binding SightTerrainNote}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding !SightTerrainWarn}"/>
+          <Border Classes="card" Padding="16">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{Binding SightTitle}" FontSize="16" FontWeight="SemiBold" IsVisible="{Binding HasSight}"/>
+              <TextBlock Text="Sightlines: what a golfer on the tee can see" FontSize="16" FontWeight="SemiBold" IsVisible="{Binding !HasSight}"/>
+              <UniformGrid Columns="4" IsVisible="{Binding HasSight}">
+                <Border Background="#EEF0EA" CornerRadius="6" Padding="10,8" Margin="0,0,10,0">
+                  <StackPanel><TextBlock Text="{Binding SightAnswerLabel}" Classes="muted small"/><TextBlock Text="{Binding SightAnswerValue}" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="{Binding SightAnswerWord}" Classes="small"/></StackPanel>
+                </Border>
+                <Border Background="#EEF0EA" CornerRadius="6" Padding="10,8" Margin="0,0,10,0">
+                  <StackPanel><TextBlock Text="Line of play" Classes="muted small"/><TextBlock Text="{Binding SightLineValue}" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="{Binding SightLineWord}" Classes="small"/></StackPanel>
+                </Border>
+                <Border Background="#EEF0EA" CornerRadius="6" Padding="10,8" Margin="0,0,10,0">
+                  <StackPanel><TextBlock Text="Green surface" Classes="muted small"/><TextBlock Text="{Binding SightGreenValue}" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="in view" Classes="small"/></StackPanel>
+                </Border>
+                <Border Background="#EEF0EA" CornerRadius="6" Padding="10,8">
+                  <StackPanel><TextBlock Text="Flags in view" Classes="muted small"/><TextBlock Text="{Binding SightFlagsValue}" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="{Binding SightFlagsWord}" Classes="small"/></StackPanel>
+                </Border>
+              </UniformGrid>
+              <TextBlock Text="{Binding SightSettingsText}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding HasSight}"/>
+              <TextBlock Text="{Binding SightStatus}" TextWrapping="Wrap" IsVisible="{Binding SightStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Classes="primary" Content="Work out again" Command="{Binding WorkOutSightlinesCommand}" IsEnabled="{Binding !SightBusy}"
+                        ToolTip.Tip="Works out what every tee can see, on the terrain the gate picked (or the smoothed replay)."/>
+                <Button Content="Look from the tee in 3D" Command="{Binding ShowSightIn3DCommand}" IsEnabled="{Binding HasSight}"
+                        ToolTip.Tip="Opens the terrain map's 3D view standing behind this tee."/>
+                <Button Content="Save picture" Command="{Binding SaveSightPngCommand}" IsEnabled="{Binding HasSight}"
+                        ToolTip.Tip="Saves the map as a PNG in the products' Hole Sim folder."/>
+                <ProgressBar IsIndeterminate="True" Width="140" IsVisible="{Binding SightBusy}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Classes="card" Padding="16" IsVisible="{Binding HasSight}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Against your Live checks answer" FontSize="14" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding SightCompare}" Foreground="{Binding SightCompareBrush}" TextWrapping="Wrap"/>
+              <TextBlock Text="The bands: All 90% or more, Most 60–90%, Some 10–60%, None under 10%." Classes="muted small"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="card" Padding="16" IsVisible="{Binding HasSight}">
+            <StackPanel Spacing="6">
+              <TextBlock Text="From each tee" FontSize="14" FontWeight="SemiBold"/>
+              <Grid ColumnDefinitions="90,150,120,80,80">
+                <TextBlock Grid.Column="0" Text="Tee" Classes="muted small"/>
+                <TextBlock Grid.Column="1" Text="Answer" Classes="muted small"/>
+                <TextBlock Grid.Column="2" Text="Line out of view" Classes="muted small"/>
+                <TextBlock Grid.Column="3" Text="Green" Classes="muted small"/>
+                <TextBlock Grid.Column="4" Text="Flags" Classes="muted small"/>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding SightTeeRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="90,150,120,80,80">
+                      <TextBlock Grid.Column="0" Text="{Binding Tee}" FontWeight="{Binding Weight}"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Answer}" FontWeight="{Binding Weight}"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Line}" FontWeight="{Binding Weight}"/>
+                      <TextBlock Grid.Column="3" Text="{Binding Green}" FontWeight="{Binding Weight}"/>
+                      <TextBlock Grid.Column="4" Text="{Binding Flags}" FontWeight="{Binding Weight}"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="Every tee uses the same terrain and the same aim marker and green; the chosen tee is in bold." Classes="muted small" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
 
       <!-- Hole: summary and experiments -->
       <Border Classes="card" Padding="16" IsVisible="{Binding IsSummary}">

@@ -217,6 +217,7 @@ public partial class HoleSimViewModel
     {
         foreach (var b in SightlineButtons) b.IsSelected = b.Label == answer;
         _live.Sightline = answer; _live.SightlineTee = _model?.Tee.Name;
+        UpdateSightCompare();
         SaveLive();
     }
 
@@ -314,6 +315,7 @@ public partial class HoleSimViewModel
 
     void EvaluateGate()
     {
+        ClearSightlines();   // they use the gate's terrain: worked out again on the next look
         GateCandidates.Clear(); GateChecks.Clear();
         if (_replay is null || _smoothed is null || _model is null)
         {
@@ -355,6 +357,7 @@ public partial class HoleSimViewModel
         ModeButtons.Add(new TabViewModel("Geometry only", Mode == TerrainMode.GeometryOnly, () => SetMode(TerrainMode.GeometryOnly)));
         if (!pass) ModeButtons.Add(new TabViewModel("Override: terrain unverified", Mode == TerrainMode.Override, () => SetMode(TerrainMode.Override)));
         UpdateModeText();
+        if (IsSightlines) WorkOutSightlines();
     }
 
     void SetMode(TerrainMode mode)

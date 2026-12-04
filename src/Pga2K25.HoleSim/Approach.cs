@@ -430,6 +430,17 @@ public static class ApproachSetup
         return (c, fit);
     }
 
+    /// <summary>
+    /// A spot's yards to the pin and how far right (+) or left (−) of the line of play it lies: the words a picked spot
+    /// is described in (the inverse of <see cref="SpotOnRoute"/> as far as a spot off the line allows).
+    /// </summary>
+    public static (double Yards, double Side) YardsAndSide(HoleModel hole, int pin, FramePoint spot)
+    {
+        var pinAt = hole.Pins[Math.Clamp(pin - 1, 0, hole.Pins.Count - 1)].Frame;
+        var near = Polyline.Nearest(hole.Route, spot);
+        return (spot.DistanceTo(pinAt), near.Distance * near.Side);
+    }
+
     /// <summary>The spot on the line of play <paramref name="yards"/> from the pin, moved <paramref name="side"/> yds right (+) or left (−) of the line.</summary>
     public static FramePoint SpotOnRoute(HoleModel hole, int pin, double yards, double side = 0)
     {

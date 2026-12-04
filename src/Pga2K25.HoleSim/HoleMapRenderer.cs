@@ -170,19 +170,48 @@ public static class HoleMapRenderer
     /// The approach heat map for one pin: each spot coloured by how much better or worse it plays than the median spot the
     /// same distance from the pin (<see cref="ApproachHeatMap.Relative"/>), the best angle ringed.
     /// </summary>
-    public static byte[] RenderHeatPng(HoleModel m, ApproachHeatMap map, GreenSurface green, double full = 0.12)
+    public static byte[] RenderHeatPng(HoleModel m, ApproachHeatMap map, GreenSurface green, double full = 0.12, HeatPick? pick = null) =>
+        RenderPng(m, HeatView(m, map, green, full, pick));
+
+    /// <summary>A spot picked on the heat map (4.7): where the shot is played from and its best aim.</summary>
+    public sealed record HeatPick(FramePoint From, FramePoint Aim, string Label);
+
+    static readonly SKColor PickInk = SKColor.Parse("#1E5AC8");
+
+    /// <summary>
+    /// The heat map's view: its bounds and overlay, with the picked spot (blue ring, dot and a line to its aim) when
+    /// given. The bounds don't depend on the pick, so <see cref="PixelToFrame"/> reads clicks on any version of it.
+    /// </summary>
+    public static MapView HeatView(HoleModel m, ApproachHeatMap map, GreenSurface green, double full = 0.12, HeatPick? pick = null)
     {
         var squares = map.Spots.Where(map.Relative.ContainsKey).Select(s => (s.Where, map.Spacing, GainColour(map.Relative[s], full))).ToList();
         var rings = new List<(FramePoint, SKColor)>(); var labels = new List<(FramePoint, string, SKColor)>();
+        var points = new List<(FramePoint, SKColor)>(); var lines = new List<(FramePoint, FramePoint, SKColor, float)>();
         if (map.BestAngle is { } best) { rings.Add((best.Where, Ink)); labels.Add((best.Where + new FramePoint(0, -7), "best angle", Ink)); }
+        if (pick is not null)
+        {
+            rings.Add((pick.From, PickInk)); points.Add((pick.From, PickInk)); points.Add((pick.Aim, PickInk));
+            lines.Add((pick.From, pick.Aim, PickInk, 2.5f));
+            labels.Add((pick.From + new FramePoint(0, 8), pick.Label, PickInk));
+        }
         var pts = map.Spots.Select(s => s.Where).Concat(green.Cells).ToList();
         double lat0 = pts.Min(p => p.Lat) - 12, lat1 = pts.Max(p => p.Lat) + 12, al0 = pts.Min(p => p.Along) - 12, al1 = pts.Max(p => p.Along) + 15;
         double ppy = Math.Min(620 / (al1 - al0), 500 / (lat1 - lat0));
-        return RenderPng(m, new MapView
+        return new MapView
         {
             PixelsPerYard = ppy, SelectedPin = map.Pin, ShowWidths = false, AlongFrom = al0, AlongTo = al1, LatFrom = lat0, LatTo = lat1,
-            Overlay = new MapOverlay([], rings, labels, squares),
-        });
+            Overlay = new MapOverlay(points, rings, labels, squares, lines),
+        };
+    }
+
+    /// <summary>
+    /// The hole-frame point under a pixel of a map drawn with <paramref name="view"/>: the inverse of the renderer's
+    /// placement. Needs a view with its bounds set (as <see cref="HeatView"/> sets them).
+    /// </summary>
+    public static FramePoint PixelToFrame(MapView view, double x, double y)
+    {
+        if (view.LatFrom is not { } lat0 || view.AlongTo is not { } al1) throw new ArgumentException("The view needs LatFrom and AlongTo set.", nameof(view));
+        return new FramePoint(lat0 + x / view.PixelsPerYard, al1 - y / view.PixelsPerYard);
     }
 
     /// <summary>

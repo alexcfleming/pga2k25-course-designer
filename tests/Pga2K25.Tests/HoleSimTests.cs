@@ -187,6 +187,33 @@ public class HoleSimTests
     }
 
     [Fact]
+    public void Confirm_all_confirms_every_row_as_it_stands_and_undo_takes_back_only_its_own()
+    {
+        var sheet = AssumptionSheet.Load();
+        var earlier = new DateTime(2026, 12, 4, 9, 0, 0);
+        var now = earlier.AddMinutes(5);
+        Assert.Null(sheet["player.power.carry"].TrySet("335", earlier));          // edited first: confirmed by the edit
+        sheet.ConfirmGroup("Ground", earlier);
+        var values = sheet.Rows.ToDictionary(r => r.Id, r => (r.Value, r.Source));
+
+        var confirmed = sheet.ConfirmAll(now);
+        Assert.True(sheet.AllConfirmed);
+        Assert.Equal(sheet.Rows.Count(r => r.ConfirmedAt == now), confirmed.Count);
+        Assert.DoesNotContain(confirmed, r => r.Id == "player.power.carry" || r.Group == "Ground");
+        Assert.All(sheet.Rows, r => Assert.Equal(values[r.Id], (r.Value, r.Source)));   // no value or tag changes
+        Assert.Contains(confirmed, r => r.IsPlaceholder);                                // placeholders stay placeholders
+
+        sheet.Unconfirm(confirmed);
+        Assert.False(sheet.AllConfirmed);
+        Assert.True(sheet["player.power.carry"].Confirmed);
+        Assert.All(sheet.Rows.Where(r => r.Group == "Ground"), r => Assert.Equal(earlier, r.ConfirmedAt));
+        Assert.All(confirmed, r => Assert.False(r.Confirmed));
+
+        sheet.ConfirmAll(now);
+        Assert.Empty(sheet.ConfirmAll(now.AddMinutes(1)));                               // nothing left to confirm
+    }
+
+    [Fact]
     public void A_run_depends_only_on_its_own_players_placeholders()
     {
         var sheet = AssumptionSheet.Load();

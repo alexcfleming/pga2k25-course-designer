@@ -59,9 +59,9 @@ public partial class HoleSimViewModel
         {
             SetupSection => [(ReadBackStep, Tick(0, "Hole")), (AssumptionsStep, Tick(1, "Assumptions")), (LiveChecksStep, Tick(2, "Live checks")), (GateStep, Tick(3, "Terrain"))],
             HoleSection => [(SummaryStep, "Summary"), (ExperimentsStep, "Experiments"), (RecordStep, OpenFindings > 0 ? $"Record · {OpenFindings} to check" : "Record")],
-            _ => par == 3 ? [(ApproachStep, "Tee shot"), (GreenStep, "Green"), (LinesStep, "Lines")]
-                : par >= 5 ? [(RunStep, "Drive"), (SecondShotStep, "Second shot"), (ApproachStep, "Approach"), (GreenStep, "Green"), (LinesStep, "Lines")]
-                : [(RunStep, "Drive"), (ApproachStep, "Approach"), (GreenStep, "Green"), (LinesStep, "Lines")],
+            _ => par == 3 ? [(ApproachStep, "Tee shot"), (GreenStep, "Green"), (LinesStep, "Lines"), (SightlinesStep, "Sightlines")]
+                : par >= 5 ? [(RunStep, "Drive"), (SecondShotStep, "Second shot"), (ApproachStep, "Approach"), (GreenStep, "Green"), (LinesStep, "Lines"), (SightlinesStep, "Sightlines")]
+                : [(RunStep, "Drive"), (ApproachStep, "Approach"), (GreenStep, "Green"), (LinesStep, "Lines"), (SightlinesStep, "Sightlines")],
         };
     }
 
