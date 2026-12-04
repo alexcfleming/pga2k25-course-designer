@@ -31,6 +31,17 @@ public partial class WorkspaceViewModel
     /// <summary>Raised when a hole is picked while the 3D view is on, so the page can show it from the tee; 0 asks for the whole course.</summary>
     public event Action<int>? View3DHoleRequested;
 
+    /// <summary>Raised with the 3D page's shot data when the simulator asks to show drives; the view hands it to the page once loaded.</summary>
+    public event Action<string>? View3DShotsRequested;
+
+    /// <summary>Goes to the terrain map with the 3D view on and shows the simulator's drives there.</summary>
+    void ShowShotsIn3D(string shotsJson)
+    {
+        Section = TerrainSection;
+        View3D = true;
+        View3DShotsRequested?.Invoke(shotsJson);
+    }
+
     partial void OnView3DChanged(bool value)
     {
         if (value) RefreshView3D();

@@ -13,6 +13,17 @@ tools\test.ps1 full            # everything: before a commit, a push or a releas
 
 Or with `dotnet test` directly: `--filter "Speed!=Slow"`, `--filter "Area=Products"`, `--filter "Speed=Slow"`.
 
+### The 3D view page
+
+The 3D view's page is checked separately, in a headless browser, because its camera, walk and drives replay run in the page's script and the .NET tests never run it:
+
+```powershell
+dotnet run --project src/Pga2K25.Cli -- view3d samples/courses/cassimbo.course -o $env:TEMP\v3d
+node tools/check-view3d.mjs "$env:TEMP\v3d\Cassimbo - 3D View.html"
+```
+
+It needs Node 22 or later and Edge or Chrome. It drives the page on a steady 60 fps clock (so timings are exact), checks that a redirected glide keeps its speed, that a flick coasts and a stopped drag doesn't, that the walk starts, pauses and carries on with Space and ends with Esc, and that drives replay and clear, with no console errors. It saves screenshots and `results.json` to `--out` (default `%TEMP%\view3d-check`) and exits 1 on any failure. It draws on the graphics card; `--software` draws on the processor for a machine without one, at about a second a frame. Run it after changing `view3d.html`.
+
 | Tier | When | What it covers |
 |---|---|---|
 | **Fast** | every change, as you work | Course decoding, strokes gained, routing, estimates, the Studio view models, assumption sheets, the session record, the readiness checks and the simulator's shot model: the logic, on small inputs. |

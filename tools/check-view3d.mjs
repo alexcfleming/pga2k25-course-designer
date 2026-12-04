@@ -1,0 +1,192 @@
+// Checks a built 3D view page in a headless browser (Edge or Chrome) with no clicks: it loads the page, drives the
+// camera, the walk and the drives replay through the page's own controls on a steady 60 fps clock, checks what each
+// one does, saves screenshots and exits 1 on any failure or console error.
+//
+//   node tools/check-view3d.mjs "<course> - 3D View.html" [--out <folder>] [--browser <path>] [--software] [--keep]
+//
+// It draws on the graphics card; --software draws on the processor instead (much slower: a second or so a frame).
+//
+// The page is built first with the CLI:  dotnet run --project src/Pga2K25.Cli -- view3d <file.course> -o <folder>
+// Needs Node 22 or later (built-in WebSocket) and Microsoft Edge or Google Chrome.
+
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve, basename } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
+const page = args.find((a, i) => !a.startsWith("--") && !["--out", "--browser"].includes(args[i - 1]));
+if (!page || !existsSync(page)) {
+  console.log("usage: node tools/check-view3d.mjs <page.html> [--out folder] [--browser path] [--keep]");
+  process.exit(2);
+}
+const out = resolve(opt("--out", join(tmpdir(), "view3d-check")));
+mkdirSync(out, { recursive: true });
+const browserPath = opt("--browser", [
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+].find(existsSync));
+if (!browserPath) { console.log("No Edge or Chrome found; pass --browser <path>."); process.exit(2); }
+
+// A steady clock: the page's animation frames run only when the check asks, 1/60 s apart, so timings are exact
+// whatever the machine is doing.
+const HARNESS = `(() => {
+  let queue = [], t = 0;
+  window.requestAnimationFrame = f => { queue.push(f); return queue.length; };
+  window.__step = (n = 1) => { for (let i = 0; i < n; i++) { t += 1000 / 60; const q = queue; queue = []; q.forEach(f => f(t)); } return t; };
+})();`;
+
+const profile = mkdtempSync(join(tmpdir(), "view3d-browser-"));
+const browser = spawn(browserPath, [
+  "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
+  ...(args.includes("--software") ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--enable-gpu", "--ignore-gpu-blocklist"]),
+  "--window-size=1280,800", "about:blank",
+], { stdio: "ignore" });
+
+let failures = 0;
+const results = [];
+const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); if (!ok) failures++; console.log(`${ok ? "pass" : "FAIL"}  ${name}${detail ? "  (" + detail + ")" : ""}`); };
+
+try {
+  const port = await waitFor(() => {
+    const f = join(profile, "DevToolsActivePort");
+    return existsSync(f) ? readFileSync(f, "utf8").split("\n")[0].trim() : null;
+  }, 20000, "the browser to start");
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const target = targets.find(t => t.type === "page");
+  const cdp = await connect(target.webSocketDebuggerUrl);
+  const errors = [];
+  cdp.on("Runtime.exceptionThrown", p => errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text));
+  cdp.on("Runtime.consoleAPICalled", p => { if (p.type === "error") errors.push(p.args.map(a => a.value ?? a.description).join(" ")); });
+  await cdp.send("Runtime.enable");
+  await cdp.send("Page.enable");
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: HARNESS });
+  await cdp.send("Page.navigate", { url: pathToFileURL(resolve(page)).href });
+  const js = async (expression) => {
+    const r = await cdp.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  };
+  const shot = async (name) => {
+    const r = await cdp.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(join(out, name), Buffer.from(r.data, "base64"));
+  };
+
+  await waitFor(() => js("!!window.view3d"), 60000, "the page to build its model");
+  await js("__step(5)");
+  check("page loads with no errors", errors.length === 0, errors.slice(0, 2).join(" | "));
+  await shot("1 overview.png");
+
+  // A glide redirected part-way keeps its speed instead of restarting from a standstill.
+  const speeds = await js(`(() => {
+    const v = view3d, pos = () => v.state().p, sp = []; let prev = pos();
+    const step = () => { __step(1); const p = pos(); sp.push(Math.hypot(p[0]-prev[0], p[1]-prev[1], p[2]-prev[2]) * 60); prev = p; };
+    v.showHole(1); for (let i = 0; i < 24; i++) step();
+    v.showHole(v.holes.length > 4 ? 5 : v.holes.length); for (let i = 0; i < 4; i++) step();
+    let n = 0; while (v.state().moving && n < 600) { __step(1); n++; }
+    return { before: sp[23], after: sp[24], settled: !v.state().moving };
+  })()`);
+  check("a redirected glide keeps its speed", speeds.after > speeds.before * 0.6, `${Math.round(speeds.before)} then ${Math.round(speeds.after)} m/s`);
+  check("the camera settles after a glide", speeds.settled);
+  await shot("2 tee view.png");
+
+  // A flick coasts on and stops; a drag that stops before letting go stays put.
+  const drag = await js(`(() => {
+    const v = view3d, c = document.querySelector('canvas'), ev = (t, x) => c.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: 400, pointerId: 1, button: 0, bubbles: true }));
+    const ang = () => { const s = v.state(); return Math.atan2(s.p[0] - s.l[0], s.p[2] - s.l[2]) * 180 / Math.PI; };
+    const tang = () => { const s = v.state().target; return Math.atan2(s.p[0] - s.l[0], s.p[2] - s.l[2]) * 180 / Math.PI; };
+    const settle = () => { let n = 0; while (v.state().moving && n < 900) { __step(1); n++; } return n; };
+    // pointer event times come from the real clock, so the drag waits real time between moves
+    const wait = ms => { const t = performance.now(); while (performance.now() - t < ms) {} };
+    let a0 = tang(); ev('pointerdown', 600); for (let i = 1; i <= 8; i++) { wait(17); __step(1); ev('pointermove', 600 + i * 12); }
+    const atRelease = tang(); ev('pointerup', 696); const frames = settle(); const coast = ang() - atRelease;
+    a0 = tang(); ev('pointerdown', 600); for (let i = 1; i <= 8; i++) { wait(17); __step(1); ev('pointermove', 600 + i * 12); }
+    wait(150); __step(9); const held = tang(); ev('pointerup', 696); settle();
+    return { coast, frames, still: ang() - held };
+  })()`);
+  check("a flick coasts and stops", Math.abs(drag.coast) > 2 && Math.abs(drag.coast) < 60 && drag.frames < 900, `${drag.coast.toFixed(1)}° in ${drag.frames} frames`);
+  check("stopping before letting go doesn't coast", Math.abs(drag.still) < 1.5, `${drag.still.toFixed(2)}°`);
+
+  // Walk the course: starts, pauses on Space, carries on, ends on Esc and puts the contour setting back.
+  const walk = await js(`(() => {
+    const v = view3d, key = k => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k === ' ' ? 'Space' : k, bubbles: true }));
+    const contoursBefore = document.getElementById('tContours').checked;
+    v.showHole(1); __step(200);
+    document.getElementById('walk').click(); __step(360);
+    const w1 = v.walking(), st = v.state();
+    key(' '); const sPaused = v.walking().s; __step(90); const w2 = v.walking();
+    const sayPaused = document.getElementById('walkSay').textContent;
+    key(' '); __step(240); const w3 = v.walking();
+    return { sayPaused, started: !!w1, moved: w1 && w1.s, eye: st.p[1] - st.target.p[1], contoursOn: document.getElementById('tContours').checked,
+      paused: w2.paused, pausedMoved: w2.s - sPaused, resumedMoved: w3.s - sPaused, say: document.getElementById('walkSay').textContent, contoursBefore };
+  })()`);
+  check("walk starts and moves along the route", walk.started && walk.moved > 5, `${Math.round(walk.moved)} m in 6 s`);
+  check("walk turns 1 ft contours on", walk.contoursOn);
+  check("Space pauses the walk", walk.paused && walk.pausedMoved === 0, walk.sayPaused);
+  check("Space carries the walk on", walk.resumedMoved > 5, `${Math.round(walk.resumedMoved)} m`);
+  await shot("3 walking.png");
+  const ended = await js(`(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); __step(30);
+    return { walking: !!view3d.walking(), contours: document.getElementById('tContours').checked }; })()`);
+  check("Esc ends the walk and restores contours", !ended.walking && ended.contours === walk.contoursBefore);
+
+  // Drives: made-up shots down the first hole's line replay to the end and clear.
+  const drives = await js(`(() => {
+    const v = view3d, h = v.holes[0], t = h.line[0], a = h.line[1], d = [a[0] - t[0], a[1] - t[1]], L = Math.hypot(...d), f = [d[0] / L, d[1] / L], r = [f[1], -f[0]];
+    let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd(); return u - 3; };
+    const reach = Math.min(L, 230), shots = [];
+    for (let i = 0; i < 120; i++) { const c = reach + g() * 10, s = g() * 12, roll = 10 + rnd() * 15;
+      shots.push(t[0] + f[0] * c + r[0] * s, t[1] + f[1] * c + r[1] * s, t[0] + f[0] * (c + roll) + r[0] * s, t[1] + f[1] * (c + roll) + r[1] * s, Math.abs(s) < 10 ? 5 : 2); }
+    const kinds = ['Native','Heavy rough','Rough','Scrub','Water','Fairway','Bunker','Green'].map((name, i) => ({ name, colour: ['#b9a77e','#8f7a3c','#d0c159','#8a5a3a','#3d8fd6','#7fd36b','#f3e6b9','#2f9e56'][i] }));
+    v.showShots({ hole: h.n, title: 'Check drives', facts: 'made-up spread', tee: t, pin: h.line[h.line.length - 1], kinds, shots });
+    __step(60); const mid = v.shotsShown();
+    let n = 0; while (v.state().moving && n < 900) { __step(1); n++; }
+    return { n: v.shotsShown().n, mid: mid.clock, end: v.shotsShown().clock, full: v.shotsShown().end, box: document.getElementById('shotsBox').style.display };
+  })()`);
+  check("drives draw and replay to the end", drives.n === 120 && drives.mid > 0.5 && drives.end === drives.full && drives.box === "block", `${drives.n} drives, ${drives.full.toFixed(1)} s replay`);
+  await shot("4 drives.png");
+  const cleared = await js(`(() => { document.getElementById('shotsClear').click(); __step(2); return !view3d.shotsShown() && document.getElementById('shotsBox').style.display === 'none'; })()`);
+  check("Clear removes the drives", cleared);
+
+  check("no console errors during the checks", errors.length === 0, errors.slice(0, 2).join(" | "));
+  writeFileSync(join(out, "results.json"), JSON.stringify({ page: basename(page), failures, results }, null, 2));
+  console.log(`\n${results.length - failures} of ${results.length} checks passed. Screenshots in ${out}`);
+  cdp.close();
+} catch (e) {
+  console.log(`FAIL  ${e.message}`);
+  failures++;
+} finally {
+  browser.kill();
+  if (!args.includes("--keep")) setTimeout(() => { try { rmSync(profile, { recursive: true, force: true }); } catch {} }, 500);
+}
+process.exitCode = failures ? 1 : 0;
+
+async function waitFor(fn, ms, what) {
+  const end = Date.now() + ms;
+  for (;;) {
+    try { const v = await fn(); if (v) return v; } catch {}
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await new Promise(r => setTimeout(r, 200));
+  }
+}
+
+function connect(url) {
+  return new Promise((ok, no) => {
+    const ws = new WebSocket(url), pending = new Map(), handlers = new Map();
+    let id = 0;
+    ws.onopen = () => ok({
+      send: (method, params = {}) => new Promise((res, rej) => { const n = ++id; pending.set(n, { res, rej }); ws.send(JSON.stringify({ id: n, method, params })); }),
+      on: (method, fn) => handlers.set(method, fn),
+      close: () => ws.close(),
+    });
+    ws.onerror = e => no(new Error("could not reach the browser: " + (e.message || e.type)));
+    ws.onmessage = m => {
+      const msg = JSON.parse(m.data);
+      if (msg.id && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); msg.error ? p.rej(new Error(msg.error.message)) : p.res(msg.result); }
+      else if (msg.method && handlers.has(msg.method)) handlers.get(msg.method)(msg.params);
+    };
+  });
+}

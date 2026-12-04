@@ -315,6 +315,31 @@ public class HoleSimTests
             Assert.Contains(a.Notes, n => n.StartsWith("Geometry only"));
         }
 
+        [Fact]
+        public void Drive_shots_for_the_3D_view_are_the_best_lines_samples_in_world_metres()
+        {
+            var m = HoleModelBuilder.Build(Cassimbo, 3);
+            var sheet = AssumptionSheet.Load();
+            var settings = new RunSettings { SamplesPerAim = 60, AimMin = -10, AimMax = 10, AimStep = 10, KeepPoints = 40 };
+            var run = GeometryRun.Run(m, sheet.Profile("power"), 1, sheet.GroundRules(), sheet.Lies(), TableBaseline.LoadShipped(sheet.BaselineId), settings);
+            var json = JsonNode.Parse(DriveShots3D.Json(m, run))!;
+            Assert.Equal(3, (int)json["hole"]!);
+            Assert.Contains($"best line {run.Best.Aim:+0;-0;0} yds", (string)json["title"]!);
+            Assert.Equal(m.Frame.Origin.X, (double)json["tee"]![0]!, 2);
+            Assert.Equal(m.Frame.Origin.Z, (double)json["tee"]![1]!, 2);
+            Assert.Equal(DriveShots3D.Kinds.Count, json["kinds"]!.AsArray().Count);
+            var shots = json["shots"]!.AsArray().Select(n => (double)n!).ToArray();
+            Assert.Equal(run.Best.Samples.Count * 5, shots.Length);
+            for (int i = 0; i < run.Best.Samples.Count; i++)
+            {
+                var s = run.Best.Samples[i];
+                var landing = m.Frame.ToFrame(new Vec2(shots[i * 5], shots[i * 5 + 1]));
+                var finish = m.Frame.ToFrame(new Vec2(shots[i * 5 + 2], shots[i * 5 + 3]));
+                Assert.True(landing.DistanceTo(s.Landing) < 0.02 && finish.DistanceTo(s.Finish) < 0.02, $"shot {i} moved on the way to world metres");
+                Assert.Equal((int)s.Ground, (int)shots[i * 5 + 4]);
+            }
+        }
+
         [Trait("Speed", "Slow")]
         [Fact]
         public void Flat_roll_stops_in_sand_and_runs_further_on_fairway_than_rough()

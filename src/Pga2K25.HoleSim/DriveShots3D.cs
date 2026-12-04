@@ -1,0 +1,54 @@
+using System.Globalization;
+using System.Text;
+using Pga2K25.CourseFormat;
+
+namespace Pga2K25.HoleSim;
+
+/// <summary>
+/// A drive run's best line as data for the 3D view: the tee, the pin and each kept drive's landing and finish in world
+/// metres (game X and Z, as the 3D page uses), each finish tagged with the ground it stopped on. The words on the page
+/// (the line, the fairway share, the yards left) come from the same run, so the picture and the numbers agree.
+/// </summary>
+public static class DriveShots3D
+{
+    /// <summary>Ground colours for the finish dots, by <see cref="Ground"/> value.</summary>
+    public static readonly IReadOnlyList<(Ground Ground, string Name, string Colour)> Kinds =
+    [
+        (Ground.Native, "Native", "#b9a77e"),
+        (Ground.HeavyRough, "Heavy rough", "#8f7a3c"),
+        (Ground.Rough, "Rough", "#d0c159"),
+        (Ground.Scrub, "Scrub", "#8a5a3a"),
+        (Ground.Water, "Water", "#3d8fd6"),
+        (Ground.Fairway, "Fairway", "#7fd36b"),
+        (Ground.Bunker, "Bunker", "#f3e6b9"),
+        (Ground.Green, "Green", "#2f9e56"),
+    ];
+
+    public static string Json(HoleModel hole, GeometryRunResult run, AimResult? aim = null)
+    {
+        aim ??= run.Best;
+        var f = hole.Frame;
+        var pin = hole.Pins.FirstOrDefault(p => p.Number == run.Pin)?.World ?? hole.Green;
+        static string N(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+        static string S(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        var sb = new StringBuilder();
+        sb.Append("{\"hole\":").Append(hole.Number);
+        sb.Append(",\"title\":").Append(S($"Hole {hole.Number} · {run.Player.Name} · best line {aim.Aim:+0;-0;0} yds {(aim.Aim >= 0 ? "right" : "left")} of the aim marker"));
+        sb.Append(",\"facts\":").Append(S($"{aim.Share(Ground.Fairway):P0} fairway · {aim.MeanYardsLeft:0} yds left on average · {aim.MeanSg:+0.000;-0.000} strokes gained · {aim.Samples.Count} of {run.Settings.SamplesPerAim:#,0} drives shown"
+            + (run.Wind.IsCalm ? "" : $" · wind {run.Wind.Label}")));
+        sb.Append(",\"tee\":[").Append(N(f.Origin.X)).Append(',').Append(N(f.Origin.Z)).Append(']');
+        sb.Append(",\"pin\":[").Append(N(pin.X)).Append(',').Append(N(pin.Z)).Append(']');
+        sb.Append(",\"kinds\":[").AppendJoin(',', Kinds.Select(k => $"{{\"name\":{S(k.Name)},\"colour\":{S(k.Colour)}}}")).Append(']');
+        sb.Append(",\"shots\":[");
+        bool first = true;
+        foreach (var s in aim.Samples)
+        {
+            Vec2 l = f.ToWorld(s.Landing), e = f.ToWorld(s.Finish);
+            if (!first) sb.Append(',');
+            first = false;
+            sb.Append(N(l.X)).Append(',').Append(N(l.Z)).Append(',').Append(N(e.X)).Append(',').Append(N(e.Z)).Append(',').Append((int)s.Ground);
+        }
+        sb.Append("]}");
+        return sb.ToString();
+    }
+}

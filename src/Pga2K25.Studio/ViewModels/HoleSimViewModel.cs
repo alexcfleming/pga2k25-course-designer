@@ -496,6 +496,17 @@ public partial class HoleSimViewModel : ObservableObject
     }
 
     void Show(string text, bool error = false) { Message = text; MessageBrush = error ? Warn : Ok; }
+
+    /// <summary>Set by the workspace: shows drives (the 3D page's shot data) in the terrain map's 3D view.</summary>
+    public Action<string>? ShowIn3D { get; set; }
+
+    /// <summary>The last run's best line, drawn in the 3D view: every kept drive's flight, roll and finish.</summary>
+    [RelayCommand]
+    private void ShowDrivesIn3D()
+    {
+        if (_lastRun is not { } run || _model is not { } m || ShowIn3D is null) return;
+        ShowIn3D(DriveShots3D.Json(m, run));
+    }
 }
 
 /// <summary>A labelled value with its source tag (FILE, ALEX, PLACEHOLDER…).</summary>

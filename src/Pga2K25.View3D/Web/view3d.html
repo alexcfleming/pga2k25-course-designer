@@ -15,6 +15,14 @@
   #title h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .01em; }
   #title p { margin: 3px 0 0; color: var(--dim); font-size: 12px; }
   .hosted #title h1, .hosted #holes { display: none; }
+  .walkrow { margin-top: 8px; display: flex; gap: 10px; align-items: center; }
+  .walkrow button { flex: none; white-space: nowrap; }
+  #walkSay { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+  #shotsBox { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); display: none; }
+  #shotsBox b { font-size: 14px; }
+  #shotsBox .row { margin-top: 6px; display: flex; gap: 6px; }
+  #shotsKey { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--dim); font-size: 12px; }
+  #shotsKey i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
   #hole { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); display: none; }
   #hole b { font-size: 14px; }
   #hole .row { margin-top: 6px; display: flex; gap: 6px; }
@@ -38,6 +46,12 @@
 <div id="title" class="glass">
   <h1>{{TITLE}}</h1>
   <p>Drag to orbit · right-drag to move · scroll to zoom · double-click to centre</p>
+  <div class="walkrow"><button id="walk" title="A walk of the routing near the ground, tee to green on every hole, with 1 ft contour lines. Space pauses and carries on, Esc stops, + and − change the pace.">Walk the course</button><span id="walkSay"></span></div>
+  <div id="shotsBox">
+    <b id="shotsTitle"></b><div id="shotsFacts" style="color:var(--dim)"></div>
+    <div id="shotsKey"></div>
+    <div class="row"><button id="shotsReplay">Replay</button><button id="shotsBehind">From behind the tee</button><button id="shotsClear">Clear</button></div>
+  </div>
   <div id="hole">
     <b id="holeName"></b><div id="holeFacts" style="color:var(--dim)"></div>
     <div class="row"><button data-view="tee">From the tee</button><button data-view="green">At the green</button><button data-view="fly">Fly the hole</button></div>
@@ -201,16 +215,79 @@
   }
 
   // ---- water ----
+  // One material for the sea and every pond. Its shader reads the ground under each pixel from a height texture,
+  // so the water knows how deep it is: clear and pale over the shallows, dark over deep water, and fading to
+  // nothing where it meets the shore instead of ending on a hard cut. Seen low, it reflects the sky (Fresnel),
+  // and fine fixed ripples break up the sun's highlight. Nothing moves, so the page still draws only on demand.
+  const groundTex = (() => {
+    const range = (G.hi - G.lo) || 1, data = new Uint8Array(NX * NZ * 4);
+    for (let i = 0; i < H.length; i++) {
+      const q = Math.round(clamp((H[i] - G.lo) / range, 0, 1) * 65535);
+      data[i * 4] = q >> 8; data[i * 4 + 1] = q & 255; data[i * 4 + 3] = 255;
+    }
+    const t = new THREE.DataTexture(data, NX, NZ, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+    return t;
+  })();
+  const waterMat = new THREE.MeshPhongMaterial({ color: 0x2f6f7c, transparent: true, shininess: 240, specular: 0x9fb3b8, side: THREE.DoubleSide, dithering: true });
+  waterMat.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, {
+      wHeights: { value: groundTex }, wGrid: { value: new THREE.Vector3(G.minX, G.minZ, CELL) }, wSize: { value: new THREE.Vector2(NX, NZ) },
+      wRange: { value: new THREE.Vector2(G.lo, (G.hi - G.lo) || 1) }, wSkyTop: sky.material.uniforms.top, wSkyHaze: sky.material.uniforms.haze,
+    });
+    shader.vertexShader = 'varying vec3 wPos;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\n wPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = `varying vec3 wPos;
+uniform sampler2D wHeights; uniform vec3 wGrid; uniform vec2 wSize, wRange; uniform vec3 wSkyTop, wSkyHaze;
+float wTap(vec2 c) { vec4 t = texture2D(wHeights, (c + 0.5) / wSize); return wRange.x + (t.r * 65280.0 + t.g * 255.0) / 65535.0 * wRange.y; }
+// The ground's height at a world point (game X, game Z), bilinear between grid points like the ground mesh.
+float wGround(vec2 p) {
+  vec2 f = clamp((p - wGrid.xy) / wGrid.z, vec2(0.0), wSize - 1.001), i = floor(f), t = f - i;
+  return mix(mix(wTap(i), wTap(i + vec2(1.0, 0.0)), t.x), mix(wTap(i + vec2(0.0, 1.0)), wTap(i + vec2(1.0, 1.0)), t.x), t.y);
+}
+float wHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+float wRipple(vec2 p) { return wNoise(p * 0.55) * 0.6 + wNoise(p * 1.4 + 7.3) * 0.3 + wNoise(p * 3.1 + 2.1) * 0.1; }
+float wDepth; vec3 wNormal;
+` + shader.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    vec2 g = vec2(wPos.x, -wPos.z);
+    vec2 far = max(max(wGrid.xy - g, g - (wGrid.xy + (wSize - 1.0) * wGrid.z)), 0.0);
+    wDepth = mix(wPos.y - wGround(g), 12.0, smoothstep(0.0, 80.0, length(far)));   // off the model: open water
+    float deep = 1.0 - exp(-max(wDepth, 0.0) / 2.6);
+    diffuseColor.rgb = mix(vec3(0.30, 0.52, 0.47), vec3(0.035, 0.16, 0.21), deep);
+    diffuseColor.a = mix(0.42, 0.93, 1.0 - exp(-max(wDepth, 0.0) / 1.1)) * smoothstep(0.0, 0.3, wDepth);
+    // Ripples: slope from the noise's gradient, faded out where a pixel covers several ripples (no shimmer).
+    float e = 0.15, h0 = wRipple(g);
+    vec2 slope = vec2(wRipple(g + vec2(e, 0.0)) - h0, wRipple(g + vec2(0.0, e)) - h0) / e;
+    float fine = 1.0 - smoothstep(0.4, 1.6, length(fwidth(g)));
+    wNormal = normalize(vec3(-slope.x * 0.09 * fine, 1.0, slope.y * 0.09 * fine));
+  }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  normal = normalize((viewMatrix * vec4(wNormal, 0.0)).xyz);`)
+      .replace('#include <opaque_fragment>', `
+  {
+    vec3 v = normalize(cameraPosition - wPos), r = reflect(-v, wNormal);
+    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(wNormal, v), 0.0), 5.0);
+    // The sky dome writes its colours straight to the screen, so they are taken back to linear here to match it.
+    vec3 skyAt = mix(wSkyHaze, wSkyTop, pow(clamp(r.y, 0.0, 1.0), 0.55));
+    skyAt = pow(skyAt, vec3(2.2));
+    outgoingLight = mix(outgoingLight, skyAt, fresnel * 0.85);
+    diffuseColor.a = max(diffuseColor.a, fresnel * smoothstep(0.0, 0.3, wDepth));
+  }
+#include <opaque_fragment>`);
+  };
   if (S.sea != null) {
-    const bed = new THREE.Mesh(new THREE.CircleGeometry(26000, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2c5560 }));
+    const bed = new THREE.Mesh(new THREE.CircleGeometry(26000, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1f444d }));
     bed.position.set(centre.x, S.sea - 7, -centre.z);
-    const sea = new THREE.Mesh(new THREE.CircleGeometry(26000, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshPhongMaterial({ color: 0x3a7f92, transparent: true, opacity: 0.74, shininess: 70, specular: 0x6f8791 }));
+    const sea = new THREE.Mesh(new THREE.CircleGeometry(26000, 48).rotateX(-Math.PI / 2), waterMat);
     sea.position.set(centre.x, S.sea, -centre.z);
     sea.receiveShadow = true;
     scene.add(bed, sea);
   }
-  const pondMat = new THREE.MeshPhongMaterial({ color: 0x3f7f8c, transparent: true, opacity: 0.8, shininess: 80, specular: 0x7f959c, side: THREE.DoubleSide });
+  const pondMat = waterMat;
   for (const w of S.water) {
     const outline = w.shores[0];
     if (!outline || outline.length < 3) continue;
@@ -433,11 +510,225 @@
     invalidate();
   }
 
+  // ---- walk the course: tee to green on every hole, near the ground, with 1 ft contour lines ----
+  // The route is each hole's line of play from its back tee, then a straight walk from the green to the next tee.
+  // The walk moves the camera's target; the spring smooths the ground's bumps. Space pauses and carries on.
+  const EYE = 2.4, AHEAD = 38, LEAD = 1.6;   // metres above the ground, metres looked ahead, seconds to join the route
+  let walk = null, pace = 8;                 // metres a second on a hole; twice that between holes
+  const walkRoute = (() => {
+    let pts = null, marks = null;
+    return () => {
+      if (pts) return { pts, marks };
+      pts = []; marks = [];
+      const add = (p, between) => {
+        const q = pts[pts.length - 1], s = q ? q.s + Math.hypot(p[0] - q.p[0], p[1] - q.p[1]) : 0;
+        if (q && s - q.s < 0.01) return;
+        pts.push({ p, s, between });
+      };
+      S.holes.forEach((h, i) => {
+        const tee = pts.length ? pts[pts.length - 1].s : 0;
+        if (i > 0) along([S.holes[i - 1].path[S.holes[i - 1].path.length - 1], h.path[0]], 4).forEach(p => add(p, true));
+        const start = pts.length ? pts[pts.length - 1].s : 0;
+        h.path.forEach(p => add(p, false));
+        marks.push({ h, from: i ? tee : 0, tee: start, green: pts[pts.length - 1].s });
+      });
+      return { pts, marks };
+    };
+  })();
+  function routeAt(s) {
+    const { pts } = walkRoute();
+    let a = 0, b = pts.length - 1;
+    s = clamp(s, 0, pts[b].s);
+    while (b - a > 1) { const m = (a + b) >> 1; pts[m].s <= s ? a = m : b = m; }
+    const k = pts[b].s > pts[a].s ? (s - pts[a].s) / (pts[b].s - pts[a].s) : 0;
+    return { p: [pts[a].p[0] + (pts[b].p[0] - pts[a].p[0]) * k, pts[a].p[1] + (pts[b].p[1] - pts[a].p[1]) * k], between: pts[b].between };
+  }
+  function walkTargets(s) {
+    const { pts } = walkRoute(), end = pts[pts.length - 1].s;
+    const here = routeAt(s).p;
+    let ahead = routeAt(Math.min(end, s + AHEAD)).p;
+    if (Math.hypot(ahead[0] - here[0], ahead[1] - here[1]) < 5) {   // the last few metres: keep the last heading
+      const b = routeAt(end - AHEAD).p;
+      ahead = [here[0] + (here[0] - b[0]), here[1] + (here[1] - b[1])];
+    }
+    return { p: at(here[0], here[1], EYE), l: at(ahead[0], ahead[1], EYE * 0.55) };
+  }
+  const walkBtn = $('walk');
+  function startWalk(h) {
+    if (!S.holes.length) return;
+    const fine = { on: contour.on.value, step: contour.step.value, every: contour.every.value, ticked: $('tContours').checked };
+    contour.step.value = 1 / FT; contour.every.value = 5; contour.on.value = 1; $('tContours').checked = true;
+    hold(true); tau = 0.35;
+    walk = { s: 0, paused: false, lead: 0, from: { p: TP.clone(), l: TL.clone() }, fine, hole: null };
+    if (h) jumpWalk(h);
+    walkBtn.textContent = 'Stop walking'; walkBtn.classList.add('on');
+    invalidate();
+  }
+  function jumpWalk(h) {
+    const m = walkRoute().marks.find(x => x.h === h);
+    if (!m) return;
+    walk.s = m.tee; walk.lead = 0; walk.from = { p: P.clone(), l: L.clone() }; walk.paused = false;
+    invalidate();
+  }
+  function endWalk(finished) {
+    if (!walk) return;
+    const f = walk.fine;
+    contour.step.value = f.step; contour.every.value = f.every; contour.on.value = f.on; $('tContours').checked = f.ticked;
+    walk = null; tau = HAND;
+    walkBtn.textContent = 'Walk the course'; walkBtn.classList.remove('on');
+    $('walkSay').textContent = '';
+    if (finished) choose(null); else { hold(true); invalidate(); }
+  }
+  function sayWalk() {
+    const { marks } = walkRoute(), m = marks.filter(x => x.from <= walk.s).pop() || marks[0];
+    if (walk.hole !== m.h) { walk.hole = m.h; showHoleFacts(m.h); }
+    const yds = Math.max(0, Math.round((m.green - walk.s) * 1.0936));
+    const where = walk.s < m.tee ? 'walking to the ' + ordinal(m.h.n) + ' tee' : 'hole ' + m.h.n + ' · ' + yds + ' yds to the green';
+    $('walkSay').textContent = walk.paused ? 'Paused · ' + where + ' · Space to carry on, Esc to stop'
+      : where[0].toUpperCase() + where.slice(1) + ' · ' + Math.round(pace * 2.237) + ' mph · Space to pause';
+  }
+  const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  function walkStep(dt) {
+    const { pts } = walkRoute(), end = pts[pts.length - 1].s;
+    if (!walk.paused) {
+      if (walk.lead < 1) walk.lead = Math.min(1, walk.lead + dt / LEAD);
+      else walk.s += dt * pace * (routeAt(walk.s).between ? 2 : 1);
+    }
+    const t = walkTargets(walk.s), k = walk.lead * walk.lead * (3 - 2 * walk.lead);
+    if (!walk.paused) { TP.lerpVectors(walk.from.p, t.p, k); TL.lerpVectors(walk.from.l, t.l, k); }
+    sayWalk();
+    if (walk.s >= end) endWalk(true);
+  }
+  function pauseWalk(paused) {
+    if (!walk || walk.paused === paused) return;
+    walk.paused = paused;
+    if (!paused) {   // carry on: rejoin the route smoothly if the view was moved while paused
+      const t = walkTargets(walk.s);
+      walk.from = { p: P.clone(), l: L.clone() };
+      walk.lead = P.distanceTo(t.p) + L.distanceTo(t.l) > 4 ? 0 : 1;
+      hold(true); tau = 0.35;
+    }
+    sayWalk(); invalidate();
+  }
+  walkBtn.onclick = () => { walkBtn.blur(); walk ? endWalk(false) : startWalk(current); };
+
+  // ---- drives from the hole simulator ----
+  // A run's best line drawn in place: each drive's flight from the tee to where it lands, its roll to where it stops,
+  // and a dot coloured by the ground it stops on. A replay sends the drives off one after another; every part of the
+  // picture is timed in the shader from one clock, so a replay or a jump to the end costs nothing to set up.
+  const FLIGHT_S = 1.1, ROLL_S = 0.7, SPREAD_S = 2.6;   // seconds: one flight, one roll, all the drives' start times
+  let shots = null;
+  const shotUniforms = { uClock: { value: 0 }, uFade: { value: 1 } };
+  const shotLineMat = new THREE.ShaderMaterial({
+    uniforms: shotUniforms, transparent: true, depthWrite: false,
+    vertexShader: `attribute float born; attribute vec3 colour; varying float vShow; varying vec3 vColour;
+      uniform float uClock;
+      void main() { vShow = step(born, uClock); vColour = colour; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying float vShow; varying vec3 vColour; uniform float uFade;
+      void main() { if (vShow < 0.5) discard; gl_FragColor = vec4(vColour, 0.32 * uFade); }`,
+  });
+  const shotDotMat = new THREE.ShaderMaterial({
+    uniforms: shotUniforms, transparent: true, depthWrite: false,
+    vertexShader: `attribute float born; attribute vec3 colour; varying vec3 vColour; varying float vShow;
+      uniform float uClock;
+      void main() {
+        float age = uClock - born;
+        float pop = age < 0.0 ? 0.0 : smoothstep(0.0, 0.12, age) * (1.0 + 0.6 * exp(-age / 0.18) * smoothstep(0.0, 0.12, age));
+        vShow = step(0.0, age); vColour = colour;
+        gl_PointSize = 7.0 * pop;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `varying vec3 vColour; varying float vShow; uniform float uFade;
+      void main() { vec2 q = gl_PointCoord - 0.5; float r = length(q); if (vShow < 0.5 || r > 0.5) discard;
+        float ring = smoothstep(0.36, 0.42, r); gl_FragColor = vec4(mix(vColour, vec3(0.08, 0.1, 0.09), ring), uFade); }`,
+  });
+  const shotGroup = new THREE.Group();
+  scene.add(shotGroup);
+  function clearShots() {
+    for (const o of [...shotGroup.children]) { shotGroup.remove(o); o.geometry.dispose(); }
+    shots = null; $('shotsBox').style.display = 'none';
+    invalidate();
+  }
+  // data: { hole, title, facts, tee: [x, z], pin: [x, z], kinds: [{ name, colour }], shots: [lx, lz, fx, fz, kind, …] }
+  function showShots(data) {
+    if (walk) endWalk(false);
+    clearShots();
+    const n = Math.floor(data.shots.length / 5), tee = at(data.tee[0], data.tee[1], 0.2);
+    const kinds = data.kinds.map(k => new THREE.Color(k.colour));
+    const line = [], lineBorn = [], lineCol = [], dot = [], dotBorn = [], dotCol = [], used = new Set();
+    let far = 0;
+    const seg = (a, b, ta, tb, c) => { line.push(a.x, a.y, a.z, b.x, b.y, b.z); lineBorn.push(ta, tb); lineCol.push(c.r, c.g, c.b, c.r, c.g, c.b); };
+    for (let i = 0; i < n; i++) {
+      const [lx, lz, fx, fz, kind] = data.shots.slice(i * 5, i * 5 + 5), c = kinds[kind] || kinds[0];
+      used.add(kind);
+      const start = (i / Math.max(1, n - 1)) * SPREAD_S, land = at(lx, lz, 0.15);
+      const carry = Math.hypot(lx - data.tee[0], lz - data.tee[1]), apex = Math.max(6, carry * 0.13);
+      far = Math.max(far, Math.hypot(fx - data.tee[0], fz - data.tee[1]));
+      // Flight: a ball rises quickly and peaks past halfway, so the arc is stretched toward the landing.
+      let prev = tee;
+      for (let k = 1; k <= 24; k++) {
+        const u = k / 24, w = Math.pow(u, 0.82);
+        const p = new THREE.Vector3().lerpVectors(tee, land, u);
+        p.y += apex * 4 * w * (1 - w);
+        seg(prev, p, start + FLIGHT_S * (k - 1) / 24, start + FLIGHT_S * u, c);
+        prev = p;
+      }
+      // Roll: along the ground from the landing to where it stops.
+      const steps = Math.max(2, Math.ceil(Math.hypot(fx - lx, fz - lz) / 3));
+      for (let k = 1; k <= steps; k++) {
+        const u = k / steps, p = at(lx + (fx - lx) * u, lz + (fz - lz) * u, 0.15);
+        seg(prev, p, start + FLIGHT_S + ROLL_S * (k - 1) / steps, start + FLIGHT_S + ROLL_S * u, c);
+        prev = p;
+      }
+      dot.push(prev.x, prev.y + 0.1, prev.z); dotBorn.push(start + FLIGHT_S + ROLL_S); dotCol.push(c.r, c.g, c.b);
+    }
+    const geo = (pos, born, col) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('born', new THREE.Float32BufferAttribute(born, 1));
+      g.setAttribute('colour', new THREE.Float32BufferAttribute(col, 3));
+      return g;
+    };
+    const lines = new THREE.LineSegments(geo(line, lineBorn, lineCol), shotLineMat), dots = new THREE.Points(geo(dot, dotBorn, dotCol), shotDotMat);
+    lines.frustumCulled = dots.frustumCulled = false; lines.renderOrder = 15; dots.renderOrder = 16;
+    shotGroup.add(lines, dots);
+    shots = { data, clock: 0, end: SPREAD_S + FLIGHT_S + ROLL_S + 0.3, far };
+    $('shotsTitle').textContent = data.title || 'Drives';
+    $('shotsFacts').textContent = data.facts || '';
+    $('shotsKey').innerHTML = data.kinds.map((k, i) => used.has(i) ? `<span><i style="background:${k.colour}"></i>${k.name}</span>` : '').join('');
+    $('shotsBox').style.display = 'block';
+    const h = S.holes.find(x => x.n === data.hole);
+    if (h) showHoleFacts(h);
+    shotsView();
+    replayShots();
+  }
+  // Raised behind the tee, looking down the drives to where they stop.
+  function shotsView() {
+    if (!shots) return;
+    const d = shots.data, toward = d.pin || d.tee, dir = new THREE.Vector3(toward[0] - d.tee[0], 0, -(toward[1] - d.tee[1])).normalize();
+    const reach = Math.max(120, shots.far * 0.75);
+    const l = at(d.tee[0] + dir.x * reach, d.tee[1] - dir.z * reach);
+    const p = at(d.tee[0], d.tee[1]).addScaledVector(dir, -Math.max(60, shots.far * 0.3));
+    p.y = Math.max(p.y, ground(p.x, -p.z)) + Math.max(40, shots.far * 0.32);
+    glide({ p, l }, 1.4);
+  }
+  function replayShots() {
+    if (!shots) return;
+    shots.clock = calm.matches ? shots.end : 0;
+    invalidate();
+  }
+  $('shotsReplay').onclick = () => replayShots();
+  $('shotsBehind').onclick = () => shotsView();
+  $('shotsClear').onclick = () => clearShots();
+
   function frame(now) {
     raf = 0;
-    const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
+    const dt = last ? clamp((now - last) / 1000, 0, 1 / 30) : 1 / 60;
     last = now;
     if (anim) { const a = anim; if (a(now) && anim === a) anim = null; }
+    if (walk) walkStep(dt);
+    if (shots && shots.clock < shots.end) { shots.clock = Math.min(shots.end, shots.clock + dt); dirty = true; }
+    shotUniforms.uClock.value = shots ? shots.clock : 0;
     if (coast && (calm.matches || !drift(dt))) coast = null;
     floorOf(TP);
     let moving = false;
@@ -451,7 +742,7 @@
       shade();
       renderer.render(scene, camera);
     }
-    if (anim || coast || moving) raf = requestAnimationFrame(frame);
+    if (anim || coast || moving || (walk && !walk.paused) || (shots && shots.clock < shots.end)) raf = requestAnimationFrame(frame);
   }
 
   // ---- sun and shadows ----
@@ -525,6 +816,7 @@
   let drag = null, hover = null;
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
+    if (walk) pauseWalk(true);   // look round while the walk waits
     hold(false); canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging');
     drag = { x: e.clientX, y: e.clientY, t: e.timeStamp, pan: e.button !== 0 || e.shiftKey, theta: 0, phi: 0, move: new THREE.Vector3() };
   });
@@ -556,7 +848,7 @@
     invalidate();
   });
   canvas.addEventListener('wheel', e => {
-    e.preventDefault(); hold(true); tau = WHEEL;
+    e.preventDefault(); if (walk) pauseWalk(true); hold(true); tau = WHEEL;
     const off = E.subVectors(TP, TL), d = clamp(off.length() * Math.exp(e.deltaY * 0.0012), 12, span * 3);
     TP.copy(TL).add(off.setLength(d));
     invalidate();
@@ -568,7 +860,7 @@
     glide({ p: P.clone().sub(L).add(l), l }, 0.6);
   });
   function readout() {
-    if (!hover || drag) return;
+    if (!hover || drag || walk) return;
     const hit = pick(hover[0], hover[1]);
     if (!hit) { $('read').innerHTML = '&nbsp;'; return; }
     const h = ground(hit.x, hit.z), e = 2;
@@ -579,14 +871,22 @@
   // ---- hole strip and panel ----
   let current = null;
   const strip = $('holes');
-  function choose(h, view) {
+  function showHoleFacts(h) {
     current = h;
     for (const b of strip.children) b.classList.toggle('on', b.dataset.n === (h ? String(h.n) : 'all'));
     $('hole').style.display = h ? 'block' : 'none';
-    if (!h) return glide(overview(), 1.3);
+    if (!h) return;
     const change = Math.round(h.greenFeet - h.teeFeet);
     $('holeName').textContent = 'Hole ' + h.n + ' · par ' + h.par + ' · ' + h.yards + ' yds';
     $('holeFacts').textContent = 'Tee ' + Math.round(h.teeFeet) + ' ft, green ' + Math.round(h.greenFeet) + ' ft (' + (change > 0 ? '+' : '') + change + ' ft)';
+  }
+  function choose(h, view) {
+    // While walking, picking a hole (strip, arrow keys, Studio's Holes list) walks on from its tee;
+    // anything else (whole course, a hole view button) ends the walk first.
+    if (walk && h && (view || 'tee') === 'tee') { showHoleFacts(h); walk.hole = h; return jumpWalk(h); }
+    if (walk) endWalk(false);
+    showHoleFacts(h);
+    if (!h) return glide(overview(), 1.3);
     view === 'fly' ? fly(h) : glide(view === 'green' ? greenView(h) : teeView(h), 1.3);
   }
   const add = (text, n, fn) => { const b = document.createElement('button'); b.textContent = text; b.dataset.n = n; b.onclick = fn; strip.appendChild(b); };
@@ -595,6 +895,12 @@
   if (!S.holes.length) strip.style.display = 'none';
   for (const b of document.querySelectorAll('#hole button')) b.onclick = () => current && choose(current, b.dataset.view);
   window.addEventListener('keydown', e => {
+    if (walk && (e.key === ' ' || e.code === 'Space')) { e.preventDefault(); return pauseWalk(!walk.paused); }
+    if (walk && e.key === 'Escape') return endWalk(false);
+    if (shots && e.key === 'Escape') return clearShots();
+    if (walk && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_')) {
+      pace = clamp(pace * (e.key === '-' || e.key === '_' ? 1 / 1.4 : 1.4), 2, 45); return sayWalk();
+    }
     if (!S.holes.length || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
     const i = current ? S.holes.indexOf(current) : -1, n = S.holes.length;
     choose(S.holes[e.key === 'ArrowRight' ? (i + 1) % n : (i + n - 1 + (i < 0 ? 1 : 0)) % n], 'tee');
@@ -625,7 +931,7 @@
   // A host (Studio's web view) hides the page's own course heading and picks holes from outside.
   if (new URLSearchParams(location.search).get('host')) document.body.classList.add('hosted');
   const showHole = (n, view) => { const h = S.holes.find(x => x.n === n); if (h) choose(h, view || 'tee'); else choose(null); };
-  window.view3d = { scene, camera, renderer, choose, showHole, holes: S.holes, state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, plants: S.plants.length / 4, tris: renderer.info.render.triangles }) };
+  window.view3d = { scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, plants: S.plants.length / 4, tris: renderer.info.render.triangles }) };
 })();
 </script>
 </body>

@@ -462,6 +462,8 @@
                 <TextBlock Text="{Binding ResultBadge}" FontSize="11.5" FontWeight="SemiBold" Foreground="#B4471F"/>
               </Border>
               <TextBlock Text="{Binding BestText}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <Button Content="See drives in 3D" Command="{Binding ShowDrivesIn3DCommand}" HorizontalAlignment="Left"
+                      ToolTip.Tip="Opens the terrain map's 3D view behind this tee and replays the best line's drives: each flight, its roll and where it stops."/>
               <Grid ColumnDefinitions="56,64,58,58,58,52,66,150,60,58" Margin="0,6,0,0">
                 <TextBlock Grid.Column="0" Text="Aim" Classes="muted small"/>
                 <TextBlock Grid.Column="1" Text="Fairway" Classes="muted small" HorizontalAlignment="Right"/>
