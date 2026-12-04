@@ -79,7 +79,7 @@ const string Usage = """
       fringe and lighting. Yardages from the back tees. --limits overrides any ReadinessLimits
       value; --holes adds the per-hole table; --macdonald the Macdonald score line by line; --json writes the whole report
     pga2k25 calibrate <file.course> <captures.json> [--hardness 0.85] [--blur 1.0]
-    pga2k25 scorecard <file.course> [-o <dir>] [--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|both|all, or a comma list] [--title TEXT] [--year N] [--no-coast] [--landscape|--portrait]
+    pga2k25 scorecard <file.course> [-o <dir>] [--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|both|all, or a comma list] [--title TEXT] [--year N] [--no-coast] [--landscape|--portrait]
                       [--north-up] [--waste] [--raw-bunkers] [--no-paths]
                       [--pdf] [--credit "NAME"] [--subtitle "TEXT"]
 
@@ -1125,6 +1125,8 @@ static int Scorecard(string path, string[] rest)
                     "vintage" => [MapThemeKind.Vintage],
                     "modern" => [MapThemeKind.Modern],
                     "night" or "dark" => [MapThemeKind.Night],
+                    "gallery" or "galleryprint" or "gallery-print" => [MapThemeKind.Gallery],
+                    "record" or "courserecord" or "course-record" => [MapThemeKind.Record],
                     "illustrated" => [MapThemeKind.Illustrated],
                     "plansheet" or "plan-sheet" or "plan" or "rgd1" or "rgd-style-1" => [MapThemeKind.PlanSheet],
                     "modernillustrated" or "modern-illustrated" => [MapThemeKind.ModernIllustrated],

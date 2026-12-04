@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -153,6 +153,61 @@ Modern after dark, added in 4.5 (`MapThemeKind.Night`, CLI `--theme night`). It 
 - **Type, rules, shot lines and the compass** in cream, the muted ink a blue-grey.
 - **The course seal** is the logo set's light version, kept since 2.3 for a dark style.
 - Rocks keep their painted look.
+
+## Gallery Print
+
+A wall print, added in 4.6 (`MapThemeKind.Gallery`, `GalleryRenderer.cs`, CLI `--theme gallery`). Each hole is a smooth dark-olive island on bare paper, after Green Side Gallery's course prints; every page prints "IN THE STYLE OF GREEN SIDE GALLERY". Everything is drawn from the course file.
+
+- **Page:** 16 × 20 in portrait at 300 dpi (4800 × 6000 px), or 20 × 16 when the course, turned for the best fit, is more than 1.15 times wider than tall. The map sits in the upper 70 % with a wide paper margin, turned within 90° of north-up (`--north-up` turns it off).
+- **Islands** (`GalleryRenderer.BuildIslands`):
+  - **Pieces:** each hole's island is built from its own pieces: fairways, greens, bunkers and waste within 45 m of its line of play, a 9 × 5 m pad at every tee, and the green anchor.
+  - **Tee strip:** on par 4s and 5s, a 16 m strip along the first 90 m of the route joins the tee to its fairway. A par 3, or a hole with no fairway built, stays as separate tee and green islands.
+  - **Shape:** the pieces get a 10 m halo, then are closed at 30 m and blurred at 10 m. The edge is a smooth envelope round the hole, not the outline of every bunker and fairway notch.
+  - **Joining:** holes are joined on one grid with no further closing, so neighbours fuse only where their islands touch.
+  - **Water:** ponds and walled water, plus 3 m clear, are then cut out, so a carry over water stays two islands.
+- **Inside the islands:**
+  - fairways and tee ovals in a lighter olive, greens lighter still, each with a pale keyline;
+  - bunkers butter yellow with no outline;
+  - sand or waste over 1,500 sq yd as yellow fields with olive scrub islets.
+- **Water:** ponds are pale grey-blue with a darker edge. Creeks within 60 m of play are a thin grey double line, drawn over the islands.
+- **Routes:** a hairline from a dot at the back tee to a dot at the pin. A black badge with a white ring and the hole number sits halfway along. A badge that would land on a green or another badge slides along its route, then 8 m off it.
+- **Type (Lora):**
+  - the course name in widely spaced capitals;
+  - one line of place (the Place card's lines, or `--location`), par and length (the back tees, hole by hole in whole yards);
+  - then the designer credit and year, "IN THE STYLE OF GREEN SIDE GALLERY", and the "Created using" note.
+- **Not drawn:** no terrain, trees, paths, legend, frame, compass or scorecard.
+- **Paper grain:** seeded from the course name, so a course renders the same twice. The PDF is vectors throughout and leaves out the grain.
+
+## Course Record
+
+A sepia, hand-inked architect's record of the course, added in 4.6 (`MapThemeKind.Record`, `CourseRecordRenderer.cs`, CLI `--theme record`). It follows Hoffman Golf Design's renovated-record plans, and every page prints "PLAN STYLE INSPIRED BY HOFFMAN GOLF DESIGN". Everything is drawn from the course file; no reference artwork, logo or lettering is used.
+
+- **Page:** 16 × 12 in landscape at 300 dpi (4800 × 3600 px).
+  - The map fills the left 70 %, fitted to the course's property parcel and turned within 90° of north-up (`--north-up` turns it off).
+  - The right-hand column holds the title, the scorecard and the credit.
+- **Ground:**
+  - parchment with a burned edge, a seeded paper grain and cloud;
+  - inside the parcel, mottled tan with a feathered edge;
+  - faint contours (every fifth a little heavier), kept off fairways, greens, sand, water and tree stands.
+- **Playing surfaces:**
+  - **Fairways:** cream, with a heavy outer ink line, a narrow first-cut band and a thin inner line. Overlapping fairway pieces are joined first, so the lines run only round the outside.
+  - **Greens:** cream, with a heavy ink ring and a small pennant at the pin.
+  - **Tees:** 9 × 5 m cream pads with an ink edge, or ring dots when too small to read.
+  - **Bunkers:** pale and stippled (denser toward the upper left), with a scalloped lip and a soft shadow. Sand over 1,500 sq yd also gets small ground islets.
+- **Water and trees:**
+  - **Ponds:** dark umber, lighter toward the shore, with an ink edge. Creeks near play are an ink-edged umber line.
+  - **Tree stands:** bushes and trees inside the parcel merged into stands (a disc each, closed at 6 m) and kept 2 m off play. Brown, with a mottled fill, a scalloped edge and "c" scribbles.
+  - All ink lines carry a small seeded wobble.
+- **Routes and labels:**
+  - **Routes:** yellow with an olive edge, ruled straight from a ring dot at the back tee to the green's edge, with an open chevron at each landing point and at the green.
+  - **Labels:** "NO. 7" in hand lettering (Architects Daughter), about a third along the route and 14–22 m to the side with less under it.
+- **Right-hand column:**
+  - **Title:** the course name in Rye (bundled in `fonts/record` with its OFL licence) with a letterpress shadow.
+  - **Subtitle:** "A RECORD OF THE COURSE" in Lora Italic (or the Subtitle option), with a swash rule.
+  - **Scorecard:** a ruled panel with one column per tee set, longest first, headed with the Holes card's names, then par. Rows run 1–9, Out, 10–18, In, then Total. Yardages are each tee set's own length, hole by hole in whole yards.
+  - **Credit block:** a hill-profile line; the designer credit and "GOLF COURSE DESIGN" (when a credit is set); the style credit; the "Created using" note.
+  - **Watermark:** the course seal, as a faint ink watermark behind the column, when the course has a logo.
+- **PDF:** the PDF leaves out the paper grain and burned edge.
 
 ## Illustrated landscape
 

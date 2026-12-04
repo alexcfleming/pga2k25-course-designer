@@ -45,6 +45,16 @@ public static class ScorecardMapBuilder
         foreach (var theme in themes ?? [options.Theme])
         {
             var themed = options with { Theme = theme };
+            if (theme == MapThemeKind.Record)
+            {
+                files.AddRange(BuildRecord(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
+                continue;
+            }
+            if (theme == MapThemeKind.Gallery)
+            {
+                files.AddRange(BuildGallery(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
+                continue;
+            }
             if (theme == MapThemeKind.CoursePortrait)
             {
                 files.AddRange(BuildPortrait(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
@@ -115,6 +125,75 @@ public static class ScorecardMapBuilder
                 Title = $"{course.Name} — Course Portrait", Author = options.Credit, Creator = "PGA 2K25 Course Designer",
             });
             renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)), scale, jpegArt: true);
+            doc.EndPage();
+            doc.Close();
+            files.Add(pdfPath);
+        }
+        return files;
+    }
+
+    /// <summary>The Gallery Print: 16 × 20 in (20 × 16 when the course is much wider than tall), 300 dpi at the default scale; PNG, and a vector PDF.</summary>
+    static List<string> BuildGallery(CourseModel course, CourseLayers layers, ScorecardMapOptions options, string stem, bool pdf, float scale, IProgress<string>? log)
+    {
+        using var renderer = new GalleryRenderer(course, layers, options);
+        var files = new List<string>();
+        string png = stem + ".png";
+        var info = new SKImageInfo((int)Math.Round(renderer.Page.Width * scale), (int)Math.Round(renderer.Page.Height * scale));
+        using (var surface = SKSurface.Create(info))
+        {
+            surface.Canvas.Scale(scale);
+            renderer.Draw(surface.Canvas);
+            using var image = surface.Snapshot();
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var f = File.Create(png);
+            data.SaveTo(f);
+        }
+        files.Add(png);
+        log?.Report($"Gallery: {(renderer.Landscape ? "landscape" : "portrait")}, rotated {renderer.Rotation:0}°, {renderer.Islands.Count} island rings  →  {png}");
+        if (pdf)
+        {
+            string pdfPath = stem + ".pdf";
+            using var stream = File.Create(pdfPath);
+            using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
+            {
+                Title = $"{course.Name} — Gallery Print", Author = options.Credit, Creator = "PGA 2K25 Course Designer",
+            });
+            // Vectors throughout; the paper grain is a raster effect, so the PDF is drawn without it.
+            renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)), texture: false);
+            doc.EndPage();
+            doc.Close();
+            files.Add(pdfPath);
+        }
+        return files;
+    }
+
+    /// <summary>The Course Record: 16 × 12 in landscape, 300 dpi at the default scale; PNG, and a PDF drawn without the paper grade.</summary>
+    static List<string> BuildRecord(CourseModel course, CourseLayers layers, ScorecardMapOptions options, string stem, bool pdf, float scale, IProgress<string>? log)
+    {
+        using var renderer = new CourseRecordRenderer(course, layers, options);
+        var files = new List<string>();
+        string png = stem + ".png";
+        var info = new SKImageInfo((int)Math.Round(renderer.Page.Width * scale), (int)Math.Round(renderer.Page.Height * scale));
+        using (var surface = SKSurface.Create(info))
+        {
+            surface.Canvas.Scale(scale);
+            renderer.Draw(surface.Canvas);
+            using var image = surface.Snapshot();
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var f = File.Create(png);
+            data.SaveTo(f);
+        }
+        files.Add(png);
+        log?.Report($"Record: rotated {renderer.Projection.RotationDegrees:0}°, parcel {renderer.Parcel.Count} corners  →  {png}");
+        if (pdf)
+        {
+            string pdfPath = stem + ".pdf";
+            using var stream = File.Create(pdfPath);
+            using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
+            {
+                Title = $"{course.Name} — Course Record", Author = options.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 300,
+            });
+            renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)), grade: false);
             doc.EndPage();
             doc.Close();
             files.Add(pdfPath);

@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -118,6 +118,18 @@ public sealed record MapTheme
         RoadColour = SKColor.Parse("#5a6870"),
         RouteColour = SKColor.Parse("#d8d1b6"),
     };
+
+    /// <summary>
+    /// Gallery Print (4.6): each hole an olive island on bare paper, a wall print drawn by its own
+    /// <see cref="GalleryRenderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme Gallery { get; } = Modern with { Kind = MapThemeKind.Gallery, Name = "Gallery Print" };
+
+    /// <summary>
+    /// Course Record (4.6): a sepia, hand-inked architect's record of the course, drawn by its own
+    /// <see cref="CourseRecordRenderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme Record { get; } = Vintage with { Kind = MapThemeKind.Record, Name = "Course Record" };
 
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
     public static MapTheme Illustrated { get; } = Vintage with { Kind = MapThemeKind.Illustrated, Name = "Illustrated", Landscape = true };
@@ -254,6 +266,8 @@ public sealed record MapTheme
         MapThemeKind.RoutingPlan => RoutingPlan,
         MapThemeKind.Modern => Modern,
         MapThemeKind.Night => Night,
+        MapThemeKind.Gallery => Gallery,
+        MapThemeKind.Record => Record,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,
