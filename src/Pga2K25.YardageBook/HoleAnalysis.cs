@@ -375,8 +375,9 @@ public sealed class HoleAnalysis
 
         // Fairway widths at fixed straight-line distances from the back tee (where that yardage's arc crosses the line
         // of play), edge to edge and square to the line there, the way they're measured in game; bunkers inside the
-        // fairway don't cut them short (FairwayArea, shared with Publish readiness and the Hole Data Card).
-        var widthArea = new FairwayArea(fairwaySplines.Where(x => !foreign.Contains(x.Outline)), []);
+        // fairway don't cut them short (FairwayArea, shared with Publish readiness and the Hole Data Card). Fairways
+        // are grown to the game's edge, about a metre past the drawn spline.
+        var widthArea = new FairwayArea(fairwaySplines.Where(x => !foreign.Contains(x.Outline)), [], FairwayArea.GameEdgeMetres);
         var widths = MeasureWidths(widthArea, route, o.WidthStationsYards, holeYards);
 
         // Spot elevations along the route.

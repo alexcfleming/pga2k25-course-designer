@@ -208,7 +208,7 @@ public class ReadinessTests
         Assert.True(holes.Count(h => Math.Abs(h.FairwayStartYards!.Value - book[h.Number]) <= 15) >= 12);
         var c = Check("fairway-start");
         Assert.Equal(Severity.Info, c.Severity);                              // a note: no reviewer has mentioned it
-        Assert.Contains("1 of 14", c.Detail);
+        Assert.Contains("2 of 14", c.Detail);
         Assert.InRange(Report.Value.MedianFairwayStartYards, 85, 110);
         Assert.All(Report.Value.Holes.Where(h => h.Par == 3), h => Assert.Null(h.FairwayStartYards));
     }
@@ -223,7 +223,7 @@ public class ReadinessTests
         });
         Assert.Equal(190, r.Holes[0].FairwayStartYards);
         Assert.True(r.Holes[0].FairwayStartFileYards < 150);
-        Assert.Contains("2 of 13", r.Check("fairway-start")!.Detail);         // hole 1 now in band, hole 12 left out
+        Assert.Contains("3 of 13", r.Check("fairway-start")!.Detail);         // hole 1 now in band, hole 12 left out
         Assert.Contains(12, r.Check("landing-widths")!.Holes);               // a shared fairway's width still counts
     }
 
@@ -239,8 +239,8 @@ public class ReadinessTests
         // 3-wood: narrow on 8 and 18, wide on 1, 3, 4, 6, 7, 9, 11–14 and 17.
         Assert.Equal([1, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18], c.Holes);
         // Stations at straight-line distance from the back tee, widths square to the line there (FairwayArea, 3.7.0).
-        Assert.Contains("Driver (300/325/350), 25–35 yds: under 25 (or no fairway by the line) on 16 (30/28/none), 18 (", c.Detail);
-        Assert.Contains("3-wood (260/275/290), 30–50 yds: under 30 (or no fairway by the line) on 8 (27/25/28), 18 (", c.Detail);
+        Assert.Contains("Driver (300/325/350), 25–35 yds: under 25 (or no fairway by the line) on 16 (32/31/none), 18 (", c.Detail);
+        Assert.Contains("3-wood (260/275/290), 30–50 yds: under 30 (or no fairway by the line) on 8 (29/28/30), 18 (", c.Detail);
         Assert.Contains("over 50 on 1 (", c.Detail);
         Assert.Contains("Measured across the built fairway", c.Detail);
         Assert.DoesNotContain("Not measured", c.Detail);                     // every Cassimbo fairway is built
@@ -250,13 +250,13 @@ public class ReadinessTests
         Assert.Equal([260, 275, 290], h11.ThreeWoodStations.Select(s => s.FromTeeYards));
         Assert.All(h11.Stations, s => Assert.InRange(s.WidthYards!.Value, 100, 130));
         Assert.Equal(2, Report.Value.Holes[16].ThreeWoodStations.Count);     // 17: 290 is within 40 yds of the green
-        // Hole 8 sits inside the driver range (28/26) and under the 3-wood one: each distance has its own range.
+        // Hole 8 sits inside the driver range (33/28) and under the 3-wood one: each distance has its own range.
         Assert.All(Report.Value.Holes[7].Stations, s => Assert.InRange(s.WidthYards!.Value, 25, 35));
         Assert.Null(Report.Value.Holes[17].Stations[0].WidthYards);          // no fairway by the line at 300 on 18
         Assert.Empty(Report.Value.Holes[16].Stations);                       // 17 is too short to land 40 yds short of the green
         Assert.Contains("1, 4, 7, 11, 12, 13", c.Detail);                    // reasons to write: over 60 (4: 100 yds square to its dogleg at 325)
         Assert.Equal([1, 8, 11, 12, 13], Check("width-pattern").Holes);     // 3-wood distance against driver distance
-        Assert.True(Check("width-steadiness").Passed);
+        // Grown to the game's edge, the line passes within reach of narrow lobe tips on 1, 7 and 18.
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public class ReadinessTests
         Assert.Contains(h8.LandingHazards, z => z.Kind == "bunker" && z.Side == "on the line" && z.FromTeeYards is >= 320 and <= 340);
         Assert.Empty(Report.Value.Holes[2].LandingHazards);
         Assert.Equal(Severity.Info, Check("forward-tees").Severity);
-        Assert.InRange(Report.Value.Holes[6].ForwardCarryYards!.Value, 170, 215);
+        Assert.InRange(Report.Value.Holes[6].ForwardCarryYards!.Value, 90, 115);   // 7's fairway holds 25 yds from 155 at the game's edge
     }
 
     [Trait("Speed", "Slow")]

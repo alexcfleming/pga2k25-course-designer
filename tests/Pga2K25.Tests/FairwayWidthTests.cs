@@ -53,6 +53,22 @@ public class FairwayWidthTests
         Assert.Equal(36, Vec2.Distance(w.Left, w.Right), 0);
     }
 
+    [Fact]
+    public void Width_RunsToTheGamesEdge_AMetrePastTheSpline()
+    {
+        // The game's fairway ends about a metre outside the drawn spline on each side (Nodens Estate measure lines):
+        // a 30 m strip measures 32 m, on a bend as well as a straight.
+        var area = new FairwayArea([(Strip(new Vec2(0, 0), new Vec2(400, 0), 30), 1)], [], FairwayArea.GameEdgeMetres);
+        var w = area.WidthAt([new Vec2(0, 0), new Vec2(400, 0)], 250)!.Value;
+        Assert.Equal(30 + 2 * FairwayArea.GameEdgeMetres, Vec2.Distance(w.Left, w.Right), 0);
+
+        // A ring of radius 100 grows to radius 101 (sampled finely; the mitre keeps every point on the new circle).
+        var ring = Enumerable.Range(0, 360).Select(i => new Vec2(Math.Cos(i * Math.PI / 180), Math.Sin(i * Math.PI / 180)) * 100).ToList();
+        foreach (var p in FairwayArea.Grow(ring, 1)) Assert.Equal(101, Math.Sqrt(p.X * p.X + p.Z * p.Z), 2);
+        ring.Reverse();   // either winding grows outward
+        foreach (var p in FairwayArea.Grow(ring, 1)) Assert.Equal(101, Math.Sqrt(p.X * p.X + p.Z * p.Z), 2);
+    }
+
     [Trait("Speed", "Slow")]
     [Fact]
     public void YardageBook_AndReadiness_PrintTheSameWidths()

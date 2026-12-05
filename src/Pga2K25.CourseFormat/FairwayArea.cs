@@ -7,23 +7,63 @@ namespace Pga2K25.CourseFormat;
 /// measure. Bunkers inside the fairway don't cut a width short. Rough drawn over a fairway can be passed as covers, but
 /// no product does yet: whether the game paints a later spline on top isn't confirmed (measure lines on Nodens Estate
 /// stop at rough drawn both before and after the fairway).
+/// The game's fairway runs past the drawn spline: on Nodens Estate, 138 measure lines laid edge to edge across the
+/// fairways end a median 1.04 m outside the spline on each side (most within 0.8–1.3 m), whatever the spline's secondary
+/// edge (light rough 2.7 m or 3.2 m, or none), which lies beyond that edge. Fairways are grown by
+/// <see cref="GameEdgeMetres"/> so widths read as the measure tool does.
 /// </summary>
 public sealed class FairwayArea
 {
+    /// <summary>How far the game's fairway runs past the drawn spline, each side (m), from the Nodens Estate measure lines.</summary>
+    public const double GameEdgeMetres = 1.0;
+
     readonly List<(List<Vec2> Outline, int Index, (double X0, double X1, double Z0, double Z1) Box)> _fairways;
     readonly List<(List<Vec2> Outline, int Index, (double X0, double X1, double Z0, double Z1) Box)> _covers;
 
     /// <param name="fairways">Fairway outlines with their spline index (the order the game paints them).</param>
     /// <param name="covers">Rough and heavy-rough outlines with their spline index; each covers the fairways listed before it.</param>
-    public FairwayArea(IEnumerable<(List<Vec2> Outline, int Index)> fairways, IEnumerable<(List<Vec2> Outline, int Index)> covers)
+    /// <param name="edgeMetres">How far each fairway is grown outward before measuring (0 measures the outlines as given).</param>
+    public FairwayArea(IEnumerable<(List<Vec2> Outline, int Index)> fairways, IEnumerable<(List<Vec2> Outline, int Index)> covers,
+        double edgeMetres = 0)
     {
-        _fairways = fairways.Where(f => f.Outline.Count >= 3).Select(f => (f.Outline, f.Index, Box(f.Outline))).ToList();
+        _fairways = fairways.Where(f => f.Outline.Count >= 3)
+            .Select(f => Grow(f.Outline, edgeMetres) is var o ? (o, f.Index, Box(o)) : default).ToList();
         _covers = covers.Where(c => c.Outline.Count >= 3).Select(c => (c.Outline, c.Index, Box(c.Outline))).ToList();
     }
 
-    /// <summary>Every closed fairway spline on the course.</summary>
+    /// <summary>Every closed fairway spline on the course, grown to the game's edge.</summary>
     public static FairwayArea From(CourseModel course, int samplesPerSegment = 16) =>
-        new(Splines(course, samplesPerSegment, Surfaces.Fairway), []);
+        new(Splines(course, samplesPerSegment, Surfaces.Fairway), [], GameEdgeMetres);
+
+    /// <summary>
+    /// The outline moved outward by <paramref name="d"/> m: each point along the mean of its two edges' outward normals,
+    /// mitred so straight sides move exactly <paramref name="d"/> (sampled splines have no sharp corners to worry about).
+    /// </summary>
+    public static List<Vec2> Grow(List<Vec2> outline, double d)
+    {
+        if (d == 0) return outline;
+        var pts = new List<Vec2>(outline.Count);
+        foreach (var p in outline)
+            if (pts.Count == 0 || Vec2.Distance(pts[^1], p) > 1e-6) pts.Add(p);
+        if (pts.Count > 1 && Vec2.Distance(pts[0], pts[^1]) <= 1e-6) pts.RemoveAt(pts.Count - 1);
+        if (pts.Count < 3) return outline;
+        double s = 0;
+        for (int i = 0, j = pts.Count - 1; i < pts.Count; j = i++) s += pts[j].X * pts[i].Z - pts[i].X * pts[j].Z;
+        double sign = s > 0 ? 1 : -1;
+        Vec2 Normal(Vec2 a, Vec2 b) { var e = (b - a).Normalized(); return new Vec2(e.Z, -e.X) * sign; }
+        var grown = new List<Vec2>(pts.Count);
+        for (int i = 0; i < pts.Count; i++)
+        {
+            Vec2 prev = pts[(i - 1 + pts.Count) % pts.Count], cur = pts[i], next = pts[(i + 1) % pts.Count];
+            Vec2 n1 = Normal(prev, cur), n2 = Normal(cur, next), n = n1 + n2;
+            double len = Math.Sqrt(n.X * n.X + n.Z * n.Z);
+            if (len < 1e-9) { grown.Add(cur + n2 * d); continue; }
+            n = n * (1 / len);
+            double cos = Math.Max(0.5, n.X * n2.X + n.Z * n2.Z);
+            grown.Add(cur + n * (d / cos));
+        }
+        return grown;
+    }
 
     /// <summary>Closed splines of the given surfaces, sampled, with their spline index.</summary>
     public static List<(List<Vec2> Outline, int Index)> Splines(CourseModel course, int samplesPerSegment, params int[] surfaces) =>

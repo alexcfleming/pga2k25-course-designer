@@ -163,7 +163,7 @@ public class HoleSimTests
         Assert.Equal(new[] { 460, 483, 500, 515 }, m.Tees.Select(t => t.Yards));
         Assert.Equal(286, m.AimFromTeeYards);
         // The yardage book's widths: edge to edge, square to the line, at straight-line distances from the back tee (3.7.0).
-        Assert.Equal(new[] { (250, 78), (300, 82), (325, 69), (350, 67) }, m.Widths.Select(w => (w.Station, w.Yards)));
+        Assert.Equal(new[] { (250, 80), (300, 84), (325, 72), (350, 69) }, m.Widths.Select(w => (w.Station, w.Yards)));
         Assert.Equal(38, m.GreenDepthYards);
         var bunker = Assert.Single(m.Hazards, h => h.Ground == Ground.Bunker);
         Assert.Equal("Right", bunker.Side);
