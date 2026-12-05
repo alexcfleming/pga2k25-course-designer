@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 4.6.0
+COURSE DESIGNER STUDIO - release 4.7.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -234,6 +234,31 @@ USING IT
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
 
+NEW IN 4.7.0
+- Fairway widths now match the game's measure tool. The game's fairway
+  runs about a metre past the drawn fairway edge on each side, so widths
+  read about 2 yds narrow before. The yardage book, the scorecard and
+  hole maps, the hole design simulator and Publish readiness all measure
+  to that edge now. Checked against 140 measure lines laid edge to edge
+  across a finished course's fairways: nearly all agree within a yard.
+  Fairway start and width checks in Publish readiness move with it.
+- Hole design simulator:
+  - Fairway widths on the Hole read-back are measured from the tee being
+    played, as the measure tool reads them there (the yardage book still
+    prints them from the back tee).
+  - Sightlines tab: what a golfer on each tee can see of the hole. Hidden
+    ground is shaded on the map, pins are ringed by whether the flag top
+    shows, and a card gives the share of the 300-350 fairway in view,
+    where the line of play drops out of view, the share of the green in
+    view and how many flags show, for every tee. "Look from the tee in
+    3D" stands you behind the tee in the 3D view.
+  - Approach map: hover a spot for its yards, lie and expected strokes;
+    click to pick it and compare it with the best angle. "Play 600 shots
+    from here" and "Grade lines from here" run from the picked spot. Esc
+    clears the pick.
+  - Assumptions: "Confirm all assumptions" beside "Confirm this group"
+    confirms every row at once, values unchanged (placeholders stay
+    placeholders). Undo takes it back.
 NEW IN 4.6.0
 - Routing Lab (left menu, Design). Your holes become a pool you can play
   in any order without touching the course file:
