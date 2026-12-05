@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 4.8.1
+COURSE DESIGNER STUDIO - release 4.9.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -234,6 +234,16 @@ USING IT
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
 
+NEW IN 4.9.0
+- Hole illustrations draw only the hole's own green, fairways and the
+  surfaces near its line of play. A practice green by the tee, with its
+  apron and bunkers, is no longer drawn as part of the hole, and a
+  neighbour's fairway that passes close to the line stays the neighbour's
+  (it is faded on the yardage book, as other holes' shapes are).
+- Charcoal plates: fairways and greens are drawn true to their outlines.
+  They were sometimes cut with straight edges, and a straight band along
+  the line of play was drawn as fairway. A pale rough band now runs from
+  the tees up to the fairway instead (none across water or onto a green).
 NEW IN 4.8.1
 - Twelve more rock shapes measured in game: the mini-putt rock sets, the
   Nordic medium boulders, more autumn stones and rocks, and a Pebble Beach
