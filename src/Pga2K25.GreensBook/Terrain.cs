@@ -65,7 +65,9 @@ public sealed record TerrainModelOptions
     /// plot: Sangoma's six 1000 m lower squares centred on z = ±1000 would sink the ground 35–100 m below its 2,290
     /// in-game distance markers (RMS 5.7 m with them, 2.3 m without). Flattens on the edge do apply: Links Lowland's
     /// ocean is 19 large flattens dragged along its two sides, and without them the model shows inland lakes instead.
-    /// No in-game marker lies under an edge flatten on any course yet.
+    /// No in-game marker lies under an edge flatten on any course yet. Since stretched brushes are read
+    /// (<see cref="HeightStamp.ScaleZ"/>), Sangoma's six squares turn out to be 1 m deep strips along the edge that reach
+    /// nothing inland, so this rule no longer changes Sangoma either way; it stays until a course shows otherwise.
     /// </summary>
     public bool SkipEdgeStamps { get; init; } = true;
 
@@ -183,7 +185,7 @@ public static class TerrainReplay
                 var shift = new Brush { Kind = BrushKind.Shift, X = s.Position.X, Z = s.Position.Z, Value = shifts[i], Radius = reach, Round = reach };
                 if (SetBox(shift, reach, field)) brushes.Add(shift);
             }
-            double widest = s.Scale * Math.Sqrt(2);   // a square brush turned 45°: no brush reaches further
+            double widest = s.LongScale * Math.Sqrt(2);   // a square brush turned 45°: no brush reaches further
             if (Misses(field, s.Position, widest)) continue;
             var b = Prepare(s, options, hard, soft);
             // Two cells of slack on the brush's own extent, never past the widest box.
@@ -232,8 +234,11 @@ public static class TerrainReplay
         /// <summary>A measured brush used to flatten: its weight is divided by <see cref="Peak"/>, so it reaches the value.</summary>
         public bool ToPeak;
         public double X, Z, Value, Scale;
-        /// <summary>Shaped brushes: the image's half-width (m), its rotation, the icon's gain and the measured shape's peak.</summary>
-        public double Half, Cos, Sin, Gain, Peak;
+        /// <summary>
+        /// Shaped brushes: the image's half-widths along its own X and Z (m; different when the brush is stretched), its
+        /// rotation, the icon's gain and the measured shape's peak.
+        /// </summary>
+        public double Half, HalfZ, Cos, Sin, Gain, Peak;
         public BrushShape? Shape;
         /// <summary>Disc and shift: the radius (m) and the disc's hard inner fraction.</summary>
         public double Radius, Inner;
@@ -252,7 +257,7 @@ public static class TerrainReplay
     /// </summary>
     static Brush Prepare(HeightStamp s, TerrainModelOptions options, double hard, double soft)
     {
-        var b = new Brush { X = s.Position.X, Z = s.Position.Z, Value = s.Value, Scale = s.Scale, Flatten = s.Tool == 0 };
+        var b = new Brush { X = s.Position.X, Z = s.Position.Z, Value = s.Value, Scale = s.LongScale, Flatten = s.Tool == 0 };
         if (!(options.BrushShapes && BrushShape.ForType(s.Type) is { } shape))
         {
             b.Kind = BrushKind.Disc;
@@ -261,11 +266,16 @@ public static class TerrainReplay
             return b;
         }
         b.Shape = shape;
+        // A stretched brush (scale.z ≠ scale.x) is its image stretched along its own axes before it is turned, as Unity
+        // scales before it rotates.
         b.Half = s.Scale;
+        b.HalfZ = s.ScaleZ > 0 ? s.ScaleZ : s.Scale;
         double th = s.RotationY * Math.PI / 180;
         b.Cos = Math.Cos(th);
         b.Sin = Math.Sin(th);
-        double square = b.Half * (Math.Abs(b.Cos) + Math.Abs(b.Sin));   // the turned image's reach along X or Z
+        double ac = Math.Abs(b.Cos), as_ = Math.Abs(b.Sin);
+        double square = Math.Max(b.Half * ac + b.HalfZ * as_, b.Half * as_ + b.HalfZ * ac);   // the turned image's reach along X or Z
+        double longHalf = Math.Max(b.Half, b.HalfZ);
         bool measured = options.MeasuredBrushes && !(s.Type == BrushShape.SoftRound && s.Scale > options.SoftRoundMeasuredMaxScale);
         if (measured && BrushShape.MeasuredWeight(s.Type, 0, 0) is { } peak)
         {
@@ -273,8 +283,8 @@ public static class TerrainReplay
             b.ToPeak = b.Flatten && peak > 0;
             switch (s.Type)
             {
-                case BrushShape.SoftRound: b.Kind = BrushKind.SoftRound; b.Extent = b.Round = BrushShape.SoftReach * s.Scale; break;
-                case BrushShape.HardRound: b.Kind = BrushKind.HardRound; b.Extent = b.Round = BrushShape.HardReach * s.Scale; break;
+                case BrushShape.SoftRound: b.Kind = BrushKind.SoftRound; b.Extent = b.Round = BrushShape.SoftReach * longHalf; break;
+                case BrushShape.HardRound: b.Kind = BrushKind.HardRound; b.Extent = b.Round = BrushShape.HardReach * longHalf; break;
                 case BrushShape.BigSquare: b.Kind = BrushKind.BigSquare; b.Extent = square * (BrushShape.SquareEdge + BrushShape.SquareBlend); break;
                 default: throw new NotSupportedException($"Brush type {s.Type} has a measured shape the replay doesn't know.");
             }
@@ -302,7 +312,7 @@ public static class TerrainReplay
             return t * t * (3 - 2 * t);
         }
         // World offset into brush axes: local +X = (cos, −sin), local +Z = (sin, cos).
-        return ShapedWeight(b, (dx * b.Cos - dz * b.Sin) / b.Half, (dx * b.Sin + dz * b.Cos) / b.Half);
+        return ShapedWeight(b, (dx * b.Cos - dz * b.Sin) / b.Half, (dx * b.Sin + dz * b.Cos) / b.HalfZ);
     }
 
     /// <summary>A shaped brush's weight at brush-local (u, v), in fractions of its scale.</summary>
@@ -359,11 +369,11 @@ public static class TerrainReplay
             return;
         }
         // A shaped brush: the same (u, v) as Weight works out, with the row's share of the turn taken out of the loop.
-        double cos = b.Cos, sin = b.Sin, half = b.Half, dzSin = dz * sin, dzCos = dz * cos;
+        double cos = b.Cos, sin = b.Sin, half = b.Half, halfZ = b.HalfZ, dzSin = dz * sin, dzCos = dz * cos;
         for (int ix = x0; ix <= x1; ix++)
         {
             double dx = cx[ix] - x;
-            double weight = ShapedWeight(b, (dx * cos - dzSin) / half, (dx * sin + dzCos) / half);
+            double weight = ShapedWeight(b, (dx * cos - dzSin) / half, (dx * sin + dzCos) / halfZ);
             if (weight > 0) row[ix] = Apply(b, row[ix], weight);
         }
     }
@@ -444,7 +454,7 @@ public static class TerrainReplay
             }
 
             var b = brushes[i] = Prepare(s, options, hard, soft);
-            double reach = s.Scale * reachPerScale + 0.001;
+            double reach = s.LongScale * reachPerScale + 0.001;
             if (reach > bigMetres) { big.Add(i); continue; }
             for (int gz = Square(b.Z - reach); gz <= Square(b.Z + reach); gz++)
                 for (int gx = Square(b.X - reach); gx <= Square(b.X + reach); gx++)

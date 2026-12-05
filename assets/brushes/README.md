@@ -10,3 +10,5 @@ docs/terrain-map.md, "Terrain model".
 
 The image spans ±`scale` metres around the stamp at rotation 0, with its top towards +Z and its right
 towards +X; `rotation.y` turns it like a Unity Y rotation. Brightness is the brush weight (0–1).
+A brush stretched in the designer's advanced settings has `scale.z` ≠ `scale.x`: the image then spans
+±`scale.x` along its own X and ±`scale.z` along its own Z, stretched before it is turned.

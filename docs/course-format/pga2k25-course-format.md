@@ -256,7 +256,7 @@ Observed `type` usage across the samples:
 | 42, 49, 53, 54, 55 | many | many | Large area brushes (scale up to 1,000 m); 54/55 dominate |
 | **72** | blank plots | – | Hard square (slot 63). Ten 1000-scale squares flatten a new plot. LiDAR/heightmap import tools ("TGC Tool") also lay a fine lattice of small type-72 absolute stamps; none of our samples has one. |
 
-`scale.x` ranges from 1.1 m to 1,000 m, and `rotation.y` is used on most shaped brushes.
+`scale.x` ranges from 1.1 m to 1,000 m, and `rotation.y` is used on most shaped brushes. `scale.z` is usually the same as `scale.x`; it differs where a brush was stretched in the designer's advanced settings (784 of a tester's 104,568 stamps, about 14,000 of Sangoma's), and the image is then stretched along its own Z.
 
 `terrainHeight[]` (empty) is a legacy raw-heightfield slot.
 

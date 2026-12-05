@@ -21,11 +21,11 @@ public class SangomaTests
     static readonly Lazy<WaterMap> Water = new(() => Samples.Water(File, true, new TerrainModelOptions { CellMetres = 0.5 }));
 
     /// <summary>Replay minus game height (m) at every distance marker.</summary>
-    static List<double> MarkerErrors(TerrainModelOptions options)
+    static List<double> MarkerErrors(TerrainModelOptions options, CourseModel? stamps = null)
     {
         var marks = Course.Value.DistanceMarkers;
         var pad = new Vec2(5, 5);
-        var f = TerrainReplay.Build(Course.Value, new Vec2(marks.Min(m => m.Position.X), marks.Min(m => m.Position.Z)) - pad,
+        var f = TerrainReplay.Build(stamps ?? Course.Value, new Vec2(marks.Min(m => m.Position.X), marks.Min(m => m.Position.Z)) - pad,
             new Vec2(marks.Max(m => m.Position.X), marks.Max(m => m.Position.Z)) + pad, options);
         return marks.Select(m => f.Sample(m.Position) - m.Height).OrderBy(e => e).ToList();
     }
@@ -52,14 +52,35 @@ public class SangomaTests
 
     [Trait("Speed", "Slow")]
     [PrivateSampleFact(File)]
+    public void StretchedBrushes_FitTheMarkersBetterThanRound()
+    {
+        // About 14,000 of the stamps are stretched (scale.z ≠ scale.x); read as round they fit the markers worse.
+        Assert.True(Course.Value.HeightStamps.Count(s => Math.Abs(s.ScaleZ - s.Scale) > 0.01) > 10000);
+        var stretched = Rms(MarkerErrors(new TerrainModelOptions { CellMetres = 1 }));
+        var round = Rms(MarkerErrors(new TerrainModelOptions { CellMetres = 1 }, Round(Course.Value)));
+        Assert.True(stretched < round - 0.2, $"stretched {stretched:0.00} m, round {round:0.00} m");
+    }
+
+    static CourseModel Round(CourseModel c) => new()
+    {
+        Name = c.Name, Version = c.Version, SchemaVersion = c.SchemaVersion, Holes = [], PlacedObjects = [], SurfaceBrushes = [],
+        SurfaceSplines = [], Bunkers = c.Bunkers, BlurHeight = c.BlurHeight,
+        HeightStamps = c.HeightStamps.Select(s => s with { ScaleZ = s.Scale }).ToList(),
+    };
+
+    [Trait("Speed", "Slow")]
+    [PrivateSampleFact(File)]
     public void EdgeCentredStamps_AreLeftOut()
     {
-        // Two −46.65 m squares at z = −1000 and four −32.73 m at z = +1000, all 1000 m across.
+        // Two −46.65 m lowers at z = −1000 and four −32.73 m at z = +1000, 1000 m long but stretched to 1 m deep: strips
+        // along the edge. Read as 1000 m squares they sank the routing 35–100 m, which is why edge stamps were first
+        // left out; read stretched they reach nothing, so leaving them out or keeping them gives the same ground.
         var edge = Course.Value.HeightStamps.Where(s => TerrainReplay.IsOnPlotEdge(s) && s.Tool == 1 && s.Scale >= 1000).ToList();
         Assert.Equal(6, edge.Count);
+        Assert.All(edge, s => Assert.Equal(1, s.ScaleZ, 1));
         var with = MarkerErrors(new TerrainModelOptions { CellMetres = 1, SkipEdgeStamps = false });
-        Assert.True(Rms(with) > 4, $"RMS {Rms(with):0.00} m with them");   // 4.9 m (measured brushes); 0.5 m without
-        Assert.True(with[0] < -90);                                          // 100 m low at the north end of the routing
+        var without = MarkerErrors(new TerrainModelOptions { CellMetres = 1 });
+        Assert.Equal(Rms(without), Rms(with), 2);                            // 0.87 m both ways
     }
 
     [Trait("Speed", "Slow")]
@@ -69,13 +90,14 @@ public class SangomaTests
         // Plane 2 is 128 × 147 m (18,760 m²); in game a small pond with rounded banks.
         var plane = Course.Value.Water[2];
         var body = Assert.Single(Water.Value.Bodies, b => plane.Contains(b.LabelPoint));
-        // Known loss with the measured brushes (2026-11-10): about 11,200 m² (the icon model's was inside 3,000–8,000), so
-        // the traced banks spread wider than the small pond the game shows. Still well short of the 18,760 m² rectangle.
-        Assert.InRange(body.AreaM2, 3000, 12000);
-        Assert.InRange(body.MaxDepthMetres, 4, 11.5);
+        // About 1,800 m² since stretched brushes are read: a small pond, as the game shows (11,200 m² before, read round).
+        Assert.InRange(body.AreaM2, 1000, 4000);
+        Assert.InRange(body.MaxDepthMetres, 1, 11.5);                       // 2.3 m deep (8 m read round)
 
-        var old = WaterTracer.Trace(Course.Value, new TerrainModelOptions { CellMetres = 1, SkipEdgeStamps = false });
-        Assert.Contains(old.Bodies, b => plane.Contains(b.LabelPoint) && b.AreaM2 > 15000);
+        // The rectangle was the six edge lowers read as 1000 m squares; they are 1 m deep strips (stretched brushes),
+        // so keeping them no longer floods it.
+        var kept = WaterTracer.Trace(Course.Value, new TerrainModelOptions { CellMetres = 1, SkipEdgeStamps = false });
+        Assert.DoesNotContain(kept.Bodies, b => plane.Contains(b.LabelPoint) && b.AreaM2 > 15000);
     }
 
     [Trait("Speed", "Slow")]
@@ -180,9 +202,10 @@ public class SangomaWaterInPlayTests
     public void Hole11_CarriesThePond()
     {
         // A par 3 over the pond from the tee to the green's front ("hole 11 pond 3" screenshot). The measured brushes put
-        // the front at 50 yds (the icon model 31): the pond reads smaller, the known loss noted in Hole11Pond_IsOneOval.
+        // the front at 50 yds (the icon model 31), and 63 since stretched brushes are read: the pond reads smaller than
+        // the screenshot, the known loss noted in Hole11Pond_IsOneOval.
         var pond = Assert.Single(Along(11), r => r.Crosses);
-        Assert.InRange(pond.FrontYards, 20, 55);
+        Assert.InRange(pond.FrontYards, 20, 70);
         Assert.InRange(pond.CarryYards, 125, 155);
     }
 
@@ -247,8 +270,9 @@ public class SangomaResculptedTests
     public void Hole14Pond_IsSmallAndBanked()
     {
         Assert.Equal(173.91, Course.Value.Water[2].Level, 2);
-        Assert.InRange(PondArea(2, new TerrainModelOptions { CellMetres = 1 }), 1500, 3000);                                 // 2,100 m²
-        Assert.True(PondArea(2, new TerrainModelOptions { CellMetres = 1, SoftRoundMeasuredMaxScale = null }) > 3800);           // 4,300 m² without the limit
+        // 1,250 m² since stretched brushes are read (2,100 before); the game's pond is small, sized only from a screenshot.
+        Assert.InRange(PondArea(2, new TerrainModelOptions { CellMetres = 1 }), 1000, 3000);
+        Assert.True(PondArea(2, new TerrainModelOptions { CellMetres = 1, SoftRoundMeasuredMaxScale = null }) > 2500);           // 3,400 m² without the limit           // 4,300 m² without the limit
     }
 
     [Trait("Speed", "Slow")]

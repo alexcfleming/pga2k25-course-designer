@@ -213,7 +213,18 @@ public sealed record BunkerSettings(bool HighResStamping, BunkerDepression Regul
 }
 
 /// <param name="Tool">0 = absolute height, 1 = relative (raise/lower/level).</param>
-public sealed record HeightStamp(int Index, int Tool, int Type, Vec2 Position, double Scale, double RotationY, double Value);
+/// <param name="Scale">The brush's size along its own X (scale.x, m).</param>
+public sealed record HeightStamp(int Index, int Tool, int Type, Vec2 Position, double Scale, double RotationY, double Value)
+{
+    /// <summary>
+    /// The brush's size along its own Z (scale.z, m). Usually the same as <see cref="Scale"/>, but a brush can be
+    /// stretched: 784 of a tester's 104,568 stamps are, up to 6× longer one way than the other.
+    /// </summary>
+    public double ScaleZ { get; init; } = Scale;
+
+    /// <summary>The longer of the brush's two sizes: how far it can reach, whichever way it is turned.</summary>
+    public double LongScale => Math.Max(Scale, ScaleZ);
+}
 
 /// <param name="Scale">Brush diameter in metres (scale.x).</param>
 /// <param name="Value">Paint opacity 0–1.</param>
@@ -670,8 +681,9 @@ public sealed class CourseModel
         for (int i = 0; i < height.Count; i++)
         {
             var s = height[i]!.AsObject();
+            double sx = Num(s["scale"]?["x"]);
             result.Add(new HeightStamp(i, (int)Num(s["tool"]), (int)Num(s["type"]), ReadVec(s["position"]),
-                Num(s["scale"]?["x"]), Num(s["rotation"]?["y"]), Num(s["value"])));
+                sx, Num(s["rotation"]?["y"]), Num(s["value"])) { ScaleZ = Num(s["scale"]?["z"], sx) });
         }
         return result;
     }
