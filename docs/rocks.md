@@ -31,8 +31,18 @@ over the depth (per unit of scale) that 90% of its uses in those course files st
 | SinkHole medium (tall pillars) | 8–17 m | 12–26 m |
 | Clusters, cliffs and rock mountains | 19–78 m | 6 to over 100 m |
 
-40 shapes are measured. A shape that wasn't takes its family's figures (the same name without its last part, such as the
-other `SinkHole_Rocks_Medium` shapes), and one with no family is drawn as a typical stone (2.4 m wide, 0.7 m tall).
+40 shapes are measured. A shape that wasn't takes, nearest first:
+
+1. **The same rock in another theme's colours**, shape and sunk profile: `Rock3AAutumn` is `Rock3A`, `Stone03Winter` is
+   `Stone03Desert` (Autumn, Winter, Desert, Alpine, Summer, Spring, `_Dry` and `_Wet` are colours, not shapes).
+2. **A sibling of a plain name**, size only: `Stone02Autumn` takes the average of `Stone01` and `Stone03Desert`, but
+   tapers as it sinks instead of borrowing `Stone01`'s full width sunk almost to its top.
+3. **Its family**: the same name without its last part, then the part before (the other `SinkHole_Rocks_Medium`
+   shapes), never across a size word, so a `Medium` rock doesn't take the `Large` ones' size.
+
+One with none of these is drawn as a typical stone (2.4 m wide, 0.7 m tall). Through 4.7.0 themed rocks such as
+`Rock3AAutumn` fell to the typical stone, drawing Nodens hole 12's boulders up to 8.7 m across where the game shows 3–6 m;
+now they draw 3–7 m.
 
 ## Each rock's outline (`RockOutlines`)
 

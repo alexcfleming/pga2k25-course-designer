@@ -85,16 +85,33 @@ public static class RockCatalogue
         else
         {
             shape = Stone with { Rough = RoughName(name) };
+            bool Sized(Entry e) => e.Width is not null && e.Height is not null;
+            // Where to look, nearest first: the same rock in another theme's colours (Rock3AAutumn is Rock3A, Stone03Winter
+            // is Stone03Desert); a sibling of a plain name (Rock3C takes Rock3A's); then the name's underscore families,
+            // never across a size word (a Medium rock doesn't take the Large ones' size).
+            string bare = Untheme(name);
+            var tries = new List<Func<string, bool>> { k => Untheme(k) == bare };
+            int sibling = -1;
+            if (!bare.Contains('_') && bare.Length > 2)
+            {
+                sibling = tries.Count;
+                tries.Add(k => !k.Contains('_') && Untheme(k).StartsWith(bare[..^1], StringComparison.Ordinal));
+            }
             var parts = name.Split('_');
             for (int cut = 1; cut < parts.Length; cut++)
             {
                 string prefix = string.Join('_', parts[..^cut]) + "_";
-                var family = all.Where(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal) && kv.Value.Width is not null && kv.Value.Height is not null)
-                    .Select(kv => kv.Value).ToList();
+                tries.Add(k => k.StartsWith(prefix, StringComparison.Ordinal) && SizeWord(k) == SizeWord(name));
+            }
+            for (int t = 0; t < tries.Count; t++)
+            {
+                var family = all.Where(kv => kv.Key != name && tries[t](kv.Key) && Sized(kv.Value)).Select(kv => kv.Value).ToList();
                 if (family.Count == 0) continue;
                 double fw = family.Average(f => f.Width!.Value), fh = family.Average(f => f.Height!.Value);
-                // The family's sunk point as a share of its width and height, so the profile keeps its shape.
-                var sunk = family.Where(f => f.SunkDepth is > 0).ToList();
+                // The family's sunk point as a share of its width and height, so the profile keeps its shape. A sibling
+                // only lends its size: Stone01 keeps its full width sunk almost to the top, and Stone02 lent that drew
+                // twice the width Nodens hole 12 shows in game.
+                var sunk = t == sibling ? [] : family.Where(f => f.SunkDepth is > 0).ToList();
                 double sd = sunk.Count > 0 ? sunk.Average(f => f.SunkDepth!.Value / f.Height!.Value) * fh : 0;
                 double sw = sunk.Count > 0 ? sunk.Average(f => f.SunkWidth!.Value / f.Width!.Value) * fw : fw;
                 shape = new RockShape(fw, fh, sd, sw, RoughName(name), false);
@@ -105,6 +122,19 @@ public static class RockCatalogue
         if (shape.SunkDepth >= shape.Height) shape = shape with { SunkDepth = 0, SunkWidth = shape.Width };
         return shape;
     }
+
+    static readonly string[] Themes = ["Autumn", "Winter", "Desert", "Alpine", "Summer", "Spring", "_Dry", "_Wet"];
+    static readonly string[] Sizes = ["Tiny", "Small", "Medium", "Large"];
+
+    /// <summary>The name without its theme colours (Autumn, Winter, Desert, Alpine, _Dry, _Wet…).</summary>
+    static string Untheme(string name)
+    {
+        foreach (var t in Themes)
+            if (name.EndsWith(t, StringComparison.Ordinal)) return name[..^t.Length];
+        return name;
+    }
+
+    static string? SizeWord(string name) => Sizes.FirstOrDefault(s => name.Contains(s, StringComparison.Ordinal));
 }
 
 /// <summary>A placed rock as it shows: its outline where it meets the ground (world X/Z), and whether it's a craggy shape.</summary>

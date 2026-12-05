@@ -37,6 +37,26 @@ public class RockTests
     }
 
     [Fact]
+    public void Catalogue_AThemedRockIsItsMeasuredShape_AndASiblingLendsOnlyItsSize()
+    {
+        // Nodens hole 12's boulders show 3-6 m across in game. Rock3AAutumn is Rock3A (1.39 m) in autumn colours, but
+        // fell to the 2.4 m typical stone, so at scale 3.6 it drew 8.7 m.
+        var themed = RockCatalogue.For("Assets/Rocks/Rock3AAutumnPrefab");
+        Assert.Equal(1.39, themed.Width, 2);
+        Assert.Equal(RockCatalogue.For("Assets/Rocks/Stone03DesertPrefab").Width, RockCatalogue.For("Assets/Rocks/Stone03WinterPrefab").Width);
+
+        // Stone02 wasn't measured in any colours: it takes Stone01's and Stone03's size but tapers as it sinks, rather
+        // than keeping Stone01's full width sunk almost to its top.
+        var sibling = RockCatalogue.For("Assets/Rocks/Stone02AutumnPrefab");
+        Assert.InRange(sibling.Width, 2.4, 2.7);
+        Assert.Equal(0, sibling.SunkDepth);
+        Assert.True(sibling.WidthAt(0.5) < sibling.Width * 0.4, $"{sibling.WidthAt(0.5):0.00} m showing sunk 0.5 m");
+
+        // A Medium rock doesn't take the Large ones' size.
+        Assert.True(RockCatalogue.For("Assets/Rocks/NOR_Rock_Medium_01Prefab").Width < RockCatalogue.For("Assets/Rocks/NOR_Rock_Large_03_DryPrefab").Width);
+    }
+
+    [Fact]
     public void Shape_NarrowsAsItSinks_AndIsGoneAtItsTop()
     {
         var s = new RockShape(10, 20, 10, 5, true, true);
