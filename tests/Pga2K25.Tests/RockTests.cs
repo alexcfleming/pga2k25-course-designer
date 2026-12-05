@@ -45,15 +45,27 @@ public class RockTests
         Assert.Equal(1.39, themed.Width, 2);
         Assert.Equal(RockCatalogue.For("Assets/Rocks/Stone03DesertPrefab").Width, RockCatalogue.For("Assets/Rocks/Stone03WinterPrefab").Width);
 
-        // Stone02 wasn't measured in any colours: it takes Stone01's and Stone03's size but tapers as it sinks, rather
-        // than keeping Stone01's full width sunk almost to its top.
-        var sibling = RockCatalogue.For("Assets/Rocks/Stone02AutumnPrefab");
-        Assert.InRange(sibling.Width, 2.4, 2.7);
+        // A stone not measured in any colours takes its measured siblings' size (Stone01, Stone02Autumn, Stone03Desert),
+        // but tapers as it sinks rather than keeping Stone01's full width sunk almost to its top.
+        var sibling = RockCatalogue.For("Assets/Rocks/Stone05AutumnPrefab");
+        Assert.InRange(sibling.Width, 2.4, 2.9);
         Assert.Equal(0, sibling.SunkDepth);
-        Assert.True(sibling.WidthAt(0.5) < sibling.Width * 0.4, $"{sibling.WidthAt(0.5):0.00} m showing sunk 0.5 m");
+        Assert.True(sibling.WidthAt(0.5) < sibling.Width * 0.5, $"{sibling.WidthAt(0.5):0.00} m showing sunk 0.5 m");
 
         // A Medium rock doesn't take the Large ones' size.
-        Assert.True(RockCatalogue.For("Assets/Rocks/NOR_Rock_Medium_01Prefab").Width < RockCatalogue.For("Assets/Rocks/NOR_Rock_Large_03_DryPrefab").Width);
+        Assert.True(RockCatalogue.For("Assets/Rocks/NOR_Rock_Medium_03Prefab").Width < RockCatalogue.For("Assets/Rocks/NOR_Rock_Large_03_DryPrefab").Width);
+    }
+
+    [Fact]
+    public void Catalogue_HasTheThirdPlotsShapes()
+    {
+        // Measured on a calibration plot of Nodens' unmeasured shapes (2026-12-05). The mini-putt rock sets are half a
+        // metre across at scale 1: guessed as a 2.4 m stone, one placed at scale 29 drew 68 m wide.
+        var set = RockCatalogue.For("Assets/Rocks/MiniPutt_Rocks/MP_RockSet2GAPrefab");
+        Assert.True(set.Measured);
+        Assert.Equal(0.38, set.Width, 2);
+        // Stone02Autumn still shows 2.49 m sunk 0.47 m.
+        Assert.Equal(2.49, RockCatalogue.For("Assets/Rocks/Stone02AutumnPrefab").WidthAt(0.47), 2);
     }
 
     [Fact]

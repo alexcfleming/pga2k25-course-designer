@@ -31,18 +31,27 @@ over the depth (per unit of scale) that 90% of its uses in those course files st
 | SinkHole medium (tall pillars) | 8–17 m | 12–26 m |
 | Clusters, cliffs and rock mountains | 19–78 m | 6 to over 100 m |
 
-40 shapes are measured. A shape that wasn't takes, nearest first:
+A third plot (5 Dec 2026) took the 12 shapes on Nodens Estate that had no size: the mini-putt rock sets
+(`MP_RockSet2AA`, `GA`, `HA`), the Nordic `Medium` boulders, `Stone02Autumn`, `Rock1A`/`1B`/`3C`/`3DAutumn` and
+`PEB_CliffPiece_06_Dry`, on the ground and sunk as Nodens sinks them. Widths were measured east to west. Only the cliff
+row's shadows were captured (in a screenshot, scaled by the ladder), giving `PEB_CliffPiece_06_Dry` 10.3 m. The small
+shapes' heights are estimates (`heightFrom: "estimate"`): 0.3 × the width, as the measured stones run, and at least the
+deepest sinking that still showed. The mini-putt sets turned out half a metre across at scale 1; drawn as typical stones,
+one placed at scale 29 had come out 68 m wide.
+
+52 shapes are measured. A shape that wasn't takes, nearest first:
 
 1. **The same rock in another theme's colours**, shape and sunk profile: `Rock3AAutumn` is `Rock3A`, `Stone03Winter` is
    `Stone03Desert` (Autumn, Winter, Desert, Alpine, Summer, Spring, `_Dry` and `_Wet` are colours, not shapes).
-2. **A sibling of a plain name**, size only: `Stone02Autumn` takes the average of `Stone01` and `Stone03Desert`, but
+2. **A sibling of a plain name**, size only: a `Stone05Autumn` would take the average of `Stone01`, `Stone02Autumn` and `Stone03Desert`, but
    tapers as it sinks instead of borrowing `Stone01`'s full width sunk almost to its top.
 3. **Its family**: the same name without its last part, then the part before (the other `SinkHole_Rocks_Medium`
    shapes), never across a size word, so a `Medium` rock doesn't take the `Large` ones' size.
 
 One with none of these is drawn as a typical stone (2.4 m wide, 0.7 m tall). Through 4.7.0 themed rocks such as
 `Rock3AAutumn` fell to the typical stone, drawing Nodens hole 12's boulders up to 8.7 m across where the game shows 3–6 m;
-now they draw 3–7 m.
+now they draw 3–6 m. The two `Stone02Autumn` 33 and 35 m from that green are the exception: measured on the third plot,
+they draw 10–11 m.
 
 ## Each rock's outline (`RockOutlines`)
 

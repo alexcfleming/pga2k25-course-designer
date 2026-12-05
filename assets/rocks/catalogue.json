@@ -1,5 +1,5 @@
 {
- "note": "Rock shapes at scale 1, measured in game on two calibration plots (2026-11-21): width is a north-south line across the rock where it meets the ground; height from its shadow (the sun's height solved from a sinking ladder) or the deepest sinking that still showed; sunkWidth is the width still showing when sunk sunkDepth; buriedAt is a depth where it no longer showed. usedTo is the depth below the ground (per unit of scale) that 90% of the shape's uses in 26 course files stay within, and uses how many there were. All metres.",
+ "note": "Rock shapes at scale 1, measured in game on two calibration plots (2026-11-21): width is a north-south line across the rock where it meets the ground; height from its shadow (the sun's height solved from a sinking ladder) or the deepest sinking that still showed; sunkWidth is the width still showing when sunk sunkDepth; buriedAt is a depth where it no longer showed. usedTo is the depth below the ground (per unit of scale) that 90% of the shape's uses in 26 course files stay within, and uses how many there were. All metres. Twelve more shapes from a third plot (2026-12-05), widths measured east-west; where heightFrom is \"estimate\" no shadow was measured and the height is 0.3 x the width, at least the deepest sinking that still showed.",
  "shapes": {
   "Asia_Rock2A": {
    "width": 1.91,
@@ -93,6 +93,21 @@
    "usedTo": 12,
    "uses": 6
   },
+  "MP_RockSet2AA": {
+   "width": 0.5,
+   "height": 0.15,
+   "heightFrom": "estimate"
+  },
+  "MP_RockSet2GA": {
+   "width": 0.38,
+   "height": 0.11,
+   "heightFrom": "estimate"
+  },
+  "MP_RockSet2HA": {
+   "width": 0.5,
+   "height": 0.15,
+   "heightFrom": "estimate"
+  },
   "MP_RockSet2JA": {
    "width": 0.23
   },
@@ -107,6 +122,25 @@
   "NOR_Rock_Large_04_Wet": {
    "width": 4.88,
    "height": 1.7
+  },
+  "NOR_Rock_Medium_01": {
+   "width": 1.35,
+   "height": 0.41,
+   "heightFrom": "estimate"
+  },
+  "NOR_Rock_Medium_02": {
+   "width": 2.2,
+   "height": 0.66,
+   "sunkWidth": 1.81,
+   "sunkDepth": 0.38,
+   "heightFrom": "estimate"
+  },
+  "NOR_Rock_Medium_04": {
+   "width": 2.34,
+   "height": 0.7,
+   "sunkWidth": 2.34,
+   "sunkDepth": 0.14,
+   "heightFrom": "estimate"
   },
   "PEB_CliffPiece_02_Dry": {
    "usedTo": 5.97,
@@ -125,6 +159,10 @@
    "uses": 20
   },
   "PEB_CliffPiece_06_Dry": {
+   "width": 19.33,
+   "height": 10.3,
+   "sunkWidth": 9.74,
+   "sunkDepth": 9.67,
    "usedTo": 9.74,
    "uses": 7
   },
@@ -203,6 +241,11 @@
    "uses": 15
   },
   "Rock1AAutumn": {
+   "width": 1.96,
+   "height": 0.59,
+   "sunkWidth": 1.32,
+   "sunkDepth": 0.45,
+   "heightFrom": "estimate",
    "usedTo": 0.45,
    "uses": 6
   },
@@ -215,6 +258,12 @@
    "uses": 26
   },
   "Rock1BAutumn": {
+   "width": 1.64,
+   "height": 0.5,
+   "sunkWidth": 1.64,
+   "sunkDepth": 0.15,
+   "buriedAt": 0.83,
+   "heightFrom": "estimate",
    "usedTo": 0.83,
    "uses": 6
   },
@@ -245,9 +294,21 @@
    "usedTo": 0.11,
    "uses": 5
   },
+  "Rock3CAutumn": {
+   "width": 0.62,
+   "height": 0.26,
+   "sunkWidth": 0.41,
+   "sunkDepth": 0.17,
+   "heightFrom": "estimate"
+  },
   "Rock3D": {
    "usedTo": 0.23,
    "uses": 6
+  },
+  "Rock3DAutumn": {
+   "width": 0.7,
+   "height": 0.21,
+   "heightFrom": "estimate"
   },
   "SinkHole_Rock_Cluster_01_AA": {
    "usedTo": 22.72,
@@ -421,6 +482,11 @@
    "uses": 14
   },
   "Stone02Autumn": {
+   "width": 2.88,
+   "height": 0.86,
+   "sunkWidth": 2.49,
+   "sunkDepth": 0.47,
+   "heightFrom": "estimate",
    "usedTo": 0.65,
    "uses": 6
   },
