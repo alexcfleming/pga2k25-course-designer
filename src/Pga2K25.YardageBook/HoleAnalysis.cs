@@ -229,32 +229,62 @@ public sealed class HoleAnalysis
             r.AddRange(h.Route.Skip(1));
             return (h.Number, Route: (IReadOnlyList<Vec2>)r);
         }).ToList();
-        int Owner(IReadOnlyList<Vec2> poly)
+        // Each sampled outline point votes for the hole whose line it is nearest: the winner, and this hole's share.
+        (int Winner, double Share) Vote(IReadOnlyList<Vec2> poly)
         {
-            int stride = Math.Max(1, poly.Count / 24);
+            int stride = Math.Max(1, poly.Count / 24), total = 0;
             var votes = new Dictionary<int, int>();
-            for (int i = 0; i < poly.Count; i += stride)
+            for (int i = 0; i < poly.Count; i += stride, total++)
             {
                 var p = poly[i];
                 int best = allRoutes.MinBy(r => DistanceToPolyline(p, r.Route)).Number;
                 votes[best] = votes.GetValueOrDefault(best) + 1;
             }
-            return votes.MaxBy(v => v.Value).Key;
+            return (votes.MaxBy(v => v.Value).Key, votes.GetValueOrDefault(hole.Number) / (double)Math.Max(1, total));
         }
-        // A shape touching this hole's line of play (within 15 m, or containing it) is always ours, even if
-        // it is one big polygon shared with neighbours; only shapes away from play are put to the vote.
-        bool NearOwnPlay(List<Vec2> shape)
+        // A shape the line of play runs through is always ours, even if it is one big polygon shared with neighbours.
+        // One within 15 m of the line is ours unless two thirds of its outline is nearer another hole's line: Cassimbo
+        // hole 4's fairways pass 12 m from hole 5's line but are hole 4's. Shapes away from play are put to the vote.
+        bool OnOwnLine(List<Vec2> shape)
         {
-            int stride = Math.Max(1, shape.Count / 60);
-            for (int i = 0; i < shape.Count; i += stride)
-                if (DistanceToPolyline(shape[i], route) <= 15) return true;
             for (double d = 0, len = RouteLength(route); d <= len; d += 5)
                 if (Geometry.Contains(shape, PointAtDistance(route, d).Point)) return true;
             return false;
         }
+        bool NearOwnLine(List<Vec2> shape)
+        {
+            int stride = Math.Max(1, shape.Count / 60);
+            for (int i = 0; i < shape.Count; i += stride)
+                if (DistanceToPolyline(shape[i], route) <= 15) return true;
+            return false;
+        }
+        // A hole has one green: the one holding its pin (or within 10 m of it). Any other green is a neighbour's or a
+        // practice green, however near this hole's line (Nodens hole 1's practice green, 30 m from its tee line).
+        bool OwnGreen(List<Vec2> g) => Geometry.Contains(g, green) || g.Min(p => Vec2.Distance(p, green)) <= 10;
+        var greenSet = new HashSet<List<Vec2>>(greens, ReferenceEqualityComparer.Instance);
+        var otherGreens = greens.Where(g => !OwnGreen(g)).ToList();
+        var ownGreens = greens.Where(OwnGreen).ToList();
+        static double Gap(IReadOnlyList<Vec2> shape, IReadOnlyList<Vec2> g) =>
+            Geometry.Contains(g, shape[0]) || Geometry.Contains(shape, g[0]) ? 0 : shape.Where((p, i) => i % 4 == 0).Min(p => g.Min(q => Vec2.Distance(p, q)));
+        // A shape within 10 m of another green, and nearer it than this hole's green, goes with that green: its apron
+        // and bunkers (Nodens hole 1's practice green's fairway and bunker).
+        bool WithOtherGreen(List<Vec2> shape)
+        {
+            var near = otherGreens.Select(g => Gap(shape, g)).DefaultIfEmpty(double.MaxValue).Min();
+            if (near > 10) return false;
+            return near < ownGreens.Select(g => Gap(shape, g)).DefaultIfEmpty(double.MaxValue).Min();
+        }
+        bool Ours(List<Vec2> shape)
+        {
+            if (greenSet.Contains(shape)) return OwnGreen(shape);
+            if (OnOwnLine(shape)) return true;
+            if (WithOtherGreen(shape)) return false;
+            var (winner, share) = Vote(shape);
+            return NearOwnLine(shape) ? share > 1.0 / 3 : winner == hole.Number;
+        }
         var foreign = new HashSet<List<Vec2>>(ReferenceEqualityComparer.Instance);
         foreach (var shape in fairways.Concat(rough).Concat(greens).Concat(bunkers).Concat(waterShapes))
-            if (!NearOwnPlay(shape) && Owner(shape) != hole.Number) foreign.Add(shape);
+            if (!Ours(shape)) foreign.Add(shape);
         var ownFairways = fairways.Where(f => !foreign.Contains(f)).ToList();
 
         // In-play masses: vegetation/outcrops mostly inside this hole's fairway. Scattered pieces are

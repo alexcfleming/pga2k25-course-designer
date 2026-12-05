@@ -41,6 +41,9 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         public SKColor Sage { get; init; } = SKColor.Parse("#C9D3B5");
         public SKColor Blush { get; init; } = SKColor.Parse("#E3B3B3");
         public SKColor Water { get; init; } = SKColor.Parse("#9DB4BE");
+        /// <summary>The pale rough band from the tees to the fairway, and its width (yds).</summary>
+        public SKColor TeeBand { get; init; } = SKColor.Parse("#C3CD9C");
+        public double TeeBandYards { get; init; } = 20;
         /// <summary>Ink contour width (pt) and its wobble (pt).</summary>
         public float ContourPt { get; init; } = 1.25f;
         public float WobblePt { get; init; } = 1.0f;
@@ -74,6 +77,9 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
 
     /// <summary>Called after each band of the art with a snapshot of the raster so far (for the layer contact sheet).</summary>
     public Action<string, SKImage>? OnBand { get; set; }
+
+    /// <summary>Called with each turf shape as it is settled, in page pixels: "tee band", "fairway" (as drawn and mown), "rough", "green" and "turf" (the whole mass).</summary>
+    public Action<string, SKPath>? OnShape { get; set; }
 
     /// <summary>Where the page's type goes, worked out with the art so they never touch.</summary>
     public sealed record Layout(SKRect Title, bool TitleRight, IReadOnlyList<(SKPoint Tee, float Y, int Yards)> Rulers, float? MarginaliaY);
@@ -156,15 +162,19 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
 
         // ── shapes ──
         var route = a.Route.Select(proj.Pixel).ToList();
+        var teePixels = a.TeeSets.Select(t => proj.Pixel(t.Tee)).ToList();
+        float teeClearPx = (float)(18 * yd) * ppm;
+        // The rough's corridor starts past the tees, so its round end stops short of them: the tees float as their own
+        // pads, with no rough notched round them or left in scraps between them.
+        var roughLine = TrimStart(route, ClearOfTees(route, teePixels, teeClearPx) + (float)_s.CorridorYards * ppy);
         using var corridor = new SKPath();
         using (var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = (float)(2 * _s.CorridorYards) * ppy, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round })
         using (var line = new SKPath())
         {
-            line.MoveTo(route[0]);
-            foreach (var q in route.Skip(1)) line.LineTo(q);
+            line.MoveTo(roughLine[0]);
+            foreach (var q in roughLine.Skip(1)) line.LineTo(q);
             stroke.GetFillPath(line, corridor);
         }
-        using var fairway = InkLines.Union(a.Fairways.Where(Own).Select(P));
         using var green = InkLines.Union(a.Greens.Where(Own).Select(P));
         using var roughAll = InkLines.Union(a.Rough.Where(Own).Select(P));
         // The turf reaches out an organic shape round the line of play (round the green on a par 3): a corridor whose
@@ -173,8 +183,8 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         using var teeClear = InkLines.Union(a.TeeSets.Select(t => t.Tee).Distinct().Select(t => Disk(t, 18 * yd)));
         using var reachBase = par3 ? Disk(a.Green, _s.Par3GreenYards * yd) : new SKPath(corridor);
         using var reachPath = Blob(reachBase, shapeRnd, (float)(9 * yd) * ppm, (float)(45 * yd) * ppm);
-        // A wider organic reach: how far fairway splines and waste fields are drawn. Either can run on far past this
-        // hole (a shared or long spline), so only the part near play is shown.
+        // A wider organic reach: how far waste fields are drawn. One can run on far past this hole, so only the part
+        // near play is shown.
         using var wideBase = new SKPath();
         if (par3) { var gp = proj.Pixel(a.Green); wideBase.AddCircle(gp.X, gp.Y, (float)(60 * yd) * ppm); }
         else
@@ -187,28 +197,29 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         }
         using var wideReach = Blob(wideBase, shapeRnd, (float)(10 * yd) * ppm, (float)(50 * yd) * ppm);
         using var roughReach = roughAll.IsEmpty ? new SKPath() : roughAll.Op(reachPath, SKPathOp.Intersect) ?? new SKPath();
-        using var roughNear = roughReach.Op(teeClear, SKPathOp.Difference) ?? new SKPath();
-        // Fairways and greens are never clipped (a par 3's fairway stays near its green); a spine along the line holds
-        // the mass together where neither rough nor fairway is drawn, clear of the tees so they float as their own pads.
-        using var fairNear = fairway.Op(par3 ? reachPath : wideReach, SKPathOp.Intersect) ?? new SKPath();
-        using var spine = new SKPath();
-        if (!par3)
-        {
-            using var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = (float)(24 * yd) * ppm, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
-            using var line = new SKPath();
-            line.MoveTo(route[0]);
-            foreach (var q in route.Skip(1)) line.LineTo(q);
-            using var full = new SKPath();
-            stroke.GetFillPath(line, full);
-            using var cut = full.Op(teeClear, SKPathOp.Difference);
-            if (cut is not null) spine.AddPath(cut);
-        }
-        using var turfRaw = InkLines.Union([new SKPath(roughNear), new SKPath(fairNear), new SKPath(green), new SKPath(spine)]);
+        // Slivers (narrower than 10 yds) and specks (under 20 yds across) that the reach leaves of a rough spline are
+        // dropped: they read as cuts.
+        using var roughCut = roughReach.Op(teeClear, SKPathOp.Difference) ?? new SKPath();
+        using var roughOpen = Open(roughCut, (float)(5 * yd) * ppm);
+        using var roughNear = DropSpecks(roughOpen, (float)(20 * yd) * ppm);
+        // Fairways and greens keep their true outline, never cut to fit (see ShowsFairway).
+        using var fairNear = InkLines.Union(a.Fairways.Where(Own).Where(f => ShowsFairway(f, a.Route)).Select(P));
+        // A pale rough band from the tees to where play reaches the fairway (or rough), so the tees read as part of
+        // the hole. It is drawn under the turf, never mown, and left out where water or a green comes first (a carry).
+        using var water = InkLines.Union(a.Water.Where(Own).Concat(a.WaterBodies.SelectMany(b => b).Where(s => s.Count >= 3)).Select(P));
+        using var teeBand = TeeBand(route, teePixels, [fairNear, roughNear], [green, water], (float)(6 * yd) * ppm,
+            (float)(_s.TeeBandYards * yd) * ppm, (float)yd * ppm, shapeRnd);
+        OnShape?.Invoke("tee band", teeBand);
+        OnShape?.Invoke("fairway", fairNear);
+        OnShape?.Invoke("rough", roughNear);
+        OnShape?.Invoke("green", green);
+        using var turfRaw = InkLines.Union([new SKPath(roughNear), new SKPath(fairNear), new SKPath(green)]);
         using var smooth = SmoothUnion(turfRaw, (float)(4 * yd) * ppm);
         // Never off the page: whatever still reaches past the margin is cut there.
         using var pageBox = new SKPath();
         pageBox.AddRect(new SKRect(70 * R, 70 * R, w - 70 * R, h - 150 * R));
         using var turf = smooth.Op(pageBox, SKPathOp.Intersect) ?? new SKPath(smooth);
+        OnShape?.Invoke("turf", turf);
         var teePads = TeePads(a, proj, ppm);
 
         double wasteM2 = _o.WasteThresholdSqYd * yd * yd;
@@ -231,6 +242,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         WashBands(c, layout, w, rnd); Band("wash bands");
         var circles = BackgroundCircles(c, turf, green, layout, w, rnd); Band("background circles");
         RoughHalo(c, turf, rnd);
+        PaleWash(c, teeBand, seed + 2);
         foreach (var pad in teePads) RoughHalo(c, pad, rnd, 0.5f);
         Band("rough halo");
         TurfWash(c, turf, _s.TurfMid, seed);
@@ -238,7 +250,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         Band("turf wash");
         WaterWash(c, a, proj, P, Own); Band("water");
         GreenWash(c, green, seed); Band("green wash");
-        if (_o.Mowing) { using var mown = fairNear.Op(spine, SKPathOp.Union) ?? new SKPath(fairNear); Mowing(c, mown, green, ppy); }
+        if (_o.Mowing) Mowing(c, fairNear, green, ppy);
         Band("mowing");
         Bunkers(c, bunkers.Select(b => (b.Path, b.Waste)).ToList(), a, proj, rnd, wideReach); Band("bunkers");
         Hatching(c, turf, rnd); Band("hatching");
@@ -281,6 +293,48 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         return p.Op(ring, SKPathOp.Union) ?? new SKPath(p);
     }
 
+    /// <summary>The path without its small pieces: every contour whose bounds are under <paramref name="size"/> px both ways.</summary>
+    static SKPath DropSpecks(SKPath p, float size)
+    {
+        var result = new SKPath { FillType = p.FillType };
+        using var it = p.CreateRawIterator();
+        var pts = new SKPoint[4];
+        SKPath? contour = null;
+        void Flush()
+        {
+            if (contour is null) return;
+            var b = contour.TightBounds;
+            if (b.Width >= size || b.Height >= size) result.AddPath(contour);
+            contour.Dispose(); contour = null;
+        }
+        SKPathVerb verb;
+        while ((verb = it.Next(pts)) != SKPathVerb.Done)
+        {
+            switch (verb)
+            {
+                case SKPathVerb.Move: Flush(); contour = new SKPath(); contour.MoveTo(pts[0]); break;
+                case SKPathVerb.Line: contour!.LineTo(pts[1]); break;
+                case SKPathVerb.Quad: contour!.QuadTo(pts[1], pts[2]); break;
+                case SKPathVerb.Conic: contour!.ConicTo(pts[1], pts[2], it.ConicWeight()); break;
+                case SKPathVerb.Cubic: contour!.CubicTo(pts[1], pts[2], pts[3]); break;
+                case SKPathVerb.Close: contour!.Close(); break;
+            }
+        }
+        Flush();
+        return result;
+    }
+
+    /// <summary>Drops every part narrower than twice <paramref name="by"/> (shrink, then grow back).</summary>
+    static SKPath Open(SKPath p, float by)
+    {
+        if (p.IsEmpty) return new SKPath();
+        using var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 * by, StrokeJoin = SKStrokeJoin.Round };
+        using var ring = new SKPath();
+        stroke.GetFillPath(p, ring);
+        using var shrunk = p.Op(ring, SKPathOp.Difference);
+        return shrunk is null || shrunk.IsEmpty ? new SKPath() : Grow(shrunk, by);
+    }
+
     /// <summary>Closes small gaps between the parts (grow, then shrink back), so the turf reads as one body.</summary>
     static SKPath SmoothUnion(SKPath p, float by)
     {
@@ -289,6 +343,122 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         using var ring = new SKPath();
         stroke.GetFillPath(grown, ring);
         return grown.Op(ring, SKPathOp.Difference) ?? new SKPath(p);
+    }
+
+    /// <summary>
+    /// Whether the plate draws a fairway: one with at least half its outline within 75 yds of the line of play is this
+    /// hole's and is drawn whole, as its spline outlines it. One mostly away from play (another hole's, touching this
+    /// one's line) is left out: cutting it to fit made a straight edge no spline has.
+    /// </summary>
+    public static bool ShowsFairway(IReadOnlyList<Vec2> fairway, IReadOnlyList<Vec2> route)
+    {
+        double near = 75 * HoleAnalysis.Yard;
+        int close = fairway.Count(p => DistanceToLine(p, route) <= near);
+        return close * 2 >= fairway.Count;
+    }
+
+    /// <summary>
+    /// The tee band: <paramref name="width"/> px wide along the line of play, from where it leaves the last tee
+    /// (<paramref name="teeClear"/> px past it) to where the band first meets a shape in <paramref name="ends"/> (the
+    /// fairway or rough); empty if the line meets one of <paramref name="stops"/> (green, water) first, or never meets one.
+    /// Its sides wobble a little, as drawn.
+    /// </summary>
+    public static SKPath TeeBand(IReadOnlyList<SKPoint> route, IReadOnlyList<SKPoint> tees, IReadOnlyList<SKPath> ends,
+        IReadOnlyList<SKPath> stops, float teeClear, float width, float yard, Random rnd)
+    {
+        var result = new SKPath();
+        var line = TrimStart(route, ClearOfTees(route, tees, teeClear));
+        if (line.Count < 2) return result;
+        using var end = InkLines.Union(ends);
+        if (end.IsEmpty) return result;
+        using var reach = Grow(end, width / 2);
+        var pts = new List<SKPoint> { line[0] };
+        bool met = false;
+        for (int i = 0; i + 1 < line.Count && !met; i++)
+        {
+            float len = SKPoint.Distance(line[i], line[i + 1]);
+            for (float d = yard; d <= len; d += yard)
+            {
+                var p = line[i] + new SKPoint((line[i + 1].X - line[i].X) * d / len, (line[i + 1].Y - line[i].Y) * d / len);
+                if (stops.Any(x => !x.IsEmpty && x.Contains(p.X, p.Y))) return result;
+                pts.Add(p);
+                if (reach.Contains(p.X, p.Y)) { met = true; break; }
+            }
+        }
+        if (!met || pts.Count < 3) return result;
+        using var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = width, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
+        using var path = new SKPath();
+        path.MoveTo(pts[0]);
+        foreach (var p in pts.Skip(1)) path.LineTo(p);
+        using var band = new SKPath();
+        stroke.GetFillPath(path, band);
+        using var organic = Blob(band, rnd, 2 * yard, 30 * yard);
+        result.AddPath(organic);
+        return result;
+    }
+
+    /// <summary>A pale, thin wash with soft edges and a light mottle: rough, quieter than the turf.</summary>
+    void PaleWash(SKCanvas c, SKPath shape, int seed)
+    {
+        if (shape.IsEmpty) return;
+        using (var f = new SKPaint { IsAntialias = true, Color = _s.TeeBand.WithAlpha(200), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 3 * PT) })
+            c.DrawPath(shape, f);
+        c.Save();
+        c.ClipPath(shape, antialias: true);
+        using (var noise = SKShader.CreatePerlinNoiseFractalNoise(0.003f / (R / 3), 0.003f / (R / 3), 2, seed % 977))
+        using (var tint = SKColorFilter.CreateColorMatrix(Tint(_s.TurfMid, 0.35f)))
+        using (var blot = new SKPaint { Shader = noise, ColorFilter = tint, BlendMode = SKBlendMode.Multiply })
+            c.DrawRect(shape.Bounds, blot);
+        c.Restore();
+    }
+
+    /// <summary>How far along <paramref name="line"/> (px) it last passes within <paramref name="clear"/> px of a tee; 0 if never.</summary>
+    public static float ClearOfTees(IReadOnlyList<SKPoint> line, IReadOnlyList<SKPoint> tees, float clear)
+    {
+        float along = 0, last = 0;
+        for (int i = 0; i + 1 < line.Count; i++)
+        {
+            float len = SKPoint.Distance(line[i], line[i + 1]);
+            for (float d = 0; d <= len; d += Math.Max(1, clear / 20))
+            {
+                var p = line[i] + new SKPoint((line[i + 1].X - line[i].X) * d / Math.Max(len, 1e-3f), (line[i + 1].Y - line[i].Y) * d / Math.Max(len, 1e-3f));
+                if (tees.Any(t => SKPoint.Distance(t, p) <= clear)) last = along + d;
+            }
+            along += len;
+        }
+        return last;
+    }
+
+    /// <summary><paramref name="line"/> with its first <paramref name="distance"/> px cut off; its last point if that is all of it.</summary>
+    public static List<SKPoint> TrimStart(IReadOnlyList<SKPoint> line, float distance)
+    {
+        for (int i = 0; i + 1 < line.Count; i++)
+        {
+            float len = SKPoint.Distance(line[i], line[i + 1]);
+            if (distance < len)
+            {
+                float t = distance / len;
+                var start = new SKPoint(line[i].X + (line[i + 1].X - line[i].X) * t, line[i].Y + (line[i + 1].Y - line[i].Y) * t);
+                return [start, .. line.Skip(i + 1)];
+            }
+            distance -= len;
+        }
+        return [line[^1]];
+    }
+
+    static double DistanceToLine(Vec2 p, IReadOnlyList<Vec2> line)
+    {
+        if (line.Count == 1) return Vec2.Distance(p, line[0]);
+        double best = double.MaxValue;
+        for (int i = 0; i + 1 < line.Count; i++)
+        {
+            var (a, b) = (line[i], line[i + 1]);
+            var d = b - a;
+            double l2 = d.X * d.X + d.Z * d.Z;
+            double t = l2 == 0 ? 0 : Math.Clamp(((p.X - a.X) * d.X + (p.Z - a.Z) * d.Z) / l2, 0, 1);
+            best = Math.Min(best, Vec2.Distance(p, a + d * t));
+        }
+        return best;
     }
 
 /// <summary>A closed outline pushed in and out along its normals by smooth noise: an organic version of a shape.</summary>

@@ -352,6 +352,85 @@ public class HoleIllustrationTests
     }
 
     /// <summary>
+    /// The Charcoal plate's pale rough band runs from the tees up the line of play to where the fairway starts, and is
+    /// left out where water or a green comes first (a carry, or a par 3 with no fairway).
+    /// </summary>
+    [Fact]
+    public void Charcoal_TeeBand_RunsFromTheTeesToTheFairway_NotOverACarry()
+    {
+        SKPath Rect(float top, float bottom) { var p = new SKPath(); p.AddRect(new SKRect(-30, top, 30, bottom)); return p; }
+        var route = new List<SKPoint> { new(0, 1000), new(0, 0) };
+        var tees = new List<SKPoint> { new(0, 1000) };
+        using var fairway = Rect(0, 500);
+        using var none = new SKPath();
+        using var band = CharcoalPlateRenderer.TeeBand(route, tees, [fairway], [none], 6, 20, 1, new Random(1));
+        Assert.False(band.IsEmpty);
+        var b = band.Bounds;
+        Assert.InRange(b.Bottom, 995, 1020);                 // from the tee
+        Assert.InRange(b.Top, 490, 515);                     // to the fairway's start, overlapping it a little
+        Assert.InRange(b.Width, 14, 30);                     // about the band's width, wobbling
+        using var water = Rect(700, 750);
+        using var overWater = CharcoalPlateRenderer.TeeBand(route, tees, [fairway], [water], 6, 20, 1, new Random(1));
+        Assert.True(overWater.IsEmpty, "a band across a carry");
+        using var green = Rect(0, 100);
+        using var toGreen = CharcoalPlateRenderer.TeeBand(route, tees, [none], [green], 6, 20, 1, new Random(1));
+        Assert.True(toGreen.IsEmpty, "a band with no fairway to reach");
+    }
+
+    /// <summary>
+    /// The Charcoal plate draws each of the hole's fairways and greens as its spline outlines it: nothing is cut off
+    /// (a cut showed as a straight edge), and nothing is added (a band along the line of play used to be drawn and mown
+    /// as fairway where the line cut the corner of a curving fairway, and between the tees and the fairway). Cassimbo
+    /// hole 7's fairways reach up to 20% of their outline past 75 yds from play, and hole 5 has another hole's fairway by it.
+    /// </summary>
+    [Trait("Speed", "Slow")]
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    [InlineData(7)]
+    public void Charcoal_FairwaysAndGreensAreTheirTrueShapes(int hole)
+    {
+        var a = Analyses[hole].Value;
+        using var r = new CharcoalPlateRenderer(Options with { Look = IllustrationLook.Charcoal });
+        var shapes = new Dictionary<string, SKPath>();
+        r.OnShape = (name, path) => shapes[name] = new SKPath(path);
+        using var plate = r.Render(a);
+        var proj = (CharcoalPlateRenderer.PortraitProjection)plate.Projection;
+        foreach (var (name, outlines) in new[] { ("fairway", a.Fairways), ("green", a.Greens) })
+        {
+            var own = outlines.Where(s => !a.Foreign.Contains(s) && s.Count >= 3 && (name == "green" || CharcoalPlateRenderer.ShowsFairway(s, a.Route))).ToList();
+            Assert.NotEmpty(own);
+            var drawn = shapes[name];
+            // Every point of each outline is inside what is drawn (a point exactly on the edge may test either way).
+            foreach (var s in own)
+                foreach (var p in s.Select(proj.Pixel))
+                    Assert.True(drawn.Contains(p.X, p.Y) || Enumerable.Range(0, 8).Any(k => drawn.Contains(p.X + 2 * MathF.Cos(k * MathF.PI / 4), p.Y + 2 * MathF.Sin(k * MathF.PI / 4))),
+                        $"hole {hole}: a {name} point at ({p.X:0}, {p.Y:0}) is not drawn");
+            // And nothing reaches past the outlines.
+            var outline = own.SelectMany(s => s.Select(proj.Pixel)).ToList();
+            var box = new SKRect(outline.Min(p => p.X) - 2, outline.Min(p => p.Y) - 2, outline.Max(p => p.X) + 2, outline.Max(p => p.Y) + 2);
+            Assert.True(box.Contains(drawn.Bounds), $"hole {hole}: the drawn {name} {drawn.Bounds} reaches past its outlines {box}");
+        }
+        // The turf mass is those shapes and the rough near play, its small gaps closed (4 yds): no band of its own.
+        float yard = SKPoint.Distance(proj.Pixel(a.Green), proj.Pixel(a.Green + new Vec2(HoleAnalysis.Yard, 0)));
+        var parts = new SKPath();
+        foreach (var name in new[] { "fairway", "green", "rough" })
+            if (parts.Op(shapes[name], SKPathOp.Union) is { } next) { parts.Dispose(); parts = next; }
+        using var ring = new SKPath();
+        using (var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 * (5 * yard), StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round })
+            stroke.GetFillPath(parts, ring);
+        var turf = shapes["turf"];
+        var b = turf.Bounds;
+        int outside = 0;
+        for (float y = b.Top; y < b.Bottom; y += yard)
+            for (float x = b.Left; x < b.Right; x += yard)
+                if (turf.Contains(x, y) && !parts.Contains(x, y) && !ring.Contains(x, y)) outside++;
+        Assert.True(outside == 0, $"hole {hole}: {outside} sq yd of turf lie over 5 yds from any fairway, green or rough");
+        parts.Dispose();
+        foreach (var path in shapes.Values) path.Dispose();
+    }
+
+    /// <summary>
     /// The Charcoal look on a portrait page with the green at the top; every chance it takes is seeded from the hole,
     /// so a render is identical each time and the reroll offset changes it; the title sits inside the margins on the
     /// open side, and every tee set has its ruler.
