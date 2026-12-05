@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 4.7.0
+COURSE DESIGNER STUDIO - release 4.8.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -234,6 +234,16 @@ USING IT
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
 
+NEW IN 4.8.0
+- Stretched brushes: a brush stretched in the designer's advanced
+  settings (a different size each way) now shapes the terrain the way it
+  does in game. They were read as square before, so a long, thin flatten
+  reached far past its real edge: on one course's coast it cut vertical
+  pits and sank three holes below the sea. The terrain map, hole sheets,
+  greens book, 3D view and everything measured from the ground use it.
+- Rocks on the maps: rocks in a theme's colours (autumn, winter and so on)
+  now draw at their measured size. They were drawn as a typical stone, up
+  to twice the size they show in game.
 NEW IN 4.7.0
 - Fairway widths now match the game's measure tool. The game's fairway
   runs about a metre past the drawn fairway edge on each side, so widths
