@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 4.8.0
+COURSE DESIGNER STUDIO - release 4.8.1
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -234,6 +234,11 @@ USING IT
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
 
+NEW IN 4.8.1
+- Twelve more rock shapes measured in game: the mini-putt rock sets, the
+  Nordic medium boulders, more autumn stones and rocks, and a Pebble Beach
+  cliff piece. They were drawn at a guessed size before, some far too big
+  (a rock set at a large scale came out 68 m wide; it is 9 m).
 NEW IN 4.8.0
 - Stretched brushes: a brush stretched in the designer's advanced
   settings (a different size each way) now shapes the terrain the way it
