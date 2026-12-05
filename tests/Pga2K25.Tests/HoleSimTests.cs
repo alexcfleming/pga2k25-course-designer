@@ -121,6 +121,40 @@ public class HoleSimTests
     }
 
     [Trait("Speed", "Slow")]
+    [Fact]
+    public void Fairway_widths_are_measured_from_the_tee_being_played()
+    {
+        // A width labelled 300 crosses the line of play 300 yds in a straight line from the chosen tee, as the measure
+        // tool reads it standing there; the yardage book (and the back tee) keep their own.
+        var back = HoleModelBuilder.Build(Cassimbo, 3);
+        var front = HoleModelBuilder.Build(Cassimbo, 3, new HoleModelOptions { TeeIndex = 0 });
+        Assert.Equal(new[] { 250, 300, 325, 350 }.Where(s => s <= front.Tee.Yards - 60).Count(), front.Widths.Count);
+        int crossed = 0;
+        foreach (var m in new[] { back, front })
+            foreach (var w in m.Widths)
+            {
+                FramePoint l = m.Frame.ToFrame(w.Left), r = m.Frame.ToFrame(w.Right);
+                for (int i = 0; i + 1 < m.Route.Count; i++)
+                    if (Crossing(l, r, m.Route[i], m.Route[i + 1]) is { } x)
+                    {
+                        Assert.Equal(w.Station, Math.Sqrt(x.Lat * x.Lat + x.Along * x.Along), 0.6);   // the tee is the frame origin
+                        crossed++;
+                    }
+            }
+        Assert.True(crossed >= 4, $"only {crossed} widths cross the line");
+        Assert.NotEqual(back.Widths.Select(w => w.Yards), front.Widths.Select(w => w.Yards));
+    }
+
+    static FramePoint? Crossing(FramePoint a, FramePoint b, FramePoint c, FramePoint d)
+    {
+        double rx = b.Lat - a.Lat, ry = b.Along - a.Along, sx = d.Lat - c.Lat, sy = d.Along - c.Along;
+        double den = rx * sy - ry * sx;
+        if (Math.Abs(den) < 1e-9) return null;
+        double t = ((c.Lat - a.Lat) * sy - (c.Along - a.Along) * sx) / den, u = ((c.Lat - a.Lat) * ry - (c.Along - a.Along) * rx) / den;
+        return t is >= 0 and <= 1 && u is >= 0 and <= 1 ? new FramePoint(a.Lat + rx * t, a.Along + ry * t) : null;
+    }
+
+    [Trait("Speed", "Slow")]
     [PrivateSampleFact(Pilolcura)]
     public void Pilolcura_hole_8_matches_the_yardage_book()
     {

@@ -23,7 +23,8 @@ public static class ReadBack
             rows.Add(new("aim", "Aim marker", $"{m.AimFromTeeYards} from {m.Tee.Name} · {m.AimToGreenYards} to the green", SourceTag.File));
         if (m.Widths.Count > 0)
             rows.Add(new("widths", "Fairway width", string.Join(" · ", m.Widths.Select(w => $"{w.Station}: {w.Yards}")), SourceTag.File,
-                $"Stations in yards from {back.Name}, measured like the yardage book."));
+                fromBack ? "Stations in yards from the back tee, as the yardage book prints them."
+                    : $"Stations in yards from {m.Tee.Name}, the tee being played (the yardage book prints them from the back tee)."));
         rows.Add(new("green", "Green", $"{m.GreenDepthYards} deep · front {m.GreenFrontYards} · back {m.GreenBackYards}", SourceTag.File,
             fromBack ? "" : $"Front and back from {m.Tee.Name}."));
         rows.Add(new("pins", "Pins", m.Pins.Count == 0 ? "none" : string.Join(" · ", m.Pins.Select(p => $"{p.Number}: {p.Where}")), SourceTag.File,

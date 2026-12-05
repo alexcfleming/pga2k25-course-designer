@@ -377,13 +377,7 @@ public sealed class HoleAnalysis
         // of play), edge to edge and square to the line there, the way they're measured in game; bunkers inside the
         // fairway don't cut them short (FairwayArea, shared with Publish readiness and the Hole Data Card).
         var widthArea = new FairwayArea(fairwaySplines.Where(x => !foreign.Contains(x.Outline)), []);
-        var widths = new List<WidthLabel>();
-        foreach (int station in o.WidthStationsYards)
-        {
-            if (station > holeYards - 60) continue;
-            if (widthArea.WidthAt(route, station * Yard) is { } w && w.Gap <= WidthNearLineMetres)
-                widths.Add(new WidthLabel((w.Left + w.Right) * 0.5, w.Left, w.Right, (int)Math.Round(Vec2.Distance(w.Left, w.Right) / Yard), station));
-        }
+        var widths = MeasureWidths(widthArea, route, o.WidthStationsYards, holeYards);
 
         // Spot elevations along the route.
         var spots = new List<SpotElevation>();
@@ -421,7 +415,40 @@ public sealed class HoleAnalysis
             InPlay = inPlay, Foreign = foreign, AimPoints = aims, BunkerLabels = labels, Diagnostics = diagnostics, Widths = widths, Spots = spots,
             GreenDepthYards = depth, GreenFrontYards = front, GreenBackYards = backYards,
             Conifers = conifers, Field = field, GreenHeightMetres = greenH,
+            WidthArea = widthArea, WidthStationsYards = o.WidthStationsYards,
         };
+    }
+
+    /// <summary>The fairway the widths are measured on (this hole's own, other holes' left out).</summary>
+    public FairwayArea? WidthArea { get; init; }
+    public IReadOnlyList<int> WidthStationsYards { get; init; } = [];
+
+    /// <summary>
+    /// The same widths taken from another tee: each station at that straight-line distance from <paramref name="tee"/>,
+    /// as the game's measure tool reads from there. <see cref="Widths"/> are from the back tee, as the book prints them.
+    /// </summary>
+    public IReadOnlyList<WidthLabel> WidthsFrom(Vec2 tee, double teeYards)
+    {
+        if (WidthArea is null) return Widths;
+        var line = new List<Vec2> { tee };
+        line.AddRange(Route.Skip(1));
+        return MeasureWidths(WidthArea, line, WidthStationsYards, teeYards);
+    }
+
+    /// <summary>
+    /// Edge-to-edge widths square to the line of play, at stations a straight-line distance from the line's first point
+    /// (the tee), on holes long enough to land 60 yds short of the green; a run more than 15 yds off the line is no width.
+    /// </summary>
+    static List<WidthLabel> MeasureWidths(FairwayArea area, IReadOnlyList<Vec2> line, IEnumerable<int> stations, double lineYards)
+    {
+        var widths = new List<WidthLabel>();
+        foreach (int station in stations)
+        {
+            if (station > lineYards - 60) continue;
+            if (area.WidthAt(line, station * Yard) is { } w && w.Gap <= WidthNearLineMetres)
+                widths.Add(new WidthLabel((w.Left + w.Right) * 0.5, w.Left, w.Right, (int)Math.Round(Vec2.Distance(w.Left, w.Right) / Yard), station));
+        }
+        return widths;
     }
 
     static double Dot(Vec2 a, Vec2 b) => a.X * b.X + a.Z * b.Z;

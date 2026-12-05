@@ -278,7 +278,9 @@ public static class HoleModelBuilder
             AimFrame = frame.ToFrame(aim),
             HasAimMarker = hasAim,
             Route = route,
-            Widths = a.Widths.Select(w => new WidthInfo(w.StationYards, w.Yards, w.Left, w.Right)).ToList(),
+            // Widths from the tee being played, as the measure tool reads them standing there (the book prints them from the back tee).
+            Widths = (teeIndex == tees.Count - 1 ? a.Widths : a.WidthsFrom(tee.World, tee.Yards))
+                .Select(w => new WidthInfo(w.StationYards, w.Yards, w.Left, w.Right)).ToList(),
             GreenDepthYards = a.GreenDepthYards,
             GreenFrontYards = (int)Math.Round(a.GreenFrontYards - shift),
             GreenBackYards = (int)Math.Round(a.GreenBackYards - shift),
