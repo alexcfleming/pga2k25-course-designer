@@ -309,6 +309,28 @@ public class StudioTests
     }
 
     [Fact]
+    public void ScorecardMap_ShowsEveryStyleItBuilds()
+    {
+        // Night, Gallery Print and Course Record were built but missing from the Scorecard map page.
+        var map = Products.All.Single(p => p.Name == "Scorecard map");
+        foreach (var kind in Enum.GetValues<MapThemeKind>())
+        {
+            string name = MapTheme.For(kind).Name;
+            Assert.Contains($"{{0}} - Scorecard Map ({name}).png", map.Pages);
+            Assert.Contains($"{{0}} - Scorecard Map ({name}).pdf", map.Pdfs);
+        }
+
+        string root = Path.Combine(Path.GetTempPath(), $"studio-scorecard-{Guid.NewGuid():N}");
+        var settings = new StudioSettings { OutputRoot = root };
+        string dir = Products.OutputDir(settings, "Test Course");
+        Directory.CreateDirectory(dir);
+        foreach (var name in new[] { "Thompson", "Night", "Gallery Print", "Course Record" })
+            File.WriteAllBytes(Path.Combine(dir, $"Test Course - Scorecard Map ({name}).png"), [0]);
+        Assert.Equal(4, Products.PagesOf(map, settings, "Test Course").Count);
+        Directory.Delete(root, recursive: true);
+    }
+
+    [Fact]
     public void TerrainSettings_MapOntoTheTerrainMapOptions()
     {
         var t = new TerrainSettings

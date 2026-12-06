@@ -151,10 +151,15 @@ public static class Products
                 .Files.FirstOrDefault();
         })
         {
-            Pages = ["{0} - Scorecard Map (Vintage).png", "{0} - Scorecard Map (Modern).png", "{0} - Scorecard Map (Illustrated).png", "{0} - Scorecard Map (RGD Style 1).png", "{0} - Scorecard Map (Modern Illustrated).png", "{0} - Scorecard Map (Routing Plan).png", "{0} - Scorecard Map (Course Portrait).png", "{0} - Scorecard Map (Travis Sketch).png", "{0} - Scorecard Map (MacKenzie Sketch).png", "{0} - Scorecard Map (Hanse Design).png", "{0} - Scorecard Map (RGD Style 2).png", "{0} - Scorecard Map (Cutten Map).png", "{0} - Scorecard Map (Thompson).png"],
-            Pdfs = ["{0} - Scorecard Map (Vintage).pdf", "{0} - Scorecard Map (Modern).pdf", "{0} - Scorecard Map (Illustrated).pdf", "{0} - Scorecard Map (RGD Style 1).pdf", "{0} - Scorecard Map (Modern Illustrated).pdf", "{0} - Scorecard Map (Routing Plan).pdf", "{0} - Scorecard Map (Course Portrait).pdf", "{0} - Scorecard Map (Travis Sketch).pdf", "{0} - Scorecard Map (MacKenzie Sketch).pdf", "{0} - Scorecard Map (Hanse Design).pdf", "{0} - Scorecard Map (RGD Style 2).pdf", "{0} - Scorecard Map (Cutten Map).pdf", "{0} - Scorecard Map (Thompson).pdf"],
+            // Every style, in menu order, from the style list itself, so a new style is never left off the page.
+            Pages = ScorecardFiles(".png"),
+            Pdfs = ScorecardFiles(".pdf"),
         },
     ];
+
+    /// <summary>"{0} - Scorecard Map (style).png" (or .pdf) for every scorecard map style, in menu order.</summary>
+    static List<string> ScorecardFiles(string extension) =>
+        Enum.GetValues<MapThemeKind>().Select(k => $"{{0}} - Scorecard Map ({MapTheme.For(k).Name}){extension}").ToList();
 
     public static string OutputDir(StudioSettings settings, string courseName) =>
         Path.Combine(settings.OutputRoot, CourseLibrary.FileStem(courseName));
