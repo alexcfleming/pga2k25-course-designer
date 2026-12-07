@@ -158,7 +158,10 @@ public sealed class AssumptionSheet
         Rows.RemoveAll(r => r.Group == CourseGroup);
         foreach (var s in model.Settings)
         {
-            string id = "course." + s.Key, value = s.Text, note = "Shown as set in the file. How it maps to ball behaviour in the game is unknown, so the model doesn't use it yet.";
+            string id = "course." + s.Key, value = s.Text;
+            string note = CourseConditions.IsUsed(s.Key)
+                ? "Used: moves the ground's bounce and roll from the middle of the slider by the Ground rows' firmness and speed shares (PLACEHOLDER until measured)."
+                : "Shown as set in the file. How it maps to ball behaviour in the game is unknown, so the model doesn't use it yet.";
             var tag = SourceTag.File;
             if (s.Key == "greenSpeed" && Stimp(s.Value) is { } st)
             {
@@ -208,7 +211,7 @@ public sealed class AssumptionSheet
     /// </summary>
     public IReadOnlyList<AssumptionRow> PlaceholdersFor(string playerId, bool terrain, bool wind = false) => Rows.Where(r =>
         r.IsPlaceholder
-        && (r.Group == "Player" ? r.Id.StartsWith($"player.{playerId}.") && !r.Id.EndsWith("3wood") && !r.Id.EndsWith("5iron") : r.Group is "Ground" or "Scoring" || (wind && r.Group == "Wind" && r.Id != "wind.judge"))
+        && (r.Group == "Player" ? r.Id.StartsWith($"player.{playerId}.") && !r.Id.EndsWith("3wood") && !r.Id.EndsWith("5iron") : r.Group is "Ground" or "Scoring" || (wind && r.Group == "Wind" && r.Id != "wind.judge" && r.Id != "wind.readings"))
         && (terrain || !TerrainOnly.Contains(r.Id))).ToList();
 
     // Typed views for the engine.
@@ -243,6 +246,36 @@ public sealed class AssumptionSheet
         });
     }
 
+    /// <summary>
+    /// Ground rules with the course's firmness and speed sliders applied, and the first bounce's sideways kick
+    /// (<see cref="ConditionEffect"/>). The golfer fit uses the plain rules (<see cref="GroundRules(double)"/>), so the
+    /// fitted golfer doesn't change with a course's sliders.
+    /// </summary>
+    public GroundTable GroundRules(double greenFriction, HoleModel? course) => GroundRules(greenFriction, course?.Settings);
+
+    /// <summary>The same, from the course's settings as the hole model carries them (null = the plain rules).</summary>
+    public GroundTable GroundRules(double greenFriction, IReadOnlyList<CourseSetting>? course)
+    {
+        var plain = GroundRules(greenFriction);
+        if (course is null) return plain;
+        var effect = ConditionEffect();
+        return plain with
+        {
+            ByGround = plain.ByGround.ToDictionary(kv => kv.Key, kv =>
+            {
+                var (f, sp) = CourseConditions.Keys(kv.Key);
+                return effect.Apply(kv.Value, CourseConditions.Slider(course, f), CourseConditions.Slider(course, sp));
+            }),
+        };
+    }
+
+    /// <summary>How the firmness and speed sliders move the ground rules (the Ground rows).</summary>
+    public ConditionEffect ConditionEffect()
+    {
+        var f = this["ground.firmness"].Numbers;
+        return new ConditionEffect { HopShare = f[0], KeptShare = f[1], SpeedShare = this["ground.speed"].Number, KickDegrees = this["ground.kick"].Number };
+    }
+
     public PuttingSettings Putting() => new()
     {
         CaptureSpeed = this["greens.capture"].Number, PastM = this["greens.past"].Number, StaticFactor = this["greens.static"].Number,
@@ -254,7 +287,12 @@ public sealed class AssumptionSheet
     public ShotRules ShotRules()
     {
         var r = this["approach.release"].Numbers;
-        return new ShotRules { ReleasePct = r[0], ReleaseMin = r[1], ReleaseMax = r[2], ChipShare = this["approach.chipShare"].Number, YardsPerFootRise = this["approach.heightCarry"].Number };
+        var l = this["lie.slope"].Numbers;
+        return new ShotRules
+        {
+            ReleasePct = r[0], ReleaseMin = r[1], ReleaseMax = r[2], ChipShare = this["approach.chipShare"].Number, YardsPerFootRise = this["approach.heightCarry"].Number,
+            SlopeSpread = l[0], SlopeCarry = l[1], SlopePull = l[2], SlopeJudgeSd = l[3] / 100,
+        };
     }
 
     /// <summary>Where the golfer fit starts from, with the values the anchors can't fit.</summary>
@@ -265,11 +303,28 @@ public sealed class AssumptionSheet
     }
 
     /// <summary>How far the wind moves a shot (the Wind rows, entered as percentages).</summary>
-    public WindEffect WindEffect() => new()
+    public WindEffect WindEffect()
     {
-        HeadPerMph = this["wind.head"].Number / 100, TailPerMph = this["wind.tail"].Number / 100,
-        CrossPerMph = this["wind.cross"].Number / 100, JudgeSd = this["wind.judge"].Number / 100,
-    };
+        var curve = this["wind.curve"].Numbers; var low = this["wind.low"].Numbers;
+        var e = new WindEffect
+        {
+            HeadPerMph = this["wind.head"].Number / 100, TailPerMph = this["wind.tail"].Number / 100,
+            CrossPerMph = this["wind.cross"].Number / 100, JudgeSd = this["wind.judge"].Number / 100,
+            Exponent = curve[0], RefMph = curve[1], ShortYards = low[0], ShortShare = low[1],
+        };
+        return WindFit() is { } fit ? e with { HeadPerMph = fit.HeadPerMph, Exponent = fit.Exponent } : e;
+    }
+
+    /// <summary>
+    /// The head-wind rate and curve fitted from the playtest readings (carry lost at the game's L, M, H and VH, at the
+    /// "wind.game" speeds), or null until at least two readings are entered (0 = not read).
+    /// </summary>
+    public (double HeadPerMph, double Exponent)? WindFit()
+    {
+        var lost = this["wind.readings"].Numbers; var mph = this["wind.game"].Numbers;
+        var pairs = Enumerable.Range(0, Math.Min(lost.Length, mph.Length)).Where(i => lost[i] > 0 && mph[i] > 0).Select(i => (mph[i], lost[i] / 100)).ToList();
+        return HoleSim.WindEffect.FitHead(pairs, this["wind.curve"].Numbers[1]);
+    }
 
     /// <summary>The game's wind strength names, lightest first.</summary>
     public static readonly string[] GameStrengths = ["L", "M", "H", "VH"];

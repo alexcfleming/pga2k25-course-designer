@@ -5,7 +5,8 @@ public sealed record PlayerProfile(string Id, string Name, double Carry, double 
 /// <param name="Friction">Rolling friction coefficient μ.</param>
 /// <param name="HopMetres">How far the first bounce carries the ball forward at full landing speed.</param>
 /// <param name="Kept">Share of landing speed kept after the first bounce.</param>
-public sealed record GroundParams(double Friction, double HopMetres, double Kept);
+/// <param name="KickDegrees">Spread (SD, degrees) of the sideways kick the first bounce gives the ball: 0 = it bounces straight on.</param>
+public sealed record GroundParams(double Friction, double HopMetres, double Kept, double KickDegrees = 0);
 
 public sealed record GroundTable(double LandingSpeed, IReadOnlyDictionary<Ground, GroundParams> ByGround)
 {
@@ -182,7 +183,8 @@ public static class GeometryRun
     {
         var e = wind.Effect;
         string what = wind.Setting.Mode == WindMode.Year ? "wind across the year: each shot draws its own wind from the course's wind rose" : $"wind {wind.Setting.Label}";
-        return FormattableString.Invariant($"{what} (push per mph: {e.HeadPerMph * 100:0.##}% of carry into it, {e.TailPerMph * 100:0.##}% with it, {e.CrossPerMph * 100:0.##}% drift across)");
+        string curve = e.Exponent == 1 ? "" : FormattableString.Invariant($" at {e.RefMph:0} mph, growing as speed to the power {e.Exponent:0.##}");
+        return FormattableString.Invariant($"{what} (push per mph: {e.HeadPerMph * 100:0.##}% of carry into it, {e.TailPerMph * 100:0.##}% with it, {e.CrossPerMph * 100:0.##}% drift across{curve})");
     }
 
     /// <summary>
@@ -195,6 +197,14 @@ public static class GeometryRun
         var g = grid.At(landing);
         if (Grounds.Stops(g)) return landing;
         var p0 = table.For(g);
+        if (p0.KickDegrees > 0 && speed > 4)
+        {
+            // A full bounce kicks the ball off line a little (a soft landing, such as a chip, doesn't). The kick is
+            // drawn from where it lands, so the same landing always kicks the same way (runs stay repeatable).
+            double a = ShotDraws.HashNormal(landing.Lat, landing.Along, 1) * p0.KickDegrees * Math.PI / 180;
+            double cos = Math.Cos(a), sin = Math.Sin(a);
+            heading = new FramePoint(heading.Lat * cos + heading.Along * sin, heading.Along * cos - heading.Lat * sin);
+        }
         double hop = p0.HopMetres * (speed > 4 ? 1 : 0.4) / HoleFrame.Yard;
         var p = landing + heading * hop;
         var v = heading * (speed * p0.Kept);   // m/s, in frame directions

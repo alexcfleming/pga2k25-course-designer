@@ -78,6 +78,29 @@ public sealed record ShotRules
 
     public double Release(double playsLike) =>
         Math.Clamp(Math.Max(ReleasePct * playsLike, (ChipShare - playsLike / 100) * playsLike), ReleaseMin, ReleaseMax);
+
+    /// <summary>On a 10% slope under the ball, the shot's spreads grow by this share (any direction of slope). 0 = sloped lies play like flat ones.</summary>
+    public double SlopeSpread { get; init; }
+
+    /// <summary>On a 10% uphill lie the ball flies this share of its carry shorter (a downhill lie, longer).</summary>
+    public double SlopeCarry { get; init; }
+
+    /// <summary>
+    /// With the ball 10% above the feet the shot pulls left by this share of its carry (below the feet, right), for a
+    /// right-handed golfer standing on the left of the line.
+    /// </summary>
+    public double SlopePull { get; init; }
+
+    /// <summary>The golfer allows for the carry and the pull, and gets them wrong by this share of the effect (SD).</summary>
+    public double SlopeJudgeSd { get; init; }
+
+    /// <summary>
+    /// A sloped lie's effect: the spread multiplier, and the carry change and pull as shares of the carry. <paramref name="up"/>
+    /// is the rise along the shot (+ uphill lie) and <paramref name="side"/> the rise to the right of it (+ ball above
+    /// the feet), both rise over run.
+    /// </summary>
+    public (double SpreadMult, double Carry, double Pull) SlopeLie(double up, double side) =>
+        (1 + SlopeSpread * (Math.Abs(up) + Math.Abs(side)) / 0.1, -SlopeCarry * up / 0.1, -SlopePull * side / 0.1);
 }
 
 /// <summary>Everything a shot to the green needs on one hole.</summary>
@@ -193,6 +216,20 @@ public static class ShotEngine
         double reach = c.Golfer.MaxFrom(lie, fromTee);
         double carryGround = Math.Min(d - release, reach - release);   // can't carry further than the club allows
         var (sdD, sdS) = c.Golfer.Spread(plays, c.Golfer.Mult(lie, fromTee));
+        double slopeCarry = 0, slopeSide = 0;
+        if (!fromTee && lie != Ground.Green)
+        {
+            // A sloped lie: the ball under or over the feet, or on an up- or downslope. It spreads the shot more, and
+            // the golfer allows for the carry change and the pull but misjudges them by a share of their size.
+            var s = c.Terrain.Slope(from);
+            var (mult, carryShare, pullShare) = c.Rules.SlopeLie(s.Lat * dir.Lat + s.Along * dir.Along, s.Lat * right.Lat + s.Along * right.Along);
+            sdD *= mult; sdS *= mult;
+            if (carryShare != 0 || pullShare != 0)
+            {
+                double miss = ShotDraws.HashNormal(distanceDraw, sideDraw, 2) * c.Rules.SlopeJudgeSd;
+                slopeCarry = carryShare * carryGround * miss; slopeSide = pullShare * carryGround * miss;
+            }
+        }
         double windCarry = 0, windSide = 0;
         if (!c.Wind.IsCalm)
         {
@@ -208,7 +245,7 @@ public static class ShotEngine
             windCarry = club + ac * miss - carryGround;   // where it lands against the plan
             windSide = asd * (miss - 1);                  // the drift less the allowance aimed off for it
         }
-        var land = from + dir * (carryGround + windCarry + distanceDraw * sdD) + right * (windSide + sideDraw * sdS);
+        var land = from + dir * (carryGround + windCarry + slopeCarry + distanceDraw * sdD) + right * (windSide + slopeSide + sideDraw * sdS);
         double mu = c.Ground.For(Ground.Green).Friction;
         double speed = Math.Sqrt(2 * mu * GreenPhysics.Gravity * Math.Max(0.05, release * HoleFrame.Yard - HopOnGreen));
         var fin = GeometryRun.Roll(c.Grid, c.Ground, land, dir, speed, c.Terrain);
@@ -259,6 +296,26 @@ public static class ShotDraws
             draws[i] = (Normal(r), Normal(r));
         }
         return BySeed.AddOrUpdate(seed, draws, (_, old) => old.Length >= draws.Length ? old : draws);
+    }
+
+    /// <summary>
+    /// A standard normal worked out from two numbers and a salt (SplitMix64 hashing, then Box–Muller), for draws that
+    /// must follow a shot without taking a draw of its own: the same inputs always give the same value.
+    /// </summary>
+    public static double HashNormal(double a, double b, int salt)
+    {
+        ulong h = unchecked((ulong)BitConverter.DoubleToInt64Bits(a) * 0x9E3779B97F4A7C15UL ^ (ulong)BitConverter.DoubleToInt64Bits(b) ^ (ulong)salt * 0xD1B54A32D192ED03UL);
+        double Next()
+        {
+            h = unchecked(h + 0x9E3779B97F4A7C15UL);
+            ulong z = h;
+            z = unchecked((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL);
+            z = unchecked((z ^ (z >> 27)) * 0x94D049BB133111EBUL);
+            z ^= z >> 31;
+            return (z >> 11) * (1.0 / (1UL << 53));
+        }
+        double u1 = Next(), u2 = Next();
+        return Math.Sqrt(-2 * Math.Log(1 - u1)) * Math.Cos(2 * Math.PI * u2);
     }
 }
 
@@ -421,10 +478,11 @@ public static class ApproachSetup
         var putting = PuttingModel.Create(stimp, baseline, sheet.Putting());
         var ground = sheet.GroundRules(putting.Friction);
         var rules = sheet.ShotRules(); var lies = sheet.Lies();
+        // The golfer is fitted on the plain ground rules; the hole is played with its course's firmness and speed.
         var fit = GolferCalibration.Fit(baseline, putting, ground, rules, lies, sheet.GolferStart(), cacheFolder, 300, progress, cancel);
         var c = new ShotContext
         {
-            Hole = hole, Grid = hole.Grid, Ground = ground, Terrain = new CompositeTerrain(green, fairway), Golfer = fit.Golfer, Rules = rules,
+            Hole = hole, Grid = hole.Grid, Ground = sheet.GroundRules(putting.Friction, hole), Terrain = new CompositeTerrain(green, fairway), Golfer = fit.Golfer, Rules = rules,
             Baseline = baseline, Lies = lies, Putting = putting, Green = green, Wind = wind ?? ShotWind.Calm,
         };
         return (c, fit);

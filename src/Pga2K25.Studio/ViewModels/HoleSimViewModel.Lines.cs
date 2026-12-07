@@ -103,7 +103,7 @@ public partial class HoleSimViewModel
         string key = ShotKey(); var wind = HoleWindFor(m);
         if (key != _shotKey) { _shotContext = null; _shotKey = key; }
         var baseCtx = _shotContext; var putts = _puttingMaps.ToList();
-        var ground = sheet.GroundRules(GreenFriction); var clubs = sheet.TeeClubs(playerId); var settings = RunSettingsNow with { SamplesPerAim = Math.Min(RunSettingsNow.SamplesPerAim, 1500) };
+        var ground = sheet.GroundRules(GreenFriction, m); var clubs = sheet.TeeClubs(playerId); var settings = RunSettingsNow with { SamplesPerAim = Math.Min(RunSettingsNow.SamplesPerAim, 1500) };
         string cond = wind.IsCalm ? "calm" : wind.Setting.Label;
         double h = sheet.GameWindMph("H");
         _sheet.SavePriors(_priorsPath);

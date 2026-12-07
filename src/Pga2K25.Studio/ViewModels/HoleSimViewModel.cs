@@ -475,7 +475,7 @@ public partial class HoleSimViewModel : ObservableObject
             {
                 var baseline = TableBaseline.LoadShipped(sheet.BaselineId);
                 var profile = sheet.Profile(player);
-                var run = GeometryRun.Run(m, profile, pin, sheet.GroundRules(greenFriction), sheet.Lies(), baseline, settings, terrain: terrain, wind: wind);
+                var run = GeometryRun.Run(m, profile, pin, sheet.GroundRules(greenFriction, m), sheet.Lies(), baseline, settings, terrain: terrain, wind: wind);
                 var best = run.Best;
                 var colours = new[] { SKColor.Parse("#E06A3A"), SKColor.Parse("#1F1D1A"), SKColor.Parse("#3A6EA5") };
                 var picks = new[] { best.Aim - 20, best.Aim, best.Aim + 20 }

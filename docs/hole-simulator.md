@@ -285,6 +285,9 @@ The rose is the Place card's (`Place.json`): the real hourly record for a real p
 | Tail wind: carry gained | 0.5 % per mph | a tail wind helps half as much |
 | Cross wind: drift | 0.5 % per mph | a 10 mph cross wind drifts a 280-yd drive about 14 yds |
 | Golfer misjudges the wind by | 25 % of its effect (SD) | for every shot except the drive |
+| Wind curve: power, rates hold at | 1.3, 10 mph | the rates above hold at 10 mph; the effect grows as the wind's speed to the power 1.3, so 20 mph does more than twice 10 mph (next release) |
+| Short shots feel less wind | under 100 yds, 60 % at 0 yds | short shots fly lower, where the wind is weaker (next release) |
+| Head wind readings | 0, 0, 0, 0 (not read) | carry lost (% of calm carry) at L, M, H, VH; two or more replace the head-wind rate and the power (next release) |
 
 - **Drives** take the wind in full: a driver can't be clubbed for it. The sweep across aims finds the best line in the wind, so in a cross wind the best aim moves into it.
 - **Every other shot** (approaches, chips, par 5 second shots) allows for the wind. The golfer clubs up or down so the ball lands where planned, as far as the longest club reaches, and aims off for the drift. Then they misjudge the wind by the last row's share of its effect. Into a strong wind a long shot can come up short when the club runs out. Otherwise the wind adds spread, not a bias.
@@ -335,6 +338,18 @@ On Cassimbo hole 3 from T4 (Power Drive, flat ground, placeholder physics):
 - **Assumption rows.** A new **Sightlines** group holds the eye and flag heights, both PLACEHOLDER until measured. They're used only here, so they don't join the placeholder list on drive, approach or line results.
 
 On Cassimbo hole 3 (par 5) from the smoothed replay, unverified: from T4 half the 300–350 fairway is in view (Some), the line of play drops out of view at 320 yds, none of the green surface shows and only pin 3's flag. From T1 only 18% of that fairway shows. On hole 2, an uphill par 3, about a quarter of the green shows from every tee, and every flag.
+
+## Course conditions, bounce and sloped lies (next release)
+
+The ball now plays more like the game's own model: the ground's bounce and roll follow the course's sliders, a full bounce kicks the ball a little off line, and a sloped lie changes the next shot. All the new rows are PLACEHOLDER until measured.
+
+- **Firmness and speed sliders.** The ground rows (fairway, rough, native and heavy rough, green bounce) are the middle of each slider: a slider at 0.5, or left at the game's default, plays as the rows say. At the firmest setting a ground hops 40 % further and keeps 15 % more of its landing speed, at the softest the same less (**Firmness slider: hop, speed kept**). At the fastest setting a fairway or rough rolls with 30 % less friction, at the slowest 30 % more (**Speed slider: friction**). Native ground follows the terrain firmness. The green's friction still comes from the Stimp reading; only its bounce follows the green firmness. Bunker speed and firmness aren't used: the ball stops in sand. The Course settings rows say which sliders are used.
+- **The golfer fit** uses the plain rows, so a course's sliders don't change the fitted golfer; they change how the hole plays.
+- **Bounce kick.** A full bounce (a drive landing) kicks the ball off line by 3° (SD) on middle-firm ground, more on firmer ground (**First bounce kicks off line by**). Soft landings such as chips and approaches aren't kicked. The kick is worked out from where the ball lands, so a run is repeatable and paired aims still compare fairly.
+- **Sloped lies.** A shot played from a slope (not a tee shot or a putt) reads the slope under the ball, with terrain on (**Sloped lies, per 10% slope**). On a 10 % slope its spreads grow 25 %. An uphill lie flies 3 % of its carry shorter and a downhill lie longer; a ball above the feet pulls 3 % of its carry left and one below pushes right, for a right-handed golfer. The golfer allows for the carry and the pull, as for the wind, and misjudges them by 25 %, so a sloped lie mostly adds spread rather than a bias. A flat calibration hole has no slopes, so the golfer fit is unchanged.
+- **Wind curve.** See the Wind rows above. With the curve's power at 1 and short shots at 100 %, the wind plays exactly as in 4.5.
+
+To measure them in playtest: the same club onto the same fairway at two firmness settings (carry and total); the same club into each wind strength (carry lost, typed into **Head wind readings**); and shots from a hanging lie against a flat one.
 
 ## CLI
 

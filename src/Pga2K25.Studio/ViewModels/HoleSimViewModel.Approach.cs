@@ -165,7 +165,7 @@ public partial class HoleSimViewModel
     }
 
     string ShotKey() => FormattableString.Invariant(
-        $"{_greenSurface?.TerrainId}|{_greenSurface?.SquareYards}|{CurrentTerrain()?.Model.Id}|{StimpNow:F2}|{_sheet.BaselineId}|{_sheet.Putting()}|{_sheet.ShotRules()}|{_sheet.GolferStart()}|{string.Join(",", _sheet.GroundRules(GreenFriction).ByGround.Select(kv => $"{kv.Key}:{kv.Value}"))}|{_sheet.Lies()}|{WindKey()}");
+        $"{_greenSurface?.TerrainId}|{_greenSurface?.SquareYards}|{CurrentTerrain()?.Model.Id}|{StimpNow:F2}|{_sheet.BaselineId}|{_sheet.Putting()}|{_sheet.ShotRules()}|{_sheet.GolferStart()}|{string.Join(",", _sheet.GroundRules(GreenFriction, _model).ByGround.Select(kv => $"{kv.Key}:{kv.Value}"))}|{_sheet.Lies()}|{WindKey()}");
 
     /// <summary>Drops the approach context (another hole, green, terrain or assumptions).</summary>
     void ResetApproach()

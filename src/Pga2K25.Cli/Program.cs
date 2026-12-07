@@ -466,7 +466,7 @@ static int HoleSimCommand(string path, string[] rest)
     var windSetting = HoleSimWind(windArg, placeDir, course);
     var wind = new Pga2K25.HoleSim.ShotWind(windSetting, m.Frame, sheet.WindEffect());
     if (!wind.IsCalm) Console.WriteLine($"Wind: {windSetting.Label}");
-    var run = Pga2K25.HoleSim.GeometryRun.Run(m, sheet.Profile(player), pin, sheet.GroundRules(Pga2K25.HoleSim.GreenPhysics.RollingFriction(Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10)), sheet.Lies(), baseline, settings, wind: wind);
+    var run = Pga2K25.HoleSim.GeometryRun.Run(m, sheet.Profile(player), pin, sheet.GroundRules(Pga2K25.HoleSim.GreenPhysics.RollingFriction(Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10), m), sheet.Lies(), baseline, settings, wind: wind);
     Console.WriteLine();
     Console.WriteLine($"Geometry-only tee shots, {run.Player.Name} ({run.Player.Carry:0} carry, SD {run.Player.CarrySd:0} / {run.Player.SideSd:0}), {settings.SamplesPerAim:#,0} per aim, seed {settings.Seed}");
     Console.WriteLine($"E(tee, {m.Pins[Math.Clamp(pin - 1, 0, m.Pins.Count - 1)].Frame.Length:0} yds) = {run.TeeExpected:0.000} [{run.TeeCoverage}]");
@@ -536,13 +536,13 @@ static int HoleSimCommand(string path, string[] rest)
             Console.WriteLine();
             var clubs = sheet.TeeClubs(player);
             var ls = settings with { SamplesPerAim = Math.Min(settings.SamplesPerAim, 1500) };
-            var grade = Pga2K25.HoleSim.LineGrading.TeeShots(m, clubs, pin, sheet.GroundRules(Pga2K25.HoleSim.GreenPhysics.RollingFriction(Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10)), sheet.Lies(), baseline, ls, null, wind, cond);
+            var grade = Pga2K25.HoleSim.LineGrading.TeeShots(m, clubs, pin, sheet.GroundRules(Pga2K25.HoleSim.GreenPhysics.RollingFriction(Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10), m), sheet.Lies(), baseline, ls, null, wind, cond);
             PrintGrade(grade, true);
             if (linesPng is not null) { File.WriteAllBytes(linesPng + "-tee.png", Pga2K25.HoleSim.LineChartRenderer.RenderPng(grade)); Console.WriteLine($"Wrote {linesPng}-tee.png"); }
             if (linesWind)
                 foreach (var w in Pga2K25.HoleSim.LineGrading.GameWindSweep(h, "H"))
                 {
-                    var g2 = Pga2K25.HoleSim.LineGrading.TeeShots(m, clubs, pin, sheet.GroundRules(Pga2K25.HoleSim.GreenPhysics.RollingFriction(Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10)), sheet.Lies(), baseline, ls, null,
+                    var g2 = Pga2K25.HoleSim.LineGrading.TeeShots(m, clubs, pin, sheet.GroundRules(Pga2K25.HoleSim.GreenPhysics.RollingFriction(Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10), m), sheet.Lies(), baseline, ls, null,
                         new Pga2K25.HoleSim.ShotWind(w, m.Frame, sheet.WindEffect()), w.Label);
                     PrintGrade(g2, true);
                 }
