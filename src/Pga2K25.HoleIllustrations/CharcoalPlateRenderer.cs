@@ -285,7 +285,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
 
     // ───────────────────────── shape helpers ─────────────────────────
 
-    static SKPath Grow(SKPath p, float by)
+    internal static SKPath Grow(SKPath p, float by)
     {
         using var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 * by, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
         using var ring = new SKPath();
@@ -294,7 +294,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
     }
 
     /// <summary>The path without its small pieces: every contour whose bounds are under <paramref name="size"/> px both ways.</summary>
-    static SKPath DropSpecks(SKPath p, float size)
+    internal static SKPath DropSpecks(SKPath p, float size)
     {
         var result = new SKPath { FillType = p.FillType };
         using var it = p.CreateRawIterator();
@@ -325,7 +325,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
     }
 
     /// <summary>Drops every part narrower than twice <paramref name="by"/> (shrink, then grow back).</summary>
-    static SKPath Open(SKPath p, float by)
+    internal static SKPath Open(SKPath p, float by)
     {
         if (p.IsEmpty) return new SKPath();
         using var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 * by, StrokeJoin = SKStrokeJoin.Round };
@@ -462,7 +462,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
     }
 
 /// <summary>A closed outline pushed in and out along its normals by smooth noise: an organic version of a shape.</summary>
-    static SKPath Blob(SKPath path, Random rnd, float amplitude, float wavelength)
+    internal static SKPath Blob(SKPath path, Random rnd, float amplitude, float wavelength)
     {
         var result = new SKPath();
         using var measure = new SKPathMeasure(path, true);

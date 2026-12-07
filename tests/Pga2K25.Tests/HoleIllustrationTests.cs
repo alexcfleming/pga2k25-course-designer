@@ -487,6 +487,96 @@ public class HoleIllustrationTests
         Assert.True(SamePixels(plate.Art, again.Art), "two Engraved renders of hole 5 differ");
     }
 
+    /// <summary>
+    /// The Engraved plate, to the 4.9 Charcoal standard: each of the hole's fairways and greens drawn as its spline
+    /// outlines it, nothing cut off and nothing reaching past; rough the course draws under a tee kept, so the tee pad
+    /// sits on it (cutting rough back from the tees lost a long neck of real rough on a tester's course); a pad per tee spot.
+    /// </summary>
+    [Trait("Speed", "Slow")]
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    [InlineData(7)]
+    public void Engraved_TrueShapes_RoughKeptRoundTheTees(int hole)
+    {
+        var a = Analyses[hole].Value;
+        using var r = new EngravedPlateRenderer(Options with { Look = IllustrationLook.Engraved });
+        var shapes = new Dictionary<string, SKPath>();
+        r.OnShape = (name, path) => shapes[name] = new SKPath(path);
+        using var plate = r.Render(a);
+        var proj = (EngravedPlateRenderer.PortraitFit)plate.Projection;
+        bool Own(List<Vec2> s) => !a.Foreign.Contains(s) && s.Count >= 3;
+        foreach (var (name, outlines) in new[] { ("fairway", a.Fairways), ("green", a.Greens) })
+        {
+            var own = outlines.Where(s => Own(s) && (name == "green" || CharcoalPlateRenderer.ShowsFairway(s, a.Route))).ToList();
+            Assert.NotEmpty(own);
+            var drawn = shapes[name];
+            foreach (var s in own)
+                foreach (var p in s.Select(proj.Pixel))
+                    Assert.True(drawn.Contains(p.X, p.Y) || Enumerable.Range(0, 8).Any(k => drawn.Contains(p.X + 2 * MathF.Cos(k * MathF.PI / 4), p.Y + 2 * MathF.Sin(k * MathF.PI / 4))),
+                        $"hole {hole}: a {name} point at ({p.X:0}, {p.Y:0}) is not drawn");
+            var outline = own.SelectMany(s => s.Select(proj.Pixel)).ToList();
+            var box = new SKRect(outline.Min(p => p.X) - 2, outline.Min(p => p.Y) - 2, outline.Max(p => p.X) + 2, outline.Max(p => p.Y) + 2);
+            Assert.True(box.Contains(drawn.Bounds), $"hole {hole}: the drawn {name} {drawn.Bounds} reaches past its outlines {box}");
+        }
+        var spots = new List<Vec2>();
+        foreach (var t in a.TeeSets.Select(t => t.Tee))
+            if (spots.All(s => Vec2.Distance(s, t) > 4)) spots.Add(t);
+        foreach (var tee in spots)
+        {
+            var p = proj.Pixel(tee);
+            Assert.True(shapes["tee pads"].Contains(p.X, p.Y), $"hole {hole}: no tee pad at ({p.X:0}, {p.Y:0})");
+            // A tee at least 3 m inside the course's rough (clear of the drawing's 2.5-yd sliver trim) sits on drawn rough.
+            bool inRough = a.Rough.Where(Own).Any(s => Geometry.Contains(s, tee) && Enumerable.Range(0, 8).All(k =>
+                Geometry.Contains(s, tee + new Vec2(3 * Math.Cos(k * Math.PI / 4), 3 * Math.Sin(k * Math.PI / 4)))));
+            if (inRough) Assert.True(shapes["rough"].Contains(p.X, p.Y), $"hole {hole}: the rough under the tee at ({p.X:0}, {p.Y:0}) is not drawn");
+        }
+        foreach (var path in shapes.Values) path.Dispose();
+    }
+
+    /// <summary>
+    /// A hole the course file draws no turf for (the Berwick Coast sample has six surface outlines, none on hole 7) still
+    /// gets a plate with something on it: its tee pad, its line of play dashed in ink and a ring at the pin. It used to be
+    /// a blank page with a cartouche.
+    /// </summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void Engraved_HoleWithNoTurf_DrawsItsTeeAndLineOfPlay()
+    {
+        var course = Samples.Course("berwick-coast.course");
+        var layers = CourseLayers.From(course);
+        var a = HoleIllustrationBuilder.Analyze(course, layers, course.Holes.Single(h => h.Number == 7), Options, HoleIllustrationBuilder.YardageFor(Options, new CourseHoles()));
+        using var r = new EngravedPlateRenderer(Options with { Look = IllustrationLook.Engraved });
+        var shapes = new Dictionary<string, SKPath>();
+        r.OnShape = (name, path) => shapes[name] = new SKPath(path);
+        using var plate = r.Render(a);
+        Assert.True(shapes["turf"].IsEmpty, "this hole was meant to have no turf in the file");
+        Assert.False(shapes["tee pads"].IsEmpty);
+        var proj = (EngravedPlateRenderer.PortraitFit)plate.Projection;
+        using var bmp = SKBitmap.FromImage(plate.Art);
+        // Along the line of play, some pixels near each point are dark ink (the dash), far darker than the sandy paper.
+        var route = a.Route.Select(proj.Pixel).ToList();
+        int inked = 0, tried = 0;
+        for (int i = 0; i + 1 < route.Count; i++)
+            for (float f = 0.1f; f < 1; f += 0.1f)
+            {
+                var q = new SKPoint(route[i].X + (route[i + 1].X - route[i].X) * f, route[i].Y + (route[i + 1].Y - route[i].Y) * f);
+                tried++;
+                bool dark = false;
+                for (int d = -40; d <= 40 && !dark; d += 2)
+                    for (int e = -3; e <= 3 && !dark; e++)
+                    {
+                        int x = (int)q.X + e, y = (int)q.Y + d;
+                        if (x < 0 || y < 0 || x >= bmp.Width || y >= bmp.Height) continue;
+                        var c = bmp.GetPixel(x, y);
+                        dark = c.Red + c.Green + c.Blue < 300;
+                    }
+                if (dark) inked++;
+            }
+        Assert.True(inked >= tried * 0.8, $"only {inked} of {tried} points on the line of play have ink by them");
+        foreach (var path in shapes.Values) path.Dispose();
+    }
+
     [Trait("Speed", "Slow")]
     [Fact]
     public void Build_Engraved_WritesItsOwnPortraitFiles()
