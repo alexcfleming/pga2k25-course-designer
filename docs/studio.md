@@ -57,6 +57,7 @@ The left-hand menu has the course's sections, its products with a built dot each
     - **Toolbar:** shading and layer choices are also saved per course.
 - **Products:**
   - **Viewer:** each product's pages as thumbnails, with the selected page large (zoom, pan, fit). Open PDF, Open image, Show in folder and Rebuild are in the toolbar.
+  - **Products with styles** (hole illustrations, scorecard maps; 5.0) open on a gallery: one card per built style, newest build first, the newest marked, each with its first page, page count and build time. Clicking a card shows that style's pages alone, with page buttons (holes 1–18), the styles either side, and the same hole in every other style along the bottom (one click switches style and keeps the hole). **‹ All styles** or Esc goes back; ← and → step through the pages, or the styles for one-page scorecard maps. **Open PDF** opens the open style's own PDF. With one style built, it opens straight away. After a build the gallery shows again, newest first.
   - **Not built yet:** a product shows a Build button instead.
   - **Building:** use the product's page, or **Build all products**.
 - **Measurements:** in-game measure-tool readings along the route, from the tee marker to the aim point and from the aim point to the green. The yards fill in from the course file. Heights can be typed as the tool shows them (`+13'6"`, `-0'7`, `13 ft 6 in`) or in decimal feet. Readings are saved to `Measurements.csv` in the course's output folder, in the same format as `samples/calibration/route-heights`.

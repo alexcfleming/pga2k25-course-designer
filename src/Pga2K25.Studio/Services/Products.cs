@@ -19,6 +19,12 @@ public sealed record ProductDefinition(string Name, string FileSuffix, Func<Buil
 
     /// <summary>False for a product too slow for "Build all products": it is built from its own page.</summary>
     public bool InBuildAll { get; init; } = true;
+
+    /// <summary>
+    /// For a product that comes in several styles, each style's name, matching <see cref="Pages"/> and <see cref="Pdfs"/>
+    /// entry for entry; empty for a product with one look. The viewer shows these as a gallery, one card per style.
+    /// </summary>
+    public IReadOnlyList<string> StyleNames { get; init; } = [];
 }
 
 public sealed record BuildContext(string CoursePath, string OutputDir, StudioSettings Settings, CourseExtras Extras, IProgress<string> Log);
@@ -28,6 +34,9 @@ public enum ProductState { NotBuilt, Built, OlderThanSave }
 
 /// <summary>A page image of a built product.</summary>
 public sealed record ProductPage(string Title, string Path);
+
+/// <summary>One built style of a product with several: its pages, its own PDF (null if missing) and when it was last built.</summary>
+public sealed record ProductStyle(string Name, IReadOnlyList<ProductPage> Pages, string? Pdf, DateTime Built);
 
 public static class Products
 {
@@ -131,6 +140,7 @@ public static class Products
         {
             Pages = ["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png"],
             Pdfs = ["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf"],
+            StyleNames = ["Watercolour", "Coore & Crenshaw", "Fried Egg", "Charcoal", "Engraved"],
         },
         // Reads Estimate.json from the course's output folder for per-course choices (zones, overrides).
         new("Construction estimate", " - Estimate.pdf", c => EstimateBuilder.Build(c.CoursePath, c.OutputDir, log: c.Log).PdfPath)
@@ -154,6 +164,7 @@ public static class Products
             // Every style, in menu order, from the style list itself, so a new style is never left off the page.
             Pages = ScorecardFiles(".png"),
             Pdfs = ScorecardFiles(".pdf"),
+            StyleNames = Enum.GetValues<MapThemeKind>().Select(k => MapTheme.For(k).Name).ToList(),
         },
     ];
 
@@ -198,27 +209,47 @@ public static class Products
     /// <summary>The page images the product has written, in reading order; empty when it hasn't been built.</summary>
     public static List<ProductPage> PagesOf(ProductDefinition p, StudioSettings settings, string courseName) => PagesOf(p, ProductPlace.Named(settings, courseName));
 
-    public static List<ProductPage> PagesOf(ProductDefinition p, ProductPlace place)
+    public static List<ProductPage> PagesOf(ProductDefinition p, ProductPlace place) =>
+        p.Pages.SelectMany(pattern => PagesFor(pattern, place)).ToList();
+
+    /// <summary>The pages one pattern ("{0} - x.png", or "{0} - folder/*.png" for every page in a folder) finds on disk.</summary>
+    static List<ProductPage> PagesFor(string pattern, ProductPlace place)
     {
         string dir = place.Dir, stem = place.Stem;
         var pages = new List<ProductPage>();
-        foreach (var pattern in p.Pages)
+        string rel = string.Format(pattern, stem);
+        if (rel.EndsWith("/*.png", StringComparison.Ordinal))
         {
-            string rel = string.Format(pattern, stem);
-            if (rel.EndsWith("/*.png", StringComparison.Ordinal))
-            {
-                string folder = Path.Combine(dir, rel[..^"/*.png".Length]);
-                if (!Directory.Exists(folder)) continue;
+            string folder = Path.Combine(dir, rel[..^"/*.png".Length]);
+            if (Directory.Exists(folder))
                 foreach (var f in Directory.GetFiles(folder, "*.png").Order(StringComparer.OrdinalIgnoreCase))
                     pages.Add(new ProductPage(PageTitle(Path.GetFileNameWithoutExtension(f)), f));
-            }
-            else if (File.Exists(Path.Combine(dir, rel)))
-            {
-                string name = Path.GetFileNameWithoutExtension(rel);
-                pages.Add(new ProductPage(name.StartsWith(stem + " - ", StringComparison.Ordinal) ? name[(stem.Length + 3)..] : name, Path.Combine(dir, rel)));
-            }
+        }
+        else if (File.Exists(Path.Combine(dir, rel)))
+        {
+            string name = Path.GetFileNameWithoutExtension(rel);
+            pages.Add(new ProductPage(name.StartsWith(stem + " - ", StringComparison.Ordinal) ? name[(stem.Length + 3)..] : name, Path.Combine(dir, rel)));
         }
         return pages;
+    }
+
+    /// <summary>
+    /// The built styles of a product with several (<see cref="ProductDefinition.StyleNames"/>), newest build first;
+    /// styles with no pages on disk are left out. Empty for a product with one look.
+    /// </summary>
+    public static List<ProductStyle> StylesOf(ProductDefinition p, ProductPlace place)
+    {
+        var styles = new List<ProductStyle>();
+        for (int i = 0; i < p.StyleNames.Count && i < p.Pages.Count; i++)
+        {
+            var pages = PagesFor(p.Pages[i], place);
+            if (pages.Count == 0) continue;
+            string? pdf = i < p.Pdfs.Count ? Path.Combine(place.Dir, string.Format(p.Pdfs[i], place.Stem)) : null;
+            if (pdf is not null && !File.Exists(pdf)) pdf = null;
+            var built = pages.Select(x => x.Path).Append(pdf).OfType<string>().Max(File.GetLastWriteTime);
+            styles.Add(new ProductStyle(p.StyleNames[i], pages, pdf, built));
+        }
+        return styles.OrderByDescending(s => s.Built).ToList();   // a stable sort: styles built together keep menu order
     }
 
     /// <summary>The PDFs the product has written.</summary>
@@ -228,6 +259,14 @@ public static class Products
         p.Pdfs.Select(x => Path.Combine(place.Dir, string.Format(x, place.Stem))).Where(File.Exists).ToList();
 
     /// <summary>"Hole_07" → "Hole 7"; anything else unchanged.</summary>
-    static string PageTitle(string fileStem) =>
-        fileStem.StartsWith("Hole_", StringComparison.OrdinalIgnoreCase) && int.TryParse(fileStem[5..], out int n) ? $"Hole {n}" : fileStem.Replace('_', ' ');
+    /// <summary>"Hole_07" and "Hole_07 (Charcoal)" read "Hole 7"; other names keep their words.</summary>
+    static string PageTitle(string fileStem)
+    {
+        if (fileStem.StartsWith("Hole_", StringComparison.OrdinalIgnoreCase))
+        {
+            string digits = new(fileStem[5..].TakeWhile(char.IsDigit).ToArray());
+            if (int.TryParse(digits, out int n)) return $"Hole {n}";
+        }
+        return fileStem.Replace('_', ' ');
+    }
 }

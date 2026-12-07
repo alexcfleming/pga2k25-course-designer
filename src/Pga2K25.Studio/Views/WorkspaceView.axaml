@@ -1021,16 +1021,21 @@
       <!-- Product viewer -->
       <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="card" ClipToBounds="True" IsVisible="{Binding IsProductView}">
         <DockPanel DataContext="{Binding ProductViewer}" x:DataType="vm:ProductViewerViewModel">
+          <DockPanel.KeyBindings>
+            <KeyBinding Gesture="Escape" Command="{Binding ShowAllStylesCommand}"/>
+            <KeyBinding Gesture="Left" Command="{Binding StepBackCommand}"/>
+            <KeyBinding Gesture="Right" Command="{Binding StepForwardCommand}"/>
+          </DockPanel.KeyBindings>
           <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="14,8">
             <DockPanel>
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                <Button Content="Open PDF" Command="{Binding OpenPdfCommand}" IsVisible="{Binding HasPdf}"/>
-                <Button Content="Open image" Command="{Binding OpenImageCommand}" IsVisible="{Binding HasPages}"/>
-                <Button Content="Show in folder" Command="{Binding ShowInFolderCommand}" IsVisible="{Binding HasPages}"/>
-                <Button Content="Rebuild" Command="{Binding BuildCommand}" IsVisible="{Binding HasPages}"/>
+                <Button Content="{Binding OpenPdfLabel}" Command="{Binding OpenPdfCommand}" IsVisible="{Binding HasPdf}"/>
+                <Button Content="Open image" Command="{Binding OpenImageCommand}" IsVisible="{Binding ShowPage}"/>
+                <Button Content="Show in folder" Command="{Binding ShowInFolderCommand}" IsVisible="{Binding Built}"/>
+                <Button Content="Rebuild" Command="{Binding BuildCommand}" IsVisible="{Binding Built}"/>
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <TextBlock Text="{Binding SelectedPage.Title, FallbackValue=''}" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding Heading}" FontWeight="SemiBold"/>
                 <TextBlock Text="{Binding Summary}" Classes="muted small" VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding Message}" Foreground="#A32D2D" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
@@ -1068,6 +1073,22 @@
               <Button Content="Open 3D viewer" Command="{Binding OpenViewerCommand}" IsEnabled="{Binding ViewerBuilt}" MinHeight="30" Padding="10,0"/>
             </WrapPanel>
           </Border>
+          <!-- A style's pages: back to the gallery, and the styles either side -->
+          <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="10,4" Background="{StaticResource Ground}"
+                  IsVisible="{Binding OpenGroup, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                <Button Content="{Binding PrevGroupLabel}" Command="{Binding PrevGroupCommand}" IsVisible="{Binding HasPrevGroup}" ToolTip.Tip="The style built after this one"/>
+                <Button Content="{Binding NextGroupLabel}" Command="{Binding NextGroupCommand}" IsVisible="{Binding HasNextGroup}" ToolTip.Tip="The style built before this one"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Content="‹ All styles" Command="{Binding ShowAllStylesCommand}" Background="Transparent" BorderThickness="0"
+                        Foreground="{StaticResource Accent}" ToolTip.Tip="Every built style, newest first (Esc)"/>
+                <TextBlock Text="/" Classes="muted" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding OpenGroup.Name, FallbackValue=''}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
           <ListBox DockPanel.Dock="Left" Width="214" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}"
                    IsVisible="{Binding ManyPages}" Background="{StaticResource Ground}" BorderThickness="0">
             <ListBox.ItemTemplate>
@@ -1081,8 +1102,71 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+          <!-- A style's page buttons (holes 1–18) -->
+          <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="10,5" IsVisible="{Binding ShowNumbers}">
+            <ItemsControl ItemsSource="{Binding Pages}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4"/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PageItemViewModel">
+                  <Button Classes="hole" Classes.selected="{Binding IsCurrent}" Width="34" Height="32" Content="{Binding Number}"
+                          Command="{Binding PickCommand}" ToolTip.Tip="{Binding Title}"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <!-- The same page in every other style -->
+          <Border DockPanel.Dock="Bottom" BorderBrush="#E6E9E3" BorderThickness="0,1,0,0" Padding="10,6" IsVisible="{Binding ShowOthers}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="{Binding OthersLabel}" Classes="muted small" VerticalAlignment="Center"/>
+              <ItemsControl ItemsSource="{Binding OtherStyles}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:OtherStyleViewModel">
+                    <Button Command="{Binding OpenCommand}" Padding="3" Background="White" ToolTip.Tip="{Binding Name}">
+                      <StackPanel Spacing="2">
+                        <Image Source="{Binding Page.Thumbnail}" Height="64" Stretch="Uniform"/>
+                        <TextBlock Text="{Binding Name}" FontSize="11" HorizontalAlignment="Center" MaxWidth="90" TextTrimming="CharacterEllipsis"/>
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
           <Panel Background="#E9EBE6">
-            <views:ZoomImage Source="{Binding Image}" FitWidth="False" IsVisible="{Binding HasPages}"/>
+            <!-- The style gallery: one card per built style, newest first -->
+            <ScrollViewer IsVisible="{Binding ShowGallery}" Background="#E9EBE6">
+              <StackPanel Margin="18,14" Spacing="10">
+                <TextBlock Classes="muted small" Text="Newest first. Click a style to see its pages."/>
+                <ItemsControl ItemsSource="{Binding Groups}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="16" LineSpacing="16"/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:StyleGroupViewModel">
+                      <Button Classes="coursecard" Width="220" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Name}">
+                        <StackPanel Spacing="4" Margin="8">
+                          <Panel Height="250" Background="{StaticResource Ground}">
+                            <Image Source="{Binding Cover.Thumbnail}" Stretch="Uniform"/>
+                            <Border Background="#C08A1E" CornerRadius="9" Padding="8,1" Margin="6" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                    IsVisible="{Binding IsNewest}">
+                              <TextBlock Text="Newest" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+                            </Border>
+                          </Panel>
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Text="{Binding Detail}" Classes="muted small"/>
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+            <views:ZoomImage Source="{Binding Image}" FitWidth="False" IsVisible="{Binding ShowPage}"/>
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" IsVisible="{Binding NotBuilt}">
               <TextBlock HorizontalAlignment="Center" Classes="h2">
                 <Run Text="{Binding Name}"/>

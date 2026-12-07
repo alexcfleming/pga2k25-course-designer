@@ -330,6 +330,110 @@ public class StudioTests
         Directory.Delete(root, recursive: true);
     }
 
+    /// <summary>A products folder with three hole illustration styles built at different times (Watercolour oldest, Charcoal newest, Engraved without its PDF).</summary>
+    static (string Root, ProductPlace Place, ProductDefinition Product) IllustrationStyles()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"studio-styles-{Guid.NewGuid():N}");
+        var place = new ProductPlace(root, "Test Course");
+        var now = DateTime.Now;
+        void Style(string suffix, string pageSuffix, bool pdf, double hoursAgo)
+        {
+            string folder = Path.Combine(root, $"Test Course - Hole Illustrations{suffix}");
+            Directory.CreateDirectory(folder);
+            var files = new[] { 1, 2 }.Select(h => Path.Combine(folder, $"Hole_{h:00}{pageSuffix}.png")).ToList();
+            if (pdf) files.Add(Path.Combine(root, $"Test Course - Hole Illustrations{suffix}.pdf"));
+            foreach (var f in files) { File.WriteAllBytes(f, [0]); File.SetLastWriteTime(f, now.AddHours(-hoursAgo)); }
+        }
+        Style("", "", true, 2);
+        Style(" (Charcoal)", " (Charcoal)", true, 0);
+        Style(" (Engraved)", " (Engraved)", false, 1);
+        return (root, place, Products.All.Single(p => p.Name == "Hole illustrations"));
+    }
+
+    [Fact]
+    public void ProductStyles_AreNewestFirst_EachWithItsOwnPdf()
+    {
+        var (root, place, product) = IllustrationStyles();
+        try
+        {
+            var styles = Products.StylesOf(product, place);
+            Assert.Equal(["Charcoal", "Engraved", "Watercolour"], styles.Select(s => s.Name));
+            Assert.EndsWith("Test Course - Hole Illustrations (Charcoal).pdf", styles[0].Pdf);
+            Assert.Null(styles[1].Pdf);
+            Assert.EndsWith("Test Course - Hole Illustrations.pdf", styles[2].Pdf);
+            Assert.All(styles, s => Assert.Equal(["Hole 1", "Hole 2"], s.Pages.Select(p => p.Title)));
+            // Every product with styles names one per page pattern and PDF; the rest have none.
+            Assert.All(Products.All, p => Assert.True(p.StyleNames.Count == 0 || (p.StyleNames.Count == p.Pages.Count && p.Pages.Count == p.Pdfs.Count), p.Name));
+            Assert.Empty(Products.StylesOf(Products.All.Single(p => p.Name == "Greens book"), place));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void ProductViewer_OpensOnTheGallery_AndKeepsTheHoleWhenSwitchingStyle()
+    {
+        var (root, place, product) = IllustrationStyles();
+        try
+        {
+            var vm = new Pga2K25.Studio.ViewModels.ProductViewerViewModel(product, place, () => Task.CompletedTask);
+            Assert.True(vm.ShowGallery);
+            Assert.False(vm.HasPdf);
+            Assert.Equal(["Charcoal", "Engraved", "Watercolour"], vm.Groups.Select(g => g.Name));
+            Assert.Equal([true, false, false], vm.Groups.Select(g => g.IsNewest));
+            Assert.Equal("3 styles · 6 pages · newest built " + vm.Groups[0].BuiltText, vm.Summary);
+
+            vm.Groups[0].OpenCommand.Execute(null);
+            Assert.False(vm.ShowGallery);
+            Assert.Equal(["Hole 1", "Hole 2"], vm.Pages.Select(p => p.Title));
+            Assert.Equal(["1", "2"], vm.Pages.Select(p => p.Number));
+            Assert.Equal("Open Charcoal PDF", vm.OpenPdfLabel);
+            Assert.True(vm.HasPdf);
+            Assert.False(vm.HasPrevGroup);
+            Assert.Equal("Engraved ›", vm.NextGroupLabel);
+
+            vm.Pages[1].PickCommand.Execute(null);
+            Assert.Equal("Hole 2", vm.SelectedPage?.Title);
+            Assert.True(vm.Pages[1].IsCurrent);
+            Assert.Equal(["Engraved", "Watercolour"], vm.OtherStyles.Select(o => o.Name));
+
+            vm.OtherStyles[0].OpenCommand.Execute(null);       // Engraved, still on hole 2
+            Assert.Equal("Engraved", vm.OpenGroup?.Name);
+            Assert.Equal("Hole 2", vm.SelectedPage?.Title);
+            Assert.False(vm.HasPdf);                            // Engraved's PDF isn't there
+            vm.StepBackCommand.Execute(null);
+            Assert.Equal("Hole 1", vm.SelectedPage?.Title);
+
+            vm.ShowAllStylesCommand.Execute(null);
+            Assert.True(vm.ShowGallery);
+            Assert.Empty(vm.Pages);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void ProductViewer_WithOneStyleBuilt_OpensItStraightAway_AndOneLookProductsKeepTheirPages()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"studio-onestyle-{Guid.NewGuid():N}");
+        var place = new ProductPlace(root, "Test Course");
+        Directory.CreateDirectory(Path.Combine(root, "Test Course - Green Studies"));
+        foreach (var f in new[] { "Test Course - Scorecard Map (Night).png", "Test Course - Greens Book.png", "Test Course - Green Studies/Hole_01.png" })
+            File.WriteAllBytes(Path.Combine(root, f), [0]);
+        try
+        {
+            var map = new Pga2K25.Studio.ViewModels.ProductViewerViewModel(Products.All.Single(p => p.Name == "Scorecard map"), place, () => Task.CompletedTask);
+            Assert.False(map.ShowGallery);
+            Assert.Equal("Scorecard map · Night", map.Heading);
+            Assert.False(map.ShowNumbers);                      // one page: no page buttons
+
+            var greens = new Pga2K25.Studio.ViewModels.ProductViewerViewModel(Products.All.Single(p => p.Name == "Greens book"), place, () => Task.CompletedTask);
+            Assert.False(greens.IsGrouped);
+            Assert.False(greens.ShowGallery);
+            Assert.Equal(["Greens Book", "Hole 1"], greens.Pages.Select(p => p.Title));
+            Assert.Equal("Greens Book", greens.Heading);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     [Fact]
     public void TerrainSettings_MapOntoTheTerrainMapOptions()
     {
