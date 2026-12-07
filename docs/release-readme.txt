@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 4.9.0
+COURSE DESIGNER STUDIO - release 5.0.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -18,7 +18,8 @@ Reads your .course files and makes printable products from them:
     course, with a low / likely / high range (illustrative, not a bid)
 And a Hole design simulator that plays one hole thousands of times, tee
 to cup, and values every shot in strokes gained, to test design changes,
-and a Routing Lab for trying the holes in a different playing order.
+and a Routing Lab for trying the holes in a different playing order
+(with checks for low sun, wind, crossing holes and crowded corridors).
 It is read only. It never changes or writes a course file. It works
 offline: the one online feature (wind data) is off unless you turn it on.
 
@@ -234,6 +235,31 @@ USING IT
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
 
+NEW IN 5.0.0
+- Style gallery: hole illustrations and scorecard maps open on a gallery,
+  one card per style you have built, newest first. Click a card to see
+  that style's pages alone, with buttons for holes 1-18, the same hole in
+  every other style along the bottom (click one to switch style and stay
+  on the hole), and "All styles" (or Esc) to go back. Left and right
+  arrows step through the pages. "Open PDF" opens that style's own PDF.
+- Scorecard maps: the Night, Gallery Print and Course Record maps were
+  built but never shown on the Scorecard map page. Every style shows now.
+- Engraved plates are true to the course, like the Charcoal plates in
+  4.9.0: the hole's own fairways drawn whole, rough round the tees and
+  along the line of play, a tee band and tee pads, a fairway tone and a
+  collar round the green. A hole with no turf in the file still gets its
+  tees and a dashed line of play.
+- Routing Lab exposure checks, for each routing:
+  - tee shots into the low sun on the first and last three holes (and
+    holes 7-12 with a two-tee start), from the Place card's latitude
+    (40 N if it has none), and into the course file's own sun when low;
+  - with a wind rose on the Place card, holes into the wind and downwind
+    out and in, and runs of three or more the same way;
+  - lines of play that cross, and walks that cross another hole;
+  - corridors under 70 yds apart (overlapping) or 70-100 yds (tight).
+  Layers on the map show the sun, wind, crossings and gaps, and the
+  issues list picks each one out. The routing card prints them too, and
+  Suggest sequences avoids opening or closing into a low sun.
 NEW IN 4.9.0
 - Hole illustrations draw only the hole's own green, fairways and the
   surfaces near its line of play. A practice green by the tee, with its
