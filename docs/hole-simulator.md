@@ -285,9 +285,9 @@ The rose is the Place card's (`Place.json`): the real hourly record for a real p
 | Tail wind: carry gained | 0.5 % per mph | a tail wind helps half as much |
 | Cross wind: drift | 0.5 % per mph | a 10 mph cross wind drifts a 280-yd drive about 14 yds |
 | Golfer misjudges the wind by | 25 % of its effect (SD) | for every shot except the drive |
-| Wind curve: power, rates hold at | 1.3, 10 mph | the rates above hold at 10 mph; the effect grows as the wind's speed to the power 1.3, so 20 mph does more than twice 10 mph (next release) |
-| Short shots feel less wind | under 100 yds, 60 % at 0 yds | short shots fly lower, where the wind is weaker (next release) |
-| Head wind readings | 0, 0, 0, 0 (not read) | carry lost (% of calm carry) at L, M, H, VH; two or more replace the head-wind rate and the power (next release) |
+| Wind curve: power, rates hold at | 1.3, 10 mph | the rates above hold at 10 mph; the effect grows as the wind's speed to the power 1.3, so 20 mph does more than twice 10 mph (5.1) |
+| Short shots feel less wind | under 100 yds, 60 % at 0 yds | short shots fly lower, where the wind is weaker (5.1) |
+| Head wind readings | 0, 0, 0, 0 (not read) | carry lost (% of calm carry) at L, M, H, VH; two or more replace the head-wind rate and the power (5.1) |
 
 - **Drives** take the wind in full: a driver can't be clubbed for it. The sweep across aims finds the best line in the wind, so in a cross wind the best aim moves into it.
 - **Every other shot** (approaches, chips, par 5 second shots) allows for the wind. The golfer clubs up or down so the ball lands where planned, as far as the longest club reaches, and aims off for the drift. Then they misjudge the wind by the last row's share of its effect. Into a strong wind a long shot can come up short when the club runs out. Otherwise the wind adds spread, not a bias.
@@ -339,7 +339,7 @@ On Cassimbo hole 3 from T4 (Power Drive, flat ground, placeholder physics):
 
 On Cassimbo hole 3 (par 5) from the smoothed replay, unverified: from T4 half the 300–350 fairway is in view (Some), the line of play drops out of view at 320 yds, none of the green surface shows and only pin 3's flag. From T1 only 18% of that fairway shows. On hole 2, an uphill par 3, about a quarter of the green shows from every tee, and every flag.
 
-## Course conditions, bounce and sloped lies (next release)
+## Course conditions, bounce and sloped lies (5.1)
 
 The ball now plays more like the game's own model: the ground's bounce and roll follow the course's sliders, a full bounce kicks the ball a little off line, and a sloped lie changes the next shot. All the new rows are PLACEHOLDER until measured.
 

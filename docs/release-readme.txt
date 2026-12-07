@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.0.0
+COURSE DESIGNER STUDIO - release 5.1.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -235,6 +235,24 @@ USING IT
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
 
+NEW IN 5.1.0
+Hole design simulator: the ball plays more like the game's.
+- Firmness and speed: the course's firmness and speed sliders now change
+  how each ground bounces and rolls. Firmer ground hops further and keeps
+  more speed; faster ground rolls further. A slider in the middle, or left
+  at the game's default, plays as before. The green still rolls at its
+  Stimp; only its bounce follows the green firmness.
+- Bounce: a drive landing kicks a little off line, more on firm ground.
+  Chips and approaches land softly and aren't kicked.
+- Sloped lies: a shot from a slope (with terrain on) spreads more, flies
+  shorter uphill and longer downhill, and pulls left with the ball above
+  the feet (right below). The golfer allows for it, but not perfectly.
+- Wind: a strong wind now does more than its share, and short shots fly
+  low and feel less of it. Type the carry a club loses into each of the
+  game's wind strengths (L, M, H, VH) into the new "Head wind readings"
+  row and the simulator uses your readings instead.
+- All the new numbers are starting points (PLACEHOLDER) until measured in
+  the game: edit them on the Assumptions tab.
 NEW IN 5.0.0
 - Style gallery: hole illustrations and scorecard maps open on a gallery,
   one card per style you have built, newest first. Click a card to see
