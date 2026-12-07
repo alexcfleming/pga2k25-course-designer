@@ -44,6 +44,9 @@ public sealed record RoutingReport(
     int? TurnWalk, int LongestWalk, int LongestWalkAfterSlot, int TotalWalk, IReadOnlyList<SlotInfo> LongWalks,
     IReadOnlyList<ParRun> Runs, Clubhouse Clubhouse, int? NinthGreenToClubhouse, int? LastGreenToClubhouse, int FirstTeeToClubhouse, int? TenthTeeToClubhouse)
 {
+    /// <summary>The exposure checks, when the report was asked for them.</summary>
+    public ExposureReport? Exposure { get; init; }
+
     public int Par => ParOut + ParIn;
     public int[] YardsTotal => YardsOut.Zip(YardsIn, (a, b) => a + b).ToArray();
 }
@@ -54,10 +57,11 @@ public static class RoutingMetrics
     public const int LongWalkYards = 150;
 
     /// <summary>
-    /// The routing's scorecard, walks, same-par runs and clubhouse distances. Walks run from each green to the next
+    /// The routing's scorecard, walks, same-par runs and clubhouse distances, and its exposure checks when
+    /// <paramref name="exposure"/> is given. Walks run from each green to the next
     /// slot's back tee in a straight line. Same-par runs never cross the turn; the code only flags them for review.
     /// </summary>
-    public static RoutingReport Report(CourseModel course, HolePool pool, CourseRouting routing, int? teeSet = null)
+    public static RoutingReport Report(CourseModel course, HolePool pool, CourseRouting routing, int? teeSet = null, ExposureInputs? exposure = null)
     {
         int set = teeSet ?? Math.Max(0, pool.TeeSets - 1);
         var holes = routing.Order.Where(pool.Contains).Select(id => pool[id]).ToList();
@@ -77,7 +81,10 @@ public static class RoutingMetrics
             slots.Count > 9 ? slots[8].WalkAfter : null, longest?.WalkAfter ?? 0, longest?.Slot ?? 0, walks.Sum(s => s.WalkAfter!.Value),
             walks.Where(s => s.WalkAfter > LongWalkYards).ToList(), Runs(slots, set), club,
             slots.Count >= 9 ? To(slots[8].Hole.Green) : null, slots.Count > 0 ? To(slots[^1].Hole.Green) : null,
-            slots.Count > 0 ? To(slots[0].Hole.BackTee)!.Value : 0, slots.Count > 9 ? To(slots[9].Hole.BackTee) : null);
+            slots.Count > 0 ? To(slots[0].Hole.BackTee)!.Value : 0, slots.Count > 9 ? To(slots[9].Hole.BackTee) : null)
+        {
+            Exposure = exposure is null ? null : RoutingExposure.For(pool, routing, exposure),
+        };
     }
 
     /// <summary>Runs of 3 or more same-par slots, never across the turn, each with its yardage spread at <paramref name="set"/>.</summary>

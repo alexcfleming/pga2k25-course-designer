@@ -7,7 +7,8 @@ namespace Pga2K25.Routing;
 
 /// <summary>
 /// The routing card: one landscape 11 × 8.5 in PDF page with the routing map, its sequence and scorecard for every tee
-/// set, and the routing checks (walks, turn, clubhouse, par mix and same-par runs to review).
+/// set, the routing checks (walks, turn, clubhouse, par mix and same-par runs to review) and, when the report has
+/// them, the exposure checks, with the sun, crossing and corridor layers on the map.
 /// </summary>
 public static class RoutingCardExport
 {
@@ -37,7 +38,7 @@ public static class RoutingCardExport
         string outOf = r.Routing.OutOfPlay.Count == 0 ? "" : " · out of play: " + string.Join(", ", r.Routing.OutOfPlay.Select(o => $"{RoutingMap.Ordinal(o.Id)} ({o.Kind})"));
         RoutingMap.Label(canvas, $"Par {r.Par} · {r.YardsTotal.ElementAtOrDefault(r.TeeSet):N0} yds from {TeeName(teeNames, r.TeeSet)}{outOf}", 40, 74, 11, RoutingMap.Grey, SKTextAlign.Left);
 
-        RoutingMap.Draw(canvas, new SKRect(40, 90, 560, 800), layers, pool, r, 0.9f);
+        RoutingMap.Draw(canvas, new SKRect(40, 90, 560, 800), layers, pool, r, 0.9f, ExposureLayers.Default);
 
         // Sequence and scorecard: slot, from club, par, yards per tee set (longest first), walk after.
         float x0 = 580, y = 104, row = 16.5f;
@@ -79,6 +80,20 @@ public static class RoutingCardExport
             RoutingMap.Label(canvas, label, x0, y, 9, RoutingMap.Grey, SKTextAlign.Left);
             RoutingMap.Label(canvas, value, x0 + 470, y, 9, ink, SKTextAlign.Right, bold: true);
             y += 14;
+        }
+        if (r.Exposure is { } e)
+        {
+            y += 6;
+            RoutingMap.Label(canvas, "Exposure", x0, y, 11, ink, SKTextAlign.Left, bold: true);
+            y += 16;
+            foreach (var (label, value) in RoutingExposure.Rows(e))
+            {
+                RoutingMap.Label(canvas, label, x0, y, 9, RoutingMap.Grey, SKTextAlign.Left);
+                RoutingMap.Label(canvas, value, x0 + 470, y, 9, ink, SKTextAlign.Right, bold: true);
+                y += 14;
+            }
+            RoutingMap.Label(canvas, RoutingExposure.SunNote(e), x0, y + 4, 8, RoutingMap.Grey, SKTextAlign.Left);
+            y += 12;
         }
         RoutingMap.Label(canvas, "Walks are straight lines from each green to the next back tee.", x0, y + 4, 8, RoutingMap.Grey, SKTextAlign.Left);
 

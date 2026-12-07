@@ -137,8 +137,10 @@ const string Usage = """
       Routing Lab: the course's holes as a pool, played in other orders. --list shows the saved
       routings (Studio's AppData, never the course file); --report gives a routing's scorecard,
       walks (straight lines, green to next back tee), turn, clubhouse distances and same-par runs
-      to review, and --pdf writes the routing card; --suggest searches for orders that meet the
-      constraints, best first. -o is the products folder, for the Holes card's tee names
+      to review, and its exposure (tee shots into a low sun, wind, crossing lines of play and
+      walks, crowded corridors), and --pdf writes the routing card; --suggest searches for orders
+      that meet the constraints, best first. -o is the products folder, for the Holes card's tee
+      names and the Place card's latitude and wind rose
     pga2k25 view3d <file.course> [-o <dir>] [--margin 200] [--full-plot] [--grid 1024] [--texture 4096]
                    [--plants 60000] [--cell 1.0] [--bunker-depths]
       3D view (first look): one self-contained page, "<course> - 3D View.html", with the replayed ground,
@@ -231,6 +233,12 @@ static int RoutingCommand(string path, string[] rest)
         Console.WriteLine("  slot  club  par   yds   walk after");
         foreach (var s in r.Slots) Console.WriteLine($"  {s.Slot,4}  {s.Hole.Id,4}{(s.Moved ? "*" : " ")} {s.Hole.Par,3}  {s.Hole.YardsAt(r.TeeSet),5}   {(s.WalkAfter is { } w ? $"≈{w}" : "")}");
         foreach (var (label, value) in Pga2K25.Routing.RoutingCardExport.Checks(r)) Console.WriteLine($"  {label,-38} {value}");
+        if (r.Exposure is { } e)
+        {
+            Console.WriteLine("  Exposure:");
+            foreach (var (label, value) in Pga2K25.Routing.RoutingExposure.Rows(e)) Console.WriteLine($"  {label,-38} {value}");
+            Console.WriteLine($"  {Pga2K25.Routing.RoutingExposure.SunNote(e)}");
+        }
         Console.WriteLine($"  Clubhouse: {r.Clubhouse.Label}{(r.Clubhouse.Asset is { } a ? $" ({a})" : "")}");
     }
 
@@ -250,7 +258,7 @@ static int RoutingCommand(string path, string[] rest)
             var r = file.Routings.FirstOrDefault(x => x.Name.Equals(routingName, StringComparison.OrdinalIgnoreCase))
                 ?? throw new ArgumentException($"no routing \"{routingName}\" (have: {string.Join(", ", file.Routings.Select(x => x.Name))})");
             int? set = tee is null ? null : int.TryParse(tee, inv, out var t) ? t - 1 : teeNames.ToList().FindIndex(x => x.Equals(tee, StringComparison.OrdinalIgnoreCase)) is var k and >= 0 ? k : throw new ArgumentException($"no tee {tee}");
-            var rep = Pga2K25.Routing.RoutingMetrics.Report(course, pool, r, set);
+            var rep = Pga2K25.Routing.RoutingMetrics.Report(course, pool, r, set, Pga2K25.Routing.ExposureInputs.For(course, outDir));
             Print(rep);
             if (pdf is not null)
             {
@@ -262,6 +270,7 @@ static int RoutingCommand(string path, string[] rest)
         default:
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
+            if (outDir is not null && CoursePlaces.Load(outDir).Latitude is { } lat) o = o with { Latitude = lat };
             var results = Pga2K25.Routing.SequenceSuggester.Suggest(course, pool, o);
             Console.WriteLine($"{results.Count} suggestion(s) in {sw.Elapsed.TotalSeconds:0.0} s");
             foreach (var s in results)

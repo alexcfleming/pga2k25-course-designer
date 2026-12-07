@@ -57,7 +57,7 @@ public static class WindExposure
     }
 
     /// <summary>Compass bearing from a to b. Game north is −Z and east is −X.</summary>
-    static int Bearing(Vec2 a, Vec2 b)
+    public static int Bearing(Vec2 a, Vec2 b)
     {
         var d = b - a;
         double deg = Math.Atan2(-d.X, -d.Z) * 180 / Math.PI;

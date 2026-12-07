@@ -113,7 +113,9 @@
                 <Button Content="Rename" Command="{Binding RenameCommand}" IsEnabled="{Binding CanEditName}"/>
                 <Button Content="Delete" Command="{Binding DeleteRoutingCommand}" IsEnabled="{Binding CanEditName}"/>
               </StackPanel>
-              <TextBlock Text="The course order is fixed: moving a hole in it starts a new routing." Classes="muted small" TextWrapping="Wrap"/>
+              <CheckBox Content="Two-tee start (1st and 10th)" IsChecked="{Binding TwoTeeStart}" AutomationProperties.Name="Two-tee start"
+                        ToolTip.Tip="Slots 10–12 are also played early and 7–9 late, for the sun checks."/>
+              <TextBlock Text="The course order is fixed: moving a hole in it, or ticking a two-tee start, starts a new routing." Classes="muted small" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
           <Border Classes="card" Padding="12">
@@ -155,9 +157,16 @@
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               </ItemsControl>
             </StackPanel>
+            <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="4">
+              <TextBlock Text="Layers" Classes="muted small" VerticalAlignment="Center"/>
+              <CheckBox Content="Sun" IsChecked="{Binding ShowSun}"/>
+              <CheckBox Content="Wind" IsChecked="{Binding ShowWind}"/>
+              <CheckBox Content="Crossings" IsChecked="{Binding ShowCrossings}"/>
+              <CheckBox Content="Buffers" IsChecked="{Binding ShowBuffers}"/>
+            </WrapPanel>
             <TextBlock Text="{Binding MapTitle}" Classes="mono small" TextWrapping="Wrap"/>
             <Image Source="{Binding Map}" Stretch="Uniform" MaxHeight="720" AutomationProperties.Name="Routing map"/>
-            <TextBlock Text="Numbers are the routing's slots, ringed by par (green 3, orange 4, violet 5). Dotted gold: the walk from each green to the next tee. Dashed grey: holes out of play." Classes="muted small" TextWrapping="Wrap"/>
+            <TextBlock Text="Numbers are the routing's slots, ringed by par (green 3, orange 4, violet 5). Dotted gold: the walk from each green to the next tee. Dashed grey: holes out of play. Sun marks: tee shots into a low sun. Red ✕: lines of play crossing; amber ✕: a walk across a line of play. Dashed red and amber: corridors under 70 and 100 yds apart. Wind colours each line red into the wind, green downwind, blue across." Classes="muted small" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
 
@@ -181,7 +190,21 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock Text="{Binding RunsText}" Classes="small" TextWrapping="Wrap"/>
-            <TextBlock Text="Walks are straight lines, green to the next back tee (≈). Not checked yet: sun and wind exposure, crossing lines of play, buffers between corridors." Classes="muted small" TextWrapping="Wrap"/>
+            <ItemsControl ItemsSource="{Binding Issues}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ExposureIssueViewModel">
+                  <Button Command="{Binding PickCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,4" Margin="0,1"
+                          Background="Transparent" Classes.picked="{Binding Picked}" AutomationProperties.Name="{Binding Text}">
+                    <DockPanel>
+                      <Ellipse DockPanel.Dock="Left" Width="9" Height="9" Fill="{Binding Ink}" Margin="0,4,8,0" VerticalAlignment="Top"/>
+                      <TextBlock Text="{Binding Text}" Classes="small" TextWrapping="Wrap" FontWeight="{Binding Picked, Converter={x:Static vm:ExposureIssueViewModel.Bold}}"/>
+                    </DockPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding ExposureNote}" Classes="muted small" TextWrapping="Wrap"/>
+            <TextBlock Text="Walks are straight lines, green to the next back tee (≈). Click a flagged item to find it on the map." Classes="muted small" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
       </Grid>

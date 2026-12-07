@@ -29,8 +29,13 @@ public static class RoutingMap
         return MapProjection.Fit(pts, rect, rot, 1.08);
     }
 
-    public static void Draw(SKCanvas canvas, SKRect rect, CourseLayers layers, HolePool pool, RoutingReport report, float textScale = 1)
+    public static readonly SKColor Red = SKColor.Parse("#C2362B"), Amber = SKColor.Parse("#C98400"), Sun = SKColor.Parse("#E39A00"),
+        WindInto = SKColor.Parse("#C2362B"), WindDown = SKColor.Parse("#2D6A42"), WindAcross = SKColor.Parse("#2F6FA8");
+
+    public static void Draw(SKCanvas canvas, SKRect rect, CourseLayers layers, HolePool pool, RoutingReport report, float textScale = 1, ExposureLayers? show = null)
     {
+        show ??= ExposureLayers.None;
+        var e = report.Exposure;
         var p = Fit(layers, pool, rect);
         using (var bg = new SKPaint { Color = Cream }) canvas.DrawRect(rect, bg);
         canvas.Save(); canvas.ClipRect(rect);
@@ -58,9 +63,15 @@ public static class RoutingMap
             foreach (var s in report.Slots)
             {
                 using var path = p.Path(s.Hole.Route, false);
+                if (show.Wind && e?.Wind is { } w && s.Slot <= w.Count)
+                {
+                    line.Color = w[s.Slot - 1].Character switch { "Into the wind" => WindInto, "Downwind" => WindDown, "Crosswind" => WindAcross, _ => Ink };
+                    line.StrokeWidth = 2.6f * textScale;
+                }
                 canvas.DrawPath(path, line);
                 canvas.DrawCircle(p.Map(s.Hole.Green), 2.6f * textScale, dot);
             }
+        if (e is not null) DrawExposure(canvas, rect, p, report, e, show, textScale);
         // Clubhouse.
         var club = p.Map(report.Clubhouse.At);
         using (var house = new SKPaint { Color = Ink, IsAntialias = true })
@@ -76,6 +87,81 @@ public static class RoutingMap
         foreach (var s in report.Slots) Badge(canvas, BadgeAt(p, s.Hole), s.Slot.ToString(), ParColour(s.Hole.Par), textScale, false);
         foreach (var h in pool.Holes.Where(h => !playing.Contains(h.Id))) Badge(canvas, BadgeAt(p, h), Ordinal(h.Id), Grey, textScale, true);
         canvas.Restore();
+    }
+
+    /// <summary>The exposure layers: sun marks by the tees, crossings, corridor buffers and the wind arrow.</summary>
+    static void DrawExposure(SKCanvas canvas, SKRect rect, MapProjection p, RoutingReport report, ExposureReport e, ExposureLayers show, float k)
+    {
+        bool On(string key) => show.Highlight == key;
+        if (show.Buffers)
+            foreach (var b in e.Buffers)
+            {
+                var (a, c) = (p.Map(b.A), p.Map(b.B));
+                var col = b.Overlap ? Red : Amber;
+                bool on = On(ExposureLayers.Key(b));
+                using var dash = Stroke(col, (on ? 3.2f : 1.8f) * k);
+                dash.PathEffect = SKPathEffect.CreateDash([6 * k, 4 * k], 0);
+                canvas.DrawLine(a, c, dash);
+                Label(canvas, $"{b.Yards} yd", (a.X + c.X) / 2, (a.Y + c.Y) / 2 - 3 * k, (on ? 10 : 8.5f) * k, col, SKTextAlign.Center, bold: true, halo: true);
+            }
+        if (show.Crossings)
+        {
+            foreach (var c in e.Crossings) Cross(canvas, p.Map(c.At), Red, On(ExposureLayers.Key(c)) ? 9 * k : 6 * k, k);
+            foreach (var c in e.WalkCrossings) Cross(canvas, p.Map(c.At), Amber, On(ExposureLayers.Key(c)) ? 9 * k : 6 * k, k);
+        }
+        if (show.Sun)
+        {
+            var hits = e.MorningSun.Select(h => (h, "am")).Concat(e.EveningSun.Select(h => (h, "pm"))).Concat(e.GameSunHits.Select(h => (h, "game")));
+            foreach (var group in hits.GroupBy(x => x.h.Slot))
+            {
+                var hole = report.Slots[group.Key - 1].Hole;
+                var tee = p.Map(hole.BackTee);
+                var next = p.Map(hole.Route.Skip(1).FirstOrDefault(q => Vec2.Distance(q, hole.BackTee) >= 30, hole.Green));
+                // Behind the tee, looking the way the shot plays: the sun the player faces is past the tee's far side, so mark it beside the tee.
+                float dx = next.X - tee.X, dy = next.Y - tee.Y, l = MathF.Max(1, MathF.Sqrt(dx * dx + dy * dy));
+                var at = new SKPoint(tee.X - dy / l * 16 * k, tee.Y + dx / l * 16 * k);
+                bool on = group.Any(x => On(ExposureLayers.SunKey(x.h.Slot)));
+                SunGlyph(canvas, at, (on ? 7 : 5) * k);
+            }
+        }
+        if (show.Wind && e.WindFrom is { } from)
+        {
+            // An arrow in the top-right corner blowing the way the wind does, turned with the map.
+            double rad = from * Math.PI / 180;
+            var c0 = p.Map(new Vec2(0, 0));
+            var c1 = p.Map(new Vec2(-Math.Sin(rad) * 100, -Math.Cos(rad) * 100));   // towards where the wind comes from
+            float ux = c1.X - c0.X, uy = c1.Y - c0.Y, ul = MathF.Max(1e-3f, MathF.Sqrt(ux * ux + uy * uy));
+            ux /= ul; uy /= ul;
+            var centre = new SKPoint(rect.Right - 40 * k, rect.Top + 44 * k);
+            using (var disc = new SKPaint { Color = SKColors.White.WithAlpha(230), IsAntialias = true }) canvas.DrawCircle(centre, 26 * k, disc);
+            using var pen = Stroke(WindAcross, 2.6f * k);
+            var tail = new SKPoint(centre.X + ux * 20 * k, centre.Y + uy * 20 * k);
+            var head = new SKPoint(centre.X - ux * 18 * k, centre.Y - uy * 18 * k);
+            canvas.DrawLine(tail, head, pen);
+            using var tip = new SKPath();
+            tip.MoveTo(head); tip.LineTo(head.X + (ux * 8 - uy * 5) * k, head.Y + (uy * 8 + ux * 5) * k); tip.LineTo(head.X + (ux * 8 + uy * 5) * k, head.Y + (uy * 8 - ux * 5) * k); tip.Close();
+            using (var f = new SKPaint { Color = WindAcross, IsAntialias = true }) canvas.DrawPath(tip, f);
+            Label(canvas, $"wind from {from}°", centre.X, centre.Y + 38 * k, 8.5f * k, WindAcross, SKTextAlign.Center, halo: true);
+        }
+    }
+
+    static void Cross(SKCanvas canvas, SKPoint at, SKColor col, float r, float k)
+    {
+        using (var halo = new SKPaint { Color = Cream.WithAlpha(220), IsAntialias = true }) canvas.DrawCircle(at, r + 3 * k, halo);
+        using var pen = Stroke(col, 2.4f * k);
+        canvas.DrawLine(at.X - r, at.Y - r, at.X + r, at.Y + r, pen);
+        canvas.DrawLine(at.X + r, at.Y - r, at.X - r, at.Y + r, pen);
+    }
+
+    static void SunGlyph(SKCanvas canvas, SKPoint at, float r)
+    {
+        using (var f = new SKPaint { Color = Sun, IsAntialias = true }) canvas.DrawCircle(at, r, f);
+        using var ray = Stroke(Sun, r * 0.35f);
+        for (int i = 0; i < 8; i++)
+        {
+            double a = i * Math.PI / 4;
+            canvas.DrawLine(at.X + (float)Math.Cos(a) * r * 1.35f, at.Y + (float)Math.Sin(a) * r * 1.35f, at.X + (float)Math.Cos(a) * r * 1.85f, at.Y + (float)Math.Sin(a) * r * 1.85f, ray);
+        }
     }
 
     /// <summary>Halfway along the corridor by length.</summary>
@@ -113,13 +199,26 @@ public static class RoutingMap
     }
 
     /// <summary>The map as a PNG, <paramref name="width"/> × <paramref name="height"/> px.</summary>
-    public static byte[] RenderPng(CourseLayers layers, HolePool pool, RoutingReport report, int width, int height)
+    public static byte[] RenderPng(CourseLayers layers, HolePool pool, RoutingReport report, int width, int height, ExposureLayers? show = null)
     {
         using var surface = SKSurface.Create(new SKImageInfo(width, height));
         float k = Math.Max(1, width / 900f);
-        Draw(surface.Canvas, new SKRect(0, 0, width, height), layers, pool, report, k);
+        Draw(surface.Canvas, new SKRect(0, 0, width, height), layers, pool, report, k, show);
         using var img = surface.Snapshot();
         using var data = img.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
     }
+}
+
+/// <summary>Which exposure layers the map draws, and the flagged item to pick out (<see cref="Key(PlayCrossing)"/> and friends).</summary>
+public sealed record ExposureLayers(bool Sun, bool Wind, bool Crossings, bool Buffers, string? Highlight = null)
+{
+    public static readonly ExposureLayers None = new(false, false, false, false);
+    /// <summary>Studio's start, and the routing card: sun, crossings and buffers; wind colours only when asked.</summary>
+    public static readonly ExposureLayers Default = new(true, false, true, true);
+
+    public static string SunKey(int slot) => $"sun{slot}";
+    public static string Key(PlayCrossing c) => $"cross{c.SlotA}-{c.SlotB}";
+    public static string Key(WalkCrossing c) => $"walk{c.AfterSlot}-{c.Slot}";
+    public static string Key(CorridorBuffer b) => $"buffer{b.SlotA}-{b.SlotB}";
 }

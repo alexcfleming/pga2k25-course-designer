@@ -16,6 +16,9 @@ public sealed record CourseRouting
     public List<OutOfPlay> OutOfPlay { get; init; } = [];
     public string Notes { get; init; } = "";
 
+    /// <summary>Groups start on both the 1st and the 10th: slots 10–12 are also played early and 7–9 also late (the sun checks).</summary>
+    public bool TwoTeeStart { get; init; }
+
     /// <summary>The fixed routing every course has: holes 1–18 in file order, anything beyond spare. It can't be deleted.</summary>
     public const string CourseOrderName = "Course order";
     [JsonIgnore] public bool IsCourseOrder => Name == CourseOrderName;

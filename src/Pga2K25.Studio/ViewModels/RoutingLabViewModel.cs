@@ -15,7 +15,8 @@ namespace Pga2K25.Studio.ViewModels;
 /// <summary>
 /// Routing Lab (4.6): the course's holes as a pool, played in other orders. Routings are saved by Studio in its own
 /// folder; the course file is never written. Every edit recomputes the scorecard, walks, turn, clubhouse distances and
-/// same-par runs. The course order is fixed: editing it starts a new routing from it.
+/// same-par runs, and (5.0) the exposure checks: low sun, wind, crossings and crowded corridors, each with a map layer.
+/// The course order is fixed: editing it starts a new routing from it.
 /// </summary>
 public partial class RoutingLabViewModel : ObservableObject
 {
@@ -27,6 +28,8 @@ public partial class RoutingLabViewModel : ObservableObject
     HolePool? _pool;
     RoutingFile _file = new();
     IReadOnlyList<string> _teeNames = [];
+    ExposureInputs _exposure = ExposureInputs.None;
+    RoutingReport? _shown;
     int _selected, _compare, _teeSet;
     CourseRouting? _preview;
 
@@ -51,6 +54,13 @@ public partial class RoutingLabViewModel : ObservableObject
     [ObservableProperty] private string _runsText = "";
     [ObservableProperty] private bool _suggestOpen;
     [ObservableProperty] private bool _previewing;
+    [ObservableProperty] private string _exposureNote = "";
+    [ObservableProperty] private bool _twoTeeStart;
+    [ObservableProperty] private bool _showSun = true;
+    [ObservableProperty] private bool _showWind;
+    [ObservableProperty] private bool _showCrossings = true;
+    [ObservableProperty] private bool _showBuffers = true;
+    string? _highlight;
 
     public ObservableCollection<RoutingCardViewModel> Routings { get; } = [];
     public ObservableCollection<TabViewModel> RoutingPills { get; } = [];
@@ -60,6 +70,7 @@ public partial class RoutingLabViewModel : ObservableObject
     public ObservableCollection<CheckRowViewModel> Checks { get; } = [];
     public ObservableCollection<SequenceCardViewModel> Sequence { get; } = [];
     public ObservableCollection<SuggestionRowViewModel> Suggestions { get; } = [];
+    public ObservableCollection<ExposureIssueViewModel> Issues { get; } = [];
 
     CourseRouting Current => _preview ?? _file.Routings[Math.Clamp(_selected, 0, _file.Routings.Count - 1)];
 
@@ -71,6 +82,7 @@ public partial class RoutingLabViewModel : ObservableObject
             _layers = CourseLayers.From(_course);
             _pool = HolePool.From(_course);
             _teeNames = CourseHolesFile.Load(_outputDir).Tees;
+            _exposure = ExposureInputs.For(_course, _outputDir);
             _file = RoutingStore.Load(CourseName, _coursePath, _pool, out bool stale);
             StaleText = stale ? "The course file has changed since these routings were saved. Every figure is from the file as it is now; a routing naming a hole that's gone is marked invalid." : "";
             _teeSet = Math.Max(0, _pool.TeeSets - 1);
@@ -114,8 +126,8 @@ public partial class RoutingLabViewModel : ObservableObject
         _selected = Math.Clamp(_selected, 0, _file.Routings.Count - 1);
         _compare = Math.Clamp(_compare, 0, _file.Routings.Count - 1);
         var cur = Current;
-        var report = RoutingMetrics.Report(_course, _pool, cur, _teeSet);
-        var other = RoutingMetrics.Report(_course, _pool, _file.Routings[_compare], _teeSet);
+        var report = RoutingMetrics.Report(_course, _pool, cur, _teeSet, _exposure);
+        var other = RoutingMetrics.Report(_course, _pool, _file.Routings[_compare], _teeSet, _exposure);
 
         Routings.Clear();
         RoutingPills.Clear();
@@ -133,6 +145,7 @@ public partial class RoutingLabViewModel : ObservableObject
         _routingNameText = cur.Name; _routingTagText = cur.Tag;
         OnPropertyChanged(nameof(RoutingNameText)); OnPropertyChanged(nameof(RoutingTagText));
         CanEditName = _preview is null && !cur.IsCourseOrder;
+        _twoTeeStart = cur.TwoTeeStart; OnPropertyChanged(nameof(TwoTeeStart));
 
         Pool.Clear();
         var slotOf = cur.Order.Select((id, i) => (id, i)).ToDictionary(t => t.id, t => t.i + 1);
@@ -145,11 +158,20 @@ public partial class RoutingLabViewModel : ObservableObject
         }
 
         Checks.Clear();
+        Issues.Clear();
         var mine = RoutingCardExport.Checks(report).ToList();
         var theirs = RoutingCardExport.Checks(other).ToList();
         Checks.Add(new CheckRowViewModel("", cur.Name, _file.Routings[_compare].Name, true));
         Checks.Add(new CheckRowViewModel($"Yards from {TeeName(_teeSet)}", report.YardsTotal[_teeSet].ToString("N0", CultureInfo.InvariantCulture), other.YardsTotal[_teeSet].ToString("N0", CultureInfo.InvariantCulture), false));
         for (int i = 0; i < mine.Count - 1; i++) Checks.Add(new CheckRowViewModel(mine[i].Label, mine[i].Value, theirs[i].Value, false));
+        if (report.Exposure is { } me && other.Exposure is { } them)
+        {
+            Checks.Add(new CheckRowViewModel("Exposure", "", "", true));
+            var a = RoutingExposure.Rows(me).ToList(); var b = RoutingExposure.Rows(them).ToList();
+            for (int i = 0; i < a.Count; i++) Checks.Add(new CheckRowViewModel(a[i].Label, a[i].Value, i < b.Count ? b[i].Value : "", false));
+            ExposureNote = RoutingExposure.SunNote(me) + " Corridors and crossings use the lines of play, tee to green; walks run green to the next back tee.";
+            BuildIssues(me);
+        }
         RunsText = report.Runs.Count == 0 ? "No same-par runs of three or more."
             : "Same-par runs to review: " + string.Join("; ", report.Runs.Select(x => $"slots {x.FromSlot}–{x.ToSlot}, {x.Count} par {x.Par}s, {x.SpreadYards} yd spread"))
               + ". Whether they play differently is a design call; the lab only flags them.";
@@ -159,11 +181,54 @@ public partial class RoutingLabViewModel : ObservableObject
             Sequence.Add(new SequenceCardViewModel(s, s.Hole.YardsAt(_teeSet), RoutingMap.ParColour(s.Hole.Par), s.Slot == 9 && report.Slots.Count > 9, this));
 
         MapTitle = $"{cur.Name}{(_preview is not null ? " (preview, not saved)" : "")} · par {report.Par} · {report.YardsTotal[_teeSet]:N0} yds from {TeeName(_teeSet)} · clubhouse: {report.Clubhouse.Label}";
-        Map = new Bitmap(new MemoryStream(RoutingMap.RenderPng(_layers, _pool, report, 1300, 900)));
+        _shown = report;
+        RenderMap();
         Previewing = _preview is not null;
     }
 
-    void Select(int index) { _preview = null; _selected = index; Refresh(); }
+    void Select(int index) { _preview = null; _selected = index; _highlight = null; Refresh(); }
+
+    /// <summary>Redraws the map alone, with the exposure layers ticked and the picked issue made bigger.</summary>
+    void RenderMap()
+    {
+        if (_shown is null || _pool is null || _layers is null) return;
+        var show = new ExposureLayers(ShowSun, ShowWind, ShowCrossings, ShowBuffers, _highlight);
+        Map = new Bitmap(new MemoryStream(RoutingMap.RenderPng(_layers, _pool, _shown, 1300, 900, show)));
+    }
+
+    partial void OnShowSunChanged(bool value) => RenderMap();
+    partial void OnShowWindChanged(bool value) => RenderMap();
+    partial void OnShowCrossingsChanged(bool value) => RenderMap();
+    partial void OnShowBuffersChanged(bool value) => RenderMap();
+
+    /// <summary>One row per flagged item; clicking one picks it out on the map (and turns its layer on).</summary>
+    void BuildIssues(ExposureReport e)
+    {
+        Issues.Clear();
+        void Add(string key, IBrush ink, string text, Action layerOn) => Issues.Add(new ExposureIssueViewModel(text, ink, key == _highlight, () =>
+        {
+            _highlight = _highlight == key ? null : key;
+            layerOn();
+            foreach (var i in Issues) i.Picked = i.Key == _highlight;
+            RenderMap();
+        }) { Key = key });
+        var sunInk = PoolRowViewModel.ToBrush(RoutingMap.Sun); var red = PoolRowViewModel.ToBrush(RoutingMap.Red); var amber = PoolRowViewModel.ToBrush(RoutingMap.Amber);
+        foreach (var h in e.MorningSun) Add(ExposureLayers.SunKey(h.Slot), sunInk, $"Slot {h.Slot} (club {h.HoleId}) tees off at {h.Bearing}°, into the morning sun", () => ShowSun = true);
+        foreach (var h in e.EveningSun) Add(ExposureLayers.SunKey(h.Slot), sunInk, $"Slot {h.Slot} (club {h.HoleId}) tees off at {h.Bearing}°, into the evening sun", () => ShowSun = true);
+        foreach (var h in e.GameSunHits) Add(ExposureLayers.SunKey(h.Slot), sunInk, $"Slot {h.Slot} (club {h.HoleId}) tees off at {h.Bearing}°, into the course file's low sun", () => ShowSun = true);
+        foreach (var c in e.Crossings) Add(ExposureLayers.Key(c), red, $"Slot {c.SlotA}'s line of play crosses slot {c.SlotB}'s", () => ShowCrossings = true);
+        foreach (var c in e.WalkCrossings) Add(ExposureLayers.Key(c), amber, $"The walk after slot {c.AfterSlot} crosses slot {c.Slot}'s line of play", () => ShowCrossings = true);
+        foreach (var b in e.Buffers) Add(ExposureLayers.Key(b), b.Overlap ? red : amber, $"Slots {b.SlotA} and {b.SlotB}: corridors ≈{b.Yards} yds apart ({(b.Overlap ? "overlap" : "tight")})", () => ShowBuffers = true);
+    }
+
+    /// <summary>A two-tee start adds slots 10–12 to the morning sun check and 7–9 to the evening one. The course order can't change, so ticking it there starts a new routing.</summary>
+    partial void OnTwoTeeStartChanged(bool value)
+    {
+        if (_pool is null || _preview is not null) return;
+        var r = _file.Routings[Math.Clamp(_selected, 0, _file.Routings.Count - 1)];
+        if (r.TwoTeeStart == value) return;
+        Guarded("changing the start", () => Replace(Editable() with { TwoTeeStart = value }));
+    }
 
     partial void OnCompareNameChanged(string value)
     {
@@ -266,7 +331,7 @@ public partial class RoutingLabViewModel : ObservableObject
     [RelayCommand] private void ExportCard()
     {
         if (_course is null || _pool is null || _layers is null) return;
-        var report = RoutingMetrics.Report(_course, _pool, Current, _teeSet);
+        var report = RoutingMetrics.Report(_course, _pool, Current, _teeSet, _exposure);
         string safe = string.Concat(Current.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
         string path = Path.Combine(_outputDir, $"{CourseName} - Routing Card ({safe}).pdf");
         try
@@ -319,6 +384,7 @@ public partial class RoutingLabViewModel : ObservableObject
             MustPlay = Ids(SMustPlay), MustRest = Ids(SMustRest), ParOut = Num(SParOut), ParIn = Num(SParIn),
             FirstHole = Num(SFirst), LastHole = Num(SLast), TurnWithinYards = Num(STurnWithin), MaxWalkYards = Num(SMaxWalk),
             MaxParRun = Num(SMaxRun), Results = Math.Clamp(Num(SResults) ?? 5, 1, 20),
+            Latitude = _exposure.Latitude ?? RoutingExposure.DefaultLatitude,
         };
         var course = _course; var pool = _pool;
         SuggestStatus = "Searching…"; Suggestions.Clear(); Searching = true;
@@ -402,6 +468,18 @@ public sealed class CheckRowViewModel(string label, string mine, string theirs, 
     public string Mine { get; } = mine;
     public string Theirs { get; } = theirs;
     public FontWeight Weight { get; } = head ? FontWeight.SemiBold : FontWeight.Normal;
+}
+
+/// <summary>One flagged exposure item: click to pick it out on the map.</summary>
+public sealed partial class ExposureIssueViewModel(string text, IBrush ink, bool picked, Action pick) : ObservableObject
+{
+    public string Key { get; init; } = "";
+    public string Text { get; } = text;
+    public IBrush Ink { get; } = ink;
+    [ObservableProperty] private bool _picked = picked;
+    public static readonly Avalonia.Data.Converters.IValueConverter Bold =
+        new Avalonia.Data.Converters.FuncValueConverter<bool, FontWeight>(b => b ? FontWeight.SemiBold : FontWeight.Normal);
+    [RelayCommand] private void Pick() => pick();
 }
 
 /// <summary>One slot in the sequence strip. Moved cards (playing another club number) get a gold edge.</summary>

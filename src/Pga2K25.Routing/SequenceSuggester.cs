@@ -17,6 +17,8 @@ public sealed record SuggestOptions
     public int? MaxWalkYards { get; init; }
     /// <summary>The longest run of same-par slots allowed within a nine (2 forbids any run of three).</summary>
     public int? MaxParRun { get; init; }
+    /// <summary>For the low-sun penalty: the Place card's latitude, else <see cref="RoutingExposure.DefaultLatitude"/>.</summary>
+    public double Latitude { get; init; } = RoutingExposure.DefaultLatitude;
     public int Results { get; init; } = 5;
     public int BeamWidth { get; init; } = 400;
 }
@@ -30,12 +32,12 @@ public sealed record Suggestion(IReadOnlyList<int> Order, double Score, RoutingR
 /// <summary>
 /// Suggests orders of play for holes that already exist (it never places new holes). Only runs when asked. A
 /// deterministic beam search over slot-by-slot extensions, scored on total straight-line walk plus penalties for long
-/// walks and same-par runs; par, first and last hole, turn and finish distance, the longest walk and the longest run
+/// walks, same-par runs, a first or last tee shot into a low sun and walks that cross a line of play; par, first and last hole, turn and finish distance, the longest walk and the longest run
 /// are hard filters. The same inputs always give the same results.
 /// </summary>
 public static class SequenceSuggester
 {
-    const double LongWalkPenalty = 200, RunPenalty = 300;
+    const double LongWalkPenalty = 200, RunPenalty = 300, LowSunPenalty = 250, CrossingWalkPenalty = 250;
 
     sealed record State(int[] Seq, double Score, int Walk, int RunLen, int ParFront, int ParBack);
 
@@ -92,6 +94,19 @@ public static class SequenceSuggester
                         if (slot == n && ToClub(h.Green) > tw) continue;
                     }
                     double score = s.Score + walk + (walk > RoutingMetrics.LongWalkYards ? LongWalkPenalty : 0) + (run == 3 ? RunPenalty : 0);
+                    // Exposure: the 1st tee shot into the rising sun, the last into the setting sun, and walks that
+                    // cross a line of play among the holes placed so far (the new walk, and earlier walks over this hole).
+                    if (slot == 1 && RoutingExposure.IntoLowSun(RoutingExposure.TeeShotBearing(h), o.Latitude, true)) score += LowSunPenalty;
+                    if (slot == n && RoutingExposure.IntoLowSun(RoutingExposure.TeeShotBearing(h), o.Latitude, false)) score += LowSunPenalty;
+                    if (s.Seq.Length > 0)
+                    {
+                        var prev = pool[s.Seq[^1]];
+                        Vec2[] newWalk = [prev.Green, h.BackTee];
+                        for (int k = 0; k + 1 < s.Seq.Length; k++)
+                            if (RoutingExposure.Crossing(newWalk, pool[s.Seq[k]].Route) is not null) score += CrossingWalkPenalty;
+                        for (int k = 0; k + 1 < s.Seq.Length; k++)
+                            if (RoutingExposure.Crossing([pool[s.Seq[k]].Green, pool[s.Seq[k + 1]].BackTee], h.Route) is not null) score += CrossingWalkPenalty;
+                    }
                     next.Add(new State([.. s.Seq, id], score, s.Walk + walk, run, pf, pb));
                 }
             }
