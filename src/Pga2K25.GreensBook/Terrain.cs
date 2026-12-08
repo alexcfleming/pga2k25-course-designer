@@ -32,8 +32,21 @@ public sealed record TerrainModelOptions
     public bool MeasuredBrushes { get; init; } = true;
 
     /// <summary>
-    /// The measured model applies to soft-round stamps (type 54) up to this scale; bigger ones use the icon model (null = any
-    /// scale). The soft round was measured at scales 50 and 400 only (the hard round at 200, the big square at 100 and 1000), and stretched over Sangoma's ten 720 m lowers it sank the ground by
+    /// Flattens with a measured shape (soft round, hard round, big square) reach their value only up to this scale (m);
+    /// bigger ones move the ground by the brush's weight, as a raise does, so a 1000 m square set to 8 m lifts flat
+    /// ground part of the way rather than all of it (null = every flatten reaches its value). Links Lowland's coast is
+    /// 9 big squares and 49 soft rounds of 300–950 m: reaching their values put its shore 6.2 ft low on average against
+    /// 75 in-game measure points (RMS 6.7 ft, tees and greens in the sea); with this limit 0.8 ft (2026-12-08). Small
+    /// flattens, greens and tees, still reach their value, which fits Cassimbo's greens. Unmeasured brushes keep reaching
+    /// theirs: Sagan-Khushun's big type 8 and 53 drags were left as they were.
+    /// </summary>
+    public double? FlattenReachMaxScale { get; init; } = 300;
+
+    /// <summary>
+    /// The measured model applies to soft-round raises and lowers (type 54) up to this scale; bigger ones use the icon model
+    /// (null = any scale). Flattens use the measured shape at every scale: on Links Lowland's big coastal flattens the icon
+    /// put the shore 4 ft lower than the game's measure points (2026-12-08); the cost is Murray Estate's typed route legs,
+    /// 9.5 → 10.5 ft over 8 legs, from its twenty 642–1000 m soft-round flattens. The soft round was measured at scales 50 and 400 only (the hard round at 200, the big square at 100 and 1000), and stretched over Sangoma's ten 720 m lowers it sank the ground by
     /// hole 14's pond about 6 m: 4,300 m² of water running to the plane's edges, against a small banked pond in game
     /// (about 2,100 m² with the limit). It also fits Sangoma's in-game heights better (2026-11-13): 5.27 → 4.01 ft,
     /// 1.53 → 1.41 ft and 0.76 → 0.66 ft over its three saved marker sets; Devil's Perch 12.41 → 12.50 ft.
@@ -276,11 +289,11 @@ public static class TerrainReplay
         double ac = Math.Abs(b.Cos), as_ = Math.Abs(b.Sin);
         double square = Math.Max(b.Half * ac + b.HalfZ * as_, b.Half * as_ + b.HalfZ * ac);   // the turned image's reach along X or Z
         double longHalf = Math.Max(b.Half, b.HalfZ);
-        bool measured = options.MeasuredBrushes && !(s.Type == BrushShape.SoftRound && s.Scale > options.SoftRoundMeasuredMaxScale);
+        bool measured = options.MeasuredBrushes && !(s.Type == BrushShape.SoftRound && s.Tool != 0 && s.Scale > options.SoftRoundMeasuredMaxScale);
         if (measured && BrushShape.MeasuredWeight(s.Type, 0, 0) is { } peak)
         {
             b.Peak = peak;
-            b.ToPeak = b.Flatten && peak > 0;
+            b.ToPeak = b.Flatten && peak > 0 && !(s.Scale > options.FlattenReachMaxScale);
             switch (s.Type)
             {
                 case BrushShape.SoftRound: b.Kind = BrushKind.SoftRound; b.Extent = b.Round = BrushShape.SoftReach * longHalf; break;

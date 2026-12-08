@@ -150,7 +150,7 @@ The terrain is rebuilt by replaying the file's height stamps in order (`TerrainR
 - At rotation 0 the image's top points to +Z. `rotation.y` turns it like a Unity Y rotation.
 - **Stretched brushes** (4.8.0): a brush stretched in the designer's advanced settings saves `scale.z` different from `scale.x`. Its image spans ±`scale.x` along its own X and ±`scale.z` along its own Z, stretched before it is turned. Before, every brush was read as square (`scale.x` both ways). On a tester's course, long thin coastal flattens 386 × 162 m, read as 386 m both ways, reached 340 m inland and sank holes 14–16 below the sea in vertical-walled pits; read stretched, its 125 in-game measure points go from 16.6 ft to 1.8 ft RMS. Sangoma's 2,278 marker heights go from 4.27 ft to 2.86 ft RMS.
 - **Raise** (tool 1) adds the value × the brush's in-game strength. Since 2.8.0 that is the **measured model** (`MeasuredBrushes`, on by default), from Plot Starter's PS0 Calibration plot: a brush peaks at (icon peak ÷ 0.9529)^0.65, so the soft round (type 54) reaches about 60 % of its dial, not the icon's 45 %. Three brushes use shapes measured from in-game points: the soft round falls from 0.60 at its centre to nothing at 1.36 × scale; the hard round (8) is a long slope from 56 % to 105 % of scale; the big square (72) is a cliff at 97.6 %. Every other brush keeps its icon at the in-game strength.
-- **Flatten** (tool 0) moves the ground towards the value, scaled so every flatten reaches its value at the brush's strongest point. (Plot Starter found one soft round that didn't; reaching the value fits Cassimbo's greens and Devil's Perch far better.)
+- **Flatten** (tool 0) moves the ground towards the value, scaled so every flatten reaches its value at the brush's strongest point. (Plot Starter found one soft round that didn't; reaching the value fits Cassimbo's greens and Devil's Perch far better.) Since 5.2.1, big flattens with a measured shape (soft round, hard round, big square over 300 m, `FlattenReachMaxScale`) move the ground by the brush's weight instead, as a raise does; see "Big flattens" below.
 - **No final blur** in the measured model: the measured shapes already include the game's smoothing, and a cliff's edge fits best without. The icon model (`MeasuredBrushes = false`) blurs 1 m where the course sets `blurHeight`.
 - **Small flattens are read as ground samples** (`FlattenSamples`). The designer's flatten picks up the height under the cursor, so a small flatten's value is the game's own ground there: 85 % of Sagan-Khushun's sub-4 m flatten dabs sit within 3 in of the replay. Where a flatten under 8 m (`FlattenSampleMaxScale`) is up to 1 m (`FlattenSampleMaxMetres`) away from the replayed ground, the ground is first shifted by that gap, fading out at twice the stamp's scale (`FlattenSampleReach`). Larger gaps are taken as a height set on purpose. Without it, Sagan-Khushun green 9 showed a 17.6 in crown at pin 1, where the game has a gentle hollow: two 7.1 m dabs landed on ground the big sculpting brushes had left 0.84 m too low. Settings were swept against Cassimbo's spot heights: flattens up to 30 m with a 1.5 m gap also cleaned up the rest of Sagan green 9, but took Cassimbo holes 1 and 7 to 22 % and 26 % of range. An in-game capture of Sagan green 9 (docs/greens-book.md) scores 10.3 in RMS without and 5.4 in with the defaults.
 - Unknown types fall back to the old round disc (diameter = scale, `Hardness` 0.85, `LargeBrushHardness` for brushes 40 m or more).
@@ -196,6 +196,20 @@ Water traced over the new ground: Luke's seven ponds and joined creek hold; Sang
 | Luke's ponds, total | 35,340 m² | 38,280 m² |
 
 None of the saved marker sets lies by hole 14's pond, so the screenshot is the evidence there; measure-tool lines on the ponds would check the banks.
+
+**Big flattens (5.2.1).** Links Lowland is a low links plot whose sea is set by 9 big squares (1000 m) and 49 soft-round flattens of 300–950 m, many dragged along the plot edge. Every tee and green is on dry ground in game, but replaying those flattens to their full value put the shore 6.2 ft low on average, and seven tees or greens in the sea on the hole sheets. Two changes fit its 75 measure points (laid along the shores and at the tees, 8 Dec 2026):
+
+- Measured flattens over 300 m (`FlattenReachMaxScale`) no longer reach their value: they move the ground by the brush's weight, as a raise does. Smaller flattens (greens, tees, finishing work) still reach theirs, and brushes without a measured shape are unchanged.
+- The 450 m icon limit above applies to soft-round raises and lowers only; soft-round flattens keep their measured shape at any size.
+
+| | Before | 5.2.1 |
+|---|---|---|
+| Links Lowland measure points (75) | 6.71 ft RMS, 6.2 ft low | 0.79 ft RMS, 0.5 ft high |
+| Links Lowland tees and greens at or under the sea | 7 | 0 |
+| Sangoma hole 14 pond | 1,250 m² | 1,110 m² |
+| Murray Estate typed route legs (8) | 9.5 ft | 10.5 ft |
+
+Both changes are needed on Links Lowland: the size limit alone left it at 4.4 ft RMS. Murray's twenty 642–1000 m soft-round flattens are the cost; its evidence is 8 typed legs, against 75 saved points here.
 
 Earlier checks, on the icon model:
 

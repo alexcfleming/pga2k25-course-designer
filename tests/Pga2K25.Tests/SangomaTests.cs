@@ -272,7 +272,9 @@ public class SangomaResculptedTests
         Assert.Equal(173.91, Course.Value.Water[2].Level, 2);
         // 1,250 m² since stretched brushes are read (2,100 before); the game's pond is small, sized only from a screenshot.
         Assert.InRange(PondArea(2, new TerrainModelOptions { CellMetres = 1 }), 1000, 3000);
-        Assert.True(PondArea(2, new TerrainModelOptions { CellMetres = 1, SoftRoundMeasuredMaxScale = null }) > 2500);           // 3,400 m² without the limit           // 4,300 m² without the limit
+        // Without the limit on big soft-round lowers the pond spreads: 1,660 m² (3,400 before big measured flattens stopped
+        // reaching their value, 2026-12-08).
+        Assert.True(PondArea(2, new TerrainModelOptions { CellMetres = 1, SoftRoundMeasuredMaxScale = null }) > 1500);
     }
 
     [Trait("Speed", "Slow")]

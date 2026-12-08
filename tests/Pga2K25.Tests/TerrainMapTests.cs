@@ -550,7 +550,9 @@ public class RouteHeightTests
     {
         var (rms, n) = Score("murray-estate.course", "murray-estate.csv");
         Assert.Equal(8, n);   // hole 3 aim → green measured twice: its green is built with textured raise brushes
-        Assert.True(rms < 10, $"RMS {rms:0.0} ft (the old round-disc model was 15 ft)");
+        // 10.5 ft since big soft-round flattens use their measured shape (9.5 before, 2026-12-08): 8 typed legs, against Links
+        // Lowland's 75 measure points that went from 6.7 to 0.8 ft (LinksLowlandTests).
+        Assert.True(rms < 11, $"RMS {rms:0.0} ft (the old round-disc model was 15 ft)");
     }
 }
 
