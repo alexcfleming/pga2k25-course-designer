@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.2.0
+COURSE DESIGNER STUDIO - release 5.2.1
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -235,6 +235,18 @@ USING IT
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
 
+NEW IN 5.2.1
+Terrain: big flattens are read more closely to the game.
+- Flattens over 300 m drawn with the soft round, hard round or big square
+  brush no longer go all the way to their set height; they move the ground
+  part of the way, as a raise does. Smaller flattens (greens, tees,
+  finishing work) are unchanged.
+- Low coastal plots whose sea is shaped with big flattens no longer show
+  their shore too low. On a links plot checked against 75 in-game measure
+  points the ground was 6 ft low and seven tees and greens drew in the sea
+  on the hole sheets; it now fits within about 1 ft, all on dry land.
+- Everything built on the terrain follows: terrain map, hole sheets, water,
+  greens book, yardage book, scorecard maps, 3D view and the simulator.
 NEW IN 5.2.0
 Scorecard maps: a new style, Club Map, seventeen in all.
 - A watercolour club map, inspired by Maintenance Monday's painted club
