@@ -211,7 +211,7 @@ A sepia, hand-inked architect's record of the course, added in 4.6 (`MapThemeKin
 
 ## Club Map
 
-A watercolour club map, added in 5.2 (`MapThemeKind.ClubMap`, `ClubMapRenderer.cs`, CLI `--theme club`). It follows Maintenance Monday's painted club maps, and every page prints "MAP STYLE INSPIRED BY MAINTENANCE MONDAY". Everything is drawn from the course file; no reference artwork, figure or lettering is used, and the cartouche is drawn for this style.
+A watercolour club map, added in 5.2.0 (`MapThemeKind.ClubMap`, `ClubMapRenderer.cs`, CLI `--theme club`). It follows Maintenance Monday's painted club maps, and every page prints "MAP STYLE INSPIRED BY MAINTENANCE MONDAY". Everything is drawn from the course file; no reference artwork, figure or lettering is used, and the cartouche is drawn for this style.
 
 - **Page:** 18 in on the short side, at 300 dpi.
   - The shape follows the course: square (18 × 18), 4:3 (24 × 18) or 3:2 (27 × 18), wide or upright. Each shape gets its own best layout, and the one where the course covers the most paper wins (square wins a near tie, by 6 %). Nodens Estate comes out 18 × 24 upright, Cassimbo 27 × 18 wide.
