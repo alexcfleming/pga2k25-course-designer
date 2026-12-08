@@ -50,6 +50,11 @@ public static class ScorecardMapBuilder
                 files.AddRange(BuildRecord(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
                 continue;
             }
+            if (theme == MapThemeKind.ClubMap)
+            {
+                files.AddRange(BuildClubMap(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
+                continue;
+            }
             if (theme == MapThemeKind.Gallery)
             {
                 files.AddRange(BuildGallery(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
@@ -194,6 +199,40 @@ public static class ScorecardMapBuilder
                 Title = $"{course.Name} — Course Record", Author = options.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 300,
             });
             renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)), grade: false);
+            doc.EndPage();
+            doc.Close();
+            files.Add(pdfPath);
+        }
+        return files;
+    }
+
+    /// <summary>The Club Map: 18 in on the short side, shaped to the course; art at up to 200 dpi; PNG, and a PDF with the art as a JPEG.</summary>
+    static List<string> BuildClubMap(CourseModel course, CourseLayers layers, ScorecardMapOptions options, string stem, bool pdf, float scale, IProgress<string>? log)
+    {
+        using var renderer = new ClubMapRenderer(course, layers, options);
+        var files = new List<string>();
+        string png = stem + ".png";
+        var info = new SKImageInfo((int)Math.Round(renderer.Page.Width * scale), (int)Math.Round(renderer.Page.Height * scale));
+        using (var surface = SKSurface.Create(info))
+        {
+            surface.Canvas.Scale(scale);
+            renderer.Draw(surface.Canvas, scale);
+            using var image = surface.Snapshot();
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var f = File.Create(png);
+            data.SaveTo(f);
+        }
+        files.Add(png);
+        log?.Report($"ClubMap: {renderer.Page.Width / 100:0} × {renderer.Page.Height / 100:0} in, rotated {renderer.Projection.RotationDegrees:0}°, {renderer.Land.Count} land rings  →  {png}");
+        if (pdf)
+        {
+            string pdfPath = stem + ".pdf";
+            using var stream = File.Create(pdfPath);
+            using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
+            {
+                Title = $"{course.Name} — Club Map", Author = options.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 200,
+            });
+            renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)), 2f, jpegArt: true);
             doc.EndPage();
             doc.Close();
             files.Add(pdfPath);

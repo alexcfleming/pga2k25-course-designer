@@ -35,7 +35,7 @@ On Cassimbo, 18 holes take about a minute once the golfer fit is cached; Nodens 
 - Birdie · par · bogey+: the share of play-outs, both players averaged.
 - Pin range: the easiest and the hardest pin, over par, both players averaged.
 - Rank: 1 the hardest, by both players' average over par.
-- HCP: a suggested handicap (stroke index) from the ranking (`CourseDifficulty.StrokeIndex`). On 18 holes the harder nine (more strokes over par in all; a tie goes to the nine with the hardest hole) takes the odd numbers and the other nine the even, each nine hardest first, so a player's handicap strokes fall on both nines. The course's single hardest hole can therefore be 2 when it sits on the easier nine. Other courses are numbered by rank.
+- HCP: a suggested handicap (stroke index) from the ranking (`CourseDifficulty.StrokeIndex`). On 18 holes the harder nine (more strokes over par in all; a tie goes to the nine with the hardest hole) takes the odd numbers and the other nine the even, each nine hardest first, so a player's handicap strokes fall on both nines. The course's single hardest hole can therefore be 2 when it sits on the easier nine. Other courses are numbered by rank. The [Club Map](scorecard-maps.md#club-map) scorecard prints the same numbers in its HCP column (`CourseDifficulty.TryStrokeIndex`).
 - Out, In and Total rows (Total only on a course that isn't 18 holes).
 
 ## Reading it

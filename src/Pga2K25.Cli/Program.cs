@@ -1253,6 +1253,7 @@ static int Scorecard(string path, string[] rest)
                     "night" or "dark" => [MapThemeKind.Night],
                     "gallery" or "galleryprint" or "gallery-print" => [MapThemeKind.Gallery],
                     "record" or "courserecord" or "course-record" => [MapThemeKind.Record],
+                    "club" or "clubmap" or "club-map" => [MapThemeKind.ClubMap],
                     "illustrated" => [MapThemeKind.Illustrated],
                     "plansheet" or "plan-sheet" or "plan" or "rgd1" or "rgd-style-1" => [MapThemeKind.PlanSheet],
                     "modernillustrated" or "modern-illustrated" => [MapThemeKind.ModernIllustrated],
@@ -1290,6 +1291,9 @@ static int Scorecard(string path, string[] rest)
         }
     }
     if (regionShape is not null) options = options with { Watermark = CliRegion(path, regionShape, regionSeed, regionKm) };
+    themes = themes.ToList();
+    if (themes.Contains(MapThemeKind.ClubMap) && options.StrokeIndex is null)
+        options = options with { StrokeIndex = Pga2K25.HoleSim.CourseDifficulty.TryStrokeIndex(path, new SyncProgress(Console.WriteLine)) };
     ScorecardMapBuilder.Build(path, outDir, options, themes, pdf, log: new SyncProgress(Console.WriteLine));
     return 0;
 }

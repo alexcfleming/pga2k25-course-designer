@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -208,6 +208,30 @@ A sepia, hand-inked architect's record of the course, added in 4.6 (`MapThemeKin
   - **Credit block:** a hill-profile line; the designer credit and "GOLF COURSE DESIGN" (when a credit is set); the style credit; the "Created using" note.
   - **Watermark:** the course seal, as a faint ink watermark behind the column, when the course has a logo.
 - **PDF:** the PDF leaves out the paper grain and burned edge.
+
+## Club Map
+
+A watercolour club map, added in 5.2 (`MapThemeKind.ClubMap`, `ClubMapRenderer.cs`, CLI `--theme club`). It follows Maintenance Monday's painted club maps, and every page prints "MAP STYLE INSPIRED BY MAINTENANCE MONDAY". Everything is drawn from the course file; no reference artwork, figure or lettering is used, and the cartouche is drawn for this style.
+
+- **Page:** 18 in on the short side, at 300 dpi.
+  - The shape follows the course: square (18 × 18), 4:3 (24 × 18) or 3:2 (27 × 18), wide or upright. Each shape gets its own best layout, and the one where the course covers the most paper wins (square wins a near tie, by 6 %). Nodens Estate comes out 18 × 24 upright, Cassimbo 27 × 18 wide.
+  - The layout tries every 3° of turn and a few placements, and keeps the largest course that stays clear of the four corner panels and 1.2 in inside the page edge. The search uses a thinned outline; the winner is then checked against every point.
+  - Cream paper, with a heavy outer rule and a thin inner one.
+- **The land:** one wash for the whole property, shaped from the hole corridors and the trees near play, with a soft, ragged edge, a faint bleed onto the paper and pigment pooled where it dried. Trees outside it aren't drawn.
+- **Features**, each a wash with a pen line taken from its edge:
+  - **Fairways and tees:** pale yellow-green. **Greens:** a touch deeper.
+  - **Bunkers:** bare paper with a crisp outline.
+  - **Trees:** merged into clumps, dark green with teal and deeper shadow, with a scalloped outline.
+  - **Water:** lavender. **Buildings:** grey-violet.
+  - **Paths and roads:** bare paper with a line each side.
+  - **Out of bounds:** a pink band just inside each out-of-bounds line, with a faint pink tint over the area, kept to the land and a little past its edge.
+- **Routes and numbers:** a thin wobbly line from tee to green, and a hand-drawn circle with the number in Architects Daughter, halfway along, slid off greens and other circles.
+- **Corners:**
+  - **Top left, the table:** HOLE, YDS, PAR, HCP, with OUT, IN and the course total. Yardages are the longest tee set's. HCP is each hole's stroke index from the [course difficulty](course-difficulty.md) play-out (odd numbers on the harder nine), run whenever the style is built (about a minute on Nodens); if it can't run, the column shows dashes.
+  - **Top right, the cartouche:** a scalloped ochre oval with C-scrolls and leaves, "MAP OF", the course name in Sancreek (bundled in `fonts/clubmap` with its OFL licence) on a gentle arc, and the Place card's lines in spaced capitals.
+  - **Bottom left:** a 16-point compass with a fleur-de-lis, turned to game north.
+  - **Bottom right:** the designer credit in hand lettering, the style credit and the "Created using" note.
+- **PDF:** the painted art goes in as a JPEG at 200 dpi under vector type, rules and ornaments (about 2 MB for Nodens).
 
 ## Illustrated landscape
 

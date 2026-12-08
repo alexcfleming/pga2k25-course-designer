@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -130,6 +130,12 @@ public sealed record MapTheme
     /// <see cref="CourseRecordRenderer"/>. This entry only names it for the style ticks.
     /// </summary>
     public static MapTheme Record { get; } = Vintage with { Kind = MapThemeKind.Record, Name = "Course Record" };
+
+    /// <summary>
+    /// Club Map: a watercolour club map after Maintenance Monday, drawn by its own
+    /// <see cref="ClubMapRenderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme ClubMap { get; } = Vintage with { Kind = MapThemeKind.ClubMap, Name = "Club Map" };
 
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
     public static MapTheme Illustrated { get; } = Vintage with { Kind = MapThemeKind.Illustrated, Name = "Illustrated", Landscape = true };
@@ -268,6 +274,7 @@ public sealed record MapTheme
         MapThemeKind.Night => Night,
         MapThemeKind.Gallery => Gallery,
         MapThemeKind.Record => Record,
+        MapThemeKind.ClubMap => ClubMap,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,

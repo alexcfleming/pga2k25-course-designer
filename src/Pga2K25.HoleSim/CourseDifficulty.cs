@@ -155,4 +155,25 @@ public static class CourseDifficulty
             result[h.Hole] = Front(h) == frontHarder ? (odd += 2) - 2 : (even += 2) - 2;
         return result;
     }
+
+    /// <summary>
+    /// Hole handicaps for a course, measured the way the Course difficulty product does, for products that print
+    /// an HCP column (the Club Map scorecard). Null, with the reason logged, when the play-out can't be run;
+    /// the product then prints dashes rather than failing.
+    /// </summary>
+    public static Dictionary<int, int>? TryStrokeIndex(string coursePath, IProgress<string>? log = null,
+        CancellationToken cancel = default, int samples = DefaultSamples)
+    {
+        try
+        {
+            log?.Report("Hole handicaps: playing out every hole…");
+            var result = Measure(coursePath, samples, log, cancel);
+            return result.Ranked.Count == 0 ? null : StrokeIndex(result.Ranked);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log?.Report($"Hole handicaps left blank: {e.Message}");
+            return null;
+        }
+    }
 }

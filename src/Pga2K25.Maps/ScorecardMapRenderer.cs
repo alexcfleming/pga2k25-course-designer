@@ -26,6 +26,8 @@ public sealed record ScorecardMapOptions
 
     /// <summary>Gap (m) up to which neighbouring bunker pieces fuse when <see cref="MergeBunkers"/> is on.</summary>
     public double BunkerMergeMetres { get; init; } = 10;
+    /// <summary>Stroke index by hole number, for styles with an HCP column; null prints a dash.</summary>
+    public IReadOnlyDictionary<int, int>? StrokeIndex { get; init; }
 
     /// <summary>
     /// The Studio's hole entries (Holes.json): tee set names and hole names, what the course file lacks. Null reads
