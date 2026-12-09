@@ -99,6 +99,7 @@ const string Usage = """
                     [--wind calm|prevailing|year|NW:16|to:SE:H] [--place <products folder>] [--lines] [--lines-wind] [--lines-png prefix]
                     [--sightlines] [--sightlines-png file.png]
                     [--strategy] [--strategy-sweep] [--strategy-png prefix] [--strategy-json file.json]
+                    [--strategy-sheet file.pdf] [--sheet-png] [--sheet-json file.json]
       hole design simulator, one hole: the read-back (par, yards, aim marker, widths, green,
       pins, hazards near the line, unknown surfaces) and a geometry-only tee-shot sweep over
       aims right (+) / left (-) of the game's aim marker, valued with strokes gained against
@@ -381,6 +382,7 @@ static int HoleSimCommand(string path, string[] rest)
     bool wholeHole = false, experiments = false;
     string windArg = "calm"; string? placeDir = null; bool lines = false, linesWind = false; string? linesPng = null;
     bool strategy = false, strategySweep = false; string? strategyPng = null, strategyJson = null;
+    string? sheetPdf = null, sheetJson = null; bool sheetPng = false;
     var settings = new Pga2K25.HoleSim.RunSettings();
     var treat = new Dictionary<int, Pga2K25.HoleSim.Ground?>();
     for (int i = 0; i < rest.Length; i++)
@@ -429,6 +431,9 @@ static int HoleSimCommand(string path, string[] rest)
             case "--strategy": strategy = true; break;
             case "--strategy-sweep": strategy = true; strategySweep = true; break;
             case "--strategy-png": strategy = true; strategyPng = Next(); break;
+            case "--strategy-sheet": sheetPdf = Next(); break;
+            case "--sheet-png": sheetPng = true; break;
+            case "--sheet-json": sheetJson = Next(); break;
             case "--strategy-json": strategy = true; strategyJson = Next(); break;
             case "--place": placeDir = Next(); break;
             case "--treat":
@@ -761,6 +766,48 @@ static int HoleSimCommand(string path, string[] rest)
             File.WriteAllText(strategyJson, sjson.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             Console.WriteLine($"Wrote {strategyJson}");
         }
+        Console.WriteLine($"  ({sw.Elapsed.TotalSeconds:0.0} s)");
+    }
+    if (sheetPdf is not null)
+    {
+        // The strategy sheet (5.3, stage 2): Power from the back tee, Normal one forward, every pin, calm or --wind.
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        double stimp = Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10;
+        var fitCache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
+        var holes = new Dictionary<int, Pga2K25.HoleSim.StrategyHole>();
+        Pga2K25.HoleSim.StrategyHole SheetHoleAt(int t)
+        {
+            if (holes.TryGetValue(t, out var got)) return got;
+            var mt = t == m.TeeIndex ? m : Pga2K25.HoleSim.HoleModelBuilder.Build(course, file.Description, hole, new() { Treatments = treat, TeeIndex = t }, stamp);
+            var surf = Pga2K25.HoleSim.GreenSurface.Build(mt, Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, mt, sheet["terrain.smoothing"].Number));
+            var (c, _) = Pga2K25.HoleSim.ApproachSetup.Build(mt, surf, null, sheet, baseline, stimp, fitCache,
+                wind: new Pga2K25.HoleSim.ShotWind(Pga2K25.HoleSim.WindSetting.Calm, mt.Frame, sheet.WindEffect()));
+            return holes[t] = new Pga2K25.HoleSim.StrategyHole { Model = mt, Context = c, Sheet = sheet, Ground = c.Ground };
+        }
+        WindRose? sheetRose = null;
+        if (placeDir is not null) { var place = CoursePlaces.Load(placeDir); sheetRose = place.Rose(OceanFinder.SeaBearing(place, course)); }
+        var data = Pga2K25.StrategySheet.StrategySheetBuilder.Build(new Pga2K25.StrategySheet.StrategySheetInput
+        {
+            CourseName = course.Name, HoleNumber = hole, TeeNames = m.Tees.Select(t => t.Name).ToList(), HoleAt = SheetHoleAt, Sheet = sheet,
+            Settings = settings with { SamplesPerAim = Math.Min(settings.SamplesPerAim, 1500) }, SaveHash = stamp.Sha256,
+            Wind = windSetting, Rose = sheetRose,
+            Warnings = [$"PLACEHOLDER: {sheet.Rows.Count(r => r.IsPlaceholder)} rows", "Shipped defaults, not confirmed", "Terrain: geometry only (flat ground)"],
+        }, new Progress<string>(msg => Console.Error.WriteLine(msg)));
+        var analysis = Pga2K25.YardageBook.HoleAnalysis.Analyze(course, Pga2K25.Maps.CourseLayers.From(course), course.Holes.First(x => x.Number == hole),
+            new Pga2K25.YardageBook.YardageOptions(), Pga2K25.StrategySheet.StrategySheetRenderer.MapAspect);
+        Pga2K25.StrategySheet.StrategySheetRenderer.WritePdf(sheetPdf, data, analysis, new Pga2K25.YardageBook.YardageOptions(), DateTime.Now);
+        Console.WriteLine($"Wrote {sheetPdf}");
+        if (sheetPng)
+        {
+            var pngPath = Path.ChangeExtension(sheetPdf, ".png");
+            File.WriteAllBytes(pngPath, Pga2K25.StrategySheet.StrategySheetRenderer.RenderPng(data, analysis, new Pga2K25.YardageBook.YardageOptions()));
+            Console.WriteLine($"Wrote {pngPath}");
+        }
+        if (sheetJson is not null) { File.WriteAllText(sheetJson, data.ToJson().ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true })); Console.WriteLine($"Wrote {sheetJson}"); }
+        foreach (var (dec, i) in data.Decisions.Select((x, i) => (x, i))) Console.WriteLine($"  {i + 1}. ({dec.Stake:0.00}) {dec.Text}");
+        if (data.NoDecision is { } nd) Console.WriteLine($"  {nd}");
+        foreach (var pz in data.Pins) Console.WriteLine($"  Pin {pz.Number} · {pz.Name}: {pz.Types}{(pz.NormalTypes is { } ntx ? $" | Normal: {ntx}" : "")} | {pz.Direction} {pz.WrongSide} | {pz.Players}");
+        if (data.WindShift is { } wsx) Console.WriteLine($"  {wsx}");
         Console.WriteLine($"  ({sw.Elapsed.TotalSeconds:0.0} s)");
     }
     if (secondShot)

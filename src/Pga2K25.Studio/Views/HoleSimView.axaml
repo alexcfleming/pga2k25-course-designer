@@ -992,6 +992,15 @@
             </StackPanel>
             <TextBlock Text="{Binding StrategyStatus}" TextWrapping="Wrap" IsVisible="{Binding StrategyStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Text="{Binding StrategySaved}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding StrategySaved, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <Border Height="1" Background="#E4E0D6" Margin="0,4"/>
+            <TextBlock Text="Strategy sheet: one Letter page for this hole, Power Drive from the back tee and Normal one tee forward, every pin, whatever the bar shows. It reuses the grades above when they match, so it's quicker after Grade every condition."
+                       Classes="muted small" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Content="Build strategy sheet" Command="{Binding BuildStrategySheetCommand}" IsEnabled="{Binding !SheetBusy}"/>
+              <Button Content="{Binding SheetWindText}" Command="{Binding BuildStrategySheetWindCommand}" IsEnabled="{Binding CanBuildSheetWind}"/>
+              <ProgressBar IsIndeterminate="True" Width="160" IsVisible="{Binding SheetBusy}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <TextBlock Text="{Binding SheetStatus}" Classes="small" TextWrapping="Wrap" IsVisible="{Binding SheetStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           </StackPanel>
         </Border>
 

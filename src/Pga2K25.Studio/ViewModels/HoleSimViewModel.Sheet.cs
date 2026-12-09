@@ -1,0 +1,94 @@
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Pga2K25.CourseFormat;
+using Pga2K25.HoleSim;
+using Pga2K25.StrategySheet;
+using Pga2K25.YardageBook;
+
+namespace Pga2K25.Studio.ViewModels;
+
+/// <summary>
+/// Hole › Strategy › Build strategy sheet (5.3, stage 2): Power Drive from the back tee and Normal one tee forward,
+/// every pin, calm (or the wind version), through the Strategy tab's cache, saved as
+/// <c>Hole Sim/HNN strategy sheet.pdf</c>. The bar's tee and player don't change it.
+/// </summary>
+public partial class HoleSimViewModel
+{
+    [ObservableProperty] private bool _sheetBusy;
+    [ObservableProperty] private string _sheetStatus = "";
+
+    /// <summary>The wind version's wind: the bar's wind when one is set, else the course's prevailing wind; none on a calm bar with no rose.</summary>
+    WindSetting? SheetWind() => !WindNow().IsCalm && WindNow().Mode != WindMode.Year ? WindNow() : _rose is { } r ? WindSetting.Prevailing(r) : null;
+
+    public string SheetWindText => SheetWind() is { } w ? $"Build wind version ({w.Label})" : "Build wind version (set a wind first)";
+    public bool CanBuildSheetWind => !SheetBusy && SheetWind() is not null;
+
+    partial void OnSheetBusyChanged(bool value) => OnPropertyChanged(nameof(CanBuildSheetWind));
+
+    [RelayCommand] private void BuildStrategySheet() => StartSheet(WindSetting.Calm);
+    [RelayCommand] private void BuildStrategySheetWind() { if (SheetWind() is { } w) StartSheet(w); }
+
+    void StartSheet(WindSetting sheetWind)
+    {
+        if (_model is null || _course is null || _desc is null || _layers is null || _stamp is null || SheetBusy) return;
+        if (HasNewSave) { SheetStatus = "A newer save is waiting: reload it (or choose Not now) before building the sheet."; return; }
+        if (_greenSurface is null || _greenTerrain is null) { SheetStatus = "The green is still building; try again when it's ready."; return; }
+        var m = _model; var green = _greenSurface; var greenTerrain = _greenTerrain; var terrain = CurrentTerrain(); var sheet = _sheet; double stimp = StimpNow;
+        var course = _course; var desc = _desc; var layers = _layers; var stamp = _stamp; var water = _water; var treatments = new Dictionary<int, Ground?>(_treatments);
+        var rose = _rose; string outputDir = _outputDir;
+        string key = ShotKey(); var wind = HoleWindFor(m);
+        var baseCtx = key == _shotKey ? _shotContext : null; var putts = _puttingMaps.ToList();
+        var settings = RunSettingsNow with { SamplesPerAim = Math.Min(RunSettingsNow.SamplesPerAim, 1500) };
+        var yardage = new YardageOptions { Holes = CourseHolesFile.Load(_outputDir) };
+        var cache = _strategyCache;
+
+        // The sheet's warnings: the tab's badges, and which of its two tees' setup isn't confirmed.
+        var warnings = StrategyBadgeTexts().Where(b => !b.StartsWith("Shot-type", StringComparison.Ordinal) && !b.StartsWith("600 play-outs", StringComparison.Ordinal)).ToList();
+        int n = m.Tees.Count;
+        var tees = new[] { StrategyTees.TeeIndex(n, "power"), StrategyTees.TeeIndex(n, "normal") }.Distinct();
+        var unread = tees.Where(t => !(ReadBackAccepted && t == m.TeeIndex)).Select(t => m.Tees[t].Name).ToList();
+        if (unread.Count > 0) warnings.Add($"Read-back not confirmed: {string.Join(", ", unread)}");
+        if (!sheet.AllConfirmed) warnings.Add("Assumptions not all confirmed");
+
+        _sheet.SavePriors(_priorsPath);
+        SheetBusy = true; SheetStatus = "Getting ready…";
+        var progress = new Progress<string>(s => SheetStatus = s);
+        IProgress<string> report = progress;
+        Task.Run(() =>
+        {
+            try
+            {
+                var (ctx, _) = ContextNow(m, green, terrain?.Model, sheet, stimp, baseCtx, putts, progress, CancellationToken.None, wind);
+                var holes = new Dictionary<int, StrategyHole>();
+                StrategyHole HoleAt(int tee)
+                {
+                    if (holes.TryGetValue(tee, out var got)) return got;
+                    if (tee == m.TeeIndex) return holes[tee] = new StrategyHole { Model = m, Context = ctx, Sheet = sheet, Ground = ctx.Ground, Terrain = terrain };
+                    report.Report($"Setting up the {m.Tees[tee].Name} tee…");
+                    var options = new HoleModelOptions { TeeIndex = tee, Treatments = treatments, Water = water, Yardage = yardage };
+                    var m2 = HoleModelBuilder.Build(course, desc, m.Number, options, stamp, layers);
+                    var g2 = GreenSurface.Build(m2, greenTerrain);
+                    var (c2, _) = ApproachSetup.Build(m2, g2, terrain?.Model, sheet, ctx.Baseline, stimp, FitCacheFolder, progress, CancellationToken.None, new ShotWind(WindSetting.Calm, m2.Frame, sheet.WindEffect()));
+                    return holes[tee] = new StrategyHole { Model = m2, Context = c2, Sheet = sheet, Ground = c2.Ground, Terrain = terrain };
+                }
+                var data = StrategySheetBuilder.Build(new StrategySheetInput
+                {
+                    CourseName = course.Name, HoleNumber = m.Number, TeeNames = m.Tees.Select(t => t.Name).ToList(), HoleAt = HoleAt, Sheet = sheet,
+                    Settings = settings, Cache = cache, SaveHash = stamp.Sha256, Wind = sheetWind, Rose = rose, Warnings = warnings,
+                }, progress);
+                report.Report("Drawing the sheet…");
+                var analysis = HoleAnalysis.Analyze(course, layers, course.Holes.First(x => x.Number == m.Number), yardage, StrategySheetRenderer.MapAspect, water);
+                string dir = Path.Combine(outputDir, "Hole Sim");
+                string path = Path.Combine(dir, sheetWind.IsCalm ? $"H{m.Number:00} strategy sheet.pdf" : $"H{m.Number:00} strategy sheet ({sheetWind.Label}).pdf");
+                StrategySheetRenderer.WritePdf(path, data, analysis, yardage, DateTime.Now);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    SheetBusy = false;
+                    SheetStatus = $"Saved {path}" + (data.Decisions.Count > 0 ? $" · {data.Decisions.Count} decision{(data.Decisions.Count == 1 ? "" : "s")}" : " · no decision worth more than " + data.Settings.DecisionMin.ToString("0.00"));
+                });
+            }
+            catch (Exception ex) { Dispatcher.UIThread.Post(() => { SheetBusy = false; SheetStatus = $"The sheet failed: {ex.Message}"; }); }
+        });
+    }
+}

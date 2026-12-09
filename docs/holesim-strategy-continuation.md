@@ -1,4 +1,4 @@
-# Hole sim Strategy: where stage 1 stands (9 Dec 2026)
+# Hole sim Strategy: where stages 1 and 2 stand (9 Dec 2026)
 
 Stage 1 of `docs/handoff/holesim-strategy/` is built on branch `holesim-strategy-handoff`. User docs: [Strategy (5.3)](hole-simulator.md#strategy-53).
 
@@ -30,5 +30,35 @@ The yardage book's page is unchanged pixel for pixel (`StrategyMapTests`).
 
 - **Aim sweep against play-out.** On Cassimbo hole 3, pin 1, line B (3-wood over the scrub) is priced 5.05 by the aim sweep and 6.34 by its full play-out. The tab shows the note. The likely cause is how a scrub finish is valued per drive compared with playing on from it. Worth a look before the thresholds are tuned.
 - **Thresholds.** The seven Strategy rows are PLACEHOLDER. Don't tune them to taste; they need playtest verdicts on the findings.
-- **Stage 2.** The strategy sheet (`02-strategy-sheet.md`) reuses `YardageMapLayer`, `LandingZone.Contour` and the cache.
 - **Later.** Shot types on the Shot variety card and in the routing check (D6), reading `strategy types.json`.
+
+## Stage 2: the strategy sheet
+
+Built on the same branch. User docs: [Strategy sheet](strategy-sheet.md).
+
+| What | Where |
+|---|---|
+| Sheet data: players, aim arcs, side zones, pin cards, decisions, wind-shift note, JSON dump | `Pga2K25.StrategySheet/StrategySheetData.cs` |
+| The page (PDF and PNG), with a layout of every box for the overlap test | `Pga2K25.StrategySheet/StrategySheetRenderer.cs` |
+| Sheet threshold rows (PLACEHOLDER) | `assumptions.json` (Sheet group), `SheetSettings` in `Assumptions.cs` |
+| Studio: Build strategy sheet and Build wind version | `HoleSimViewModel.Sheet.cs`, `HoleSimView.axaml` |
+| CLI: `--strategy-sheet`, `--sheet-png`, `--sheet-json` | `Pga2K25.Cli/Program.cs` |
+| Tests: rows, pin names, five-pin stop, crossing and reaching, diagonal bunker, open hole, overlap, printed numbers, same bytes | `StrategySheetTests.cs`, fixtures in `StrategyFixtures.cs` |
+
+### Calibration stop (D4)
+
+Shown to Alex on Cassimbo 3, Nodens 3 and Pilolcura Analysis 8. What changed after it, at his call:
+- `sheet.sideZoneMin` and `sheet.decisionMin` went from 0.05 to 0.10. On the flat open fixture, sampling noise alone made zones at 0.06.
+- Shots with no type are left off the cards (the tab still shows them).
+- A carry is priced against the best lay-up, a play whose line touches no hazard, landing included. Against aims crossing elsewhere, a diagonal hazard only priced how much you bite off (0.06 on the fixture; 0.49 against the lay-up).
+- Pins share a side zone only when each overlaps every member, not the group's union, which had chained all four pins together.
+- A player carrying the same hazard shorter gets "takes the short end", priced against its own lay-up, instead of "can't carry" with the other player's stake.
+- The diagonal-bunker fixture's bunker is deeper (37 yds) and nearer the tee, and its test checks what it reliably shows: Power's carry leads, Normal takes the short end, the zones don't run all four pins together.
+
+### Open
+
+- Most side zones read "the middle of the fairway": the band average includes spots by the rough edge.
+- Par 3 maps have no aim arc.
+- The CLI picture option is `--sheet-png`, not the spec's `--png`, which `holesim` already uses.
+- Pin names use the 3-yd front/back and left/right rule from the pin data; green sizes have no front/back thresholds.
+- The same-bytes test covers rendering from one data build, not two builds of the data.

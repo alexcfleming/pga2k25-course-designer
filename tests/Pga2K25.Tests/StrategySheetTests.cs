@@ -1,0 +1,192 @@
+using System.Globalization;
+using Pga2K25.CourseFormat;
+using Pga2K25.HoleSim;
+using Pga2K25.Maps;
+using Pga2K25.StrategySheet;
+using Pga2K25.YardageBook;
+using SkiaSharp;
+
+namespace Pga2K25.Tests;
+
+/// <summary>The strategy sheet (5.3, stage 2): its data, decisions and page.</summary>
+[Trait("Area", "HoleSim")]
+public class StrategySheetTests
+{
+    static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    static readonly RunSettings Quick = new() { SamplesPerAim = 300, AimMin = -40, AimMax = 40, AimStep = 10 };
+
+    static StrategySheetInput FixtureInput(ShotContext c) => new()
+    {
+        CourseName = "Strategy fixture", HoleNumber = 0, TeeNames = ["Fixture"], Sheet = AssumptionSheet.Load(), Settings = Quick,
+        HoleAt = _ => new StrategyHole { Model = c.Hole, Context = c, Sheet = AssumptionSheet.Load(), Ground = c.Ground },
+    };
+
+    [Fact]
+    public void The_sheet_rows_ship_as_placeholders()
+    {
+        var sheet = AssumptionSheet.Load();
+        var rows = sheet.Rows.Where(r => r.Group == "Sheet").ToList();
+        Assert.Equal(["sheet.sideZoneMin", "sheet.sideZoneMerge", "sheet.decisionMin", "sheet.windShiftMin", "sheet.zoneMinSamples"], rows.Select(r => r.Id));
+        Assert.All(rows, r => Assert.True(r.IsPlaceholder, r.Id));
+        Assert.Equal(new SheetSettings(), sheet.Sheet());
+        // D12: every line drawn keeps at least the fallback threshold's finishes.
+        Assert.True(new RunSettings().KeepPoints >= sheet.Sheet().ZoneMinSamples);
+    }
+
+    [Fact]
+    public void Pin_names_come_from_where_the_pin_sits()
+    {
+        PinInfo P(double back, double right) => new(1, new Vec2(0, 0), new FramePoint(0, 0), back, right);
+        Assert.Equal("Centre", StrategySheetBuilder.PinName(P(1, -2)));
+        Assert.Equal("Back right", StrategySheetBuilder.PinName(P(6, 4)));
+        Assert.Equal("Front left", StrategySheetBuilder.PinName(P(-9, -5)));
+        Assert.Equal("Front centre", StrategySheetBuilder.PinName(P(-9, 1)));
+        Assert.Equal("Left", StrategySheetBuilder.PinName(P(0, -7)));
+    }
+
+    /// <summary>D9: more than four pins stops with a flag rather than shrinking the cards.</summary>
+    [Fact]
+    public void More_than_four_pins_stops()
+    {
+        var c = StrategyFixtures.Hole((lat, along) => (lat * lat + (along - 400) * (along - 400)) <= 256 ? Ground.Green : null, new FramePoint(0, 400),
+            pins: [new(-6, 394), new(-6, 406), new(6, 394), new(6, 406), new(0, 400)]);
+        var ex = Assert.Throws<InvalidOperationException>(() => StrategySheetBuilder.Build(FixtureInput(c)));
+        Assert.Contains("5 pins", ex.Message);
+    }
+
+    [Fact]
+    public void A_line_over_a_bunker_crosses_it_and_finds_its_far_edge()
+    {
+        var c = StrategyFixtures.DiagonalBunker();
+        var run = StrategySheetBuilder.Crossed(c.Grid, new FramePoint(0, 0), new FramePoint(0, 320));
+        Assert.NotNull(run);
+        Assert.Equal(Ground.Bunker, run!.Value.Ground);
+        Assert.InRange(run.Value.Far.Along, 277, 279);   // 262 + 0.4 × 40 at the centre line
+        Assert.Null(StrategySheetBuilder.Crossed(c.Grid, new FramePoint(0, 0), new FramePoint(0, 200)));
+        // A drive finishing in the sand hasn't crossed it, but it isn't a lay-up either.
+        Assert.Null(StrategySheetBuilder.Crossed(c.Grid, new FramePoint(0, 0), new FramePoint(0, 265)));
+        Assert.True(StrategySheetBuilder.Reaches(c.Grid, new FramePoint(0, 0), new FramePoint(0, 265)));
+        Assert.False(StrategySheetBuilder.Reaches(c.Grid, new FramePoint(0, 0), new FramePoint(0, 200)));
+    }
+
+    /// <summary>
+    /// §10 fixture: Power carries the diagonal bunker and that carry leads the sheet; Normal reaches the bunker's short
+    /// left end, so it is told it takes the short end rather than that it can't carry; and the side zones don't run
+    /// all four pins together. Built with the four-decision cap lifted, so the short end shows below the top four.
+    /// </summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void The_diagonal_bunker_gives_a_carry_a_short_end_and_separate_zones()
+    {
+        var d = StrategySheetBuilder.Build(FixtureInput(StrategyFixtures.DiagonalBunker()) with { MaxDecisions = 20 });
+        var why = string.Join(" | ", d.Decisions.Select(x => $"{x.Kind} {x.Stake:0.00}: {x.Text}"));
+        var carry = d.Decisions.FirstOrDefault(x => x.Kind == DecisionKind.Carry);
+        Assert.True(carry is not null && carry.Text.StartsWith("Power carries the bunker") && carry == d.Decisions[0], why);
+        Assert.DoesNotContain(d.Decisions, x => x.Text.Contains("can’t carry"));
+        Assert.Contains(d.Decisions, x => x.Kind == DecisionKind.CantCarry && x.Text.StartsWith("Normal takes the short end"));
+        Assert.True(d.SideZones.Count >= 2 && d.SideZones.All(z => z.Pins.Count < 4), why);
+    }
+
+    /// <summary>§10 fixture: a flat open hole has no side zones and prints that no decision is worth anything off the tee.</summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void A_flat_open_hole_has_no_side_zones_and_says_so()
+    {
+        var d = StrategySheetBuilder.Build(FixtureInput(StrategyFixtures.OpenFourPins()));
+        Assert.True(d.SideZones.Count == 0, string.Join(", ", d.SideZones.Select(z => z.Label + " " + z.Gain.ToString("0.00", Inv))));
+        Assert.Empty(d.Decisions);
+        Assert.Equal("No decision worth more than 0.10 off the tee", d.NoDecision);
+    }
+
+    // ───────── the page, on Cassimbo hole 3 ─────────
+
+    static readonly Lazy<(StrategySheetData Data, HoleAnalysis Analysis)> Cassimbo3 = new(() =>
+    {
+        var file = CourseFile.Load(Path.Combine(TestPaths.SamplesDir, "cassimbo.course"));
+        var course = Samples.Cassimbo; var sheet = AssumptionSheet.Load();
+        var baseline = TableBaseline.LoadShipped(sheet.BaselineId);
+        double stimp = AssumptionSheet.Stimp(course.GreenSpeed) ?? 10;
+        var holes = new Dictionary<int, StrategyHole>();
+        StrategyHole At(int t)
+        {
+            if (holes.TryGetValue(t, out var h)) return h;
+            var m = HoleModelBuilder.Build(course, file.Description, 3, new HoleModelOptions { TeeIndex = t });
+            var green = GreenSurface.Build(m, ReplayTerrain.Smoothed(course, m, 8));
+            var c = ApproachSetup.Build(m, green, null, sheet, baseline, stimp).Context;
+            return holes[t] = new StrategyHole { Model = m, Context = c, Sheet = sheet, Ground = c.Ground };
+        }
+        var probe = HoleModelBuilder.Build(course, file.Description, 3);
+        var data = StrategySheetBuilder.Build(new StrategySheetInput
+        {
+            CourseName = course.Name, HoleNumber = 3, TeeNames = probe.Tees.Select(t => t.Name).ToList(), HoleAt = At, Sheet = sheet, Settings = Quick,
+            Warnings = ["Terrain: geometry only (flat ground)"],
+        });
+        var analysis = HoleAnalysis.Analyze(course, CourseLayers.From(course), course.Holes.First(x => x.Number == 3), new YardageOptions(), StrategySheetRenderer.MapAspect);
+        return (data, analysis);
+    });
+
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void Nothing_on_the_page_overlaps()
+    {
+        var (d, a) = Cassimbo3.Value;
+        using var surface = SKSurface.Create(new SKImageInfo(1100, 850));
+        var layout = StrategySheetRenderer.Draw(surface.Canvas, d, a, new YardageOptions());
+        var boxes = layout.Boxes;
+        foreach (var (kind, box) in boxes.Where(b => b.Kind == "decision"))
+            Assert.True(StrategySheetRenderer.MapRect.Contains(box), $"a callout leaves the map: {box}");
+        for (int i = 0; i < boxes.Count; i++)
+            for (int j = i + 1; j < boxes.Count; j++)
+            {
+                var (ki, bi) = boxes[i]; var (kj, bj) = boxes[j];
+                if (ki == "map" && kj == "decision" || ki == "decision" && kj == "map") continue;   // callouts sit on the map
+                Assert.False(bi.IntersectsWith(bj), $"{ki} {bi} overlaps {kj} {bj}");
+            }
+        Assert.Equal(d.Pins.Count, boxes.Count(b => b.Kind == "card"));
+        Assert.Equal(d.Decisions.Count + (d.NoDecision is null ? 0 : 1), boxes.Count(b => b.Kind == "decision"));
+    }
+
+    /// <summary>Every number on the cards is formatted from the data field it came from, and the JSON dump carries the same values.</summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void The_printed_numbers_match_their_source()
+    {
+        var (d, _) = Cassimbo3.Value;
+        var json = d.ToJson();
+        var pins = json["pins"]!.AsArray();
+        foreach (var p in d.Pins)
+        {
+            var jp = pins.Single(x => (int)x!["pin"]! == p.Number)!;
+            Assert.Equal(p.Players, (string)jp["players"]!);
+            if (p.NormalPenalty is { } pen)
+            {
+                Assert.EndsWith("Normal " + pen.ToString("+0.00;-0.00;0.00", Inv), p.Players);
+                Assert.Equal(Math.Round(pen, 4), (double)jp["normalPenalty"]!, 6);
+            }
+            if (p.WrongSideCost is { } w) Assert.Contains("+" + w.ToString("0.00", Inv), p.WrongSide);
+            foreach (var s in p.Spokes.Where(s => !s.Ideal)) Assert.Equal("+" + s.Cost.ToString("0.00", Inv), s.Label);
+        }
+        var decisions = json["decisions"]!.AsArray();
+        Assert.Equal(d.Decisions.Select(x => x.Text), decisions.Select(x => (string)x!["text"]!));
+        foreach (var z in d.SideZones.Where(z => d.Decisions.Any(x => x.Kind == DecisionKind.SideZone && x.Text.Contains(z.Gain.ToString("0.00", Inv)))))
+            Assert.Contains(d.Decisions, x => x.Text.Contains($"pin{(z.Pins.Count == 1 ? "" : "s")} {StrategySheetBuilder.PinList(z.Pins)}"));
+        Assert.All(d.Decisions, x => Assert.True(x.Stake >= d.Settings.DecisionMin));
+        Assert.True(d.Decisions.Count <= 4);
+    }
+
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void The_same_sheet_writes_the_same_bytes()
+    {
+        var (d, a) = Cassimbo3.Value;
+        string dir = Path.Combine(Path.GetTempPath(), "strategy-sheet-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var when = new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc);
+            StrategySheetRenderer.WritePdf(Path.Combine(dir, "a.pdf"), d, a, new YardageOptions(), when);
+            StrategySheetRenderer.WritePdf(Path.Combine(dir, "b.pdf"), d, a, new YardageOptions(), when);
+            Assert.Equal(File.ReadAllBytes(Path.Combine(dir, "a.pdf")), File.ReadAllBytes(Path.Combine(dir, "b.pdf")));
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+}

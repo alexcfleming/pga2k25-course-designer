@@ -23,7 +23,7 @@ public static class StrategyFixtures
     public static StrategySettings Thresholds => Sheet.Value.Strategy();
 
     /// <summary>A hole painted by <paramref name="paint"/>(lat, along), rough where it returns null; the pin at <paramref name="pin"/>, which must be on green.</summary>
-    public static ShotContext Hole(Func<double, double, Ground?> paint, FramePoint pin, IReadOnlyList<FramePoint>? route = null, double skill = 1)
+    public static ShotContext Hole(Func<double, double, Ground?> paint, FramePoint pin, IReadOnlyList<FramePoint>? route = null, double skill = 1, IReadOnlyList<FramePoint>? pins = null)
     {
         var frame = new HoleFrame(new Vec2(0, 0), new Vec2(0, 1));
         Vec2 W(double lat, double along) => frame.ToWorld(new FramePoint(lat, along));
@@ -35,7 +35,7 @@ public static class StrategyFixtures
             CourseName = "Strategy fixture", Stamp = null, Number = 0, Par = 4,
             Tees = [new TeeInfo(0, "Fixture", length, W(0, 0), 0)], TeeIndex = 0,
             Frame = frame, Green = W(pin.Lat, pin.Along), GreenFrame = pin,
-            Pins = [new PinInfo(1, W(pin.Lat, pin.Along), pin, 0, 0)],
+            Pins = (pins ?? [pin]).Select((p, i) => new PinInfo(i + 1, W(p.Lat, p.Along), p, p.Along - pin.Along, p.Lat - pin.Lat)).ToList(),
             AimMarker = W(0, 300), AimFrame = new FramePoint(0, 300), HasAimMarker = false,
             Route = route ?? [new FramePoint(0, 0), pin], Widths = [],
             GreenDepthYards = 26, GreenFrontYards = length - 13, GreenBackYards = length + 13,
@@ -90,6 +90,23 @@ public static class StrategyFixtures
             return null;
         }, pin, [new FramePoint(0, 0), new FramePoint(-10, 300), pin]);
     }
+
+    /// <summary>
+    /// The strategy sheet's diagonal bunker: 37 yds deep across a fairway 80 yds wide, its far edge from 262 yds on the left to 294
+    /// on the right, so Power Drive carries it and Normal can't. A bunker guards the green's right front, where pins 3
+    /// and 4 sit; pins 1 and 2 are on the open left. The green's centre is at 420 yds.
+    /// </summary>
+    public static ShotContext DiagonalBunker() => Hole((lat, along) =>
+        Disc(lat, along, 0, 420, 16) ? Ground.Green
+        : Disc(lat, along, 15, 399, 9) ? Ground.Bunker
+        : Math.Abs(lat) <= 40 && along >= 225 + 0.4 * (lat + 40) && along <= 262 + 0.4 * (lat + 40) ? Ground.Bunker
+        : Math.Abs(lat) <= 40 && along is >= 0 and <= 404 ? Ground.Fairway : null,
+        new FramePoint(0, 420), pins: [new(-8, 414), new(-8, 427), new(8, 413), new(9, 425)]);
+
+    /// <summary>A flat open hole with four pins on a round green: no side zones, no decisions.</summary>
+    public static ShotContext OpenFourPins() => Hole((lat, along) =>
+        Disc(lat, along, 0, 400, 16) ? Ground.Green : Math.Abs(lat) <= 60 && along is >= 0 and <= 384 ? Ground.Fairway : null,
+        Pin400, pins: [new(-6, 394), new(-6, 406), new(6, 394), new(6, 406)]);
 
     /// <summary>Lay-up: water right across at driver distance, 270–320 yds out.</summary>
     public static ShotContext LayUp() => Hole((lat, along) =>

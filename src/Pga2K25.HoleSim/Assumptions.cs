@@ -225,6 +225,14 @@ public sealed class AssumptionSheet
         HeatCoverageMin = this["strategy.heatCoverageMin"].Number / 100,
     };
 
+    /// <summary>The Sheet rows (5.3): the strategy sheet's side zones, decisions, wind-shift note and landing-zone fallback. Percentages as fractions.</summary>
+    public SheetSettings Sheet() => new()
+    {
+        SideZoneMin = this["sheet.sideZoneMin"].Number, SideZoneMerge = this["sheet.sideZoneMerge"].Number / 100,
+        DecisionMin = this["sheet.decisionMin"].Number, WindShiftMin = this["sheet.windShiftMin"].Number,
+        ZoneMinSamples = (int)Math.Round(this["sheet.zoneMinSamples"].Number),
+    };
+
     /// <summary>The Sightlines rows: eye above the tee and flag top above the cup.</summary>
     public SightlineSettings Sightline() => new() { EyeFeet = this["sight.eye"].Number, FlagFeet = this["sight.flag"].Number };
 
@@ -346,6 +354,16 @@ public sealed class AssumptionSheet
         Enum.Parse<Lie>(this["lie.scrub"].Value, true), (int)Math.Round(this["lie.waterPenalty"].Number));
 
     public string BaselineId => this["scoring.baseline"].Value;
+}
+
+/// <summary>The Sheet group's values (all PLACEHOLDER rows until confirmed): see <see cref="AssumptionSheet.Sheet"/>.</summary>
+public sealed record SheetSettings
+{
+    public double SideZoneMin { get; init; } = 0.10;
+    public double SideZoneMerge { get; init; } = 0.5;
+    public double DecisionMin { get; init; } = 0.10;
+    public double WindShiftMin { get; init; } = 15;
+    public int ZoneMinSamples { get; init; } = 150;
 }
 
 /// <summary>The Strategy group's values (all PLACEHOLDER rows until confirmed): see <see cref="AssumptionSheet.Strategy"/>.</summary>

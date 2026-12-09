@@ -384,6 +384,7 @@ To measure them in playtest: the same club onto the same fairway at two firmness
   - **Grade every condition** adds the game's H wind blowing toward each of its eight directions for the bar's pin.
 - **Caching.** Results are kept by save, hole, tee, pin, player, wind and assumptions, so going back to a pin or condition is instant. A new save clears them, and a waiting save blocks a run.
 - **Actions.** **Send findings to Record** (below). **See lines in 3D** shows each line's finishes in its colour. **Save picture** writes `Hole Sim/HNN strategy P{pin}.png`.
+- **Strategy sheet.** **Build strategy sheet** writes a one-page PDF for the hole, Power Drive from the back tee and Normal one tee forward, every pin; **Build wind version** does the same in a wind. See [Strategy sheet](strategy-sheet.md).
 
 The findings sent to Record:
 - `strategy.tee-type.{pin}` for every classified tee shot
@@ -415,10 +416,11 @@ pga2k25 holesim <file.course> --hole 8 [--tee T4|4] [--pin 1] [--player power|no
                 [--lines] [--lines-wind] [--lines-png prefix]
                 [--sightlines] [--sightlines-png sight.png]
                 [--strategy] [--strategy-sweep] [--strategy-png prefix] [--strategy-json strategy.json]
+                [--strategy-sheet sheet.pdf [--sheet-png] [--sheet-json sheet.json]]
 pga2k25 holesim-terrain <file.course> --holes 11,3,4 [--smooth 8] [--readings 10] [--fit-length 25]
 ```
 
-`--wind` plays every shot in a wind (see [Wind](#wind-45)); `to:SE:H` sets it the game's way (toward a direction, at L, M, H, VH or mph). `--lines` grades the tee shot and an approach from `--from` (see [Lines](#lines-46)), `--lines-wind` adds the eight-direction sweep at H, and `--lines-png` writes the charts. `--sightlines` prints what every tee can see (see [Sightlines](#sightlines-47)) on the smoothed replay, marked unverified, and `--sightlines-png` draws the chosen tee's map. `--strategy` prints the Strategy tab's ledger, verdict, shot types and findings for the bar's pin and condition (see [Strategy](#strategy-53)); `--strategy-sweep` adds the default-conditions grid, `--strategy-png` writes the map and the risk and reward chart, and `--strategy-json` the same numbers as JSON. `prevailing` and `year` read the rose from `Place.json` in `--place`, the course's products folder. `holesim` always runs on flat ground (the gate needs in-game readings, which are a Studio step) and uses the shipped defaults as they are, most of them PLACEHOLDER. The Studio section is where they get confirmed. `holesim-terrain` is the terrain study, for courses whose distance markers carry the game's heights.
+`--wind` plays every shot in a wind (see [Wind](#wind-45)); `to:SE:H` sets it the game's way (toward a direction, at L, M, H, VH or mph). `--lines` grades the tee shot and an approach from `--from` (see [Lines](#lines-46)), `--lines-wind` adds the eight-direction sweep at H, and `--lines-png` writes the charts. `--sightlines` prints what every tee can see (see [Sightlines](#sightlines-47)) on the smoothed replay, marked unverified, and `--sightlines-png` draws the chosen tee's map. `--strategy` prints the Strategy tab's ledger, verdict, shot types and findings for the bar's pin and condition (see [Strategy](#strategy-53)); `--strategy-sweep` adds the default-conditions grid, `--strategy-png` writes the map and the risk and reward chart, and `--strategy-json` the same numbers as JSON. `--strategy-sheet` writes the [strategy sheet](strategy-sheet.md), `--sheet-png` a picture beside it and `--sheet-json` its numbers. `prevailing` and `year` read the rose from `Place.json` in `--place`, the course's products folder. `holesim` always runs on flat ground (the gate needs in-game readings, which are a Studio step) and uses the shipped defaults as they are, most of them PLACEHOLDER. The Studio section is where they get confirmed. `holesim-terrain` is the terrain study, for courses whose distance markers carry the game's heights.
 
 ## Fixtures
 

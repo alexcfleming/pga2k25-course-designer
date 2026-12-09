@@ -21,6 +21,7 @@ A custom Windows desktop application that analyses PGA TOUR 2K25 Course Designer
 - [Course logo](docs/course-logo.md): a course's logo set (seal, mark and lockup, in colour, ink and light) and where each product prints it.
 - [Publish readiness](docs/readiness.md): QA checks from the course file (length and width from a 300–350 yd design tee shot, corridors, elevation, green relief, speed, fringe, lighting, TGC Tours' minimums) with editable limits, and Hole QA with hole design notes for every hole.
 - [Hole design simulator](docs/hole-simulator.md): one hole on demand. It shows a read-back to check against the game, asks you to confirm each assumption, and runs geometry-only tee shots across an aim sweep, valued in strokes gained. Its Strategy tab (5.3) grades the lines from tee to cup, plays each through the hole and names the shot types. A save watcher picks up new saves without leaving the section.
+- [Strategy sheet](docs/strategy-sheet.md): one Letter-landscape page per hole, Power Drive and Normal at every pin: landing zones, aim costs, up to four decisions priced in strokes, and a best-angle card for each pin.
 
 ## Solution layout
 

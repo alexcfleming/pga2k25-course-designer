@@ -34,6 +34,7 @@
     <ProjectReference Include="..\..\src\Pga2K25.Studio\Pga2K25.Studio.csproj" />
     <ProjectReference Include="..\..\src\Pga2K25.HoleIllustrations\Pga2K25.HoleIllustrations.csproj" />
     <ProjectReference Include="..\..\src\Pga2K25.View3D\Pga2K25.View3D.csproj" />
+    <ProjectReference Include="..\..\src\Pga2K25.StrategySheet\Pga2K25.StrategySheet.csproj" />
   </ItemGroup>
 
 </Project>

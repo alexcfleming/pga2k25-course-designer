@@ -73,6 +73,7 @@ public partial class HoleSimViewModel
     void RefreshStrategy()
     {
         BuildStrategyPricingButtons();
+        OnPropertyChanged(nameof(SheetWindText)); OnPropertyChanged(nameof(CanBuildSheetWind));
         StrategyIntro = "Every pin is graded in the default conditions in the background: Power Drive calm, in the prevailing wind and across the year from the bar's tee, and Normal calm one tee forward. Grade every condition adds the game's H wind blowing toward each of its eight directions for the bar's pin.";
         if (_model is null || StrategyBusy) return;
         if (_strategyCellKey != StrategyBarKey()) StartStrategy(windSweep: false);
