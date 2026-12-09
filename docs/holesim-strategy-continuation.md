@@ -1,4 +1,4 @@
-# Hole sim Strategy: where stages 1 and 2 stand (9 Dec 2026)
+# Hole sim Strategy: where stages 1–3 stand (9 Dec 2026)
 
 Stage 1 of `docs/handoff/holesim-strategy/` is built on branch `holesim-strategy-handoff`. User docs: [Strategy (5.3)](hole-simulator.md#strategy-53).
 
@@ -30,7 +30,7 @@ The yardage book's page is unchanged pixel for pixel (`StrategyMapTests`).
 
 - **Aim sweep against play-out.** On Cassimbo hole 3, pin 1, line B (3-wood over the scrub) is priced 5.05 by the aim sweep and 6.34 by its full play-out. The tab shows the note. The likely cause is how a scrub finish is valued per drive compared with playing on from it. Worth a look before the thresholds are tuned.
 - **Thresholds.** The seven Strategy rows are PLACEHOLDER. Don't tune them to taste; they need playtest verdicts on the findings.
-- **Later.** Shot types on the Shot variety card and in the routing check (D6), reading `strategy types.json`.
+- **Later.** Shot-type tags in the routing check (Routing Lab), the rest of D6, held back at Alex's call.
 
 ## Stage 2: the strategy sheet
 
@@ -62,3 +62,17 @@ Shown to Alex on Cassimbo 3, Nodens 3 and Pilolcura Analysis 8. What changed aft
 - The CLI picture option is `--sheet-png`, not the spec's `--png`, which `holesim` already uses.
 - Pin names use the 3-yd front/back and left/right rule from the pin data; green sizes have no front/back thresholds.
 - The same-bytes test covers rendering from one data build, not two builds of the data.
+
+## Stage 3: shot types on the Shot variety card (D6, card part)
+
+Plan: `handoff/holesim-strategy/stage-3-plan.md`. User docs: [Shot variety card](course-cards.md#shot-variety-card).
+
+| What | Where |
+|---|---|
+| Reader: per hole and golfer, each pin's calm tee-shot types from the golfer's tee, this save only | `StrategyTypes.cs` |
+| Same-save cells kept when an entry is written again | `StrategyTypesFile.cs` |
+| A calm strategy sheet writes the hole's entry | `HoleSimViewModel.Sheet.cs` |
+| Type rows (a letter per pin) and the Same tee shot check | `ShotVariety.cs`, `CourseCardRenderer.ShotVariety.cs`, `CourseCardBuilder.cs` |
+| Tests | `ShotVarietyTypesTests.cs`, `ShotVarietyTests.cs`, `HoleSimStrategyTests.cs` |
+
+Alex's answers: card only for now (Routing Lab later); every pin's type shown, the run check on the type all pins share; the sheet writes entries. The Same tee shot limit (2) is a constant beside the card's other limits, like them a first guess.

@@ -6,8 +6,8 @@ namespace Pga2K25.HoleSim;
 
 /// <summary>
 /// <c>Hole Sim/strategy types.json</c> (5.3, D6): per hole, the latest confirmed tee-shot and approach types for each pin
-/// and condition, with any D1 exception, the save's hash and the date. A hole's entry is replaced whole, and only from
-/// a run on its current save; the Shot variety card and routing check (next stage) show "not analysed" for a hole with
+/// and condition, with any D1 exception, the save's hash and the date. A run on the save a hole's entry came from adds
+/// to it (a cell for the same pin and condition is replaced); a run on a newer save replaces the entry whole; the Shot variety card and routing check (next stage) show "not analysed" for a hole with
 /// no entry or whose hash doesn't match the save.
 /// </summary>
 public static class StrategyTypesFile
@@ -22,7 +22,13 @@ public static class StrategyTypesFile
         try { root = File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? new JsonObject() : new JsonObject(); }
         catch (JsonException) { root = new JsonObject(); }
         if (root["holes"] is not JsonObject holes) root["holes"] = holes = new JsonObject();
-        var list = new JsonArray();
+        // An entry from this same save keeps its other cells (the tab's send and a sheet build add to each other); an
+        // entry from an older save is replaced whole.
+        var kept = new SortedDictionary<(int Pin, string Condition), JsonObject>(Comparer<(int Pin, string Condition)>.Create((x, y) =>
+            x.Pin != y.Pin ? x.Pin.CompareTo(y.Pin) : string.CompareOrdinal(x.Condition, y.Condition)));
+        if (holes[hole.ToString(CultureInfo.InvariantCulture)] is JsonObject old && (string?)old["save"] == saveHash && old["cells"] is JsonArray oldCells)
+            foreach (var o in oldCells.OfType<JsonObject>())
+                if (o["pin"] is JsonValue pv && (string?)o["condition"] is { } cid) kept[((int)pv, cid)] = (JsonObject)o.DeepClone();
         foreach (var c in cells.GroupBy(c => (c.Pin, c.Condition.Id)).Select(g => g.Last()).OrderBy(c => c.Pin).ThenBy(c => c.Condition.Id, StringComparer.Ordinal))
         {
             var cell = new JsonObject
@@ -37,8 +43,9 @@ public static class StrategyTypesFile
                 ["flag"] = c.Flag(LinePricing.ThroughHole).ToString(),
             };
             if (c.NextType is { } n) { cell["next"] = c.NextName; cell["nextShot"] = Types(n); }
-            list.Add(cell);
+            kept[(c.Pin, c.Condition.Id)] = cell;
         }
+        var list = new JsonArray(kept.Values.Cast<JsonNode>().ToArray());
         holes[hole.ToString(CultureInfo.InvariantCulture)] = new JsonObject
         {
             ["par"] = par,

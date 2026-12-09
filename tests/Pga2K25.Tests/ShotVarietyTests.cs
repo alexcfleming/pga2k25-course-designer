@@ -116,7 +116,10 @@ public class ShotVarietyTests
         {
             Assert.Equal(18, round.Holes.Count);
             Assert.Equal(course.Holes.Select(h => h.Par), round.Holes.Select(h => h.Par));
-            Assert.Equal(8, round.Checks.Count);
+            Assert.Equal(9, round.Checks.Count);
+            // With no strategy types (D6), every hole reads not analysed and the type check is reported, not judged.
+            Assert.All(round.Holes, h => Assert.Null(h.Types));
+            Assert.Equal(("Same tee shot", "0 of 18 holes analysed", (bool?)null), (round.Checks[^1].Name, round.Checks[^1].Figure, round.Checks[^1].Passes));
             Assert.All(round.Holes, h => Assert.InRange(h.Approach, 0, 330));
             // A lay-up leaves a full sand wedge, or more where the longest fairway club can't get that close (Cassimbo 7, 629 yds).
             Assert.All(round.Holes.Where(h => h.Layup is not null), h => Assert.True(h.Approach >= round.Golfer.Bag["SW"] - 1, $"hole {h.Hole}"));

@@ -362,6 +362,15 @@ public class HoleSimStrategyTests
             Assert.NotNull(StrategyTypesFile.Entry(path, 8, "save-1"));   // writing hole 8 kept hole 7
             Assert.Null(StrategyTypesFile.Entry(path, 7, "save-2"));
             Assert.Null(StrategyTypesFile.Entry(path, 9, "save-1"));
+
+            // A second run on the same save adds its cells; a run on a newer save replaces the entry whole.
+            var other = a.Select(c => c with { Condition = c.Condition with { Id = "other" } }).ToList();
+            StrategyTypesFile.Write(path, 7, 4, "save-1", new DateTime(2026, 12, 9, 13, 0, 0), other);
+            Assert.Equal(2, StrategyTypesFile.Entry(path, 7, "save-1")!["cells"]!.AsArray().Count);
+            StrategyTypesFile.Write(path, 7, 4, "save-1", new DateTime(2026, 12, 9, 14, 0, 0), other);
+            Assert.Equal(2, StrategyTypesFile.Entry(path, 7, "save-1")!["cells"]!.AsArray().Count);   // same pin and condition: replaced
+            StrategyTypesFile.Write(path, 7, 4, "save-2", new DateTime(2026, 12, 9, 15, 0, 0), other);
+            Assert.Single(StrategyTypesFile.Entry(path, 7, "save-2")!["cells"]!.AsArray());
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }
     }

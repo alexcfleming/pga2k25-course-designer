@@ -82,6 +82,9 @@ public partial class HoleSimViewModel
                 string dir = Path.Combine(outputDir, "Hole Sim");
                 string path = Path.Combine(dir, sheetWind.IsCalm ? $"H{m.Number:00} strategy sheet.pdf" : $"H{m.Number:00} strategy sheet ({sheetWind.Label}).pdf");
                 StrategySheetRenderer.WritePdf(path, data, analysis, yardage, DateTime.Now);
+                // The calm sheet's cells are the Shot variety card's two golfers: they analyse the hole for it (D6).
+                if (sheetWind.IsCalm)
+                    StrategyTypesFile.Write(StrategyTypesFile.PathIn(outputDir), m.Number, m.Par, stamp.Sha256, DateTime.Now, data.Power.Cells.Concat(data.Normal.Cells));
                 Dispatcher.UIThread.Post(() =>
                 {
                     SheetBusy = false;

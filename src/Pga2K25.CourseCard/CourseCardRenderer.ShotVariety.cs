@@ -1,3 +1,4 @@
+using Pga2K25.HoleSim;
 using SkiaSharp;
 
 namespace Pga2K25.CourseCard;
@@ -85,7 +86,7 @@ public sealed partial class CourseCardRenderer
         var rows = VarietyGolfer.Clubs.Append(VarietyGolfer.PartWedge).ToList();
         int n = power.Holes.Count;
         float labelW = 70, left = r.Left + labelW, colW = (r.Right - left) / n;
-        float headH = 40, footH = 92, rowH = (r.Height - headH - footH) / rows.Count, top = r.Top + headH;
+        float headH = 40, footH = 124, rowH = (r.Height - headH - footH) / rows.Count, top = r.Top + headH;
         float X(int i) => left + (i + 0.5f) * colW;
         float Yc(string club) => top + (rows.IndexOf(club) + 0.5f) * rowH;
 
@@ -129,7 +130,8 @@ public sealed partial class CourseCardRenderer
         // Off the tee (when not driver) and the yards into each green, Power above Normal.
         float y0 = top + rows.Count * rowH + 18;
         Text(canvas, "Off the tee", left - 6, y0, 9, _italic, Muted, SKTextAlign.Right);
-        Text(canvas, "Into green, yds", left - 6, y0 + 42, 9, _italic, Muted, SKTextAlign.Right);
+        Text(canvas, "Tee-shot type", left - 6, y0 + 30, 9, _italic, Muted, SKTextAlign.Right);
+        Text(canvas, "Into green, yds", left - 6, y0 + 60, 9, _italic, Muted, SKTextAlign.Right);
         for (int i = 0; i < n; i++)
         {
             var (p, q) = (power.Holes[i], normal.Holes[i]);
@@ -140,12 +142,26 @@ public sealed partial class CourseCardRenderer
                 Text(canvas, p.Tee, X(i), y0, 8.5f, _bold, p.Tee == "Dr" ? Faint : _ink, SKTextAlign.Center);
                 Text(canvas, q.Tee, X(i), y0 + 12, 8.5f, _serif, q.Tee == "Dr" ? Faint : Muted, SKTextAlign.Center);
             }
-            Text(canvas, p.Approach.ToString(), X(i), y0 + 42, 8.5f, _bold, _ink, SKTextAlign.Center);
-            Text(canvas, q.Approach.ToString(), X(i), y0 + 54, 8.5f, _serif, Muted, SKTextAlign.Center);
+            // The hole simulator's tee-shot type, a letter per pin (D6); a dash when the hole isn't analysed on this save.
+            var (pt, pf) = FitLine(TypeLetters(p.Types), 8.5f, 6f, colW - 2, _bold);
+            Text(canvas, pt, X(i), y0 + 30, pf, _bold, p.Types is null ? Faint : _ink, SKTextAlign.Center);
+            var (qt, qf) = FitLine(TypeLetters(q.Types), 8.5f, 6f, colW - 2, _serif);
+            Text(canvas, qt, X(i), y0 + 42, qf, _serif, Faint, SKTextAlign.Center);
+            Text(canvas, p.Approach.ToString(), X(i), y0 + 60, 8.5f, _bold, _ink, SKTextAlign.Center);
+            Text(canvas, q.Approach.ToString(), X(i), y0 + 72, 8.5f, _serif, Muted, SKTextAlign.Center);
         }
         Text(canvas, "Both rows, upper line: " + power.Golfer.Short + "  ·  lower, grey: " + normal.Golfer.Short + "  ·  Dr: driver  ·  par 3 tee shots are on the grid  ·  yards played-like for height (1 yd per 3 ft)",
-            left, y0 + 72, 8, _italic, Faint);
+            left, y0 + 90, 8, _italic, Faint);
+        Text(canvas, "Tee-shot type from the hole simulator, a letter per pin: H heroic  ·  D detour  ·  P penal  ·  L lay-up  ·  O open  ·  a dot: no type  ·  —: not analysed on this save",
+            left, y0 + 101, 8, _italic, Faint);
     }
+
+    /// <summary>A hole's tee-shot types as a letter per pin, the pin's first type; "—" when not analysed.</summary>
+    public static string TypeLetters(HoleShotTypes? t) => t is null ? "—"
+        : string.Concat(t.Pins.Select(p => p.Types.Count == 0 ? "·" : p.Types[0] switch
+        {
+            ShotType.Heroic => "H", ShotType.Detour => "D", ShotType.Penal => "P", ShotType.LayUp => "L", _ => "O",
+        }));
 
     void DrawFamilyBars(SKCanvas canvas, SKRect r, VarietyRound power, VarietyRound normal)
     {

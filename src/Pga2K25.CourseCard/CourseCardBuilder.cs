@@ -82,7 +82,7 @@ public static class CourseCardBuilder
         if (wind is null)
             issues.Add(new(Severity.Info, "No wind rose on the Place card; the Wind Card is not drawn."));
         log?.Report("Playing every hole for the Shot Variety Card…");
-        var variety = ShotVariety.For(course, data.TeeNames);
+        var variety = ShotVariety.For(course, data.TeeNames, types: HoleSim.StrategyTypes.ForCourse(outputDir, coursePath));
         issues.Add(new(Severity.Info, variety.Count == 0
             ? "No hole has a tee and a green; the Shot Variety Card is not drawn."
             : $"Shot Variety Card: {variety[0].Golfer.Name} from the {variety[0].TeeName} tees, {variety[1].Golfer.Name} from the {variety[1].TeeName} tees; " +

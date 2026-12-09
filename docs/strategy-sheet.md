@@ -6,7 +6,7 @@ Every number on the sheet is a difference in **expected strokes to hole out**, t
 
 ## Building it
 
-- **Studio:** Hole › Strategy › **Build strategy sheet** writes `<products>/Hole Sim/HNN strategy sheet.pdf`. **Build wind version** writes `HNN strategy sheet (<wind>).pdf` in the bar's wind or, with a calm bar, the course's prevailing wind. The sheet ignores the bar's tee and player. It reuses the Strategy tab's grades when they match the save and assumptions, so it's quicker after **Grade every condition**.
+- **Studio:** Hole › Strategy › **Build strategy sheet** writes `<products>/Hole Sim/HNN strategy sheet.pdf`. **Build wind version** writes `HNN strategy sheet (<wind>).pdf` in the bar's wind or, with a calm bar, the course's prevailing wind. The sheet ignores the bar's tee and player. It reuses the Strategy tab's grades when they match the save and assumptions, so it's quicker after **Grade every condition**. A calm sheet also writes the hole's tee-shot types to `Hole Sim/strategy types.json`, which the [Shot variety card](course-cards.md#shot-variety-card) reads.
 - **CLI:** `pga2k25 holesim <file.course> --hole N --strategy-sheet sheet.pdf [--sheet-png] [--sheet-json sheet.json] [--wind …] [--place <products folder>]`. `--sheet-png` writes a picture next to the PDF, and `--sheet-json` writes every printed number with the field it came from. With `--place`, the calm sheet gets the prevailing-wind note. The CLI runs on flat ground outside the green.
 - A sheet takes about two minutes for a four-pin hole from cold. More than four pins stops with a message, rather than shrinking the cards.
 

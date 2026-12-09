@@ -1,5 +1,6 @@
 using Pga2K25.CourseFormat;
 using Pga2K25.GreensBook;
+using Pga2K25.HoleSim;
 using Pga2K25.TerrainMap;
 
 namespace Pga2K25.CourseCard;
@@ -55,8 +56,9 @@ public sealed record VarietyGolfer(string Name, string Short, IReadOnlyDictionar
 /// <param name="Approach">Yards into the green, plays-like for height (par 3s: the tee shot).</param>
 /// <param name="Layup">The par 5 lay-up club, or null (reached in two, or not a par 5).</param>
 /// <param name="ClubbedDown">The route bends at the aim point and driver would run through it, so a shorter club off the tee.</param>
+/// <param name="Types">The tee shot's types per pin from the hole simulator (5.3, D6), or null: not analysed on this save.</param>
 public sealed record HoleShot(int Hole, int Par, int Yards, string Tee, string? Layup, int Approach, string Into,
-    bool ReachedInTwo = false, bool ClubbedDown = false, bool Drivable = false);
+    bool ReachedInTwo = false, bool ClubbedDown = false, bool Drivable = false, HoleShotTypes? Types = null);
 
 /// <summary>One variety check: what it asks, the figure, and whether it passes (null: reported only).</summary>
 public sealed record VarietyCheck(string Name, string Figure, bool? Passes);
@@ -104,7 +106,12 @@ public static class ShotVariety
     /// <summary>The checks' limits (first guesses, kept here so they read in one place).</summary>
     public const int MinClubs = 8, MaxSameClub = 3, MaxInCluster = 4, MaxRun = 2, MinPar3SpreadYards = 50, MinNotDriver = 2;
 
-    public static IReadOnlyList<VarietyRound> For(CourseModel course, IReadOnlyList<string> teeNames, IReadOnlyList<VarietyGolfer>? golfers = null)
+    /// <summary>D6: at most this many holes running that share a tee-shot type.</summary>
+    public const int MaxSameTypeRun = 2;
+
+    /// <param name="types">The hole simulator's tee-shot types (D6); null or empty leaves every hole "not analysed".</param>
+    public static IReadOnlyList<VarietyRound> For(CourseModel course, IReadOnlyList<string> teeNames, IReadOnlyList<VarietyGolfer>? golfers = null,
+        StrategyTypes? types = null)
     {
         golfers ??= [VarietyGolfer.Power, VarietyGolfer.Normal];
         var holes = course.Holes.Where(h => h.Route.Count >= 2 && h.Tees.Count > 0).OrderBy(h => h.Number).ToList();
@@ -115,7 +122,8 @@ public static class ShotVariety
         {
             int set = Math.Max(0, sets - 1 - g.TeesUp);
             string tee = set < teeNames.Count ? teeNames[set] : "Back";
-            var shots = holes.Select(h => Play(h, g, set, ground)).ToList();
+            // Each hole's types for this golfer from the tee it plays here, which is the tee the simulator graded it from.
+            var shots = holes.Select(h => Play(h, g, set, ground) with { Types = types?.For(h.Number, g.Short.ToLowerInvariant(), Math.Min(set, h.Tees.Count - 1)) }).ToList();
             return new VarietyRound(g, tee, shots, Checks(shots));
         }).ToList();
     }
@@ -221,6 +229,32 @@ public static class ShotVariety
             new("Par 3s", p3.Count == 0 ? "none" : $"{p3Clubs} clubs, {p3Spread} yds apart", p3.Count > 0 && p3Clubs == p3.Count && p3Spread >= MinPar3SpreadYards),
             new("Off the tee", $"not driver on {notDriver} of {long_.Count}", notDriver >= MinNotDriver),
             new("Par 5s in two", $"{p5.Count(h => h.ReachedInTwo)} of {p5.Count}", null),
+            SameTeeShot(holes),
         ];
+    }
+
+    /// <summary>
+    /// D6: the longest run of holes in a row sharing a tee-shot type, where a hole's type is one all its pins have. A
+    /// hole whose pins differ, or that isn't analysed, breaks a run. With under half the holes analysed it reports only.
+    /// </summary>
+    public static VarietyCheck SameTeeShot(IReadOnlyList<HoleShot> holes)
+    {
+        int analysed = holes.Count(h => h.Types is not null);
+        int best = 0; ShotType? bestType = null;
+        HashSet<ShotType>? running = null; int run = 0;
+        foreach (var h in holes)
+        {
+            var shared = h.Types?.Shared;
+            if (shared is null || shared.Count == 0) { running = null; run = 0; continue; }
+            var next = running is null ? shared.ToHashSet() : running.Intersect(shared).ToHashSet();
+            if (next.Count == 0) { next = shared.ToHashSet(); run = 1; } else run++;
+            running = next;
+            if (run > best) { best = run; bestType = next.Min(); }
+        }
+        int exceptions = holes.Sum(h => h.Types?.Exceptions ?? 0);
+        string ex = exceptions == 0 ? "" : $", {exceptions} exception{(exceptions == 1 ? "" : "s")}";
+        if (analysed * 2 < holes.Count) return new("Same tee shot", $"{analysed} of {holes.Count} holes analysed{ex}", null);
+        string figure = best <= 1 ? "never repeats" : $"{best} holes {ShotTypes.Name(bestType!.Value).ToLowerInvariant()}";
+        return new("Same tee shot", figure + ex, best <= MaxSameTypeRun);
     }
 }
