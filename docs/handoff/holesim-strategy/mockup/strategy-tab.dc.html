@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hole simulator: Strategy</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3F4F0}
+a{color:#2D6A42}a:hover{color:#1F4D30}
+</style>
+</helmet>
+<div style="font-family: 'Segoe UI', system-ui, sans-serif; color: #18211C; background: #F3F4F0; min-height: 1720px; box-sizing: border-box;">
+
+  <!-- Simulator bar -->
+  <div style="background: #FFFFFF; border-bottom: 1px solid #DDE1DA; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px;">
+    <div style="font-weight: 600; font-size: 15px;">Hole design simulator</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px;">
+      <span style="background: #EEF0EA; border: 1px solid #C9CFC6; border-radius: 4px; padding: 6px 10px;">Hole: Example par 4 (mockup)</span>
+      <span style="background: #EEF0EA; border: 1px solid #C9CFC6; border-radius: 4px; padding: 6px 10px;">Tee: T4 · 470 yds</span>
+      <span style="display: flex; align-items: center; gap: 4px; background: #EEF0EA; border: 1px solid #C9CFC6; border-radius: 4px; padding: 3px 4px 3px 10px;">Pin:
+        <sc-for list="{{pins}}" as="p" hint-placeholder-count="4">
+          <button type="button" onClick="{{p.pick}}" aria-label="{{p.label}}" style="{{p.style}}">{{p.n}}</button>
+        </sc-for>
+      </span>
+      <span style="background: #EEF0EA; border: 1px solid #C9CFC6; border-radius: 4px; padding: 6px 10px;">Player: Power Drive</span>
+      <span style="background: #EEF0EA; border: 1px solid #C9CFC6; border-radius: 4px; padding: 6px 10px;">Wind: Calm</span>
+    </div>
+  </div>
+
+  <!-- Sections and tabs -->
+  <div style="background: #FFFFFF; border-bottom: 1px solid #DDE1DA; padding: 0 24px; display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-end; font-size: 14px;">
+    <span style="padding: 12px 0; color: #56605A;">Set up ✓ 4 of 4</span>
+    <span style="padding: 12px 0; color: #56605A;">Shots</span>
+    <span style="padding: 12px 0; color: #18211C; font-weight: 600; border-bottom: 2px solid #2D6A42;">Hole</span>
+    <span style="flex-grow: 1;"></span>
+    <span style="padding: 12px 0; color: #56605A;">Summary</span>
+    <span style="padding: 12px 0; color: #56605A;">Experiments</span>
+    <span style="padding: 12px 0; color: #1F4D30; font-weight: 600; border-bottom: 2px solid #2D6A42;">Strategy <span style="font-size: 11px; background: #E4EFE6; border-radius: 3px; padding: 1px 5px; margin-left: 4px;">NEW 5.2</span></span>
+    <span style="padding: 12px 0; color: #56605A;">Record · 3 to check</span>
+  </div>
+
+  <div style="max-width: 1392px; margin: 0 auto; padding: 20px 24px 32px; display: flex; flex-direction: column; gap: 16px;">
+
+    <!-- Warning badges -->
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px;">
+      <span style="background: #FBE6DC; color: #8A3416; border: 1px solid #E8B79E; border-radius: 3px; padding: 4px 8px;">PLACEHOLDER physics: 9 rows</span>
+      <span style="background: #FBE6DC; color: #8A3416; border: 1px solid #E8B79E; border-radius: 3px; padding: 4px 8px;">Shot-type thresholds: PLACEHOLDER</span>
+      <span style="background: #FAEEDA; color: #6B4A12; border: 1px solid #E7D9B0; border-radius: 3px; padding: 4px 8px;">Green contours unverified</span>
+      <span style="background: #EEF0EA; color: #3F4A43; border: 1px solid #C9CFC6; border-radius: 3px; padding: 4px 8px;">Terrain: geometry only</span>
+      <span style="background: #EEF0EA; color: #3F4A43; border: 1px solid #C9CFC6; border-radius: 3px; padding: 4px 8px;">Baseline pga-tour-anchors (secondary)</span>
+      <span style="background: #EEF0EA; color: #3F4A43; border: 1px solid #C9CFC6; border-radius: 3px; padding: 4px 8px;">600 play-outs a line, paired draws, seed 61</span>
+    </div>
+
+    <!-- Map: yardage-book view, play left to right -->
+    <div style="background: #ffffff; border: 1px solid #e6e2d8; border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-family: Archivo, 'Segoe UI', Arial, sans-serif; color: #23302a;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; border-top: 2px solid #b07d2b; padding-top: 8px;">
+        <div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;">
+          <div style="font-size: 14px; font-weight: 800; letter-spacing: 2px; color: #23402f;">LINES, TEE TO CUP</div>
+          <div style="font-size: 13px; font-weight: 700;">Hole 8 · Par 4 · 470 yds · {{pinName}}</div>
+        </div>
+        <div style="font-size: 12px; color: #6b6f68;">Yardage-book view · dark yards from the tee, gold to the green</div>
+      </div>
+      <div style="border: 1px solid #e6e2d8; overflow: hidden;">
+<svg viewBox="40 92 976 344" style="width: 100%; height: auto; display: block;" role="img" aria-label="Yardage-book view of the hole turned sideways, tee on the left and green on the right, with lines A, B and C to the chosen pin">
+<rect x="40" y="92" width="976" height="344" fill="#eef1e4"></rect>
+<line x1="300" y1="140" x2="303" y2="149" stroke="#c9cdb8" stroke-width="1"></line><line x1="312" y1="146" x2="315" y2="155" stroke="#c9cdb8" stroke-width="1"></line><line x1="324" y1="140" x2="327" y2="149" stroke="#c9cdb8" stroke-width="1"></line><line x1="336" y1="146" x2="339" y2="155" stroke="#c9cdb8" stroke-width="1"></line><line x1="820" y1="360" x2="823" y2="369" stroke="#c9cdb8" stroke-width="1"></line><line x1="832" y1="366" x2="835" y2="375" stroke="#c9cdb8" stroke-width="1"></line><line x1="844" y1="360" x2="847" y2="369" stroke="#c9cdb8" stroke-width="1"></line><line x1="856" y1="366" x2="859" y2="375" stroke="#c9cdb8" stroke-width="1"></line><line x1="500" y1="370" x2="503" y2="379" stroke="#c9cdb8" stroke-width="1"></line><line x1="512" y1="376" x2="515" y2="385" stroke="#c9cdb8" stroke-width="1"></line><line x1="524" y1="370" x2="527" y2="379" stroke="#c9cdb8" stroke-width="1"></line>
+<polygon points="395.9,250 498.1,228 611.8,222 725.4,226 820.1,238 886.4,252 886.4,278 820.1,292 725.4,306 611.8,312 498.1,302 395.9,282" fill="#e1ead0" stroke="#cbd9b2" stroke-width="1"></polygon>
+<polygon points="579.6,196 594.7,191 681.9,250 666.7,258" fill="#f3ead3" stroke="#d9c79b" stroke-width="1.2"></polygon>
+<ellipse cx="990.2" cy="298" rx="15" ry="9" fill="#f3ead3" stroke="#d9c79b" stroke-width="1.2"></ellipse>
+<ellipse cx="962.2" cy="264" rx="36" ry="28" fill="#86b46e" stroke="#5d8a49" stroke-width="1.2"></ellipse>
+<rect x="58" y="255" width="22" height="18" rx="3" fill="#cfddb8" stroke="#a9c18f"></rect>
+<text x="69" y="292" font-size="12" font-weight="700" fill="#23302a" text-anchor="middle">T4</text>
+<path d="M784.2,199.2 A189.4,189.4 0 0 0 784.2,328.8" stroke="#bdb7ac" stroke-width="1" fill="none"></path><text x="784.2" y="194.2" font-size="12" fill="#8a6220" text-anchor="middle" font-weight="700">100</text><path d="M695.2,166.8 A284.1,284.1 0 0 0 695.2,361.2" stroke="#bdb7ac" stroke-width="1" fill="none"></path><text x="695.2" y="161.8" font-size="12" fill="#8a6220" text-anchor="middle" font-weight="700">150</text><path d="M606.2,134.4 A378.8,378.8 0 0 0 606.2,393.6" stroke="#bdb7ac" stroke-width="1" fill="none"></path><text x="606.2" y="129.4" font-size="12" fill="#8a6220" text-anchor="middle" font-weight="700">200</text><path d="M517.2,102.1 A473.5,473.5 0 0 0 517.2,425.9" stroke="#bdb7ac" stroke-width="1" fill="none"></path><text x="517.2" y="97.1" font-size="12" fill="#8a6220" text-anchor="middle" font-weight="700">250</text><path d="M531.4,378.6 A473.5,473.5 0 0 0 531.4,149.4" stroke="#d3cec4" stroke-width="1" stroke-dasharray="4 4" fill="none"></path><text x="531.4" y="394.6" font-size="12" fill="#6b6f68" text-anchor="middle">250</text><path d="M623.3,401.5 A568.2,568.2 0 0 0 623.3,126.5" stroke="#d3cec4" stroke-width="1" stroke-dasharray="4 4" fill="none"></path><text x="623.3" y="417.5" font-size="12" fill="#6b6f68" text-anchor="middle">300</text>
+<line x1="72" y1="264" x2="962.2" y2="264" stroke="#b07d2b" stroke-width="1" stroke-dasharray="2 4"></line>
+<line x1="640.2" y1="227" x2="640.2" y2="309" stroke="#b07d2b" stroke-width="1"></line>
+<line x1="635.2" y1="227" x2="645.2" y2="227" stroke="#b07d2b" stroke-width="1"></line>
+<line x1="635.2" y1="309" x2="645.2" y2="309" stroke="#b07d2b" stroke-width="1"></line>
+<rect x="625.2" y="316" width="30" height="18" rx="9" fill="#ffffff" stroke="#b07d2b"></rect>
+<text x="640.2" y="329" font-size="12" font-weight="700" fill="#23302a" text-anchor="middle">43</text>
+<polygon points="613.7,257 620.7,264 613.7,271 606.7,264" fill="#ffffff" stroke="#b07d2b" stroke-width="1.2"></polygon>
+<text x="613.7" y="286" font-size="12" font-weight="700" fill="#23302a" text-anchor="middle">286</text>
+<text x="613.7" y="300" font-size="12" font-weight="700" fill="#8a6220" text-anchor="middle">184</text>
+<text x="573.6" y="186" font-size="12" font-weight="700" fill="#23302a" text-anchor="end">268</text>
+<text x="573.6" y="200" font-size="12" font-weight="700" fill="#8a6220" text-anchor="end">202</text>
+<text x="689.9" y="250" font-size="12" font-weight="700" fill="#23302a">322</text>
+<text x="689.9" y="234" font-size="12" font-weight="700" fill="#8a6220">148</text>
+<polygon points="1014.2,255 1023.2,264 1014.2,273 1005.2,264" fill="#ffffff" stroke="#b07d2b" stroke-width="1.2"></polygon>
+<text x="1014.2" y="268" font-size="10" font-weight="700" fill="#23302a" text-anchor="middle">38</text>
+<g transform="translate(990,122)"><circle r="14" fill="#ffffff" stroke="#b07d2b"></circle><polygon points="-5,4 0,-9 5,4 0,1" fill="#23402f" transform="rotate(-72)"></polygon><text x="0" y="30" font-size="11" text-anchor="middle" fill="#6b6f68">N</text></g>
+<line x1="72" y1="264" x2="705.9" y2="235.6" stroke="#1E5AC8" stroke-width="{{aW}}"></line>
+<line x1="72" y1="264" x2="706.2" y2="282.9" stroke="#B4560C" stroke-width="{{bW}}"></line>
+<line x1="72" y1="264" x2="555.0" y2="264.0" stroke="#56605A" stroke-width="{{cW}}" stroke-dasharray="6 4"></line>
+<path d="M729.7,229.9 Q740.4,235.6 730.8,242.0 Q721.1,248.3 710.5,250.5 Q699.9,252.7 691.4,249.2 Q682.9,245.8 680.2,240.7 Q677.4,235.6 682.8,232.1 Q688.2,228.6 694.1,227.6 Q699.9,226.6 709.4,225.4 Q719.0,224.1 729.7,229.9 Z" fill="#1E5AC8" fill-opacity="0.15" stroke="#1E5AC8" stroke-width="1.2"></path>
+<path d="M730.8,276.2 Q739.2,282.9 730.3,289.3 Q721.4,295.6 710.8,297.4 Q700.2,299.1 691.7,296.1 Q683.2,293.1 680.5,288.0 Q677.7,282.9 679.9,277.5 Q682.2,272.1 691.2,268.9 Q700.2,265.8 711.3,267.7 Q722.5,269.5 730.8,276.2 Z" fill="#B4560C" fill-opacity="0.15" stroke="#B4560C" stroke-width="1.2"></path>
+<path d="M573.9,258.7 Q579.8,264.0 573.5,269.0 Q567.1,274.1 559.1,275.8 Q551.0,277.5 543.8,275.3 Q536.6,273.0 534.2,268.5 Q531.8,264.0 534.6,259.8 Q537.4,255.5 544.2,253.4 Q551.0,251.2 559.5,252.3 Q568.0,253.4 573.9,258.7 Z" fill="#56605A" fill-opacity="0.13" stroke="#56605A" stroke-width="1.2"></path>
+<line x1="705.9" y1="235.6" x2="{{px}}" y2="{{py}}" stroke="#1E5AC8" stroke-width="1.5" stroke-dasharray="3 3"></line>
+<line x1="706.2" y1="282.9" x2="{{px}}" y2="{{py}}" stroke="#B4560C" stroke-width="1.5" stroke-dasharray="3 3"></line>
+<line x1="555.0" y1="264.0" x2="{{px}}" y2="{{py}}" stroke="#56605A" stroke-width="1.5" stroke-dasharray="3 3"></line>
+<circle cx="962.2" cy="264" r="3" fill="#6b6f68"></circle>
+<circle cx="982.2" cy="279" r="3" fill="#6b6f68"></circle>
+<circle cx="982.2" cy="249" r="3" fill="#6b6f68"></circle>
+<circle cx="940.2" cy="280" r="3" fill="#6b6f68"></circle>
+<circle cx="{{px}}" cy="{{py}}" r="7" fill="#ffffff" stroke="#23302a" stroke-width="2"></circle>
+<rect x="721.9" y="209.6" width="18" height="18" rx="3" fill="#1E5AC8"></rect><text x="730.9" y="223.6" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">A</text>
+<rect x="722.2" y="290.9" width="18" height="18" rx="3" fill="#B4560C"></rect><text x="731.2" y="304.9" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">B</text>
+<rect x="543.0" y="282.0" width="18" height="18" rx="3" fill="#56605A"></rect><text x="552.0" y="296.0" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">C</text>
+</svg>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12px; color: #23302a;">
+        <span><b style="color: #1E5AC8;">A</b> Driver, 15 L: carries the diagonal bunker</span>
+        <span><b style="color: #B4560C;">B</b> Driver, 10 R: around the bunker, longer approach</span>
+        <span><b style="color: #56605A;">C</b> 3-wood, 0: short of the bunker</span>
+        <span style="color: #6b6f68;">Heavier line: best under the selected pricing. Zones: smallest area holding 80% of finishes. Tag at 300: fairway width.</span>
+      </div>
+    </div>
+
+    <!-- Analysis row -->
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start;">
+      <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px;">
+        <!-- Verdict -->
+        <div style="background: #FFFFFF; border: 1px solid #DDE1DA; border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px;">
+              <span style="color: #56605A;">Tee shot</span>
+              <span style="background: #1F4D30; color: #FFFFFF; border-radius: 3px; padding: 3px 9px; font-weight: 600;">{{teeType}}</span>
+              <span style="color: #56605A; margin-left: 8px;">Approach</span>
+              <span style="background: #E4EFE6; color: #1F4D30; border-radius: 3px; padding: 3px 9px; font-weight: 600;">{{apprType}}</span>
+              <span style="{{flagStyle}}">{{flag}}</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;">
+              <span style="color: #56605A;">Pricing</span>
+              <button type="button" onClick="{{toHole}}" style="{{holeBtn}}">Through the hole</button>
+              <button type="button" onClick="{{toDrive}}" style="{{driveBtn}}">Drive only (Lines today)</button>
+            </div>
+          </div>
+          <div style="font-size: 17px; line-height: 1.45; font-weight: 500;">{{verdict}}</div>
+          <div style="font-size: 12px; color: #56605A; line-height: 1.5;">{{verdictNote}}</div>
+        </div>
+
+        <!-- Ledger -->
+        <div style="background: #FFFFFF; border: 1px solid #DDE1DA; border-radius: 6px; padding: 14px 18px; overflow-x: auto;">
+          <div style="font-weight: 600; font-size: 14px; margin-bottom: 8px;">Line ledger · {{pinName}}</div>
+          <div style="min-width: 840px; display: grid; grid-template-columns: 48px 1.6fr 1fr 1fr 1fr 0.8fr 0.9fr 0.9fr 0.9fr 1.1fr; column-gap: 10px; row-gap: 0; font-size: 13px;">
+            <div style="color: #56605A; font-size: 11px; padding: 6px 0; border-bottom: 1px solid #DDE1DA;">Line</div>
+            <div style="color: #56605A; font-size: 11px; padding: 6px 0; border-bottom: 1px solid #DDE1DA;">Club and aim</div>
+            <div style="color: #56605A; font-size: 11px; padding: 6px 0; border-bottom: 1px solid #DDE1DA; text-align: right;">E, drive only</div>
+            <div style="color: #56605A; font-size: 11px; padding: 6px 0; border-bottom: 1px solid #DDE1DA; text-align: right;">E, through hole</div>
+            <div style="color: #56605A; font-size: 11px; padding: 6px 0; border-bottom: 1px solid #DDE1DA; text-align: right;">Angle credit</div>
+            <div style="color: #56605A; font-size: 11px; padding: 6px 0; border-bottom: 1px solid #DDE1DA; text-align: right;">±95%</div>
+            <div style="color: #56605A; font-size: 11px; padding: 6px 0; border-bottom: 1px solid #DDE1DA; text-align: right;">Double+</div>
+            <div style="color: #56605A; font-size: 11px; padding: 6px 0; border-bottom: 1px solid #DDE1DA; text-align: right;">Bogey+</div>
+            <div style="color: #56605A; font-size: 11px; padding: 6px 0; border-bottom: 1px solid #DDE1DA; text-align: right;">vs best</div>
+            <div style="color: #56605A; font-size: 11px; padding: 6px 0; border-bottom: 1px solid #DDE1DA;">Band</div>
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+              <div style="padding: 9px 0; border-bottom: 1px solid #EEF0EA;"><span style="{{r.chip}}">{{r.id}}</span></div>
+              <div style="padding: 9px 0; border-bottom: 1px solid #EEF0EA;">{{r.club}}</div>
+              <div style="{{r.dStyle}}">{{r.d}}</div>
+              <div style="{{r.hStyle}}">{{r.h}}</div>
+              <div style="padding: 9px 0; border-bottom: 1px solid #EEF0EA; text-align: right; font-family: 'Cascadia Mono', Consolas, monospace;">{{r.credit}}</div>
+              <div style="padding: 9px 0; border-bottom: 1px solid #EEF0EA; text-align: right; font-family: 'Cascadia Mono', Consolas, monospace; color: #56605A;">{{r.ci}}</div>
+              <div style="padding: 9px 0; border-bottom: 1px solid #EEF0EA; text-align: right; font-family: 'Cascadia Mono', Consolas, monospace; font-weight: 700;">{{r.blow}}</div>
+              <div style="padding: 9px 0; border-bottom: 1px solid #EEF0EA; text-align: right; font-family: 'Cascadia Mono', Consolas, monospace; color: #56605A;">{{r.bogey}}</div>
+              <div style="padding: 9px 0; border-bottom: 1px solid #EEF0EA; text-align: right; font-family: 'Cascadia Mono', Consolas, monospace;">{{r.cost}}</div>
+              <div style="padding: 9px 0; border-bottom: 1px solid #EEF0EA;"><span style="{{r.bandStyle}}">{{r.band}}</span></div>
+            </sc-for>
+          </div>
+          <div style="font-size: 12px; color: #56605A; margin-top: 8px; line-height: 1.5;">E is expected strokes for the hole. Angle credit is through-the-hole E less drive-only E: negative means the line’s position is worth more than its distance alone says. Double+ (the headline risk) is the share of play-outs at double bogey or worse; Bogey+ is bogey or worse, for context.</div>
+        </div>
+
+      </div>
+      <div style="flex: 1 1 360px; max-width: 460px; display: flex; flex-direction: column; gap: 16px;">
+          <div style=" background: #FFFFFF; border: 1px solid #DDE1DA; border-radius: 6px; padding: 14px 16px; box-sizing: border-box;">
+            <div style="font-weight: 600; font-size: 14px; margin-bottom: 6px;">Risk and reward</div>
+            <svg viewBox="0 0 400 250" style="width: 100%; height: auto;" role="img" aria-label="Scatter of each line: expected strokes against double bogey share">
+              <rect x="60" y="20" width="320" height="190" fill="#F3F4F0"></rect>
+              <line x1="60" y1="210" x2="380" y2="210" stroke="#7A837D"></line>
+              <line x1="60" y1="20" x2="60" y2="210" stroke="#7A837D"></line>
+              <text x="60" y="228" font-size="11" fill="#3F4A43">0%</text>
+              <text x="210" y="228" font-size="11" fill="#3F4A43">6%</text>
+              <text x="355" y="228" font-size="11" fill="#3F4A43">12%</text>
+              <text x="150" y="245" font-size="11" fill="#3F4A43">Double bogey or worse →</text>
+              <text x="12" y="30" font-size="11" fill="#3F4A43">4.05</text>
+              <text x="12" y="214" font-size="11" fill="#3F4A43">4.50</text>
+              <text x="8" y="120" font-size="11" fill="#3F4A43">E ↓</text>
+              <text x="68" y="36" font-size="11" fill="#1F4D30">safe and cheap</text>
+              <text x="282" y="36" font-size="11" fill="#1F4D30">bold and cheap</text>
+              <text x="68" y="202" font-size="11" fill="#8A3416">safe but costly</text>
+              <line x1="{{sa.x}}" y1="{{sa.y1}}" x2="{{sa.x}}" y2="{{sa.y2}}" stroke="#1E5AC8" stroke-width="2"></line>
+              <circle cx="{{sa.x}}" cy="{{sa.y}}" r="7" fill="#1E5AC8"></circle>
+              <text x="{{sa.tx}}" y="{{sa.ty}}" font-size="12" font-weight="700" fill="#1E5AC8">A</text>
+              <line x1="{{sb.x}}" y1="{{sb.y1}}" x2="{{sb.x}}" y2="{{sb.y2}}" stroke="#B4560C" stroke-width="2"></line>
+              <circle cx="{{sb.x}}" cy="{{sb.y}}" r="7" fill="#B4560C"></circle>
+              <text x="{{sb.tx}}" y="{{sb.ty}}" font-size="12" font-weight="700" fill="#B4560C">B</text>
+              <line x1="{{sc.x}}" y1="{{sc.y1}}" x2="{{sc.x}}" y2="{{sc.y2}}" stroke="#56605A" stroke-width="2"></line>
+              <circle cx="{{sc.x}}" cy="{{sc.y}}" r="7" fill="#56605A"></circle>
+              <text x="{{sc.tx}}" y="{{sc.ty}}" font-size="12" font-weight="700" fill="#56605A">C</text>
+            </svg>
+            <div style="font-size: 12px; color: #56605A; line-height: 1.5;">Up is fewer strokes. Whiskers are each line’s 95% range. A heroic line sits up and right: cheaper on average, dearer when it goes wrong.</div>
+          </div>
+
+          <div style=" background: #FFFFFF; border: 1px solid #DDE1DA; border-radius: 6px; padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;">
+            <div style="font-weight: 600; font-size: 14px;">{{whyTitle}}</div>
+            <sc-for list="{{evidence}}" as="e" hint-placeholder-count="4">
+              <div style="display: flex; gap: 8px; font-size: 13px; line-height: 1.45;">
+                <span style="{{e.markStyle}}">{{e.mark}}</span>
+                <span>{{e.text}}</span>
+              </div>
+            </sc-for>
+            <div style="font-size: 12px; color: #56605A; line-height: 1.5; border-top: 1px solid #EEF0EA; padding-top: 8px;">Rules are Richardson’s five shot types, tested on the simulator’s own numbers. Thresholds sit in the new Strategy group of the assumption sheet.</div>
+          </div>
+        </div>
+    </div>
+
+    <!-- Robustness -->
+    <div style="background: #FFFFFF; border: 1px solid #DDE1DA; border-radius: 6px; padding: 14px 18px; overflow-x: auto;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px;">
+        <div style="font-weight: 600; font-size: 14px;">Does the strategy hold?</div>
+        <div style="font-size: 12px; color: #56605A;">A real choice in 12 of 16 conditions. Pin 3 has a single ideal line in 3; pin 1 reads Forgiving for the Normal player.</div>
+      </div>
+      <div style="min-width: 760px; display: grid; grid-template-columns: 170px repeat(4, minmax(0, 1fr)); gap: 6px; font-size: 13px;">
+        <div style="color: #56605A; font-size: 11px; padding: 4px 0;">Pin</div>
+        <div style="color: #56605A; font-size: 11px; padding: 4px 0;">Power Drive · calm</div>
+        <div style="color: #56605A; font-size: 11px; padding: 4px 0;">Power Drive · from NW 14 mph</div>
+        <div style="color: #56605A; font-size: 11px; padding: 4px 0;">Power Drive · across the year</div>
+        <div style="color: #56605A; font-size: 11px; padding: 4px 0;">Normal · T3 · calm</div>
+        <sc-for list="{{grid}}" as="g" hint-placeholder-count="4">
+          <div style="{{g.labelStyle}}">{{g.label}}</div>
+          <sc-for list="{{g.cells}}" as="c" hint-placeholder-count="4">
+            <div style="{{c.style}}"><div style="font-weight: 600;">{{c.type}}</div><div style="font-size: 11px;">{{c.flag}}</div></div>
+          </sc-for>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+      <button type="button" style="background: #2D6A42; color: #FFFFFF; border: 1px solid #245836; border-radius: 4px; padding: 10px 16px; font-size: 13px; min-height: 44px;">Grade every condition</button>
+      <button type="button" style="background: #FFFFFF; color: #18211C; border: 1px solid #C9CFC6; border-radius: 4px; padding: 10px 16px; font-size: 13px; min-height: 44px;">Send 3 findings to Record</button>
+      <button type="button" style="background: #FFFFFF; color: #18211C; border: 1px solid #C9CFC6; border-radius: 4px; padding: 10px 16px; font-size: 13px; min-height: 44px;">See lines in 3D</button>
+      <button type="button" style="background: #FFFFFF; color: #18211C; border: 1px solid #C9CFC6; border-radius: 4px; padding: 10px 16px; font-size: 13px; min-height: 44px;">Save picture</button>
+      <span style="font-size: 12px; color: #56605A;">Built in the background when the tab opens · about 90 s for 3 lines × 4 pins (estimate)</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1720}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { pin: 4, mode: 'hole' }; }
+  renderVals() {
+    const pin = this.state.pin, mode = this.state.mode;
+    const P = {
+      1: { name: 'Pin 1 · centre', tee: 'Detour', appr: 'Open', flag: 'Choice · 3 lines', single: false,
+        verdict: 'Two routes worth the same. The bunker only costs: the left side buys no angle to a centre pin.',
+        L: [[4.16,4.15,9,27],[4.13,4.14,3,24],[4.26,4.27,2,31]],
+        ev: [['✓','Two viable lines on opposite sides of the bunker (A and B, 0.01 apart).'],['✓','Neither line improves as it bites off more bunker: E is flat from 0 to 15 L.'],['✗','No forced club: the driver line is cheapest.'],['·','Approach is Open: no aim within 9 yds of the pin costs more than 0.05.']] },
+      2: { name: 'Pin 2 · back right', tee: 'Detour', appr: 'Detour', flag: 'Choice · 3 lines', single: false,
+        verdict: 'Right is the line. Going left over the bunker gains distance but loses the angle to a back-right pin.',
+        L: [[4.20,4.24,10,31],[4.17,4.15,3,23],[4.30,4.29,2,32]],
+        ev: [['✓','Two viable lines on opposite sides of the bunker (B best, A 0.09 behind).'],['✓','The bold line is dearer through the hole than on distance: angle credit +0.04.'],['✗','Not heroic: carrying more bunker makes the hole harder, not easier.'],['·','Approach is Detour: the best aims split left and right of the greenside bunker.']] },
+      3: { name: 'Pin 3 · back left', tee: 'Penal', appr: 'Open', flag: 'Single ideal line', single: true,
+        verdict: 'Only line A works. The route around exists but leaves a blind, long approach that costs 0.32.',
+        L: [[4.14,4.08,9,24],[4.13,4.40,4,41],[4.27,4.46,2,45]],
+        ev: [['✓','One viable line, and it carries the bunker.'],['✓','Every other play is 0.30 or more behind (B 0.32, C 0.38).'],['!','Penal by the rule, though a route around exists. Decision F3: allow penal as an exception?'],['·','Drive-only pricing calls this hole Forgiving. The angle is the whole story.']] },
+      4: { name: 'Pin 4 · front right', tee: 'Heroic', appr: 'Detour', flag: 'Choice · 2 lines', single: false,
+        verdict: 'Carry the bunker and the green opens up. Line A is 0.12 cheaper than going around, at three times the blow-up risk.',
+        L: [[4.18,4.12,9,25],[4.16,4.24,3,33],[4.31,4.33,2,36]],
+        ev: [['✓','E falls about 0.004 a yard of bunker bitten off (aims 0 to 15 L), while bunker share rises 2% to 9%.'],['✓','A safer line stays viable (B, 0.12 behind): the player chooses how much to take on.'],['✓','The reward arrives on the next shot: angle credit −0.06 on A, +0.08 on B.'],['·','Approach is Detour: the right greenside bunker splits the aims.']] }
+    };
+    const clubs = ['Driver, 15 L', 'Driver, 10 R', '3-wood, 0'];
+    const ids = ['A','B','C'], cols = ['#1E5AC8','#B4560C','#56605A'];
+    const p = P[pin];
+    const es = p.L.map(l => mode === 'hole' ? l[1] : l[0]);
+    const best = Math.min(...es);
+    const bandOf = c => c <= 0.03 ? ['Best','#E4EFE6','#1F4D30'] : c <= 0.15 ? ['Good','#E4EFE6','#1F4D30'] : c <= 0.30 ? ['Questionable','#FAEEDA','#6B4A12'] : c <= 0.60 ? ['Costly','#FBE6DC','#8A3416'] : ['Big mistake','#FBE6DC','#8A3416'];
+    const sgn = v => (v > 0.0049 ? '+' : v < -0.0049 ? '−' : '') + Math.abs(v).toFixed(2);
+    const mono = "padding: 9px 0; border-bottom: 1px solid #EEF0EA; text-align: right; font-family: 'Cascadia Mono', Consolas, monospace;";
+    const rows = p.L.map((l, i) => {
+      const cost = es[i] - best, b = bandOf(cost);
+      return { id: ids[i], club: clubs[i], d: l[0].toFixed(2), h: l[1].toFixed(2), credit: sgn(l[1] - l[0]), ci: '0.03', blow: l[2] + '%', bogey: l[3] + '%',
+        cost: cost < 0.005 ? '—' : '+' + cost.toFixed(2), band: b[0],
+        bandStyle: 'background: ' + b[1] + '; color: ' + b[2] + '; border-radius: 3px; padding: 2px 7px; font-size: 12px;',
+        chip: 'display: inline-block; min-width: 22px; text-align: center; background: ' + cols[i] + '; color: #FFFFFF; border-radius: 3px; font-weight: 700; padding: 1px 0;',
+        dStyle: mono + (mode === 'drive' ? ' font-weight: 700;' : ' color: #56605A;'),
+        hStyle: mono + (mode === 'hole' ? ' font-weight: 700;' : ' color: #56605A;') };
+    });
+    const bi = es.indexOf(best);
+    const W = i => (i === bi ? 4 : 1.5);
+    const pinXY = { 1: [962.2,264], 2: [982.2,279], 3: [982.2,249], 4: [940.2,280] }[pin];
+    const sx = blow => 60 + blow / 12 * 300, sy = e => 20 + (e - 4.05) / 0.45 * 190;
+    const pt = i => { const x = sx(p.L[i][2]), y = sy(es[i]); return { x: x, y: y, y1: sy(es[i] - 0.03), y2: sy(es[i] + 0.03), tx: x + 10, ty: y - 6 }; };
+    const verdict = mode === 'hole' ? p.verdict : 'Priced on drive distance only, as the Lines tab does today: the lines sit within 0.03 of each other and the angle each one earns doesn’t show.';
+    const note = mode === 'hole' ? 'Each line is played tee to cup 600 times for this pin. Drives finish where they finish; the next shot is valued from the approach heat map, so position and angle count, not just distance.' : 'Shot types and the single-line flag need through-the-hole pricing, so they are greyed here.';
+    const pinBtn = n => ({ n: n, label: 'Pin ' + n, pick: () => this.setState({ pin: n }),
+      style: 'min-width: 30px; min-height: 30px; border-radius: 3px; font-size: 13px; cursor: pointer; border: 1px solid ' + (n === pin ? '#245836; background: #2D6A42; color: #FFFFFF; font-weight: 600;' : '#C9CFC6; background: #FFFFFF; color: #18211C;') });
+    const btn = on => 'border-radius: 4px; padding: 7px 10px; font-size: 12px; min-height: 32px; cursor: pointer; border: 1px solid ' + (on ? '#245836; background: #2D6A42; color: #FFFFFF;' : '#C9CFC6; background: #FFFFFF; color: #18211C;');
+    const cell = k => k === 's' ? 'background: #FBE6DC; color: #8A3416; border-radius: 4px; padding: 8px 10px;' : k === 'f' ? 'background: #EEF0EA; color: #3F4A43; border-radius: 4px; padding: 8px 10px;' : 'background: #E4EFE6; color: #1F4D30; border-radius: 4px; padding: 8px 10px;';
+    const G = [
+      ['Pin 1 · centre', [['Detour','Choice · 3 lines','c'],['Detour','Choice · 2 lines','c'],['Detour','Choice · 3 lines','c'],['Open','Forgiving','f']]],
+      ['Pin 2 · back right', [['Detour','Choice · 3 lines','c'],['Detour','Choice · 2 lines','c'],['Detour','Choice · 3 lines','c'],['Detour','Choice · 2 lines','c']]],
+      ['Pin 3 · back left', [['Penal','Single ideal line','s'],['Penal','Single ideal line','s'],['Heroic','Choice · 2 lines','c'],['Penal','Single ideal line','s']]],
+      ['Pin 4 · front right', [['Heroic','Choice · 2 lines','c'],['Heroic','Choice · 2 lines','c'],['Heroic','Choice · 2 lines','c'],['Detour','Choice · 2 lines','c']]]
+    ];
+    const grid = G.map((r, i) => ({ label: r[0],
+      labelStyle: 'padding: 8px 6px; border-radius: 4px; ' + (i + 1 === pin ? 'background: #EEF0EA; font-weight: 600; outline: 2px solid #2D6A42;' : ''),
+      cells: r[1].map(c => ({ type: c[0], flag: c[1], style: cell(c[2]) + (i + 1 === pin ? ' outline: 2px solid #2D6A42;' : '') })) }));
+    const markStyle = m => 'flex: 0 0 18px; font-weight: 700; color: ' + (m === '✓' ? '#1F4D30' : m === '✗' ? '#8A3416' : m === '!' ? '#B4471F' : '#56605A') + ';';
+    return {
+      pins: [1,2,3,4].map(pinBtn), pinName: p.name, whyTitle: 'Why the tee shot reads “' + p.tee + '” (through the hole)',
+      teeType: mode === 'hole' ? p.tee : 'Not judged', apprType: mode === 'hole' ? p.appr : 'Not judged',
+      flag: mode === 'hole' ? p.flag : 'Not judged',
+      flagStyle: 'border-radius: 3px; padding: 3px 9px; font-weight: 600; margin-left: 8px; ' + (mode === 'hole' && p.single ? 'background: #FBE6DC; color: #8A3416; border: 1px solid #E8B79E;' : 'background: #EEF0EA; color: #3F4A43; border: 1px solid #C9CFC6;'),
+      verdict: verdict, verdictNote: note,
+      toHole: () => this.setState({ mode: 'hole' }), toDrive: () => this.setState({ mode: 'drive' }),
+      holeBtn: btn(mode === 'hole'), driveBtn: btn(mode === 'drive'),
+      rows: rows, aW: W(0), bW: W(1), cW: W(2), px: pinXY[0], py: pinXY[1],
+      sa: pt(0), sb: pt(1), sc: pt(2),
+      evidence: p.ev.map(e => ({ mark: e[0], text: e[1], markStyle: markStyle(e[0]) })),
+      grid: grid
+    };
+  }
+}
+</script>
+</body>
+</html>
