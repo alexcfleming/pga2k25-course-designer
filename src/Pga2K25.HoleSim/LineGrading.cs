@@ -3,6 +3,14 @@ namespace Pga2K25.HoleSim;
 /// <summary>How a candidate play rates against the best play from the same spot, by its cost in strokes.</summary>
 public enum LineBand { Best, Good, Questionable, Costly, BigMistake }
 
+/// <summary>
+/// How tee lines are priced (5.3). <see cref="DriveOnly"/> values each drive finish on its distance to the pin and its
+/// lie (the Lines tab before 5.3). <see cref="ThroughHole"/> values it by where it leaves the next shot, with the
+/// putting, short-game and approach heat maps (<see cref="ShotValue.After"/>), so a line that earns a better angle is
+/// credited for it.
+/// </summary>
+public enum LinePricing { DriveOnly, ThroughHole }
+
 public static class LineBands
 {
     /// <summary>Upper edges of the bands, in strokes over the best play: Best, Good (a real alternative), Questionable, Costly; beyond is a big mistake.</summary>
@@ -29,6 +37,31 @@ public static class LineBands
 public sealed record LineCandidate(string Club, FramePoint Offset, FramePoint Target, double Expected, double Ci95, double[] ShareByGround, IReadOnlyList<FramePoint> Finishes)
 {
     public double Share(Ground g) => ShareByGround[(int)g];
+
+    /// <summary>The pricing <see cref="Expected"/> was made under.</summary>
+    public LinePricing Pricing { get; init; } = LinePricing.DriveOnly;
+
+    /// <summary>Under through-the-hole pricing, the same aim's drive-only E (from the same drives); null under drive-only.</summary>
+    public double? DriveOnlyExpected { get; init; }
+
+    /// <summary>
+    /// E(through the hole) − E(drive only) for the same drives, in strokes: what the finishes are worth beyond their
+    /// distance and lie. Negative when the line leaves better shots than its distance says (an earned angle). 0 under drive-only.
+    /// </summary>
+    public double AngleCredit => DriveOnlyExpected is { } d ? Expected - d : 0;
+
+    /// <summary>Under through-the-hole pricing, the share of finishes valued by each map, indexed by <see cref="ValuedBy"/>.</summary>
+    public double[]? ValuedShare { get; init; }
+
+    /// <summary>The share of finishes valued by the approach heat map (0 under drive-only).</summary>
+    public double HeatShare => ValuedShare?[(int)ValuedBy.HeatMap] ?? 0;
+
+    /// <summary>
+    /// The share of finishes the hole's own maps value: putting, short game, heat map, hazards, and heat spots within
+    /// <see cref="ShotValue.NearbyYards"/>. The rest are estimates (far spots or the plain baseline); the Strategy tab's
+    /// warning badge shows when this is under <c>strategy.heatCoverageMin</c>. 0 under drive-only.
+    /// </summary>
+    public double CoveredShare => ValuedShare is { } v ? Enum.GetValues<ValuedBy>().Where(ShotValue.Covered).Sum(b => v[(int)b]) : 0;
 }
 
 /// <summary>A line: neighbouring aims with one club that are all within reach of the best play.</summary>
@@ -79,9 +112,14 @@ public sealed record LineGrade(string Shot, string Condition, int Pin, IReadOnly
 public static class LineGrading
 {
     /// <summary>Tee shots: each club across the aim sweep. Lines are runs of neighbouring viable aims with one club.</summary>
+    /// <param name="pricing">Drive only (the default, Lines before 5.3) or through the hole.</param>
+    /// <param name="shots">Through the hole only: the shot context the finishes are valued with. Its wind and terrain should match <paramref name="wind"/> and <paramref name="terrain"/>.</param>
     public static LineGrade TeeShots(HoleModel hole, IReadOnlyList<(string Club, PlayerProfile Profile)> clubs, int pin, GroundTable ground, LieMap lies,
-        IBaseline baseline, RunSettings settings, TerrainUse? terrain, ShotWind? wind, string condition)
+        IBaseline baseline, RunSettings settings, TerrainUse? terrain, ShotWind? wind, string condition,
+        LinePricing pricing = LinePricing.DriveOnly, ShotContext? shots = null, CancellationToken cancel = default)
     {
+        if (pricing == LinePricing.ThroughHole && shots is null) throw new ArgumentException("Through-the-hole pricing needs a shot context.", nameof(shots));
+        var heat = pricing == LinePricing.ThroughHole ? shots!.HeatMap(pin, cancel) : null;
         var all = new List<LineCandidate>();
         var byClub = new List<List<LineCandidate>>();
         foreach (var (club, profile) in clubs)
@@ -91,6 +129,8 @@ public static class LineGrading
             var right = new FramePoint(dir.Along, -dir.Lat);
             var list = run.Aims.Select(a => new LineCandidate(club, new FramePoint(a.Aim, 0), dir * profile.Carry + right * a.Aim, a.ExpectedStrokes, a.SgCi95,
                 a.ShareByGround, a.Samples.Select(s => s.Finish).ToList())).ToList();
+            if (heat is not null)
+                list = ThroughHole(hole, shots!, heat, profile, pin, ground, settings, terrain, wind, list, cancel);
             byClub.Add(list); all.AddRange(list);
         }
         var shell = new LineGrade("Tee shot", condition, pin, all, []);
@@ -167,6 +207,41 @@ public static class LineGrading
         }
         return shell with { Lines = Letter(lines) };
     }
+
+    /// <summary>
+    /// Reprices each aim's drives through the hole: the same drives as the drive-only run (same generator per drive),
+    /// each worth 1 + <see cref="ShotValue.After"/> for its finish. That value is the finish's whole cost, penalties
+    /// included, so no penalty is added on top (unlike the drive-only formula, where the lie table carries it).
+    /// </summary>
+    static List<LineCandidate> ThroughHole(HoleModel hole, ShotContext shots, ApproachHeatMap heat, PlayerProfile profile, int pin, GroundTable ground,
+        RunSettings settings, TerrainUse? terrain, ShotWind? wind, List<LineCandidate> driveOnly, CancellationToken cancel)
+    {
+        if (wind is { IsCalm: true }) wind = null;
+        int n = settings.SamplesPerAim;
+        var priced = new LineCandidate[driveOnly.Count];
+        Parallel.For(0, driveOnly.Count, new ParallelOptions { CancellationToken = cancel }, k =>
+        {
+            var d = driveOnly[k];
+            var values = new double[n]; var by = new double[Enum.GetValues<ValuedBy>().Length];
+            for (int i = 0; i < n; i++)
+            {
+                var (_, finish) = GeometryRun.Drive(hole, hole.Grid, ground, profile, d.Offset.Lat, GeometryRun.SampleRandom(settings, i), terrain, wind);
+                var v = ShotValue.ThroughHole(shots, heat, finish, hole.Grid.At(finish), pin);
+                values[i] = 1 + v.Strokes; by[(int)v.By] += 1.0 / n;
+            }
+            double mean = values.Average(), sd = Math.Sqrt(values.Sum(x => (x - mean) * (x - mean)) / Math.Max(1, n - 1));
+            priced[k] = d with
+            {
+                Expected = mean, Ci95 = 1.96 * sd / Math.Sqrt(n),
+                Pricing = LinePricing.ThroughHole, DriveOnlyExpected = d.Expected, ValuedShare = by,
+            };
+        });
+        return priced.ToList();
+    }
+
+    /// <summary>The value of one drive finish through the hole: the stroke played plus everything left, penalties included.</summary>
+    public static double ThroughHoleValue(ShotContext shots, ApproachHeatMap heat, FramePoint finish, int pin) =>
+        1 + ShotValue.ThroughHole(shots, heat, finish, shots.Grid.At(finish), pin).Strokes;
 
     static GradedLine Line(LineGrade g, List<LineCandidate> members)
     {

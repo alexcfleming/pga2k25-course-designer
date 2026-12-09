@@ -122,6 +122,9 @@ public static class GeometryRun
         return (landing, finish);
     }
 
+    /// <summary>The generator for drive <paramref name="i"/> of a run: every aim (and the through-the-hole pricing) replays the same draws.</summary>
+    public static Random SampleRandom(RunSettings settings, int i) => new(unchecked(settings.Seed * 1_000_003 + i));
+
     public static GeometryRunResult Run(HoleModel hole, PlayerProfile player, int pin, GroundTable ground, LieMap lies,
         IBaseline baseline, RunSettings? settings = null, SurfaceGrid? grid = null, TerrainUse? terrain = null, ShotWind? wind = null)
     {
@@ -145,7 +148,7 @@ public static class GeometryRun
             int outside = 0; var keep = new List<ShotSample>();
             for (int i = 0; i < n; i++)
             {
-                var rng = new Random(unchecked(settings.Seed * 1_000_003 + i));   // same draws for every aim
+                var rng = SampleRandom(settings, i);   // same draws for every aim
                 var (landing, finish) = Drive(hole, grid, ground, player, aim, rng, terrain, wind);
                 var g = grid.At(finish);
                 counts[(int)g]++;

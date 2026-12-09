@@ -33,14 +33,9 @@ public sealed record SecondShotPlan(FramePoint From, Ground Lie, double Yards, d
 public static class SecondShot
 {
     /// <summary>Expected strokes still to play from where a shot finished.</summary>
-    public static double Value(ShotContext c, ApproachHeatMap heat, FramePoint finish, Ground lie, int pin)
-    {
-        if (lie == Ground.Green && c.Green.OnGreen(finish)) return c.PuttingMap(pin).At(finish, c.Putting);
-        if (lie is Ground.Water or Ground.Scrub) { var (a, p) = ShotEngine.After(c, finish, lie, pin); return a + p; }
-        if (c.ShortMaps.TryGetValue(pin, out var sm) && sm.At(finish) is { } e) return e;
-        if (heat.At(finish) is { } spot && spot.Lie == lie) return spot.Expected;
-        return ShotEngine.BaselineAfter(c, finish, lie, pin);
-    }
+    /// <remarks>The shared <see cref="ShotValue.After"/> (5.3); kept here so existing callers read the same.</remarks>
+    public static double Value(ShotContext c, ApproachHeatMap heat, FramePoint finish, Ground lie, int pin) =>
+        ShotValue.After(c, heat, finish, lie, pin).Strokes;
 
     /// <param name="heat">The approach heat map for this pin, built with the same golfer (it values the third shot).</param>
     /// <param name="reach">The player's longest shot off the fairway (carry and roll), yds.</param>

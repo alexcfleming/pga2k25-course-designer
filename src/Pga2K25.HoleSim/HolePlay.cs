@@ -31,6 +31,9 @@ public sealed class HolePlan
 
     /// <summary>The drive's aim, yds right of the aim-marker line (par 4s and 5s).</summary>
     public double DriveAim { get; init; }
+
+    /// <summary>Par 3s: the tee shot's aim on the hole. Null plays the best aim from the sweep (5.3: the Strategy tab plays each line's own aim).</summary>
+    public FramePoint? TeeAim { get; init; }
 }
 
 /// <summary>
@@ -56,7 +59,7 @@ public static class HolePlay
         FramePoint? teeAim = null; FramePoint? layup = null; string planText = "";
         if (m.Par == 3)
         {
-            teeAim = ApproachSim.Sweep(c, new FramePoint(0, 0), pin, 200, size: 7, spacing: 4, fromTee: true)[0].Aim;
+            teeAim = plan.TeeAim ?? ApproachSim.Sweep(c, new FramePoint(0, 0), pin, 200, size: 7, spacing: 4, fromTee: true)[0].Aim;
             planText = $"tee shot aimed {Words(teeAim.Value - pinAt, pinAt)}";
         }
         else if (m.Par >= 5)

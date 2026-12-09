@@ -115,7 +115,7 @@ public static class Experiments
         var c = plan.Context; var hole = c.Hole.WithGrid(grid);
         var ctx = new ShotContext { Hole = hole, Grid = grid, Ground = c.Ground, Terrain = c.Terrain, Golfer = c.Golfer, Rules = c.Rules, Baseline = c.Baseline, Lies = c.Lies, Putting = c.Putting, Green = c.Green, Wind = c.Wind };
         foreach (var (k, v) in c.PuttingMaps) ctx.PuttingMaps[k] = v;
-        return new HolePlan { Context = ctx, Player = plan.Player, Reach = plan.Reach, Terrain = plan.Terrain, DriveAim = plan.DriveAim };
+        return new HolePlan { Context = ctx, Player = plan.Player, Reach = plan.Reach, Terrain = plan.Terrain, DriveAim = plan.DriveAim, TeeAim = plan.TeeAim };
     }
 
     /// <summary>Two versions of the hole (as it is and edited, or the previous save and this one), every pin, the same draws.</summary>

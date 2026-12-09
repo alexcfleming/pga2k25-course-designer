@@ -216,6 +216,15 @@ public sealed class AssumptionSheet
 
     // Typed views for the engine.
 
+    /// <summary>The Strategy rows (5.3): blow-up, the shot-type thresholds, the coupling finding and heat coverage. Percentages as fractions.</summary>
+    public StrategySettings Strategy() => new()
+    {
+        BlowupOver = this["strategy.blowup.over"].Number, OpenHazardMax = this["strategy.open.hazardMax"].Number / 100,
+        HeroicRho = this["strategy.heroic.rho"].Number, HeroicMinSpan = this["strategy.heroic.minSpan"].Number,
+        DetourMinLines = (int)Math.Round(this["strategy.detour.minLines"].Number), CouplingFindingMin = this["strategy.coupling.findingMin"].Number,
+        HeatCoverageMin = this["strategy.heatCoverageMin"].Number / 100,
+    };
+
     /// <summary>The Sightlines rows: eye above the tee and flag top above the cup.</summary>
     public SightlineSettings Sightline() => new() { EyeFeet = this["sight.eye"].Number, FlagFeet = this["sight.flag"].Number };
 
@@ -337,4 +346,16 @@ public sealed class AssumptionSheet
         Enum.Parse<Lie>(this["lie.scrub"].Value, true), (int)Math.Round(this["lie.waterPenalty"].Number));
 
     public string BaselineId => this["scoring.baseline"].Value;
+}
+
+/// <summary>The Strategy group's values (all PLACEHOLDER rows until confirmed): see <see cref="AssumptionSheet.Strategy"/>.</summary>
+public sealed record StrategySettings
+{
+    public double BlowupOver { get; init; } = 2;
+    public double OpenHazardMax { get; init; } = 0.03;
+    public double HeroicRho { get; init; } = 0.6;
+    public double HeroicMinSpan { get; init; } = 10;
+    public int DetourMinLines { get; init; } = 2;
+    public double CouplingFindingMin { get; init; } = 0.10;
+    public double HeatCoverageMin { get; init; } = 0.80;
 }
