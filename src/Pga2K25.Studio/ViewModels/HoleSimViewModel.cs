@@ -74,13 +74,14 @@ public partial class HoleSimViewModel : ObservableObject
         OnPropertyChanged(nameof(IsReadBack)); OnPropertyChanged(nameof(IsAssumptions));
         OnPropertyChanged(nameof(IsLiveChecks)); OnPropertyChanged(nameof(IsGate)); OnPropertyChanged(nameof(IsRun));
         OnPropertyChanged(nameof(IsGreen)); OnPropertyChanged(nameof(IsApproach)); OnPropertyChanged(nameof(IsApproachMap)); OnPropertyChanged(nameof(IsSecondShot));
-        OnPropertyChanged(nameof(IsApproachGroup)); OnPropertyChanged(nameof(IsSummary)); OnPropertyChanged(nameof(IsExperiments)); OnPropertyChanged(nameof(IsRecord)); OnPropertyChanged(nameof(IsLines)); OnPropertyChanged(nameof(IsSightlines));
+        OnPropertyChanged(nameof(IsApproachGroup)); OnPropertyChanged(nameof(IsSummary)); OnPropertyChanged(nameof(IsExperiments)); OnPropertyChanged(nameof(IsRecord)); OnPropertyChanged(nameof(IsLines)); OnPropertyChanged(nameof(IsSightlines)); OnPropertyChanged(nameof(IsStrategy));
         if (value == GreenStep) RefreshGreenRead();
         if (value == ApproachStep) RefreshApproach();
         if (value == ApproachMapStep) RefreshApproachMap();
         if (value == SecondShotStep) RefreshSecondShot();
         if (value == LinesStep) RefreshLines();
         if (value == SightlinesStep) RefreshSightlines();
+        if (value == StrategyStep) RefreshStrategy();
     }
     [RelayCommand] private void GoReadBack() => Step = ReadBackStep;
     [RelayCommand] private void GoAssumptions() => Step = AssumptionsStep;
@@ -190,6 +191,7 @@ public partial class HoleSimViewModel : ObservableObject
         if (_course is not null && _model is not null) _previousSave = (_course, _model, _stamp!);   // kept for "your last save" in Experiments
         _course = p.Course; _desc = p.Desc; _layers = p.Layers; _stamp = p.Stamp; _water = _pendingWater;
         _watcher!.Accept(p.Stamp);
+        ClearStrategy();   // the strategy cache is by save
         _pendingSave = null; HasNewSave = false;
         _model = p.Model;
         _sheet.SetCourseSettings(p.Model);
@@ -459,6 +461,7 @@ public partial class HoleSimViewModel : ObservableObject
         _lastRun = null;
         ClearLines();
         ClearSightlines();
+        ClearStrategy();
         HasResults = false; PatternMap = null; AimRows.Clear(); RunNotes.Clear(); PatternLegend.Clear(); BestText = ""; ResultTitle = ""; DependsText = "";
     }
 

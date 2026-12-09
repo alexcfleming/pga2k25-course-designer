@@ -68,15 +68,36 @@ public sealed class YardagePageRenderer : IDisposable
     public void Draw(SKCanvas canvas, string courseName, HoleAnalysis a)
     {
         canvas.Clear(Paper);
-        var proj = MapProjection.Fit(a.Window, MapRect, a.RotationDegrees, padding: 1.0);
+        var proj = DrawMap(canvas, a, MapRect, MapOrientation.PlayUp, new MapLayerOptions());
+
+        using (var frame = Stroke(SKColor.Parse("#e6e2d8"), 0.6f)) canvas.DrawRect(MapRect, frame);
+        if (a.Green3D is { } green) DrawGreenCard(canvas, green, GreenCardRect(proj, a));
+        DrawHeader(canvas, courseName, a, proj);
+        DrawFooter(canvas, a);
+    }
+
+    // The map being drawn: the page's map box and play up the page, or another box and orientation (YardageMapLayer).
+    SKRect _rect = MapRect;
+    MapOrientation _orientation = MapOrientation.PlayUp;
+    MapLayerOptions _layer = new();
+
+    /// <summary>
+    /// The map part of the page (surfaces, relief, planting, water, out of bounds, arcs, widths, spot heights, hazard
+    /// numbers, green depth, tee labels, aim points) in <paramref name="rect"/>, play up the page or turned 90° clockwise
+    /// so play runs left to right. Returns the projection used, for overlays.
+    /// </summary>
+    public MapProjection DrawMap(SKCanvas canvas, HoleAnalysis a, SKRect rect, MapOrientation orientation, MapLayerOptions options)
+    {
+        _rect = rect; _orientation = orientation; _layer = options;
+        var proj = MapProjection.Fit(a.Window, rect, a.RotationDegrees + (orientation == MapOrientation.PlayRight ? -90 : 0), padding: options.Padding);
         float k = proj.PointsPerMetre;
 
         canvas.Save();
-        canvas.ClipRect(MapRect);
-        using (var g = Fill(Ground)) canvas.DrawRect(MapRect, g);
+        canvas.ClipRect(rect);
+        using (var g = Fill(Ground)) canvas.DrawRect(rect, g);
 
         FillAll(canvas, proj, a.Rough, RoughFill, null, a.Foreign);
-        using var relief = Relief.Build(a, proj, MapRect);
+        using var relief = Relief.Build(a, proj, rect);
         relief?.DrawShade(canvas, 1f);
         foreach (var r in a.Paths) { using var s = Stroke(PathColour, Math.Max(0.8f, (float)(r.Width * k))); using var path = proj.Path(r.Points, false); canvas.DrawPath(path, s); }
         FillAll(canvas, proj, a.Water, WaterFill, null);
@@ -139,17 +160,15 @@ public sealed class YardagePageRenderer : IDisposable
 
         DrawArcs(canvas, proj, a);
         DrawWidths(canvas, proj, a);
-        DrawSpots(canvas, proj, a);
+        if (options.SpotHeights) DrawSpots(canvas, proj, a);
         DrawBunkerLabels(canvas, proj, a);
         DrawGreenDepth(canvas, proj, a);
         DrawTeeLabels(canvas, proj, a);
         DrawAimPoints(canvas, proj, a);
+        if (options.NorthArrow) DrawNorth(canvas, proj, new SKPoint(rect.Left + 18, rect.Top + 18));
         canvas.Restore();
-
-        using (var frame = Stroke(SKColor.Parse("#e6e2d8"), 0.6f)) canvas.DrawRect(MapRect, frame);
-        if (a.Green3D is { } green) DrawGreenCard(canvas, green, GreenCardRect(proj, a));
-        DrawHeader(canvas, courseName, a, proj);
-        DrawFooter(canvas, a);
+        _rect = MapRect; _orientation = MapOrientation.PlayUp; _layer = new();
+        return proj;
     }
 
     // ───────────────────────────── features ─────────────────────────────
@@ -228,7 +247,7 @@ public sealed class YardagePageRenderer : IDisposable
             // The tag goes on a point inside the biggest piece and on the page: out-of-bounds areas wrap round play, so
             // the middle of their box is often open ground. Of the grid points inside, the one most surrounded by others.
             var view = biggest.Bounds;
-            view.Intersect(MapRect);
+            view.Intersect(_rect);
             if (!view.IsEmpty)
             {
                 const int n = 16;
@@ -308,7 +327,7 @@ public sealed class YardagePageRenderer : IDisposable
     /// </summary>
     (float X, SKTextAlign Align, SKRect Box) AimLabel(AimPoint aim, SKPoint c)
     {
-        bool right = c.X < MapRect.MidX;
+        bool right = c.X < _rect.MidX;
         float x = c.X + (right ? 8 : -8);
         float w = Math.Max(Measure(aim.FromTeeYards.ToString(), 10.5f, _bold), Measure(aim.ToGreenYards.ToString(), 9.5f, _bold));
         var box = right ? new SKRect(c.X - 6, c.Y - 10, x + w + 2, c.Y + 13) : new SKRect(x - w - 2, c.Y - 10, c.X + 6, c.Y + 13);
@@ -342,21 +361,40 @@ public sealed class YardagePageRenderer : IDisposable
         using var ts = Stroke(ArcTee, 0.7f);
         ts.PathEffect = SKPathEffect.CreateDash([5f, 4f], 0);
 
+        var box = _rect;
+        bool right = _orientation == MapOrientation.PlayRight;
         for (int y = 50; y <= hole - 25; y += 25)
         {
             float r = (float)(y * Yard * k);
             DrawVisibleArc(canvas, green, r, gs);
+            if (right)
+            {
+                // Play left to right: label where the arc meets the top edge, on the tee side of the green.
+                float ly = box.Top + 10, dy = ly - green.Y;
+                if (Math.Abs(dy) < r && green.X - MathF.Sqrt(r * r - dy * dy) is var xx && xx > box.Left + 10 && xx < box.Right - 10)
+                    Label(canvas, y.ToString(), xx, ly + 3.5f, 8.5f, _bold, Gold, SKTextAlign.Center, halo: true);
+                continue;
+            }
             // Label where the arc meets the right edge, below the green.
-            float x = MapRect.Right - 13, dx = x - green.X;
-            if (Math.Abs(dx) < r && green.Y + MathF.Sqrt(r * r - dx * dx) is var yy && yy < MapRect.Bottom - 8 && yy > MapRect.Top + 8)
+            float x = box.Right - 13, dx = x - green.X;
+            if (Math.Abs(dx) < r && green.Y + MathF.Sqrt(r * r - dx * dx) is var yy && yy < box.Bottom - 8 && yy > box.Top + 8)
                 Label(canvas, y.ToString(), x, yy + 3.5f, 8.5f, _bold, Gold, SKTextAlign.Center, halo: true);
         }
+        if (!_layer.TeeArcs) return;
         for (int y = 150; y <= hole - 40; y += 25)
         {
             float r = (float)(y * Yard * k);
             DrawVisibleArc(canvas, tee, r, ts);
-            float x = MapRect.Left + 13, dx = x - tee.X;
-            if (Math.Abs(dx) < r && tee.Y - MathF.Sqrt(r * r - dx * dx) is var yy && yy > MapRect.Top + 8 && yy < MapRect.Bottom - 8)
+            if (right)
+            {
+                // Play left to right: label where the arc meets the bottom edge, on the green side of the tee.
+                float ly = box.Bottom - 10, dy = ly - tee.Y;
+                if (Math.Abs(dy) < r && tee.X + MathF.Sqrt(r * r - dy * dy) is var xx && xx > box.Left + 10 && xx < box.Right - 10)
+                    Label(canvas, y.ToString(), xx, ly + 3.5f, 8.5f, _bold, TeeArcText, SKTextAlign.Center, halo: true);
+                continue;
+            }
+            float x = box.Left + 13, dx = x - tee.X;
+            if (Math.Abs(dx) < r && tee.Y - MathF.Sqrt(r * r - dx * dx) is var yy && yy > box.Top + 8 && yy < box.Bottom - 8)
                 Label(canvas, y.ToString(), x, yy + 3.5f, 8.5f, _bold, TeeArcText, SKTextAlign.Center, halo: true);
         }
     }
@@ -365,9 +403,9 @@ public sealed class YardagePageRenderer : IDisposable
     /// Strokes only the parts of a circle that fall inside the map. A distance arc can be many times the
     /// page's size; drawn whole (and dashed) it would put hundreds of invisible segments into the PDF.
     /// </summary>
-    static void DrawVisibleArc(SKCanvas canvas, SKPoint c, float r, SKPaint paint)
+    void DrawVisibleArc(SKCanvas canvas, SKPoint c, float r, SKPaint paint)
     {
-        var box = MapRect;
+        var box = _rect;
         box.Inflate(4, 4);
         const int Steps = 720;
         bool Inside(int i)
@@ -458,9 +496,9 @@ public sealed class YardagePageRenderer : IDisposable
             bool right = c.X >= axisX;
             // Flip to the other side if the text would run off the map.
             float textW = Measure(Math.Max(b.FromTeeYards, b.ToGreenYards).ToString(), 10.5f, _bold) + 8;
-            if (right && c.X + textW > MapRect.Right - 4) right = false;
-            else if (!right && c.X - textW < MapRect.Left + 4) right = true;
-            var anchor = new SKPoint(c.X + (right ? 5 : -5), Math.Clamp(c.Y, MapRect.Top + 12, MapRect.Bottom - 12));
+            if (right && c.X + textW > _rect.Right - 4) right = false;
+            else if (!right && c.X - textW < _rect.Left + 4) right = true;
+            var anchor = new SKPoint(c.X + (right ? 5 : -5), Math.Clamp(c.Y, _rect.Top + 12, _rect.Bottom - 12));
             if (placed.Any(q => SKPoint.Distance(q, anchor) < 24)) continue;
             placed.Add(anchor);
             using (var dot = Fill(Ink)) canvas.DrawCircle(c, 1.8f, dot);
@@ -515,8 +553,12 @@ public sealed class YardagePageRenderer : IDisposable
         }
 
         // North arrow, top right.
+        DrawNorth(canvas, p, new SKPoint(PageWidth - 30, 33));
+    }
+
+    void DrawNorth(SKCanvas canvas, MapProjection p, SKPoint at)
+    {
         var d = p.MapDirection(MapProjection.North);
-        var at = new SKPoint(PageWidth - 30, 33);
         var tip = new SKPoint(at.X + d.X * 9, at.Y + d.Y * 9);
         var tail = new SKPoint(at.X - d.X * 9, at.Y - d.Y * 9);
         using (var s = Stroke(DeepGreen, 1.1f)) canvas.DrawLine(tail, tip, s);
@@ -724,5 +766,32 @@ public sealed class YardagePageRenderer : IDisposable
         }
         using var paint = new SKPaint { Color = colour, IsAntialias = true };
         canvas.DrawText(text, x, y, align, font, paint);
+    }
+}
+
+/// <summary>Which way the hole plays on a yardage map: up the page (the yardage book) or left to right (strategy sheets and the Strategy tab).</summary>
+public enum MapOrientation { PlayUp, PlayRight }
+
+/// <summary>What the yardage map layer draws beyond the surfaces; the yardage page uses the defaults.</summary>
+public sealed record MapLayerOptions
+{
+    public bool SpotHeights { get; init; } = true;
+    public bool TeeArcs { get; init; } = true;
+    /// <summary>A north arrow in the map's top-left corner (the yardage page has its own in the header).</summary>
+    public bool NorthArrow { get; init; }
+    public double Padding { get; init; } = 1.0;
+}
+
+/// <summary>
+/// The yardage book's map as a layer (5.3): the same surfaces, relief, planting, water, hazard numbers, arcs, widths and
+/// aim points, in any box and either way up. The yardage page is this layer with play up the page; the Strategy tab and
+/// the strategy sheet turn it so play runs left to right.
+/// </summary>
+public static class YardageMapLayer
+{
+    public static MapProjection Draw(SKCanvas canvas, HoleAnalysis analysis, SKRect rect, MapOrientation orientation, YardageOptions options, MapLayerOptions? layer = null)
+    {
+        using var r = new YardagePageRenderer(options);
+        return r.DrawMap(canvas, analysis, rect, orientation, layer ?? new MapLayerOptions());
     }
 }

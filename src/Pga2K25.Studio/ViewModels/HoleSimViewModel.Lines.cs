@@ -26,6 +26,12 @@ public partial class HoleSimViewModel
     Dictionary<int, LineGrade> _lineGrades = [];
 
     public ObservableCollection<TabViewModel> LinesShotButtons { get; } = [];
+    public ObservableCollection<TabViewModel> LinesPricingButtons { get; } = [];
+    [ObservableProperty] private bool _linesPricingVisible;
+
+    /// <summary>5.3: tee lines are priced through the hole by default (each drive valued by what the rest of the hole costs from where it finishes).</summary>
+    LinePricing _linesPricing = LinePricing.ThroughHole;
+    void SelectLinesPricing(LinePricing p) { if (_linesPricing == p) return; _linesPricing = p; ClearLines(); RefreshLines(); }
     public ObservableCollection<LineRowViewModel> LineRows { get; } = [];
     public ObservableCollection<LineConditionRowViewModel> LinePinRows { get; } = [];
     public ObservableCollection<LineConditionRowViewModel> LineWindRows { get; } = [];
@@ -63,12 +69,17 @@ public partial class HoleSimViewModel
         if (!par3) LinesShotButtons.Add(new TabViewModel("Tee shot", _linesShot == "tee", () => SelectLinesShot("tee")));
         LinesShotButtons.Add(new TabViewModel(par3 ? "Tee shot" : "Approach", _linesShot == "approach", () => SelectLinesShot("approach")));
         LinesFromVisible = !par3 && _linesShot == "approach" && _linesPick is null;
+        LinesPricingVisible = !par3 && _linesShot == "tee";
+        LinesPricingButtons.Clear();
+        LinesPricingButtons.Add(new TabViewModel("Through the hole", _linesPricing == LinePricing.ThroughHole, () => SelectLinesPricing(LinePricing.ThroughHole)));
+        LinesPricingButtons.Add(new TabViewModel("Drive only", _linesPricing == LinePricing.DriveOnly, () => SelectLinesPricing(LinePricing.DriveOnly)));
         LinesPickText = !par3 && _linesShot == "approach" && _linesPick is { } lp && _model is { } lm
             ? $"From the spot picked on the map: {Describe(lm, lp.Pin, lp.Where)}. Every pin is graded from this same spot." : "";
         LinesIntro = par3
             ? "A grid of aims round the pin from the tee, 5 yds apart. Each aim is played with the same shots and costed against the best aim."
             : _linesShot == "tee"
-                ? "Driver, 3-wood and 5-iron across the aim sweep, each costed against the best play from the tee. The 3-wood and 5-iron use placeholder distances (the Player rows) until measured."
+                ? "Driver, 3-wood and 5-iron across the aim sweep, each costed against the best play from the tee. The 3-wood and 5-iron use placeholder distances (the Player rows) until measured. "
+                  + (_linesPricing == LinePricing.ThroughHole ? "Through the hole: each drive is valued by what the rest of the hole costs from where it finishes, so angle into the pin counts." : "Drive only: each drive is valued by its distance and lie alone, as before 5.3.")
                 : "A grid of aims round the pin from the spot below, 5 yds apart. Each aim is played with the same shots and costed against the best aim.";
     }
 
@@ -98,7 +109,7 @@ public partial class HoleSimViewModel
         if (_model is null) return;
         if (_greenSurface is null) { LinesStatus = "The green is still building; try again in a moment."; return; }
         var m = _model; var green = _greenSurface; var terrain = CurrentTerrain(); var sheet = _sheet; double stimp = StimpNow;
-        string playerId = _player; int barPin = _pin; string shot = m.Par == 3 ? "approach" : _linesShot;
+        string playerId = _player; int barPin = _pin; string shot = m.Par == 3 ? "approach" : _linesShot; var pricing = _linesPricing;
         if (LinesSpot(m, barPin) is not { } spot0) { LinesStatus = "Type the yards to the pin (20 to 400)."; return; }
         string key = ShotKey(); var wind = HoleWindFor(m);
         if (key != _shotKey) { _shotContext = null; _shotKey = key; }
@@ -118,13 +129,18 @@ public partial class HoleSimViewModel
             {
                 LineGrade Grade(int pin, ShotWind w, string condition, ShotContext? ctx)
                 {
-                    if (shot == "tee") return LineGrading.TeeShots(m, clubs, pin, ground, sheet.Lies(), ctx?.Baseline ?? TableBaseline.LoadShipped(sheet.BaselineId), settings, terrain, w, condition);
+                    if (shot == "tee")
+                    {
+                        if (pricing == LinePricing.DriveOnly) return LineGrading.TeeShots(m, clubs, pin, ground, sheet.Lies(), ctx?.Baseline ?? TableBaseline.LoadShipped(sheet.BaselineId), settings, terrain, w, condition);
+                        var tc = ReferenceEquals(w, wind) ? ctx! : ctx!.WithWind(w);
+                        return LineGrading.TeeShots(m, clubs, pin, tc.Ground, sheet.Lies(), tc.Baseline, settings, terrain, w, condition, LinePricing.ThroughHole, tc, cancel.Token);
+                    }
                     var s = LinesSpot(m, pin)!.Value;
                     var wc = ReferenceEquals(w, wind) ? ctx! : ctx!.WithWind(w);
                     return LineGrading.Approach(wc, s.From, pin, s.Tee, condition, cancel: cancel.Token);
                 }
                 ShotContext? ctx = null; GolferFit? fit = _golferFit;
-                if (shot == "approach") (ctx, fit) = ContextNow(m, green, terrain?.Model, sheet, stimp, baseCtx, putts, progress, cancel.Token, wind);
+                if (shot == "approach" || pricing == LinePricing.ThroughHole) (ctx, fit) = ContextNow(m, green, terrain?.Model, sheet, stimp, baseCtx, putts, progress, cancel.Token, wind);
                 if (!sweep)
                 {
                     var grades = new Dictionary<int, LineGrade>();
@@ -194,7 +210,8 @@ public partial class HoleSimViewModel
     void ShowLines(HoleModel m, LineGrade sel, Dictionary<int, LineGrade> grades, byte[] chart, byte[] map, string playerId, string fromText, bool tee)
     {
         string player = playerId == "power" ? "Power Drive" : "Normal";
-        LinesTitle = $"Hole {m.Number} · {m.TeeLabel} · {player} · {sel.Shot.ToLowerInvariant()} {fromText} · pin {sel.Pin} · {sel.Condition}";
+        LinesTitle = $"Hole {m.Number} · {m.TeeLabel} · {player} · {sel.Shot.ToLowerInvariant()} {fromText} · pin {sel.Pin} · {sel.Condition}"
+            + (tee ? _linesPricing == LinePricing.ThroughHole ? " · priced through the hole" : " · priced by the drive only" : "");
         LinesChart = new Bitmap(new MemoryStream(chart));
         LinesMap = new Bitmap(new MemoryStream(map));
         LinesCount = sel.Lines.Count.ToString();

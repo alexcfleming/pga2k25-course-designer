@@ -302,4 +302,67 @@ public class HoleSimStrategyTests
         Assert.True(ShotTypes.InLanding(P(270, 320), L(-30), L(30)));
         Assert.True(ShotTypes.InLanding(P(230, 250), L(-30), L(30)));   // a carry onto the landing area
     }
+
+    /// <summary>E5: the default columns (Power from the bar's tee; Normal one tee forward, named), and only calm ones without a wind rose.</summary>
+    [Fact]
+    public void Default_conditions_follow_the_tee_convention()
+    {
+        var c = StrategyAnalysis.DefaultConditions(["T1", "T2", "T3", "T4"], 3, rose: null);
+        Assert.Equal(["Power · calm", "Normal · T3 · calm"], c.Select(x => x.Label));
+        Assert.Equal(2, c[1].TeeIndex);
+        Assert.Equal("Normal · Tee (only tee) · calm", StrategyAnalysis.DefaultConditions(["Tee"], 0, null)[1].Label);
+        Assert.Equal(8, StrategyAnalysis.WindConditions(AssumptionSheet.Load(), 3).Count);
+    }
+
+    /// <summary>E5: the sweep is cached by save, pin, condition and assumptions; a changed row or a new save makes new keys.</summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void The_sweep_caches_by_save_and_assumptions()
+    {
+        var ctx = StrategyFixtures.Open(); var sheet = AssumptionSheet.Load();
+        var hole = new StrategyHole { Model = ctx.Hole, Context = ctx, Sheet = sheet, Ground = ctx.Ground };
+        var conds = StrategyAnalysis.DefaultConditions(["Tee"], 0, null).Take(1).ToList();
+        var settings = new RunSettings { SamplesPerAim = 200, AimMin = -20, AimMax = 20 };
+        var cache = new StrategyCache();
+        var a = StrategyAnalysis.Sweep(0, sheet, _ => hole, [1], conds, settings, cache, "save-1");
+        var b = StrategyAnalysis.Sweep(0, sheet, _ => throw new InvalidOperationException("should come from the cache"), [1], conds, settings, cache, "save-1");
+        Assert.Same(a[0].Tee, b[0].Tee);   // graded once: the second sweep's cell is the cached grade
+        Assert.Equal(1, cache.Count);
+        // The same condition under another name (the Studio bar's) is the same key, and comes back with the name asked for.
+        var renamed = conds[0] with { Id = "bar", Label = "Bar" };
+        var r = StrategyAnalysis.Sweep(0, sheet, _ => throw new InvalidOperationException("should come from the cache"), [1], [renamed], settings, cache, "save-1");
+        Assert.Same(a[0].Tee, r[0].Tee);
+        Assert.Equal("bar", r[0].Condition.Id);
+        Assert.Equal(StrategyCell.FlagOf(a[0].Tee), a[0].Flag(LinePricing.ThroughHole));
+        Assert.Equal(3, a[0].Tee.Candidates.Select(x => x.Club).Distinct().Count());   // the sheet's driver, 3-wood and 5-iron
+        Assert.True(a[0].TeeType.Judged);
+        Assert.NotNull(a[0].TeeDriveOnly);
+        Assert.Equal("Approach", a[0].NextName);
+        Assert.NotNull(a[0].NextType);
+        string k1 = StrategyCache.Key("save-1", 0, 0, 1, conds[0], sheet, settings);
+        Assert.NotEqual(k1, StrategyCache.Key("save-2", 0, 0, 1, conds[0], sheet, settings));
+        sheet["strategy.blowup.over"].Value = "3";
+        Assert.NotEqual(k1, StrategyCache.Key("save-1", 0, 0, 1, conds[0], sheet, settings));
+
+        // Findings carry the pin, and every one says how to check it in playtest.
+        var findings = StrategyFindings.For(a[0], sheet.Strategy());
+        Assert.All(findings, f => { Assert.StartsWith("strategy.", f.Id); Assert.EndsWith(".1", f.Id); Assert.False(string.IsNullOrWhiteSpace(f.How)); });
+        Assert.Equal(a[0].TeeType.Labels.Count > 0, findings.Any(f => f.Id == "strategy.tee-type.1"));
+
+        // strategy types.json (D6): a hole's entry is read back only on the save it was written from.
+        string dir = Path.Combine(Path.GetTempPath(), $"strategy-types-{Guid.NewGuid():N}");
+        try
+        {
+            string path = StrategyTypesFile.PathIn(dir);
+            StrategyTypesFile.Write(path, 7, 4, "save-1", new DateTime(2026, 12, 9, 12, 0, 0), a);
+            StrategyTypesFile.Write(path, 8, 3, "save-1", new DateTime(2026, 12, 9, 12, 0, 0), a);
+            var e = StrategyTypesFile.Entry(path, 7, "save-1");
+            Assert.NotNull(e);
+            Assert.Equal(a[0].TeeType.Text, e!["cells"]![0]!["teeShot"]!["text"]!.GetValue<string>());
+            Assert.NotNull(StrategyTypesFile.Entry(path, 8, "save-1"));   // writing hole 8 kept hole 7
+            Assert.Null(StrategyTypesFile.Entry(path, 7, "save-2"));
+            Assert.Null(StrategyTypesFile.Entry(path, 9, "save-1"));
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }
+    }
 }

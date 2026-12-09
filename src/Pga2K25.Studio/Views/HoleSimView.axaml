@@ -867,6 +867,12 @@
                 <TextBlock Text="yds to the pin, on the line of play" VerticalAlignment="Center" Classes="small"/>
               </StackPanel>
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding LinesPricingVisible}">
+              <TextBlock Text="Pricing" Classes="muted small" VerticalAlignment="Center"/>
+              <ItemsControl ItemsSource="{Binding LinesPricingButtons}" ItemTemplate="{StaticResource PillTemplate}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding LinesPickText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
               <TextBlock Text="{Binding LinesPickText}" Foreground="#1E5AC8" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="640"/>
               <Button Content="Use yards instead" Command="{Binding ClearLinesPickCommand}" MinHeight="30" Padding="10,0"/>
@@ -968,6 +974,202 @@
             </StackPanel>
           </Border>
         </Grid>
+      </StackPanel>
+
+      <StackPanel Spacing="14" IsVisible="{Binding IsStrategy}">
+        <Border Classes="card" Padding="16">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Strategy: the lines, tee to cup" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="The bar's pin and condition, graded two ways: by where each drive finishes (drive only, as Lines does) and by what the rest of the hole costs from there (through the hole). Each line is then played through the whole hole 600 times with the same draws, and the shot types follow Richardson's five, tested on these numbers."
+                       Classes="muted small" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding StrategyIntro}" Classes="small" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Classes="primary" Content="Grade every condition" Command="{Binding GradeStrategyEverythingCommand}" IsEnabled="{Binding !StrategyBusy}" MinWidth="170"/>
+              <Button Content="{Binding StrategySendText}" Command="{Binding SendStrategyFindingsCommand}" IsEnabled="{Binding CanSendStrategy}"/>
+              <Button Content="See lines in 3D" Command="{Binding ShowStrategyIn3DCommand}" IsEnabled="{Binding HasStrategy}"/>
+              <Button Content="Save picture" Command="{Binding SaveStrategyPictureCommand}" IsEnabled="{Binding HasStrategy}"/>
+              <ProgressBar IsIndeterminate="True" Width="160" IsVisible="{Binding StrategyBusy}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <TextBlock Text="{Binding StrategyStatus}" TextWrapping="Wrap" IsVisible="{Binding StrategyStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Text="{Binding StrategySaved}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding StrategySaved, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+        </Border>
+
+        <StackPanel Spacing="14" IsVisible="{Binding HasStrategy}">
+          <ItemsControl ItemsSource="{Binding StrategyBadges}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Border Background="#FBE6DC" BorderBrush="#E8B79E" BorderThickness="1" CornerRadius="10" Padding="10,2">
+                  <TextBlock Text="{Binding}" Foreground="#B4471F" FontSize="12" FontWeight="SemiBold"/>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Border Classes="card" Padding="10">
+            <StackPanel Spacing="6">
+              <TextBlock Text="LINES, TEE TO CUP" Classes="muted small" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding StrategyTitle}" Classes="mono small" TextWrapping="Wrap"/>
+              <Image Source="{Binding StrategyMap}" Stretch="Uniform" AutomationProperties.Name="Each line from the tee, its landing zone and its approach"/>
+              <ItemsControl ItemsSource="{Binding StrategyLegend}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="18"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Classes="small"/></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="Heavier line: best under the selected pricing. Zones: the smallest area holding 80% of a line's finishes (dashed: too few finishes, so an ellipse). Dark numbers are yards from the tee, gold to the green."
+                         Classes="muted small" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+            <Border Classes="card" Padding="16" VerticalAlignment="Top">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="18">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="Tee shot" Classes="muted small"/>
+                    <TextBlock Text="{Binding StrategyTeeType}" FontSize="18" FontWeight="SemiBold"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="2" IsVisible="{Binding HasStrategyNext}">
+                    <TextBlock Text="{Binding StrategyNextLabel}" Classes="muted small"/>
+                    <TextBlock Text="{Binding StrategyNextType}" FontSize="18" FontWeight="SemiBold"/>
+                  </StackPanel>
+                  <Border Grid.Column="2" Background="{Binding StrategyFlagBack}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding StrategyFlagText}" Foreground="{Binding StrategyFlagInk}" FontWeight="SemiBold" FontSize="12"/>
+                  </Border>
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="Pricing" Classes="muted small" VerticalAlignment="Center"/>
+                  <ItemsControl ItemsSource="{Binding StrategyPricingButtons}" ItemTemplate="{StaticResource PillTemplate}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  </ItemsControl>
+                </StackPanel>
+                <TextBlock Text="{Binding StrategyVerdict}" FontSize="15" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding StrategyVerdictNote}" Foreground="#B4471F" Classes="small" TextWrapping="Wrap" IsVisible="{Binding StrategyVerdictNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Classes="card" Padding="16" VerticalAlignment="Top">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Risk and reward" FontWeight="SemiBold"/>
+                <Image Source="{Binding StrategyChart}" Stretch="Uniform" MaxWidth="520" HorizontalAlignment="Left" AutomationProperties.Name="Each line's expected strokes against its share of doubles or worse"/>
+                <TextBlock Text="Up is fewer strokes. Whiskers are each line's 95% range. A heroic line sits up and right: cheaper on average, dearer when it goes wrong." Classes="muted small" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <Border Classes="card" Padding="16">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Line ledger" FontWeight="SemiBold"/>
+              <Grid ColumnDefinitions="40,*,90,100,80,64,64,64,64,110">
+                <TextBlock Text="Line" Classes="muted small"/>
+                <TextBlock Grid.Column="1" Text="Club and aim" Classes="muted small"/>
+                <TextBlock Grid.Column="2" Text="E, drive only" Classes="muted small" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Column="3" Text="E, through hole" Classes="muted small" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Column="4" Text="Angle credit" Classes="muted small" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Column="5" Text="±95%" Classes="muted small" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Column="6" Text="Double+" Classes="muted small" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Column="7" Text="Bogey+" Classes="muted small" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Column="8" Text="vs best" Classes="muted small" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Column="9" Text="Band" Classes="muted small" Margin="12,0,0,0"/>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding StrategyLedger}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StrategyLedgerRowViewModel">
+                    <Grid ColumnDefinitions="40,*,90,100,80,64,64,64,64,110" Margin="0,2">
+                      <TextBlock Text="{Binding Letter}" FontWeight="Bold" Foreground="{Binding LetterInk}"/>
+                      <TextBlock Grid.Column="1" Text="{Binding What}" TextWrapping="Wrap"/>
+                      <TextBlock Grid.Column="2" Text="{Binding DriveOnly}" FontWeight="{Binding DriveOnlyWeight}" Classes="mono" HorizontalAlignment="Right"/>
+                      <TextBlock Grid.Column="3" Text="{Binding ThroughHole}" FontWeight="{Binding ThroughWeight}" Classes="mono" HorizontalAlignment="Right"/>
+                      <TextBlock Grid.Column="4" Text="{Binding Credit}" Classes="mono" HorizontalAlignment="Right"/>
+                      <TextBlock Grid.Column="5" Text="{Binding Ci}" Classes="mono" HorizontalAlignment="Right"/>
+                      <TextBlock Grid.Column="6" Text="{Binding Blow}" Classes="mono" HorizontalAlignment="Right"/>
+                      <TextBlock Grid.Column="7" Text="{Binding Bogey}" Classes="mono" HorizontalAlignment="Right"/>
+                      <TextBlock Grid.Column="8" Text="{Binding Cost}" Classes="mono" HorizontalAlignment="Right"/>
+                      <Border Grid.Column="9" Background="{Binding BandInk}" CornerRadius="3" Padding="6,0" Margin="12,0,0,0" HorizontalAlignment="Left">
+                        <TextBlock Text="{Binding Band}" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+                      </Border>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="E is expected strokes for the hole: drive only values where the drive finishes; through hole plays the line to the cup. Angle credit is through-the-hole less drive-only, against the best line: negative means the line's position is worth more than its distance alone says. Double+ (the headline risk) is the share of play-outs at double bogey or worse; Bogey+ is bogey or worse. vs best and Band follow the selected pricing."
+                         Classes="muted small" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card" Padding="16">
+            <StackPanel Spacing="4">
+              <TextBlock Text="{Binding StrategyEvidenceTitle}" FontWeight="SemiBold"/>
+              <ItemsControl ItemsSource="{Binding StrategyEvidence}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StrategyEvidenceRowViewModel">
+                    <Grid ColumnDefinitions="22,*" Margin="0,1">
+                      <TextBlock Text="{Binding Mark}" Foreground="{Binding MarkInk}" FontWeight="Bold"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Text}" FontWeight="{Binding Weight}" TextWrapping="Wrap"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding StrategyThresholds}" Classes="muted small" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <Border Classes="card" Padding="16" IsVisible="{Binding HasStrategyGrid}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Does the strategy hold?" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding StrategyGridSummary}" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Margin="70,0,0,0">
+              <ItemsControl ItemsSource="{Binding StrategyGridHeader}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Width="180" Classes="muted small" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding StrategyGridRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:StrategyGridRowViewModel">
+                  <Border BorderBrush="{Binding Outline}" BorderThickness="1.5" CornerRadius="4" Padding="2" Margin="0,2">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="{Binding Name}" Width="66" FontWeight="{Binding Weight}" VerticalAlignment="Center"/>
+                      <ItemsControl ItemsSource="{Binding Cells}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:StrategyGridCellViewModel">
+                            <Border Background="{Binding Back}" CornerRadius="4" Padding="8,4" Width="180">
+                              <StackPanel>
+                                <TextBlock Text="{Binding Type}" Foreground="{Binding Ink}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Flag}" Foreground="{Binding Ink}" FontSize="12"/>
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Each cell is the tee shot's type and its flag. Green: a choice of lines. Orange: a single ideal line. Sand: one line, but the next play is under 0.30 behind. Grey: forgiving. The bar's pin is outlined." Classes="muted small" TextWrapping="Wrap"/>
+
+            <StackPanel Spacing="6" IsVisible="{Binding HasStrategyWind}" Margin="0,8,0,0">
+              <TextBlock Text="{Binding StrategyWindTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <ItemsControl ItemsSource="{Binding StrategyWindCells}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StrategyGridCellViewModel">
+                    <Border Background="{Binding Back}" CornerRadius="4" Padding="8,4" Width="180">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Heading}" Classes="muted small"/>
+                        <TextBlock Text="{Binding Type}" Foreground="{Binding Ink}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Flag}" Foreground="{Binding Ink}" FontSize="12"/>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="The game names the direction the wind blows toward. The mph for H comes from the Wind rows." Classes="muted small" TextWrapping="Wrap"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
       </StackPanel>
 
       <StackPanel Spacing="14" IsVisible="{Binding IsSecondShot}">

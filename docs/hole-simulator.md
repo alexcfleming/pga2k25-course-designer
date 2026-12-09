@@ -69,6 +69,7 @@ Each section remembers the tab it was left on.
 
 - **Summary** (Stage 4e). Every pin played 600 times tee to cup for the player in the bar. The drive goes on its best line: the Drive tab's, when it ran for this pin and player, otherwise a quick 400-drive sweep. The par 5 second shot follows the go-or-lay-up plan, approaches use each spot's best aim from the heat map, chips aim at the pin, and putts come from the putting map. Per pin it shows the score (with expected putts, so not a whole number), the score against par, strokes gained off the tee, on approach, around the green and putting (they add up to the hole), fairways, greens in regulation, scrambling (par or better after missing the green in regulation), and birdie and bogey-or-worse shares. Over the pins it shows the average, the hardest and easiest pin, and where most strokes go.
 - **Experiments** (Stage 4e). Design changes played against the hole as it is, every pin, with the same draws: the landing zone 5 yds wider and 5 yds narrower each side (par 4s and 5s; the zone is where the player's drives land, from the 10th to the 90th percentile, plus 10 yds), and each hazard near play taken out (the six nearest the landing zone or the green). After you reload a new save while the section is open, your last save against the one before is added at the top, both on the replay's green contours and flat ground outside the green, so only your edit differs. Each shows the change in strokes averaged over the pins, with its paired 95% range and the change per pin, marked easier, harder or no clear effect.
+- **Strategy** (5.3). The lines from tee to cup, both pricings, the shot types and whether they hold across pins and conditions: see [Strategy](#strategy-53).
 - **Record** (Stage 4e). The session record for this hole and today. Every result is logged as it finishes. The ones worth checking in the game become findings, each with a way to check it:
   - the best drive line
   - a clearly better side of the fairway (0.05 or more against its distance band)
@@ -78,6 +79,7 @@ Each section remembers the tab it was left on.
   - a pin 0.15 or more harder than the easiest
   - a phase losing 0.15 or more
   - every experiment with a clear effect
+  - the Strategy tab's findings, when you send them (see [Strategy](#strategy-53))
 
   For each finding you pick Not checked, Confirmed in game, Not seen in game or Contradicted, and can add a note. The tab shows how many are still to check. Running the same result again updates the finding's text and keeps your verdict; on a newer save the verdict is marked for checking again.
 
@@ -321,7 +323,7 @@ On Cassimbo hole 3 from T4 (Power Drive, flat ground, Sagan-Khushun's rose as a 
 - A single ideal line goes in the session record as a finding to check in playtest.
 - **Assumption rows.** The 3-wood and 5-iron use the **Power Drive / Normal: 3-wood (5-iron) off the tee** Player rows: carry, carry spread and side spread, PLACEHOLDER until measured. The driver keeps the player's own rows. Line grading doesn't change any other step.
 
-On Cassimbo hole 3 from T4 (Power Drive, flat ground, placeholder physics):
+On Cassimbo hole 3 from T4 (Power Drive, flat ground, placeholder physics), priced by the drive only as before 5.3:
 - **In calm:** one driver line, aims 40 yds left to 5 right of the marker. The next play costs 0.16, so it isn't flagged.
 - **In the game's wind at H:** the 3-wood becomes a second line in six of the eight directions (costs 0.08 to 0.14). The driver's best aim swings from 50 yds left (toward E) to 15 right (toward W).
 
@@ -351,6 +353,55 @@ The ball now plays more like the game's own model: the ground's bounce and roll 
 
 To measure them in playtest: the same club onto the same fairway at two firmness settings (carry and total); the same club into each wind strength (carry lost, typed into **Head wind readings**); and shots from a hanging lie against a flat one.
 
+## Strategy (5.3)
+
+**Hole › Strategy** asks what the hole's strategy is from tee to cup: which lines are worth taking, what each one risks, which of Richardson's five shot types the tee shot and the next shot are, and whether that holds across the pins and conditions.
+
+- **Two pricings.** Every tee aim is graded two ways:
+  - **Drive only** values a drive by where it finishes, as Lines did before 5.3.
+  - **Through the hole** values it by what the rest of the hole costs from there, the approach heat map's spots and the green's putting map included, so a better angle into the pin counts.
+  - A finish the heat map has no spot for takes the nearest six spots' difficulty when one is within 15 yds; further away it reads **Estimated**.
+  - **Pricing** switches the tab between them. Lines has the same switch on its tee shot, and both now default to **Through the hole**.
+- **Line play-outs.** The next shot (the approach on a par 4, the second shot on a par 5) is graded from the middle of the best line's finishes, where its stick ends on the map. Each line's best club and aim is played through the whole hole 600 times, with the same draws for every line (seed 61). The ledger shows:
+  - its expected score both ways, and the angle credit (through-the-hole less drive-only, against the best line)
+  - its 95% range
+  - **Double+** (the share of play-outs at double bogey or worse, the headline risk) and **Bogey+**
+  - its cost against the best line and its band, under the chosen pricing
+  - When a line's aim-sweep price and its full play-out disagree by more than their combined 95% range, the verdict card says so.
+- **Shot types.** The rules test the simulator's own numbers. The evidence card shows which rule passed (✓), the nearest miss (✗) and any exception (!), and names the threshold rows. The rules:
+  - **Open:** little trouble on any viable play.
+  - **Lay-up:** a shorter club is a real line.
+  - **Penal:** one line, and plays outside it cost a lot.
+  - **Detour:** two lines go different ways round, or carry and skirt, the same hazard where they land.
+  - **Heroic:** the more a viable aim bites off a hazard, the cheaper it is on average and the more often it finds the hazard.
+  - The thresholds are the seven rows of the new **Strategy** group on the assumption sheet, PLACEHOLDER until checked. A badge says so while any of them is.
+- **Flags.** **Choice · N lines**, **Single ideal line** (one line, every other play 0.30 or more behind), **One line, not single** (one line, but the next play is closer than 0.30), or **Forgiving** (every play tried is viable).
+- **Map.** The yardage book's map turned so play runs left to right, with each line's tee-to-landing stick, landing zone, approach leg to the pin and letter chip. The best line is drawn heavier.
+  - A zone is the smallest area holding 80% of the line's finishes. With fewer than 150 finishes it falls back to an ellipse, dashed.
+  - Line colours: A blue, B orange, C grey dashed.
+- **Does the strategy hold?** Every pin in the default conditions, run in the background once the bar's result is up. The conditions are Power Drive calm, in the prevailing wind and across the year from the bar's tee, and Normal calm one tee forward. Without a wind rose only the calm columns show.
+  - Each cell shows the tee shot's type and flag, coloured green (choice), orange (single line), sand (one line) or grey (forgiving). The bar's pin is outlined.
+  - **Grade every condition** adds the game's H wind blowing toward each of its eight directions for the bar's pin.
+- **Caching.** Results are kept by save, hole, tee, pin, player, wind and assumptions, so going back to a pin or condition is instant. A new save clears them, and a waiting save blocks a run.
+- **Actions.** **Send findings to Record** (below). **See lines in 3D** shows each line's finishes in its colour. **Save picture** writes `Hole Sim/HNN strategy P{pin}.png`.
+
+The findings sent to Record:
+- `strategy.tee-type.{pin}` for every classified tee shot
+- `strategy.single-line.{pin}` for a single ideal line through the hole
+- `strategy.coupling.{pin}` when two lines' angle credits differ by `strategy.coupling.findingMin` (0.10) or more
+- `strategy.pricing-disagrees.{pin}` when the two pricings pick a different best line or flag
+
+A finding made in a wind gets `@wind-…` added, as Lines findings do. Sending also saves `<products>/Hole Sim/strategy types.json`: per hole, the tee-shot and next-shot types for each pin and condition graded on that save, with any exception, the save's hash and the date. Only a run on the hole's current save replaces its entry. The Shot variety card and routing check will read it in a later stage, showing "not analysed" for a hole with no entry or an old one.
+
+On Cassimbo hole 3 from T4, pin 1, Power Drive, calm (CLI, flat ground outside the green, placeholder physics and thresholds):
+- **Through the hole:** three lines. A: driver, 60 left to 5 right of the marker, 5.16 (double+ 6%). B: 3-wood, 60 to 55 left, 6.34 (double+ 38%). C: 3-wood, 10 to 5 left, 5.38. The tee shot reads **Heroic + Detour**: B takes on the scrub about 300 yds out on the left. B's position is worth 0.59 more than A's beyond its distance, so it's a coupling finding.
+- **Drive only:** two lines, the driver (40 left to the marker) and the 3-wood (10 left), with the 3-wood 0.16 behind.
+- **Play-out note:** line B's aim-sweep price (5.05) and its full play-out (6.34) disagree well beyond their ranges. The verdict card prints that note.
+- **Second shot:** unclassified, played from the middle of line A's finishes. The nearest rule is Heroic, 0.22 threshold units short.
+- **Time:** 18 s for the bar's pin, both pricings and the play-outs.
+
+On Cassimbo hole 1 in Studio, the grid (4 pins × 2 calm columns) took about 3 minutes after the bar's result. Pins 1, 3 and 4 read Detour for Power Drive, and four cells read One line, not single.
+
 ## CLI
 
 ```
@@ -363,10 +414,11 @@ pga2k25 holesim <file.course> --hole 8 [--tee T4|4] [--pin 1] [--player power|no
                 [--wind calm|prevailing|year|NW:16|to:SE:H] [--place <products folder>]
                 [--lines] [--lines-wind] [--lines-png prefix]
                 [--sightlines] [--sightlines-png sight.png]
+                [--strategy] [--strategy-sweep] [--strategy-png prefix] [--strategy-json strategy.json]
 pga2k25 holesim-terrain <file.course> --holes 11,3,4 [--smooth 8] [--readings 10] [--fit-length 25]
 ```
 
-`--wind` plays every shot in a wind (see [Wind](#wind-45)); `to:SE:H` sets it the game's way (toward a direction, at L, M, H, VH or mph). `--lines` grades the tee shot and an approach from `--from` (see [Lines](#lines-46)), `--lines-wind` adds the eight-direction sweep at H, and `--lines-png` writes the charts. `--sightlines` prints what every tee can see (see [Sightlines](#sightlines-47)) on the smoothed replay, marked unverified, and `--sightlines-png` draws the chosen tee's map. `prevailing` and `year` read the rose from `Place.json` in `--place`, the course's products folder. `holesim` always runs on flat ground (the gate needs in-game readings, which are a Studio step) and uses the shipped defaults as they are, most of them PLACEHOLDER. The Studio section is where they get confirmed. `holesim-terrain` is the terrain study, for courses whose distance markers carry the game's heights.
+`--wind` plays every shot in a wind (see [Wind](#wind-45)); `to:SE:H` sets it the game's way (toward a direction, at L, M, H, VH or mph). `--lines` grades the tee shot and an approach from `--from` (see [Lines](#lines-46)), `--lines-wind` adds the eight-direction sweep at H, and `--lines-png` writes the charts. `--sightlines` prints what every tee can see (see [Sightlines](#sightlines-47)) on the smoothed replay, marked unverified, and `--sightlines-png` draws the chosen tee's map. `--strategy` prints the Strategy tab's ledger, verdict, shot types and findings for the bar's pin and condition (see [Strategy](#strategy-53)); `--strategy-sweep` adds the default-conditions grid, `--strategy-png` writes the map and the risk and reward chart, and `--strategy-json` the same numbers as JSON. `prevailing` and `year` read the rose from `Place.json` in `--place`, the course's products folder. `holesim` always runs on flat ground (the gate needs in-game readings, which are a Studio step) and uses the shipped defaults as they are, most of them PLACEHOLDER. The Studio section is where they get confirmed. `holesim-terrain` is the terrain study, for courses whose distance markers carry the game's heights.
 
 ## Fixtures
 

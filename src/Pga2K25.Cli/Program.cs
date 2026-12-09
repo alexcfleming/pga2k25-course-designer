@@ -98,6 +98,7 @@ const string Usage = """
                     [--samples 2000] [--seed 7] [--treat 15=native,16=bunker] [--png map.png] [--json run.json]
                     [--wind calm|prevailing|year|NW:16|to:SE:H] [--place <products folder>] [--lines] [--lines-wind] [--lines-png prefix]
                     [--sightlines] [--sightlines-png file.png]
+                    [--strategy] [--strategy-sweep] [--strategy-png prefix] [--strategy-json file.json]
       hole design simulator, one hole: the read-back (par, yards, aim marker, widths, green,
       pins, hazards near the line, unknown surfaces) and a geometry-only tee-shot sweep over
       aims right (+) / left (-) of the game's aim marker, valued with strokes gained against
@@ -379,6 +380,7 @@ static int HoleSimCommand(string path, string[] rest)
     bool secondShot = false; string? secondPng = null; bool fromSet = false;
     bool wholeHole = false, experiments = false;
     string windArg = "calm"; string? placeDir = null; bool lines = false, linesWind = false; string? linesPng = null;
+    bool strategy = false, strategySweep = false; string? strategyPng = null, strategyJson = null;
     var settings = new Pga2K25.HoleSim.RunSettings();
     var treat = new Dictionary<int, Pga2K25.HoleSim.Ground?>();
     for (int i = 0; i < rest.Length; i++)
@@ -424,6 +426,10 @@ static int HoleSimCommand(string path, string[] rest)
             case "--lines": lines = true; break;
             case "--lines-wind": lines = true; linesWind = true; break;
             case "--lines-png": lines = true; linesPng = Next(); break;
+            case "--strategy": strategy = true; break;
+            case "--strategy-sweep": strategy = true; strategySweep = true; break;
+            case "--strategy-png": strategy = true; strategyPng = Next(); break;
+            case "--strategy-json": strategy = true; strategyJson = Next(); break;
             case "--place": placeDir = Next(); break;
             case "--treat":
                 foreach (var kv in Next().Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -643,6 +649,117 @@ static int HoleSimCommand(string path, string[] rest)
                 var r = Pga2K25.HoleSim.Experiments.Compare(e.Name, e.Detail, plan, Pga2K25.HoleSim.Experiments.OnGrid(plan, e.Apply(m)), before);
                 Console.WriteLine($"  {r.Delta,7:+0.000;-0.000;0.000} ±{r.Ci95:0.000}  {r.Name} ({r.CellsChanged} sq yd)  " + string.Join(" ", r.Pins.Select(pc => $"p{pc.Pin} {pc.Delta:+0.00;-0.00;0.00}")));
             }
+        }
+        Console.WriteLine($"  ({sw.Elapsed.TotalSeconds:0.0} s)");
+    }
+    if (strategy)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        double stimp = Pga2K25.HoleSim.AssumptionSheet.Stimp(course.GreenSpeed) ?? 10;
+        var fitCache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
+        var holes = new Dictionary<int, Pga2K25.HoleSim.StrategyHole>();
+        Pga2K25.HoleSim.StrategyHole HoleAt(int t)
+        {
+            if (holes.TryGetValue(t, out var got)) return got;
+            var mt = t == m.TeeIndex ? m : Pga2K25.HoleSim.HoleModelBuilder.Build(course, file.Description, hole, new() { Treatments = treat, TeeIndex = t }, stamp);
+            var surf = Pga2K25.HoleSim.GreenSurface.Build(mt, Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, mt, sheet["terrain.smoothing"].Number));
+            var (c, _) = Pga2K25.HoleSim.ApproachSetup.Build(mt, surf, null, sheet, baseline, stimp, fitCache,
+                wind: t == m.TeeIndex ? wind : new Pga2K25.HoleSim.ShotWind(Pga2K25.HoleSim.WindSetting.Calm, mt.Frame, sheet.WindEffect()));
+            return holes[t] = new Pga2K25.HoleSim.StrategyHole { Model = mt, Context = c, Sheet = sheet, Ground = c.Ground };
+        }
+        var ss = settings with { SamplesPerAim = Math.Min(settings.SamplesPerAim, 1500) };
+        string condText = wind.IsCalm ? "calm" : windSetting.Label;
+        var bar = new Pga2K25.HoleSim.StrategyCondition("bar", $"{(player == "power" ? "Power" : "Normal")} · {m.Tee.Name} · {condText}", player, m.TeeIndex, windSetting);
+        int pn = Math.Clamp(pin, 1, m.Pins.Count);
+        var cell = Pga2K25.HoleSim.StrategyAnalysis.Grade(HoleAt(m.TeeIndex), pn, bar, ss);
+        bool teeShot = m.Par > 3;
+        var t0 = sheet.Strategy();
+        Console.WriteLine();
+        Console.WriteLine($"Strategy, pin {pn}, {bar.Label} (flat ground outside the green, shipped defaults; shot-type thresholds PLACEHOLDER):");
+        Console.WriteLine($"  tee shot: {cell.TeeType.Text}" + (cell.NextType is { } nt0 ? $"  ·  {cell.NextName!.ToLowerInvariant()}: {nt0.Text}" : ""));
+        var clubs = sheet.TeeClubs(player).ToDictionary(c => c.Club, c => c.Profile);
+        var plan = new Pga2K25.HoleSim.HolePlan { Context = HoleAt(m.TeeIndex).In(bar), Player = sheet.Profile(player), Reach = sheet.Reach(player), DriveAim = 0 };
+        var sjson = new System.Text.Json.Nodes.JsonObject
+        {
+            ["hole"] = m.Number, ["par"] = m.Par, ["tee"] = m.Tee.Name, ["pin"] = pn, ["player"] = player, ["wind"] = condText,
+            ["save"] = stamp.Sha256, ["seed"] = ss.Seed, ["flatGround"] = true,
+            ["teeShot"] = cell.TeeType.Text, ["next"] = cell.NextType?.Text,
+        };
+        var pricings = teeShot ? new[] { Pga2K25.HoleSim.LinePricing.ThroughHole, Pga2K25.HoleSim.LinePricing.DriveOnly } : [Pga2K25.HoleSim.LinePricing.ThroughHole];
+        Pga2K25.HoleSim.LineGrade? mapGrade = null; IReadOnlyList<Pga2K25.HoleSim.LinePlayout>? mapPlayed = null;
+        foreach (var pricing in pricings)
+        {
+            var g = cell.TeeGrade(pricing);
+            var played = Pga2K25.HoleSim.StrategyPlayouts.Run(plan, g, clubs, t0.BlowupOver);
+            if (mapGrade is null) { mapGrade = g; mapPlayed = played; }
+            var (verdict, note) = Pga2K25.HoleSim.StrategyVerdicts.For(cell, g, played);
+            Console.WriteLine();
+            Console.WriteLine($"  Priced {(pricing == Pga2K25.HoleSim.LinePricing.ThroughHole ? "through the hole" : "by the drive only")}: {Pga2K25.HoleSim.StrategyCell.FlagText(g)}. {verdict}");
+            if (note.Length > 0) Console.WriteLine($"  ! {note}");
+            Console.WriteLine($"    {"Line",-4} {"Club and aim",-34} {"E drive",8} {"E hole",8} {"credit",7} {"±95%",6} {"dbl+",5} {"bgy+",5} {"vs best",8}  Band");
+            double? baseCredit = g.Lines.Count > 0 && g.Lines[0].Best.Pricing == Pga2K25.HoleSim.LinePricing.ThroughHole ? g.Lines[0].Best.AngleCredit : null;
+            var rows = new System.Text.Json.Nodes.JsonArray();
+            foreach (var l in g.Lines)
+            {
+                var po = played.FirstOrDefault(x => x.Letter == l.Letter);
+                double? drive = !teeShot ? null : l.Best.Pricing == Pga2K25.HoleSim.LinePricing.DriveOnly ? l.Best.Expected : l.Best.DriveOnlyExpected;
+                double? credit = teeShot && l.Best.Pricing == Pga2K25.HoleSim.LinePricing.ThroughHole && baseCredit is { } bc ? l.Best.AngleCredit - bc : null;
+                Console.WriteLine($"    {l.Letter,-4} {Pga2K25.HoleSim.LineGrading.Describe(l, teeShot),-34} {(drive is { } d ? d.ToString("0.00", inv) : "—"),8} {(po is null ? "—" : po.Expected.ToString("0.00", inv)),8} "
+                    + $"{(credit is { } cr ? cr.ToString("+0.00;-0.00;0.00", inv) : "—"),7} {(po is null ? "—" : "±" + po.Ci95.ToString("0.00", inv)),6} {(po is null ? "—" : po.BlowUp.ToString("0%", inv)),5} {(po is null ? "—" : po.BogeyOrWorse.ToString("0%", inv)),5} {l.Cost.ToString("+0.00;-0.00;0.00", inv),8}  {Pga2K25.HoleSim.LineBands.Name(l.Band)}");
+                rows.Add(new System.Text.Json.Nodes.JsonObject
+                {
+                    ["line"] = l.Letter, ["club"] = l.Club, ["aims"] = Pga2K25.HoleSim.LineGrading.Describe(l, teeShot), ["eDriveOnly"] = drive, ["eThroughHole"] = po?.Expected,
+                    ["angleCredit"] = credit, ["ci95"] = po?.Ci95, ["doubleOrWorse"] = po?.BlowUp, ["bogeyOrWorse"] = po?.BogeyOrWorse, ["vsBest"] = l.Cost, ["band"] = Pga2K25.HoleSim.LineBands.Name(l.Band),
+                });
+            }
+            sjson[pricing == Pga2K25.HoleSim.LinePricing.ThroughHole ? "throughHole" : "driveOnly"] = new System.Text.Json.Nodes.JsonObject { ["flag"] = Pga2K25.HoleSim.StrategyCell.FlagText(g), ["verdict"] = verdict, ["note"] = note, ["lines"] = rows };
+        }
+        Console.WriteLine();
+        foreach (var (r, name) in new[] { (cell.TeeType, "Tee shot") }.Concat(cell.NextType is { } nx ? [(nx, cell.NextName!)] : Array.Empty<(Pga2K25.HoleSim.ShotTypeResult, string)>()))
+        {
+            Console.WriteLine($"  {name}: {r.Text}");
+            foreach (var l in r.Labels) { Console.WriteLine($"    ✓ {Pga2K25.HoleSim.ShotTypes.Name(l.Type)}"); foreach (var e in l.Evidence) Console.WriteLine($"      · {e}"); }
+            if (r.NearestMiss is { } miss) Console.WriteLine($"    ✗ {miss}");
+            if (r.Exception is { } ex) Console.WriteLine($"    ! {ex}");
+        }
+        var findings = Pga2K25.HoleSim.StrategyFindings.For(cell, t0, teeShot);
+        if (findings.Count > 0)
+        {
+            Console.WriteLine();
+            Console.WriteLine("  Findings for the session record:");
+            foreach (var f in findings) Console.WriteLine($"    {f.Id}: {f.Text}");
+        }
+        sjson["findings"] = new System.Text.Json.Nodes.JsonArray(findings.Select(f => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["id"] = f.Id, ["text"] = f.Text, ["how"] = f.How }).ToArray());
+        if (strategyPng is not null && mapGrade is not null)
+        {
+            var analysis = Pga2K25.YardageBook.HoleAnalysis.Analyze(course, Pga2K25.Maps.CourseLayers.From(course), course.Holes.First(x => x.Number == hole), new Pga2K25.YardageBook.YardageOptions(), 520.0 / 1400);
+            File.WriteAllBytes(strategyPng + "-map.png", Pga2K25.HoleSim.StrategyMapRenderer.RenderPng(analysis, new Pga2K25.YardageBook.YardageOptions(), m, mapGrade, pn, 1400, 520));
+            File.WriteAllBytes(strategyPng + "-chart.png", Pga2K25.HoleSim.StrategyChartRenderer.RenderPng(mapPlayed!));
+            Console.WriteLine($"Wrote {strategyPng}-map.png and {strategyPng}-chart.png");
+        }
+        if (strategySweep)
+        {
+            WindRose? rose = null;
+            if (placeDir is not null) { var place = CoursePlaces.Load(placeDir); rose = place.Rose(OceanFinder.SeaBearing(place, course)); }
+            var conditions = Pga2K25.HoleSim.StrategyAnalysis.DefaultConditions(m.Tees.Select(t => t.Name).ToList(), m.TeeIndex, rose);
+            var grid = Pga2K25.HoleSim.StrategyAnalysis.Sweep(hole, sheet, HoleAt, m.Pins.Select(p => p.Number).ToList(), conditions, ss, null, stamp.Sha256,
+                new Progress<string>(s => Console.Error.Write($"\r  {s,-60}")));
+            Console.Error.WriteLine();
+            Console.WriteLine();
+            Console.WriteLine("  Does the strategy hold? (tee shot type · flag through the hole)" + (rose is null ? "  [no wind rose: calm columns only; pass --place for the windy ones]" : ""));
+            Console.WriteLine($"    {"",-6}" + string.Join("", conditions.Select(c => $"{c.Label,-34}")));
+            foreach (var pinNo in grid.Select(c => c.Pin).Distinct())
+                Console.WriteLine($"    {"Pin " + pinNo,-6}" + string.Join("", conditions.Select(c => grid.First(x => x.Pin == pinNo && x.Condition.Id == c.Id)).Select(c => $"{c.TeeType.Text + " · " + Pga2K25.HoleSim.StrategyCell.FlagText(c.Tee),-34}")));
+            Console.WriteLine($"    {Pga2K25.HoleSim.StrategyAnalysis.Summary(grid, Pga2K25.HoleSim.LinePricing.ThroughHole)}");
+            sjson["grid"] = new System.Text.Json.Nodes.JsonArray(grid.Select(c => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+            {
+                ["pin"] = c.Pin, ["condition"] = c.Condition.Label, ["teeShot"] = c.TeeType.Text, ["flag"] = Pga2K25.HoleSim.StrategyCell.FlagText(c.Tee), ["next"] = c.NextType?.Text,
+            }).ToArray());
+        }
+        if (strategyJson is not null)
+        {
+            File.WriteAllText(strategyJson, sjson.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            Console.WriteLine($"Wrote {strategyJson}");
         }
         Console.WriteLine($"  ({sw.Elapsed.TotalSeconds:0.0} s)");
     }

@@ -51,4 +51,35 @@ public static class DriveShots3D
         sb.Append("]}");
         return sb.ToString();
     }
+
+    /// <summary>
+    /// Graded lines for the 3D view (5.3): each line's kept finishes, coloured by line instead of by ground (each line is
+    /// one "kind"). Finishes are all a line keeps, so each shot's landing is drawn at its finish.
+    /// </summary>
+    public static string JsonLines(HoleModel hole, int pin, string title, IReadOnlyList<(string Letter, IReadOnlyList<FramePoint> Finishes, string Colour)> lines)
+    {
+        var f = hole.Frame;
+        var at = hole.Pins.FirstOrDefault(p => p.Number == pin)?.World ?? hole.Green;
+        static string N(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+        static string S(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        var sb = new StringBuilder();
+        sb.Append("{\"hole\":").Append(hole.Number);
+        sb.Append(",\"title\":").Append(S(title));
+        sb.Append(",\"facts\":").Append(S(string.Join(" · ", lines.Select(l => $"line {l.Letter}: {l.Finishes.Count} finishes"))));
+        sb.Append(",\"tee\":[").Append(N(f.Origin.X)).Append(',').Append(N(f.Origin.Z)).Append(']');
+        sb.Append(",\"pin\":[").Append(N(at.X)).Append(',').Append(N(at.Z)).Append(']');
+        sb.Append(",\"kinds\":[").AppendJoin(',', lines.Select(l => $"{{\"name\":{S("Line " + l.Letter)},\"colour\":{S(l.Colour)}}}")).Append(']');
+        sb.Append(",\"shots\":[");
+        bool first = true;
+        foreach (var (line, i) in lines.Select((l, i) => (l, i)))
+            foreach (var p in line.Finishes)
+            {
+                var e = f.ToWorld(p);
+                if (!first) sb.Append(',');
+                first = false;
+                sb.Append(N(e.X)).Append(',').Append(N(e.Z)).Append(',').Append(N(e.X)).Append(',').Append(N(e.Z)).Append(',').Append(i);
+            }
+        sb.Append("]}");
+        return sb.ToString();
+    }
 }
