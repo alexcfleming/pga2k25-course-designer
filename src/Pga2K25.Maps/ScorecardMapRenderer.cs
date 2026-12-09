@@ -42,6 +42,8 @@ public sealed record ScorecardMapOptions
 
     /// <summary>Plan Sheet only: the place lines from the course's Place.json, used when <see cref="Location"/> is blank.</summary>
     public IReadOnlyList<string> PlaceLines { get; init; } = [];
+    /// <summary>The Place card's About paragraph (1974 Print only); blank prints nothing.</summary>
+    public string About { get; init; } = "";
 
     /// <summary>Plan Sheet only: a generated region drawn faint behind the map, the course on its mark.</summary>
     public Region? Watermark { get; init; }

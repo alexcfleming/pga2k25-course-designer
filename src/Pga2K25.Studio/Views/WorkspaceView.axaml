@@ -1304,6 +1304,12 @@
                 <TextBlock Text="One-line description (course cards)" Classes="muted small"/>
                 <TextBox Text="{Binding PlaceDescription}" PlaceholderText="e.g. Cliff-top links on the shore of a great lake (fictional)" AutomationProperties.Name="Place description"/>
               </StackPanel>
+              <StackPanel Spacing="3">
+                <TextBlock Text="About the course (1974 Print)" Classes="muted small"/>
+                <TextBox Text="{Binding PlaceAbout}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
+                         PlaceholderText="A few lines about the course: when it opened, who designed it, what it's like to play. Prints top left in small capitals."
+                         AutomationProperties.Name="About the course"/>
+              </StackPanel>
               <Grid ColumnDefinitions="*,10,*">
                 <StackPanel Grid.Column="0" Spacing="3">
                   <TextBlock Text="Sea side" Classes="muted small"/>

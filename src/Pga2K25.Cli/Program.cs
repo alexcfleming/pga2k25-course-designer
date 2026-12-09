@@ -1254,6 +1254,7 @@ static int Scorecard(string path, string[] rest)
                     "gallery" or "galleryprint" or "gallery-print" => [MapThemeKind.Gallery],
                     "record" or "courserecord" or "course-record" => [MapThemeKind.Record],
                     "club" or "clubmap" or "club-map" => [MapThemeKind.ClubMap],
+                    "1974" or "print1974" or "1974-print" or "izatt" => [MapThemeKind.Print1974],
                     "illustrated" => [MapThemeKind.Illustrated],
                     "plansheet" or "plan-sheet" or "plan" or "rgd1" or "rgd-style-1" => [MapThemeKind.PlanSheet],
                     "modernillustrated" or "modern-illustrated" => [MapThemeKind.ModernIllustrated],
@@ -1284,6 +1285,7 @@ static int Scorecard(string path, string[] rest)
             case "--year": options = options with { Year = int.Parse(Next()) }; break;
             case "--no-coast": options = options with { ShowCoast = false }; break;
             case "--location": options = options with { Location = Next() }; break;
+            case "--about": options = options with { About = Next() }; break;
             case "--region": regionShape = Next(); break;
             case "--seed": regionSeed = int.Parse(Next()); break;
             case "--region-km": regionKm = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;

@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -17,6 +17,7 @@ Options:
 - `--pdf`
 - `--credit "NAME"`, `--subtitle "TEXT"`
 - `--title "TEXT"`, `--year N`, `--no-coast`: Course Portrait only (the title under the art, default the course name in capitals; the year after the credit, default this year; leave out the sea)
+- `--about "TEXT"`: 1974 Print only, the paragraph printed top left (default: the Place card's About the course)
 - `--location "PLACE, REGION"`: Plan Sheet only, printed under the course name, one line per comma-separated part. Without it the place lines come from the course's `Place.json` (the Studio Place card); with neither, nothing prints.
 
 Tee set names and hole names come from `Holes.json` in the output folder (`-o`), which the Studio's Holes card writes. The course seal comes from `Logos.json` there (see [Course logo](course-logo.md)): in colour on Modern and Modern Illustrated, in ink on Vintage and Illustrated, before the course name in the strip; on the Plan Sheet, on a parchment disc in the emptiest top corner of the map; on the Routing Plan, in colour in its title box. The wind rose comes from `Place.json` there (the Studio Place card's Wind rose), when it has one. Pars and yardages always come from the course file. (Earlier releases took tee names from a `--data holes.xlsx|.csv` workbook; it is retired.)
@@ -232,6 +233,39 @@ A watercolour club map, added in 5.2.0 (`MapThemeKind.ClubMap`, `ClubMapRenderer
   - **Bottom left:** a 16-point compass with a fleur-de-lis, turned to game north.
   - **Bottom right:** the designer credit in hand lettering, the style credit and the "Created using" note.
 - **PDF:** the painted art goes in as a JPEG at 200 dpi under vector type, rules and ornaments (about 2 MB for Nodens).
+
+## 1974 Print
+
+A felt-tip architect's print, added in 5.3 (`MapThemeKind.Print1974`, `Print1974Renderer.cs`, CLI `--theme 1974`). It follows James Paterson Izatt's 1974 course prints, as restored by Ted's Vintage Art, and every page prints "MAP STYLE INSPIRED BY JAMES PATERSON IZATT (1974), VIA TED'S VINTAGE ART". Everything is drawn from the course file; no reference artwork, crest, vignette or lettering is used.
+
+- **Page:** 24 × 18 in either way up, or 27 × 18 for a long course, whichever the course fills most. The map is turned for the biggest fit, kept clear of the four panels, and the compass shows where north ended up. Off-white paper inside a thin double rule.
+- **The woods are the course:**
+  - The planted trees and bushes on the property are merged generously into one forest, flat marker green with long slanted streaks, darker toward its edge, a few paper flecks and a heavy scalloped pen outline. Trees off the property aren't drawn.
+  - The holes are clearings cut into it: a corridor along every line of play and every playing surface grown by 9 m. Open ground is pale mint stippled with teal dots, densest toward the trees. A course with few trees comes out as open clearing.
+  - Lone trees in a clearing are small black crowns.
+- **Mounds:** nested pen rings round the humps and hollows in the open ground: contours of the ground minus its 18 m blur, every 0.45 m, leaving out rings packed tight on steep banks.
+- **By the sea:** ground below the sea plane is left as paper, with a yellow dune band about 18 m deep along the shore.
+- **Features:**
+  - **Fairways:** near-white with a pen outline and an inner cut line.
+  - **Tees:** small green pads. **Greens:** mid green with a pen outline and a darker inner ring.
+  - **Bunkers:** butter-yellow star-splats.
+  - **Water:** flat violet.
+  - **Paths and roads:** tan double lines. **Buildings:** burnt orange.
+- **Routes:** a fine dashed line from tee to green. There are **no hole numbers on the map**, as on the print; the table identifies the holes.
+- **Around the map:**
+  - **Top left:**
+    - the Place card's **About the course** paragraph, in narrow capitals (nothing when it's blank);
+    - the course seal as a crest;
+    - "CHAMPIONSHIP COURSE" and one line per hole (number, the Holes card's name, the longest tee set's yards), with out and in after each nine and the course total.
+  - **Bottom left:**
+    - three site lines worked out from the course: SEASIDE, LAKESIDE or INLAND COURSE; WOODLAND, PARKLAND, LINKSLAND or HEATHLAND (tree cover near play), then FLAT, GENTLY ROLLING, UNDULATING or HILLY (relief along the holes); and ALTITUDE (SEA LEVEL, or the height in feet);
+    - a chequered scale bar in yards.
+  - **Top right:** a sixteen-point compass of black and white points, with a tail toward north.
+  - **Bottom right:**
+    - the course name, then the place lines, in condensed Didone capitals;
+    - the course mark;
+    - "depicted by", the designer credit and "GOLF COURSE ARCHITECT", the copyright year, the style credit and the "Created using" note.
+- **PDF:** the marker art goes in as a JPEG at 200 dpi under vector type, rules and ornaments.
 
 ## Illustrated landscape
 

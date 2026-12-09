@@ -68,7 +68,7 @@ public sealed class ClubMapRenderer : IDisposable
         double bestFill = -1;
         foreach (var (w, h) in Shapes)
         {
-            var (proj, scale) = Place(pts, options.AutoRotate, w, h);
+            var (proj, scale) = Place(pts, options.AutoRotate, MapBoxFor(w, h), [TableBoxFor(w, h), CartoucheBoxFor(w, h), CompassBoxFor(w, h), CreditBoxFor(w, h)]);
             double fill = scale * scale / (w * h) * (w == h ? SquareBonus : 1);
             if (fill > bestFill) { bestFill = fill; Projection = proj; _w = w; _h = h; }
         }
@@ -129,12 +129,10 @@ public sealed class ClubMapRenderer : IDisposable
     /// frame and out of the panels. The search uses a thinned outline for speed; the winner is then checked against
     /// every point and eased down until all of them clear.
     /// </summary>
-    static (MapProjection Projection, float Scale) Place(List<Vec2> pts, bool autoRotate, float pageW, float pageH)
+    internal static (MapProjection Projection, float Scale) Place(List<Vec2> pts, bool autoRotate, SKRect MapBox, SKRect[] panels)
     {
-        var MapBox = MapBoxFor(pageW, pageH);
         var sample = pts.Count > 1500 ? pts.Where((_, i) => i % (pts.Count / 1500 + 1) == 0).ToList() : pts;
         var c = new Vec2((sample.Min(p => p.X) + sample.Max(p => p.X)) / 2, (sample.Min(p => p.Z) + sample.Max(p => p.Z)) / 2);
-        var panels = new[] { TableBoxFor(pageW, pageH), CartoucheBoxFor(pageW, pageH), CompassBoxFor(pageW, pageH), CreditBoxFor(pageW, pageH) };
         MapProjection? best = null; float bestScale = 0; double bestRot = 0; var bestCentre = SKPoint.Empty;
         bool Clear(double rot, SKPoint centre, float s, List<Vec2> points)
         {

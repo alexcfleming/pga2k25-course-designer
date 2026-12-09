@@ -18,6 +18,7 @@ public static class ScorecardMapBuilder
         course.NotWater = NotWaterMarks.Points(outputDir);
         var place = CoursePlaces.Load(outputDir);
         if (options.PlaceLines.Count == 0) options = options with { PlaceLines = place.PlaceLines };
+        if (string.IsNullOrWhiteSpace(options.About)) options = options with { About = place.About.Trim() };
         if (options.Wind is null && place.Rose(OceanFinder.SeaBearing(place, course)) is { } wind) options = options with { Wind = wind };
         if (options.Watermark is null && place.ShowsRegion && place.Watermark)
             options = options with { Watermark = RegionGenerator.Generate(RegionGenerator.Parse(place.Shape), place.Seed, OceanFinder.SeaBearing(place, course), place.SizeKm) };
@@ -53,6 +54,11 @@ public static class ScorecardMapBuilder
             if (theme == MapThemeKind.ClubMap)
             {
                 files.AddRange(BuildClubMap(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
+                continue;
+            }
+            if (theme == MapThemeKind.Print1974)
+            {
+                files.AddRange(BuildPrint1974(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
                 continue;
             }
             if (theme == MapThemeKind.Gallery)
@@ -199,6 +205,40 @@ public static class ScorecardMapBuilder
                 Title = $"{course.Name} — Course Record", Author = options.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 300,
             });
             renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)), grade: false);
+            doc.EndPage();
+            doc.Close();
+            files.Add(pdfPath);
+        }
+        return files;
+    }
+
+    /// <summary>The 1974 Print: 24 × 18 in either way up (or 27 × 18), shaped to the course; art at up to 200 dpi; PNG, and a PDF with the art as a JPEG.</summary>
+    static List<string> BuildPrint1974(CourseModel course, CourseLayers layers, ScorecardMapOptions options, string stem, bool pdf, float scale, IProgress<string>? log)
+    {
+        using var renderer = new Print1974Renderer(course, layers, options);
+        var files = new List<string>();
+        string png = stem + ".png";
+        var info = new SKImageInfo((int)Math.Round(renderer.Page.Width * scale), (int)Math.Round(renderer.Page.Height * scale));
+        using (var surface = SKSurface.Create(info))
+        {
+            surface.Canvas.Scale(scale);
+            renderer.Draw(surface.Canvas, scale);
+            using var image = surface.Snapshot();
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var f = File.Create(png);
+            data.SaveTo(f);
+        }
+        files.Add(png);
+        log?.Report($"1974 Print: {renderer.Page.Width / 100:0} × {renderer.Page.Height / 100:0} in, rotated {renderer.Projection.RotationDegrees:0}°, site \"{string.Join(" / ", renderer.SiteLines)}\"  →  {png}");
+        if (pdf)
+        {
+            string pdfPath = stem + ".pdf";
+            using var stream = File.Create(pdfPath);
+            using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
+            {
+                Title = $"{course.Name} — 1974 Print", Author = options.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 200,
+            });
+            renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)), 2f, jpegArt: true);
             doc.EndPage();
             doc.Close();
             files.Add(pdfPath);

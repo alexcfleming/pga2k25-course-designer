@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974 }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -136,6 +136,12 @@ public sealed record MapTheme
     /// <see cref="ClubMapRenderer"/>. This entry only names it for the style ticks.
     /// </summary>
     public static MapTheme ClubMap { get; } = Vintage with { Kind = MapThemeKind.ClubMap, Name = "Club Map" };
+
+    /// <summary>
+    /// 1974 Print: a felt-tip architect's print after James Paterson Izatt (via Ted's Vintage Art), drawn by its own
+    /// <see cref="Print1974Renderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme Print1974 { get; } = Vintage with { Kind = MapThemeKind.Print1974, Name = "1974 Print" };
 
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
     public static MapTheme Illustrated { get; } = Vintage with { Kind = MapThemeKind.Illustrated, Name = "Illustrated", Landscape = true };
@@ -275,6 +281,7 @@ public sealed record MapTheme
         MapThemeKind.Gallery => Gallery,
         MapThemeKind.Record => Record,
         MapThemeKind.ClubMap => ClubMap,
+        MapThemeKind.Print1974 => Print1974,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,

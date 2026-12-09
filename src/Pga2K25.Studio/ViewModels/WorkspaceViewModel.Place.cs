@@ -27,6 +27,7 @@ public partial class WorkspaceViewModel
     [ObservableProperty] private string _placeLine2 = "";
     [ObservableProperty] private string _placeLine3 = "";
     [ObservableProperty] private string _placeDescription = "";
+    [ObservableProperty] private string _placeAbout = "";
     [ObservableProperty] private string _seaSideChoice = DetectSea;
     [ObservableProperty] private string _windChoice = NoWind;
     [ObservableProperty] private string _locatorChoice = NoLocator;
@@ -52,6 +53,7 @@ public partial class WorkspaceViewModel
         PlaceLine2 = place.Lines.ElementAtOrDefault(1) ?? "";
         PlaceLine3 = place.Lines.ElementAtOrDefault(2) ?? "";
         PlaceDescription = place.Description;
+        PlaceAbout = place.About;
         SeaSideChoice = place.SeaSide switch
         {
             null => DetectSea,
@@ -88,6 +90,7 @@ public partial class WorkspaceViewModel
     partial void OnPlaceLine2Changed(string value) => SavePlace();
     partial void OnPlaceLine3Changed(string value) => SavePlace();
     partial void OnPlaceDescriptionChanged(string value) => SavePlace();
+    partial void OnPlaceAboutChanged(string value) => SavePlace();
     partial void OnSeaSideChoiceChanged(string value) { SavePlace(); RefreshRegionPreview(); RefreshWindPreview(); }
     partial void OnWindChoiceChanged(string value) { SavePlace(); RefreshWindPreview(); }
     partial void OnLocatorChoiceChanged(string value) { OnPropertyChanged(nameof(IsRegionLocator)); SavePlace(); RefreshRegionPreview(); }
@@ -103,6 +106,7 @@ public partial class WorkspaceViewModel
     {
         saved.Lines = new[] { PlaceLine1, PlaceLine2, PlaceLine3 }.Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
         saved.Description = PlaceDescription.Trim();
+        saved.About = PlaceAbout.Trim();
         saved.SeaSide = SeaSideChoice switch
         {
             DetectSea => null,

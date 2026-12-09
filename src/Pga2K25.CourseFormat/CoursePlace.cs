@@ -14,6 +14,9 @@ public sealed class CoursePlace
     /// <summary>One-line description for the course cards, e.g. "Cliff-top links on a great lake (fictional)".</summary>
     public string Description { get; set; } = "";
 
+    /// <summary>A short paragraph about the course, printed top left on the 1974 Print map. Blank prints nothing.</summary>
+    public string About { get; set; } = "";
+
     /// <summary>"WEST", "NORTH-EAST", … or "none". Null detects it from the sea on the plot.</summary>
     public string? SeaSide { get; set; }
 
