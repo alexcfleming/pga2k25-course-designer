@@ -76,23 +76,27 @@ public static class RoutingCardExport
         y += 10;
         RoutingMap.Label(canvas, "Routing checks", x0, y, 11, ink, SKTextAlign.Left, bold: true);
         y += 16;
-        foreach (var (label, value) in Checks(r))
+        // A check: its label on the left, its value right-aligned; a value too long for the room beside its label
+        // carries on in lines under it, right-aligned, rather than running over the label.
+        void Check(string label, string value)
         {
             RoutingMap.Label(canvas, label, x0, y, 9, RoutingMap.Grey, SKTextAlign.Left);
-            RoutingMap.Label(canvas, value, x0 + 470, y, 9, ink, SKTextAlign.Right, bold: true);
-            y += 13;
+            float room = 470 - RoutingMap.Measure(label, 9) - 14;
+            // Two lines at most, so the corridor rows on a crowded course still leave the notes clear of the footer.
+            var lines = WrapValue(value, room, 470, s => RoutingMap.Measure(s, 9, bold: true), maxLines: 2);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                RoutingMap.Label(canvas, lines[i], x0 + 470, y, 9, ink, SKTextAlign.Right, bold: true);
+                y += i < lines.Count - 1 ? 12 : 13;
+            }
         }
+        foreach (var (label, value) in Checks(r)) Check(label, value);
         if (r.Exposure is { } e)
         {
             y += 6;
             RoutingMap.Label(canvas, "Exposure", x0, y, 11, ink, SKTextAlign.Left, bold: true);
             y += 16;
-            foreach (var (label, value) in RoutingExposure.Rows(e))
-            {
-                RoutingMap.Label(canvas, label, x0, y, 9, RoutingMap.Grey, SKTextAlign.Left);
-                RoutingMap.Label(canvas, value, x0 + 470, y, 9, ink, SKTextAlign.Right, bold: true);
-                y += 13;
-            }
+            foreach (var (label, value) in RoutingExposure.Rows(e)) Check(label, value);
             RoutingMap.Label(canvas, RoutingExposure.SunNote(e), x0, y + 4, 8, RoutingMap.Grey, SKTextAlign.Left);
             y += 12;
         }
@@ -100,6 +104,38 @@ public static class RoutingCardExport
 
         string foot = string.IsNullOrWhiteSpace(credit) ? Attribution.Text : $"{credit.Trim().ToUpperInvariant()} · {Attribution.Text}";
         RoutingMap.Label(canvas, foot, W - 40, H - 24, 8, RoutingMap.Grey, SKTextAlign.Right);
+    }
+
+    /// <summary>
+    /// A check's value as lines for the card: the first fits in <paramref name="first"/> beside its label, the rest in
+    /// <paramref name="rest"/>, breaking after a comma or semicolon (or at spaces when an item is too long). At most
+    /// <paramref name="maxLines"/> lines; anything beyond ends the last line with "… and N more".
+    /// </summary>
+    public static List<string> WrapValue(string value, float first, float rest, Func<string, float> measure, int maxLines = 3)
+    {
+        if (measure(value) <= first) return [value];
+        // Items keep their separator ("4 & 5 (80),"), so a line can end on one.
+        var items = System.Text.RegularExpressions.Regex.Split(value, @"(?<=[,;]) ");
+        var lines = new List<List<string>>();
+        int next = 0;
+        while (next < items.Length && lines.Count < maxLines)
+        {
+            float width = lines.Count == 0 ? first : rest;
+            var line = new List<string>();
+            while (next < items.Length && (line.Count == 0 ? measure(items[next]) <= width || lines.Count > 0 : measure(string.Join(" ", line) + " " + items[next]) <= width))
+                line.Add(items[next++]);
+            lines.Add(line);   // empty only for the first line, when not one item fits beside the label
+        }
+        if (next < items.Length)
+        {
+            // Make room on the last line for "… and N more", dropping items from its end as needed.
+            var last = lines[^1];
+            string Tail() => $"… and {items.Length - next} more";
+            while (last.Count > 1 && measure(string.Join(" ", last) + " " + Tail()) > rest) { last.RemoveAt(last.Count - 1); next--; }
+            last[^1] = last[^1].TrimEnd(',', ';');
+            last.Add(Tail());
+        }
+        return lines.Select(l => string.Join(" ", l)).ToList();
     }
 
     /// <summary>

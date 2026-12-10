@@ -72,7 +72,7 @@ Added in 5.0. Every figure comes from the course file and the Place card; nothin
   - Sun glyphs sit beside tees that play into a low sun; corridors take the wind colours; crossings are red (lines) or amber (walks) crosses; buffers are drawn between the closest points with their yards.
   - Under the checks, **Issues** lists each finding. Clicking one picks it out on the map.
 - **Suggester:** an opening tee shot into the morning sun, or a closing one into the evening sun, costs 250; so does a walk that crosses a placed hole's line. It uses the Place card's latitude.
-- **Routing card and CLI:** the map shows sun, crossings and buffers, and an Exposure section follows the checks. `--report` prints the same rows when `-o` points at the products folder (else 40° N and no wind).
+- **Routing card and CLI:** the map shows sun, crossings and buffers, and an Exposure section follows the checks. `--report` prints the same rows when `-o` points at the products folder (else 40° N and no wind). A check value too long for the room beside its label carries on under it, two lines at most, ending "… and N more" when even that isn't enough; `--report` always prints it whole.
 
 ## Studio
 

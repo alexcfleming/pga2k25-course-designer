@@ -189,6 +189,14 @@ public static class RoutingMap
 
     static SKPaint Stroke(SKColor c, float w) => new() { Color = c, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = w, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
 
+    /// <summary>How wide <see cref="Label"/> draws <paramref name="text"/>, in page units.</summary>
+    internal static float Measure(string text, float size, bool bold = false)
+    {
+        using var face = SKTypeface.FromFamilyName("Segoe UI", bold ? SKFontStyle.Bold : SKFontStyle.Normal);
+        using var font = new SKFont(face, size) { Subpixel = true };
+        return font.MeasureText(text);
+    }
+
     internal static void Label(SKCanvas canvas, string text, float x, float y, float size, SKColor colour, SKTextAlign align, bool bold = false, bool halo = false)
     {
         using var face = SKTypeface.FromFamilyName("Segoe UI", bold ? SKFontStyle.Bold : SKFontStyle.Normal);

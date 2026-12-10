@@ -139,4 +139,26 @@ public class RoutingLabTests
         // Resting a hole on an 18-hole course leaves too few to play: no suggestions.
         Assert.Empty(SequenceSuggester.Suggest(course, pool, o with { MustRest = new HashSet<int> { 10 } }));
     }
+
+    [Fact]
+    public void A_long_check_value_wraps_under_its_label_instead_of_over_it()
+    {
+        static float Chars(string t) => t.Length;   // one unit a character
+        // Fits beside the label: unchanged.
+        Assert.Equal(["none"], RoutingCardExport.WrapValue("none", 10, 40, Chars));
+        // Too long: breaks after commas, the first line in the room beside the label, the rest in the full width.
+        string v = "10 & 12 (34), 2 & 8 (41), 12 & 14 (44), 13 & 16 (50), 13 & 17 (59)";
+        var lines = RoutingCardExport.WrapValue(v, 26, 40, Chars);
+        Assert.All(lines.Select((l, i) => (l, i)), x => Assert.True(Chars(x.l) <= (x.i == 0 ? 26 : 40), x.l));
+        Assert.Equal(v, string.Join(" ", lines));
+        // Not one item fits beside the label: the value starts on the next line.
+        Assert.Equal("", RoutingCardExport.WrapValue(v, 5, 40, Chars)[0]);
+        // Past three lines, the last says how many are left out, and nothing is lost from the count.
+        var many = string.Join(", ", Enumerable.Range(1, 30).Select(n => $"{n} & {n + 1} ({60 + n})"));
+        var cut = RoutingCardExport.WrapValue(many, 30, 40, Chars);
+        Assert.Equal(3, cut.Count);
+        Assert.All(cut, l => Assert.True(Chars(l) <= 40, l));
+        int shown = cut.Sum(l => l.Split(", ").Count(x => x.Contains('&')));
+        Assert.EndsWith($"… and {30 - shown} more", cut[^1]);
+    }
 }
