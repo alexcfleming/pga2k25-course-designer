@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.3.1
+COURSE DESIGNER STUDIO - release 5.3.2
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -235,6 +235,16 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 5.3.2
+Hole design simulator: a Built sheets list on the Strategy tab.
+- Built sheets, beside Build strategy sheet (Hole > Strategy), lists every
+  hole with a strategy sheet ("4 of 18 holes have a sheet"): calm or which
+  wind, when it was built, and an Open PDF button on each. Open folder
+  opens the Hole Sim folder.
+- A sheet built before the course's last save is marked, since that hole
+  may have changed. The list is read again each time it opens and after
+  each sheet you build.
 
 FIXED IN 5.3.1
 Routing Lab: the routing card's long check values no longer overlap their
