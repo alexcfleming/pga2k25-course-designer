@@ -1,4 +1,4 @@
-# Hole sim Strategy: where stages 1–3 stand (9 Dec 2026)
+# Hole sim Strategy: where stages 1–4 stand (9 Dec 2026)
 
 Stage 1 of `docs/handoff/holesim-strategy/` is built on branch `holesim-strategy-handoff`. User docs: [Strategy (5.3)](hole-simulator.md#strategy-53).
 
@@ -30,7 +30,6 @@ The yardage book's page is unchanged pixel for pixel (`StrategyMapTests`).
 
 - **Aim sweep against play-out.** On Cassimbo hole 3, pin 1, line B (3-wood over the scrub) is priced 5.05 by the aim sweep and 6.34 by its full play-out. The tab shows the note. The likely cause is how a scrub finish is valued per drive compared with playing on from it. Worth a look before the thresholds are tuned.
 - **Thresholds.** The seven Strategy rows are PLACEHOLDER. Don't tune them to taste; they need playtest verdicts on the findings.
-- **Later.** Shot-type tags in the routing check (Routing Lab), the rest of D6, held back at Alex's call.
 
 ## Stage 2: the strategy sheet
 
@@ -76,3 +75,18 @@ Plan: `handoff/holesim-strategy/stage-3-plan.md`. User docs: [Shot variety card]
 | Tests | `ShotVarietyTypesTests.cs`, `ShotVarietyTests.cs`, `HoleSimStrategyTests.cs` |
 
 Alex's answers: card only for now (Routing Lab later); every pin's type shown, the run check on the type all pins share; the sheet writes entries. The Same tee shot limit (2) is a constant beside the card's other limits, like them a first guess.
+
+## Stage 4: shot types in the Routing Lab (D6, routing part)
+
+Plan: `handoff/holesim-strategy/stage-4-plan.md`. User docs: [Routing Lab](routing-lab.md).
+
+| What | Where |
+|---|---|
+| Tag and run records, `TypeRuns` (per type, never across the turn), report fields | `RoutingMetrics.cs` |
+| Check row (before same-par runs, which Studio shows under its grid) and the card's Type column | `RoutingCardExport.cs` |
+| Letters and shared names shared by the card and the lab | `StrategyTypes.cs` (`HoleShotTypes.Letters`, `SharedNames`) |
+| Pool rows, strip cards, suggestion rows | `RoutingLabViewModel.cs`, `RoutingLabView.axaml` |
+| CLI `routing --report` and `--pdf` | `Program.cs` |
+| Tests | `RoutingTeeTypesTests.cs` |
+
+Alex's answers: Power's back-tee tag only; runs stop at the turn; the suggester lists type runs but doesn't score them. Routing takes a hole → tag function, so it still has no reference to the simulator. With this stage D6 is complete, and the strategy feature with it.

@@ -260,7 +260,11 @@ static int RoutingCommand(string path, string[] rest)
             var r = file.Routings.FirstOrDefault(x => x.Name.Equals(routingName, StringComparison.OrdinalIgnoreCase))
                 ?? throw new ArgumentException($"no routing \"{routingName}\" (have: {string.Join(", ", file.Routings.Select(x => x.Name))})");
             int? set = tee is null ? null : int.TryParse(tee, inv, out var t) ? t - 1 : teeNames.ToList().FindIndex(x => x.Equals(tee, StringComparison.OrdinalIgnoreCase)) is var k and >= 0 ? k : throw new ArgumentException($"no tee {tee}");
-            var rep = Pga2K25.Routing.RoutingMetrics.Report(course, pool, r, set, Pga2K25.Routing.ExposureInputs.For(course, outDir));
+            // D6: Power's back-tee tee-shot tags from the hole simulator, on the course file as it is now.
+            var simTypes = Pga2K25.HoleSim.StrategyTypes.ForCourse(outDir, path);
+            var tags = pool.Holes.Select(h => (h.Id, T: simTypes.For(h.Id, "power", Math.Max(0, h.Tees.Count - 1)))).Where(x => x.T is not null)
+                .ToDictionary(x => x.Id, x => new Pga2K25.Routing.HoleTypeTag(Pga2K25.HoleSim.HoleShotTypes.Letters(x.T), x.T!.SharedNames));
+            var rep = Pga2K25.Routing.RoutingMetrics.Report(course, pool, r, set, Pga2K25.Routing.ExposureInputs.For(course, outDir), id => tags.GetValueOrDefault(id));
             Print(rep);
             if (pdf is not null)
             {

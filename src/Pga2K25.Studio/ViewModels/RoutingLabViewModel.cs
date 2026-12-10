@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Pga2K25.CourseFormat;
+using Pga2K25.HoleSim;
 using Pga2K25.Maps;
 using Pga2K25.Routing;
 
@@ -93,6 +94,23 @@ public partial class RoutingLabViewModel : ObservableObject
         catch (Exception ex) { Show($"Could not read the course: {ex.Message}", true); }
     }
 
+    /// <summary>Each pool hole's tee-shot tag (D6): the Power golfer's calm types from the hole's back tee, read fresh so a sheet built meanwhile shows.</summary>
+    public Func<int, HoleTypeTag?> TeeTypes { get; private set; } = _ => null;
+
+    Func<int, HoleTypeTag?> ReadTeeTypes()
+    {
+        var types = StrategyTypes.ForCourse(_outputDir, _coursePath);
+        if (types.Count == 0 || _pool is null) return _ => null;
+        var tags = new Dictionary<int, HoleTypeTag>();
+        foreach (var h in _pool.Holes)
+            if (types.For(h.Id, "power", Math.Max(0, h.Tees.Count - 1)) is { } t)
+                tags[h.Id] = ToTag(t);
+        return id => tags.GetValueOrDefault(id);
+    }
+
+    /// <summary>A hole's simulator types as the Routing Lab's tag: the card's letters and the type names every pin has.</summary>
+    public static HoleTypeTag ToTag(HoleShotTypes t) => new(HoleShotTypes.Letters(t), t.SharedNames);
+
     void Show(string text, bool warn = false) { Status = text; StatusInk = warn ? Warn : Brush.Parse("#1F4D30"); }
 
     string TeeName(int set) => set < _teeNames.Count ? _teeNames[set] : $"Tee {set + 1}";
@@ -126,8 +144,9 @@ public partial class RoutingLabViewModel : ObservableObject
         _selected = Math.Clamp(_selected, 0, _file.Routings.Count - 1);
         _compare = Math.Clamp(_compare, 0, _file.Routings.Count - 1);
         var cur = Current;
-        var report = RoutingMetrics.Report(_course, _pool, cur, _teeSet, _exposure);
-        var other = RoutingMetrics.Report(_course, _pool, _file.Routings[_compare], _teeSet, _exposure);
+        TeeTypes = ReadTeeTypes();
+        var report = RoutingMetrics.Report(_course, _pool, cur, _teeSet, _exposure, TeeTypes);
+        var other = RoutingMetrics.Report(_course, _pool, _file.Routings[_compare], _teeSet, _exposure, TeeTypes);
 
         Routings.Clear();
         RoutingPills.Clear();
@@ -154,7 +173,7 @@ public partial class RoutingLabViewModel : ObservableObject
             var oop = cur.OutOfPlay.FirstOrDefault(o => o.Id == h.Id);
             string chip = slotOf.TryGetValue(h.Id, out var slot) ? $"Plays {slot}" : oop?.Kind == "rested" ? "Rested" : "Spare";
             var ink = slotOf.TryGetValue(h.Id, out var sl) ? sl == h.Id ? GreenChip : Gold : GreyChip;
-            Pool.Add(new PoolRowViewModel(h, h.YardsAt(_teeSet), chip, ink, !slotOf.ContainsKey(h.Id)));
+            Pool.Add(new PoolRowViewModel(h, h.YardsAt(_teeSet), chip, ink, !slotOf.ContainsKey(h.Id), TeeTypes(h.Id)?.Letters ?? "—"));
         }
 
         Checks.Clear();
@@ -178,7 +197,8 @@ public partial class RoutingLabViewModel : ObservableObject
 
         Sequence.Clear();
         foreach (var s in report.Slots)
-            Sequence.Add(new SequenceCardViewModel(s, s.Hole.YardsAt(_teeSet), RoutingMap.ParColour(s.Hole.Par), s.Slot == 9 && report.Slots.Count > 9, this));
+            Sequence.Add(new SequenceCardViewModel(s, s.Hole.YardsAt(_teeSet), RoutingMap.ParColour(s.Hole.Par), s.Slot == 9 && report.Slots.Count > 9, this)
+                { TeeShot = "Tee shot " + RoutingCardExport.TypeLetters(report, s.Hole.Id) });
 
         MapTitle = $"{cur.Name}{(_preview is not null ? " (preview, not saved)" : "")} · par {report.Par} · {report.YardsTotal[_teeSet]:N0} yds from {TeeName(_teeSet)} · clubhouse: {report.Clubhouse.Label}";
         _shown = report;
@@ -450,12 +470,12 @@ public sealed class RoutingCardViewModel(CourseRouting r, RoutingReport rep, str
     public IRelayCommand SelectCommand { get; } = new RelayCommand(select);
 }
 
-public sealed class PoolRowViewModel(PoolHole h, int yards, string chip, IBrush chipInk, bool outOfPlay)
+public sealed class PoolRowViewModel(PoolHole h, int yards, string chip, IBrush chipInk, bool outOfPlay, string teeShot = "—")
 {
     public int Id { get; } = h.Id;
     public string Club { get; } = h.Id.ToString();
     public IBrush ParBar { get; } = ToBrush(RoutingMap.ParColour(h.Par));
-    public string Line { get; } = $"Par {h.Par} · {yards} yds";
+    public string Line { get; } = $"Par {h.Par} · {yards} yds · tee shot {teeShot}";
     public string Chip { get; } = chip;
     public IBrush ChipInk { get; } = chipInk;
     public bool OutOfPlay { get; } = outOfPlay;
@@ -491,6 +511,8 @@ public sealed partial class SequenceCardViewModel(SlotInfo s, int yards, SkiaSha
     public IBrush ParBar { get; } = PoolRowViewModel.ToBrush(par);
     public string Line { get; } = $"Par {s.Hole.Par} · {yards}";
     public string Walk { get; } = s.WalkAfter is { } w ? $"walk ≈{w}" + (w > RoutingMetrics.LongWalkYards ? " !" : "") : "";
+    /// <summary>"Tee shot" and the hole's letters from the hole simulator, "—" when not analysed (D6).</summary>
+    public string TeeShot { get; init; } = "Tee shot —";
     public IBrush Edge { get; } = s.Moved ? Brush.Parse("#B09766") : Brush.Parse("#D6D3CB");
     public Thickness EdgeWidth { get; } = new(s.Moved ? 2 : 1);
     public Thickness Gap { get; } = new(0, 0, turnAfter ? 22 : 0, 0);
@@ -503,7 +525,12 @@ public sealed class SuggestionRowViewModel(Suggestion s, RoutingLabViewModel lab
 {
     public string Order { get; } = string.Join(" ", s.Order);
     public string Line { get; } = $"pars {s.ParString} · walks ≈{s.Report.TotalWalk:N0} · turn ≈{s.Report.TurnWalk} · longest ≈{s.Report.LongestWalk}" +
-        (s.Report.Runs.Count > 0 ? " · runs " + string.Join(" ", s.Report.Runs.Select(r => $"{r.FromSlot}–{r.ToSlot}")) : "");
+        (s.Report.Runs.Count > 0 ? " · runs " + string.Join(" ", s.Report.Runs.Select(r => $"{r.FromSlot}–{r.ToSlot}")) : "") +
+        TypeRunsNote(RoutingMetrics.TypeRuns(s.Report.Slots, lab.TeeTypes));
+
+    /// <summary>A suggestion's same tee-shot runs, listed but not scored (Alex, 9 Dec 2026).</summary>
+    static string TypeRunsNote(List<TypeRun> runs) =>
+        runs.Count == 0 ? "" : " · tee-shot runs " + string.Join(" ", runs.Select(r => $"{r.FromSlot}–{r.ToSlot} {r.Types}"));
     public IRelayCommand PreviewCommand { get; } = new RelayCommand(() => lab.Preview(s));
     public IRelayCommand SaveCommand { get; } = new RelayCommand(() => lab.SaveSuggestion(s));
 }

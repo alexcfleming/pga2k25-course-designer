@@ -228,6 +228,7 @@
                         </DockPanel>
                         <TextBlock Text="{Binding From}" Classes="muted small"/>
                         <TextBlock Text="{Binding Line}" Classes="small"/>
+                        <TextBlock Text="{Binding TeeShot}" Classes="muted small"/>
                         <TextBlock Text="{Binding Walk}" Classes="muted small"/>
                         <StackPanel Orientation="Horizontal" Spacing="4">
                           <Button Content="◀" Command="{Binding LeftCommand}" Padding="6,0" FontSize="11"/>

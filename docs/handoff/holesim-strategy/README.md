@@ -8,7 +8,8 @@ Two features, built in order. One new tab in Studio's hole design simulator, and
 |---|---|---|---|
 | 1 | `01-strategy-tab.md` | **Hole › Strategy** tab (5.2). Engine: shared finish valuation (E1), through-the-hole line pricing (E2), per-line play-outs with blow-up share (E3), Richardson shot-type classifier (E4), condition sweep (E5). Plus the Pricing toggle on Lines, and `strategy types.json` | Simulator 5.1 as it is |
 | 2 | `02-strategy-sheet.md` | **Strategy sheet**: one Letter-landscape PDF per hole. The yardage-book map turned so play runs left to right, with both players' landing zones, aim-cost arcs, decision callouts and one approach-angle card per pin | Stage 1's E1–E3 and its cache |
-| later | — | Shot types on the Shot variety card and the routing check (D6). **Out of scope now**; stage 1 only saves the data | Stages 1 and 2 |
+| 3 | `stage-3-plan.md` | Shot types on the Shot variety card (D6, card part). **Done** (7e77da4) | Stages 1 and 2 |
+| 4 | `stage-4-plan.md` | Shot-type tags and same tee-shot runs in the Routing Lab and on the routing card (D6, routing part). **Built** | Stage 3 |
 
 Also in the package:
 - `DECISIONS.md`: every design decision, settled and dated. Don't reopen them.

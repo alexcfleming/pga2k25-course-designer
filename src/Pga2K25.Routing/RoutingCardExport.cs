@@ -43,16 +43,17 @@ public static class RoutingCardExport
         // Sequence and scorecard: slot, from club, par, yards per tee set (longest first), walk after.
         float x0 = 580, y = 104, row = 16.5f;
         var sets = Enumerable.Range(0, pool.TeeSets).Reverse().ToList();
-        var cols = new List<(string Head, float Width)> { ("Hole", 34), ("Club", 34), ("Par", 28) };
-        cols.AddRange(sets.Select(s => (TeeName(teeNames, s), 52f)));
+        var cols = new List<(string Head, float Width)> { ("Hole", 34), ("Club", 34), ("Par", 28), ("Type", 44) };
+        float teeW = Math.Min(52f, (480f - 34 - 34 - 28 - 44 - 44) / Math.Max(1, sets.Count));
+        cols.AddRange(sets.Select(s => (TeeName(teeNames, s), teeW)));
         cols.Add(("Walk", 44));
         float x = x0;
         foreach (var (head, width) in cols) { RoutingMap.Label(canvas, head, x + width - 4, y, 8.5f, RoutingMap.Grey, SKTextAlign.Right, bold: true); x += width; }
         y += row;
-        void Row(string a, string b, string par, IEnumerable<int> yards, string walk, bool bold, bool moved)
+        void Row(string a, string b, string par, string type, IEnumerable<int> yards, string walk, bool bold, bool moved)
         {
             x = x0;
-            var cells = new List<string> { a, b, par };
+            var cells = new List<string> { a, b, par, type };
             cells.AddRange(yards.Select(v => v.ToString("N0", Inv)));
             cells.Add(walk);
             for (int i = 0; i < cells.Count; i++)
@@ -62,13 +63,13 @@ public static class RoutingCardExport
             }
             y += row;
         }
-        foreach (var s in r.Slots.Take(9)) Row(s.Slot.ToString(), s.Hole.Id.ToString(), s.Hole.Par.ToString(), sets.Select(s.Hole.YardsAt), s.WalkAfter is { } w ? $"≈{w}" : "", false, s.Moved);
-        Row("Out", "", r.ParOut.ToString(), sets.Select(t => r.YardsOut[t]), "", true, false);
-        foreach (var s in r.Slots.Skip(9)) Row(s.Slot.ToString(), s.Hole.Id.ToString(), s.Hole.Par.ToString(), sets.Select(s.Hole.YardsAt), s.WalkAfter is { } w ? $"≈{w}" : "", false, s.Moved);
+        foreach (var s in r.Slots.Take(9)) Row(s.Slot.ToString(), s.Hole.Id.ToString(), s.Hole.Par.ToString(), TypeLetters(r, s.Hole.Id), sets.Select(s.Hole.YardsAt), s.WalkAfter is { } w ? $"≈{w}" : "", false, s.Moved);
+        Row("Out", "", r.ParOut.ToString(), "", sets.Select(t => r.YardsOut[t]), "", true, false);
+        foreach (var s in r.Slots.Skip(9)) Row(s.Slot.ToString(), s.Hole.Id.ToString(), s.Hole.Par.ToString(), TypeLetters(r, s.Hole.Id), sets.Select(s.Hole.YardsAt), s.WalkAfter is { } w ? $"≈{w}" : "", false, s.Moved);
         if (r.Slots.Count > 9)
         {
-            Row("In", "", r.ParIn.ToString(), sets.Select(t => r.YardsIn[t]), "", true, false);
-            Row("Total", "", r.Par.ToString(), sets.Select(t => r.YardsTotal[t]), "", true, false);
+            Row("In", "", r.ParIn.ToString(), "", sets.Select(t => r.YardsIn[t]), "", true, false);
+            Row("Total", "", r.Par.ToString(), "", sets.Select(t => r.YardsTotal[t]), "", true, false);
         }
 
         // Checks.
@@ -79,7 +80,7 @@ public static class RoutingCardExport
         {
             RoutingMap.Label(canvas, label, x0, y, 9, RoutingMap.Grey, SKTextAlign.Left);
             RoutingMap.Label(canvas, value, x0 + 470, y, 9, ink, SKTextAlign.Right, bold: true);
-            y += 14;
+            y += 13;
         }
         if (r.Exposure is { } e)
         {
@@ -90,7 +91,7 @@ public static class RoutingCardExport
             {
                 RoutingMap.Label(canvas, label, x0, y, 9, RoutingMap.Grey, SKTextAlign.Left);
                 RoutingMap.Label(canvas, value, x0 + 470, y, 9, ink, SKTextAlign.Right, bold: true);
-                y += 14;
+                y += 13;
             }
             RoutingMap.Label(canvas, RoutingExposure.SunNote(e), x0, y + 4, 8, RoutingMap.Grey, SKTextAlign.Left);
             y += 12;
@@ -100,6 +101,20 @@ public static class RoutingCardExport
         string foot = string.IsNullOrWhiteSpace(credit) ? Attribution.Text : $"{credit.Trim().ToUpperInvariant()} · {Attribution.Text}";
         RoutingMap.Label(canvas, foot, W - 40, H - 24, 8, RoutingMap.Grey, SKTextAlign.Right);
     }
+
+    /// <summary>
+    /// The same tee-shot runs as one line: "none", the runs, or, with under half the slots' holes analysed by the hole
+    /// simulator, how many are (reported, not judged, as on the Shot variety card).
+    /// </summary>
+    public static string TypeRunsText(RoutingReport r)
+    {
+        int n = r.Slots.Count, analysed = r.TypesAnalysed;
+        if (analysed * 2 < n || analysed == 0) return $"{analysed} of {n} holes analysed";
+        return r.TypeRuns.Count == 0 ? "none" : string.Join("; ", r.TypeRuns.Select(x => $"{x.FromSlot}–{x.ToSlot}: {x.Types}"));
+    }
+
+    /// <summary>A pool hole's tee-shot letters, "—" when not analysed or when the report has no tags.</summary>
+    public static string TypeLetters(RoutingReport r, int holeId) => r.TeeTypes?.Invoke(holeId)?.Letters ?? "—";
 
     static string TeeName(IReadOnlyList<string> names, int set) => set < names.Count ? names[set] : $"Tee {set + 1}";
 
@@ -117,6 +132,7 @@ public static class RoutingCardExport
         yield return ($"9th green to {from}", r.NinthGreenToClubhouse is { } a ? $"≈{a} yds" : "—");
         yield return ($"10th tee to {from}", r.TenthTeeToClubhouse is { } b ? $"≈{b} yds" : "—");
         yield return ($"18th green to {from}", r.LastGreenToClubhouse is { } c ? $"≈{c} yds" : "—");
+        yield return ("Same tee-shot runs (Power, back tee)", TypeRunsText(r));
         yield return ("Same-par runs to review", r.Runs.Count == 0 ? "none" : string.Join("; ", r.Runs.Select(x => $"{x.FromSlot}–{x.ToSlot}: {x.Count} par {x.Par}s, {x.SpreadYards} yd spread")));
     }
 }

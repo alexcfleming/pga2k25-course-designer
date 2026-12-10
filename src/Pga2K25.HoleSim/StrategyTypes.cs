@@ -15,8 +15,18 @@ public sealed record HoleShotTypes(int Hole, IReadOnlyList<PinShotTypes> Pins)
     public IReadOnlySet<ShotType> Shared => Pins.Count == 0 ? new HashSet<ShotType>()
         : Pins.Skip(1).Aggregate(Pins[0].Types.ToHashSet(), (set, p) => { set.IntersectWith(p.Types); return set; });
 
+    /// <summary>The shared types' names in lower case, in type order: the Routing Lab's tag.</summary>
+    public IReadOnlyList<string> SharedNames => Shared.Order().Select(x => ShotTypes.Name(x).ToLowerInvariant()).ToList();
+
     /// <summary>How many pins carry a D1 exception ("penal (exception)", "open (exception)").</summary>
     public int Exceptions => Pins.Count(p => p.Exception is not null);
+
+    /// <summary>A hole's tee-shot types as a letter per pin, the pin's first type (H D P L O, a dot when untyped); "—" when not analysed.</summary>
+    public static string Letters(HoleShotTypes? t) => t is null ? "—"
+        : string.Concat(t.Pins.Select(p => p.Types.Count == 0 ? "·" : p.Types[0] switch
+        {
+            ShotType.Heroic => "H", ShotType.Detour => "D", ShotType.Penal => "P", ShotType.LayUp => "L", _ => "O",
+        }));
 }
 
 /// <summary>

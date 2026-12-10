@@ -157,11 +157,7 @@ public sealed partial class CourseCardRenderer
     }
 
     /// <summary>A hole's tee-shot types as a letter per pin, the pin's first type; "—" when not analysed.</summary>
-    public static string TypeLetters(HoleShotTypes? t) => t is null ? "—"
-        : string.Concat(t.Pins.Select(p => p.Types.Count == 0 ? "·" : p.Types[0] switch
-        {
-            ShotType.Heroic => "H", ShotType.Detour => "D", ShotType.Penal => "P", ShotType.LayUp => "L", _ => "O",
-        }));
+    public static string TypeLetters(HoleShotTypes? t) => HoleShotTypes.Letters(t);
 
     void DrawFamilyBars(SKCanvas canvas, SKRect r, VarietyRound power, VarietyRound normal)
     {

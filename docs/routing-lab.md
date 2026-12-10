@@ -41,6 +41,11 @@ Distances are straight lines in yards, shown with ≈.
   - A run is three or more consecutive slots of the same par. Runs never cross the turn.
   - Each run lists its slots, par, count and yardage spread at the shown tee.
   - The lab only flags runs for review. Whether the holes play differently is a design call.
+- **Tee-shot types (5.3):**
+  - Each hole carries the hole simulator's tee-shot tag for the Power golfer from its back tee: a letter per pin, as on the [Shot variety card](course-cards.md#shot-variety-card) (H heroic, D detour, P penal, L lay-up, O open, a dot for no type). A hole with no calm grade on the course file as it is now shows "—", not analysed.
+  - The tags come from `Hole Sim/strategy types.json`, written when a hole's calm [strategy sheet](strategy-sheet.md) is built or the Strategy tab sends its findings to Record. The lab reads it fresh on every change, so a sheet built while it's open shows on the next move.
+  - **Same tee-shot runs:** three or more slots in a row whose holes share a type on every pin. Each type is followed on its own (Heroic + Detour, Detour, Detour is a detour run), runs never cross the turn, and a hole that isn't analysed or whose pins share no type breaks every run. With under half the holes analysed the check only says how many are.
+  - The routing card PDF has a **Type** column in its hole table and the same check row; CLI `routing --report` prints it when `-o` points at the products folder.
 - **Clubhouse:**
   - Any placed asset whose path contains "Clubhouse": the `Buildings/Clubhouses` models and the modular packs' clubhouses. If there are several, the one nearest the course-order 1st tee is used.
   - Without one, the routing's own 1st tee stands in, labelled "1st tee (no clubhouse in file)".
@@ -82,9 +87,9 @@ Added in 5.0. Every figure comes from the course file and the Place card; nothin
   - Out-of-play holes dashed grey, with an ordinal badge ("19th").
   - The routing's slot numbers in badges ringed by par: green 3, orange 4, violet 5.
   - The clubhouse marker, with its source.
-- **Right: Routing checks.** The selected routing beside one other (the **Compare with** picker, course order to start), the exposure rows, then the same-par runs and the exposure **Issues**.
+- **Right: Routing checks.** The selected routing beside one other (the **Compare with** picker, course order to start), the same tee-shot runs, the exposure rows, then the same-par runs and the exposure **Issues**. Pool rows end with each hole's tee-shot tag.
 - **Sequence strip:**
-  - A card per slot: slot number, "from club n", par bar, par, yards and the walk after it.
+  - A card per slot: slot number, "from club n", par bar, par, yards, its tee-shot tag ("Tee shot HHD·") and the walk after it.
   - Cards that play another club number have a gold edge, and a gap marks the turn.
   - **To reorder:** drag a card onto another slot, or use the arrows.
   - **To swap a hole in:** drag a hole from the pool onto a slot. The hole there goes out of play, or the two swap if the pool hole was already playing.
@@ -104,7 +109,7 @@ It never runs by itself, only from **Suggest sequences…** (or CLI `--suggest`)
   - the 9th green, 10th tee and 18th green within a distance of the clubhouse;
   - the longest single walk;
   - the longest same-par run.
-- **Results:** each lists its order, par string, total walk, turn walk, longest walk and any runs.
+- **Results:** each lists its order, par string, total walk, turn walk, longest walk and any runs, then any same tee-shot runs. Those are listed only: the score doesn't count them, since types are often only partly analysed.
 - It only orders holes that exist. It never places new holes.
 - One search runs at a time (**Search** is greyed out while it runs). An error in the search, a preview, an edit or saving shows as a message on the page and goes to the crash log; it doesn't close Studio.
 
