@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.3.0
+COURSE DESIGNER STUDIO - release 5.3.1
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -235,6 +235,13 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+FIXED IN 5.3.1
+Routing Lab: the routing card's long check values no longer overlap their
+labels.
+- A value too long for its line (corridors overlapping or tight on a busy
+  routing) now wraps under its label, two lines at most, ending "... and N
+  more". The routing --report command still prints every value whole.
 
 NEW IN 5.3.0
 Hole design simulator: a Strategy tab and a strategy sheet. Scorecard
