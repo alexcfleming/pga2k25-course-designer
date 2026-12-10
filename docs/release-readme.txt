@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.2.1
+COURSE DESIGNER STUDIO - release 5.3.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -8,7 +8,7 @@ Reads your .course files and makes printable products from them:
     (PNG and PDF)
   - Hole sheets: a terrain sketch sheet per hole (PNG and PDF)
   - Greens book: slope and fall of every green, and each green in 3D
-  - Yardage book, scorecard maps (seventeen styles) and course cards
+  - Yardage book, scorecard maps (eighteen styles) and course cards
     (including a Wind Card when the course has a wind rose)
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
@@ -17,7 +17,8 @@ Reads your .course files and makes printable products from them:
   - Construction estimate: what the course might cost to build as a real
     course, with a low / likely / high range (illustrative, not a bid)
 And a Hole design simulator that plays one hole thousands of times, tee
-to cup, and values every shot in strokes gained, to test design changes,
+to cup, and values every shot in strokes gained, to test design
+changes and read each hole's strategy (with a strategy sheet per hole),
 and a Routing Lab for trying the holes in a different playing order
 (with checks for low sun, wind, crossing holes and crowded corridors).
 It is read only. It never changes or writes a course file. It works
@@ -234,6 +235,44 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 5.3.0
+Hole design simulator: a Strategy tab and a strategy sheet. Scorecard
+maps: a new style, 1974 Print, eighteen in all.
+- Strategy tab (Hole > Strategy): which lines off the tee are worth
+  taking, what each risks, and whether it holds across the pins and
+  conditions.
+  - Every tee aim is valued two ways: by where the drive finishes, or by
+    what the rest of the hole costs from there, so a better angle into
+    the pin counts. Lines has the same switch; both start on the second.
+  - Each line is played out through the whole hole: expected score, 95%
+    range, and how often it makes double bogey or worse.
+  - The tee shot and next shot are named as Richardson's shot types
+    (heroic, detour, penal, lay-up, open), with the rule that passed and
+    the nearest miss shown.
+  - A map turned so play runs left to right, with each line's landing
+    zone, and a grid of every pin in calm, the prevailing wind and
+    across the year, Power from the back tee and Normal one forward.
+  - The type thresholds are placeholders until checked in game.
+- Strategy sheet: Build strategy sheet writes a one-page PDF per hole,
+  Power and Normal at every pin: landing zones, aim costs, where the
+  approach plays better for each pin, up to four numbered decisions
+  (carries, guards, side zones) and a card per pin with its best angle
+  in. Build wind version does the same in a wind. Every number is a
+  difference in expected strokes, the same scale as strokes gained.
+- Shot variety card: each hole's row shows its tee-shot type for both
+  golfers, a letter per pin, and a ninth check flags three or more holes
+  in a row with the same type. Holes not analysed on the current save
+  show a dash, never a guess.
+- Routing Lab: every hole carries its tee-shot type, and a new check
+  lists same-type runs of three or more within a nine. The routing card
+  gains a Type column.
+- 1974 Print scorecard map: a felt-tip architect's print, inspired by
+  James Paterson Izatt's 1974 course prints via Ted's Vintage Art and
+  credited on every page. The woods are one marker-green forest with the
+  holes cut into it as clearings; mounds in pen rings, bunkers as yellow
+  splats, no hole numbers on the map, and panels with the course story,
+  hole table, site lines, scale and compass.
 
 NEW IN 5.2.1
 Terrain: big flattens are read more closely to the game.
