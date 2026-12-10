@@ -1,8 +1,10 @@
+using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Pga2K25.CourseFormat;
 using Pga2K25.HoleSim;
+using Pga2K25.Studio.Services;
 using Pga2K25.StrategySheet;
 using Pga2K25.YardageBook;
 
@@ -25,6 +27,40 @@ public partial class HoleSimViewModel
     public bool CanBuildSheetWind => !SheetBusy && SheetWind() is not null;
 
     partial void OnSheetBusyChanged(bool value) => OnPropertyChanged(nameof(CanBuildSheetWind));
+
+    // ── Built sheets: which holes have a sheet in Hole Sim, each with Open PDF ──
+    [ObservableProperty] private bool _showBuiltSheets;
+    public ObservableCollection<BuiltSheetRow> BuiltSheets { get; } = [];
+    [ObservableProperty] private string _builtSheetsSummary = "";
+    public string BuiltSheetsButtonText => ShowBuiltSheets ? "Hide built sheets" : "Built sheets";
+
+    partial void OnShowBuiltSheetsChanged(bool value)
+    {
+        OnPropertyChanged(nameof(BuiltSheetsButtonText));
+        if (value) RefreshBuiltSheets();
+    }
+
+    [RelayCommand] private void ToggleBuiltSheets() => ShowBuiltSheets = !ShowBuiltSheets;
+
+    /// <summary>Reads the Hole Sim folder again. A sheet written before the course's last save is marked, since the hole may have changed since.</summary>
+    void RefreshBuiltSheets()
+    {
+        BuiltSheets.Clear();
+        var sheets = StrategySheetFiles.List(_outputDir);
+        DateTime? savedUtc = _stamp?.ModifiedUtc;
+        int current = _model?.Number ?? 0;
+        foreach (var s in sheets)
+            BuiltSheets.Add(new BuiltSheetRow(s, s.Hole == current, savedUtc is { } t && s.BuiltUtc < t, OpenBuiltSheet));
+        int holes = sheets.Select(s => s.Hole).Distinct().Count();
+        int total = _course?.Holes.Count ?? 0;
+        BuiltSheetsSummary = sheets.Count == 0
+            ? "No strategy sheets built yet for this course."
+            : $"{holes} of {total} holes have a sheet" + (sheets.Count > holes ? $" ({sheets.Count} sheets with wind versions)" : "") + $". Saved in {StrategySheetFiles.Folder(_outputDir)}";
+    }
+
+    void OpenBuiltSheet(BuiltSheetRow row) => SheetStatus = ShellOpen.Open(row.Path) ?? $"Opened {Path.GetFileName(row.Path)}";
+
+    [RelayCommand] private void OpenSheetFolder() => SheetStatus = ShellOpen.Open(StrategySheetFiles.Folder(_outputDir)) ?? "";
 
     [RelayCommand] private void BuildStrategySheet() => StartSheet(WindSetting.Calm);
     [RelayCommand] private void BuildStrategySheetWind() { if (SheetWind() is { } w) StartSheet(w); }
@@ -79,8 +115,7 @@ public partial class HoleSimViewModel
                 }, progress);
                 report.Report("Drawing the sheet…");
                 var analysis = HoleAnalysis.Analyze(course, layers, course.Holes.First(x => x.Number == m.Number), yardage, StrategySheetRenderer.MapAspect, water);
-                string dir = Path.Combine(outputDir, "Hole Sim");
-                string path = Path.Combine(dir, sheetWind.IsCalm ? $"H{m.Number:00} strategy sheet.pdf" : $"H{m.Number:00} strategy sheet ({sheetWind.Label}).pdf");
+                string path = StrategySheetFiles.PathFor(outputDir, m.Number, sheetWind);
                 StrategySheetRenderer.WritePdf(path, data, analysis, yardage, DateTime.Now);
                 // The calm sheet's cells are the Shot variety card's two golfers: they analyse the hole for it (D6).
                 if (sheetWind.IsCalm)
@@ -88,10 +123,31 @@ public partial class HoleSimViewModel
                 Dispatcher.UIThread.Post(() =>
                 {
                     SheetBusy = false;
+                    if (ShowBuiltSheets) RefreshBuiltSheets();
                     SheetStatus = $"Saved {path}" + (data.Decisions.Count > 0 ? $" · {data.Decisions.Count} decision{(data.Decisions.Count == 1 ? "" : "s")}" : " · no decision worth more than " + data.Settings.DecisionMin.ToString("0.00"));
                 });
             }
             catch (Exception ex) { Dispatcher.UIThread.Post(() => { SheetBusy = false; SheetStatus = $"The sheet failed: {ex.Message}"; }); }
         });
     }
+}
+
+/// <summary>A row of the built-sheets list: "Hole 3 · calm · built 9 Dec, 14:02", with Open PDF.</summary>
+public sealed class BuiltSheetRow
+{
+    readonly BuiltSheet sheet; readonly bool isCurrentHole, beforeLastSave;
+
+    public BuiltSheetRow(BuiltSheet sheet, bool isCurrentHole, bool beforeLastSave, Action<BuiltSheetRow> open)
+    {
+        this.sheet = sheet; this.isCurrentHole = isCurrentHole; this.beforeLastSave = beforeLastSave;
+        OpenCommand = new RelayCommand(() => open(this));
+    }
+
+    public int Hole => sheet.Hole;
+    public string Path => sheet.Path;
+    public string Title => $"Hole {sheet.Hole}" + (isCurrentHole ? " (this hole)" : "");
+    public string Detail => (sheet.IsCalm ? "calm" : $"wind: {sheet.Wind}") + $" · built {sheet.BuiltUtc.ToLocalTime():d MMM, HH:mm}";
+    public bool BeforeLastSave => beforeLastSave;
+    public string BeforeLastSaveText => "built before the course's last save";
+    public IRelayCommand OpenCommand { get; }
 }

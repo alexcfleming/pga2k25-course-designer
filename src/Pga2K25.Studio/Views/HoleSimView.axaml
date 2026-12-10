@@ -998,9 +998,32 @@
             <StackPanel Orientation="Horizontal" Spacing="12">
               <Button Content="Build strategy sheet" Command="{Binding BuildStrategySheetCommand}" IsEnabled="{Binding !SheetBusy}"/>
               <Button Content="{Binding SheetWindText}" Command="{Binding BuildStrategySheetWindCommand}" IsEnabled="{Binding CanBuildSheetWind}"/>
+              <Button Content="{Binding BuiltSheetsButtonText}" Command="{Binding ToggleBuiltSheetsCommand}"/>
               <ProgressBar IsIndeterminate="True" Width="160" IsVisible="{Binding SheetBusy}" VerticalAlignment="Center"/>
             </StackPanel>
             <TextBlock Text="{Binding SheetStatus}" Classes="small" TextWrapping="Wrap" IsVisible="{Binding SheetStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <Border IsVisible="{Binding ShowBuiltSheets}" BorderBrush="#E4E0D6" BorderThickness="1" CornerRadius="4" Padding="10,8">
+              <StackPanel Spacing="6">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Open folder" Command="{Binding OpenSheetFolderCommand}"/>
+                  <TextBlock Text="{Binding BuiltSheetsSummary}" Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding BuiltSheets}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BuiltSheetRow">
+                      <DockPanel Margin="0,2">
+                        <Button DockPanel.Dock="Right" Content="Open PDF" Command="{Binding OpenCommand}" VerticalAlignment="Center"/>
+                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                          <TextBlock Text="{Binding Detail}" Classes="muted small"/>
+                          <TextBlock Text="{Binding BeforeLastSaveText}" Classes="small" Foreground="#A0522D" IsVisible="{Binding BeforeLastSave}"/>
+                        </StackPanel>
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </Border>
 

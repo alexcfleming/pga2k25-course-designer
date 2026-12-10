@@ -384,7 +384,7 @@ To measure them in playtest: the same club onto the same fairway at two firmness
   - **Grade every condition** adds the game's H wind blowing toward each of its eight directions for the bar's pin.
 - **Caching.** Results are kept by save, hole, tee, pin, player, wind and assumptions, so going back to a pin or condition is instant. A new save clears them, and a waiting save blocks a run.
 - **Actions.** **Send findings to Record** (below). **See lines in 3D** shows each line's finishes in its colour. **Save picture** writes `Hole Sim/HNN strategy P{pin}.png`.
-- **Strategy sheet.** **Build strategy sheet** writes a one-page PDF for the hole, Power Drive from the back tee and Normal one tee forward, every pin; **Build wind version** does the same in a wind. See [Strategy sheet](strategy-sheet.md).
+- **Strategy sheet.** **Build strategy sheet** writes a one-page PDF for the hole, Power Drive from the back tee and Normal one tee forward, every pin; **Build wind version** does the same in a wind. **Built sheets** lists which holes have a sheet, each with **Open PDF**. See [Strategy sheet](strategy-sheet.md).
 
 The findings sent to Record:
 - `strategy.tee-type.{pin}` for every classified tee shot
