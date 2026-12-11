@@ -34,8 +34,8 @@ public class HoleIllustrationTests
         var names = Products.All.Select(p => p.Name).ToList();
         Assert.Equal(names.IndexOf("Yardage book") + 1, names.IndexOf("Hole illustrations"));
         var p = Products.All.Single(x => x.Name == "Hole illustrations");
-        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png"], p.Pages);
-        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf"], p.Pdfs);
+        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png"], p.Pages);
+        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf"], p.Pdfs);
     }
 
     [Trait("Speed", "Slow")]
@@ -160,6 +160,9 @@ public class HoleIllustrationTests
         var en = new IllustrationOptions { Look = IllustrationLook.Engraved };
         Assert.Equal(("Hole Illustrations (Engraved)", "Hole_05 (Engraved)"), (en.ProductName, en.PngName(5)));
         Assert.Equal("Inspired by engraved hole maps", EngravedPlateRenderer.StyleCredit);
+        var ry = new IllustrationOptions { Look = IllustrationLook.Raynor };
+        Assert.Equal(("Hole Illustrations (Raynor)", "Hole_05 (Raynor)"), (ry.ProductName, ry.PngName(5)));
+        Assert.Equal("Inspired by Seth Raynor drawings", RaynorPlateRenderer.StyleCredit);
     }
 
     sealed class LogLines : IProgress<string>
@@ -191,6 +194,7 @@ public class HoleIllustrationTests
     [InlineData(IllustrationLook.FriedEgg)]
     [InlineData(IllustrationLook.Charcoal)]
     [InlineData(IllustrationLook.Engraved)]
+    [InlineData(IllustrationLook.Raynor)]
     public void Green_CoversTheFairwayOutlineUnderIt(IllustrationLook look)
     {
         var a = Analyses[7].Value;
@@ -200,6 +204,7 @@ public class HoleIllustrationTests
             IllustrationLook.FriedEgg => new FriedEggPlateRenderer(Options with { Look = look }),
             IllustrationLook.Charcoal => new CharcoalPlateRenderer(Options with { Look = look }),
             IllustrationLook.Engraved => new EngravedPlateRenderer(Options with { Look = look }),
+            IllustrationLook.Raynor => new RaynorPlateRenderer(Options with { Look = look, LongestHoleYards = 600 }),
             _ => new HoleIllustrationRenderer(Options),
         };
         using var plate = r.Render(a);
@@ -592,6 +597,83 @@ public class HoleIllustrationTests
             var pdf = Encoding.Latin1.GetString(File.ReadAllBytes(result.PdfPath!));
             Assert.Contains("/MediaBox [0 0 792 1008]", pdf);
             Assert.Contains("Lora", pdf);
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    // ───────── Raynor (5.5) ─────────
+
+    /// <summary>
+    /// The Raynor plate: the back tee to the pin runs straight up the centre of the page; every hole on a course shares one
+    /// scale (the longest hole's), so the 30-yd squares mean the same on every plate; and a plate redraws the same.
+    /// </summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void Raynor_LineRunsUpTheCentre_OneScaleForTheCourse_SameTwice()
+    {
+        var opts = Options with { Look = IllustrationLook.Raynor, LongestHoleYards = 600 };
+        using var r = new RaynorPlateRenderer(opts);
+        var plates = new[] { 1, 5 }.Select(n => r.Render(Analyses[n].Value)).ToList();
+        try
+        {
+            foreach (var plate in plates)
+            {
+                var a = plate.Analysis;
+                var tee = plate.Projection.Page(a.BackTee);
+                var pin = plate.Projection.Page(a.Hole.Pins.Count > 0 ? a.Hole.Pins[0] : a.Green);
+                Assert.Equal(PlateLayout.PageWidth / 2, tee.X, 0.01f);
+                Assert.Equal(PlateLayout.PageWidth / 2, pin.X, 0.01f);
+                Assert.True(pin.Y < tee.Y - 50, $"hole {a.Hole.Number}: pin at y {pin.Y:0}, tee at y {tee.Y:0}");
+                // The page's yards: tee to pin on the page is their distance at the course's scale.
+                double yards = Vec2.Distance(a.BackTee, a.Hole.Pins.Count > 0 ? a.Hole.Pins[0] : a.Green) / HoleAnalysis.Yard;
+                Assert.Equal(yards * RaynorPlateRenderer.UnitsPerYard(600), tee.Y - pin.Y, 0.5);
+            }
+            Assert.Equal(plates[0].UnitsPerYard, plates[1].UnitsPerYard);
+            using var again = r.Render(Analyses[5].Value);
+            Assert.True(SamePixels(plates[1].Art, again.Art), "two Raynor renders of hole 5 differ");
+        }
+        finally { foreach (var p in plates) p.Dispose(); }
+    }
+
+    [Fact]
+    public void Raynor_ScaleFitsTheLongestHole_AndTemplatesComeFromTheHolesCard()
+    {
+        // The longest hole, its room past the green and the margins fill the page height; a longer course draws smaller.
+        Assert.True(RaynorPlateRenderer.UnitsPerYard(650) < RaynorPlateRenderer.UnitsPerYard(450));
+        Assert.True(650 * RaynorPlateRenderer.UnitsPerYard(650) < PlateLayout.PageHeight * 0.8);
+
+        var holes = new CourseHoles();
+        holes.Entry(3).Template = "  Redan ";
+        holes.Entry(4).Name = "Long";
+        using var r = new RaynorPlateRenderer(Options with { Look = IllustrationLook.Raynor, Holes = holes, TemplateNames = new Dictionary<int, string> { [7] = "Eden" } });
+        Assert.Equal("Redan", r.TemplateOf(3));
+        Assert.Null(r.TemplateOf(4));
+        Assert.Equal("Eden", r.TemplateOf(7));
+
+        // Holes.json keeps the template beside the name.
+        string dir = Path.Combine(Path.GetTempPath(), $"holes-template-{Guid.NewGuid():N}");
+        try
+        {
+            CourseHolesFile.Save(dir, holes);
+            Assert.Equal("Redan", CourseHolesFile.Load(dir).TemplateOf(3));
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void Build_Raynor_WritesItsOwnFiles_ScaledToTheCoursesLongestHole()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), $"illustrations-raynor-{Guid.NewGuid():N}");
+        try
+        {
+            var log = new LogLines();
+            var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Options with { Look = IllustrationLook.Raynor },
+                new IllustrationOutputs { Pdf = true, Pngs = true }, [5], log);
+            Assert.EndsWith("Hole Illustrations (Raynor).pdf", result.PdfPath);
+            Assert.EndsWith("Hole_05 (Raynor).png", Assert.Single(result.PngPaths));
+            int longest = Samples.Cassimbo.Holes.Max(h => (int)Math.Round(h.TeeSetLength(Math.Max(0, h.Tees.Count - 1)) / HoleAnalysis.Yard));
+            Assert.Contains(log.Lines, l => l.Contains($"ruler to {longest} yds"));
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }

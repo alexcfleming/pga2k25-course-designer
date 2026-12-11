@@ -138,9 +138,9 @@ public static class Products
                 new IllustrationOutputs { Pdf = true, Pngs = true }, log: c.Log).PdfPath).ToList().FirstOrDefault();
         })
         {
-            Pages = ["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png"],
-            Pdfs = ["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf"],
-            StyleNames = ["Watercolour", "Coore & Crenshaw", "Fried Egg", "Charcoal", "Engraved"],
+            Pages = ["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png"],
+            Pdfs = ["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf"],
+            StyleNames = ["Watercolour", "Coore & Crenshaw", "Fried Egg", "Charcoal", "Engraved", "Raynor"],
         },
         // Reads Estimate.json from the course's output folder for per-course choices (zones, overrides).
         new("Construction estimate", " - Estimate.pdf", c => EstimateBuilder.Build(c.CoursePath, c.OutputDir, log: c.Log).PdfPath)

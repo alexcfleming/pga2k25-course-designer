@@ -97,7 +97,7 @@ public partial class WorkspaceViewModel
         var holes = CourseHolesFile.Load(OutputFolder);
         holes.TeeNames = TeeNamesText.Split(',').Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
         foreach (var row in HoleEntries) row.WriteTo(holes.Entry(row.Hole));
-        holes.Holes.RemoveAll(e => e.Name.Length == 0 && e.Hazards.Count == 0 && e.GreenNotes.Length == 0);
+        holes.Holes.RemoveAll(e => e.Name.Length == 0 && e.Template.Length == 0 && e.Hazards.Count == 0 && e.GreenNotes.Length == 0);
         try { CourseHolesFile.Save(OutputFolder, holes); }
         catch (Exception ex) { Status = $"Holes could not be saved: {ex.Message}"; }
     }
@@ -114,6 +114,7 @@ public partial class HoleEntryViewModel : ObservableObject
         Hole = hole;
         _changed = changed;
         Name = saved?.Name ?? "";
+        Template = saved?.Template ?? "";
         Hazards = string.Join(" · ", saved?.Hazards ?? []);
         GreenNotes = saved?.GreenNotes ?? "";
         _loading = false;
@@ -121,12 +122,14 @@ public partial class HoleEntryViewModel : ObservableObject
 
     public int Hole { get; }
     [ObservableProperty] private string _name = "";
+    [ObservableProperty] private string _template = "";
     [ObservableProperty] private string _hazards = "";
     [ObservableProperty] private string _greenNotes = "";
     [ObservableProperty] private string _hazardsPlaceholder = "From the course file (reading…)";
     [ObservableProperty] private string _greenNotesPlaceholder = "From the course file (reading…)";
 
     partial void OnNameChanged(string value) { if (!_loading) _changed(); }
+    partial void OnTemplateChanged(string value) { if (!_loading) _changed(); }
     partial void OnHazardsChanged(string value) { if (!_loading) _changed(); }
     partial void OnGreenNotesChanged(string value) { if (!_loading) _changed(); }
 
@@ -140,6 +143,7 @@ public partial class HoleEntryViewModel : ObservableObject
     public void WriteTo(HoleEntry entry)
     {
         entry.Name = Name.Trim();
+        entry.Template = Template.Trim();
         entry.Hazards = Hazards.Split(['·', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
         entry.GreenNotes = GreenNotes.Trim();
     }

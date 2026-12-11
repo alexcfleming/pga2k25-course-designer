@@ -10,6 +10,9 @@ public sealed class HoleEntry
     /// <summary>The hole's name, e.g. "Shaman Rock". Blank prints nothing.</summary>
     public string Name { get; set; } = "";
 
+    /// <summary>The classic template the hole is built on (Redan, Eden, Biarritz, Cape…), as the designer names it; never inferred. Blank prints nothing.</summary>
+    public string Template { get; set; } = "";
+
     /// <summary>Hazard tags written by hand; empty uses those read from the course file.</summary>
     public List<string> Hazards { get; set; } = [];
 
@@ -35,6 +38,9 @@ public sealed class CourseHoles
 
     /// <summary>The hole's name, trimmed, or null when blank.</summary>
     public string? NameOf(int hole) => For(hole)?.Name.Trim() is { Length: > 0 } n ? n : null;
+
+    /// <summary>The hole's template name, trimmed, or null when blank.</summary>
+    public string? TemplateOf(int hole) => For(hole)?.Template?.Trim() is { Length: > 0 } t ? t : null;
 
     /// <summary>True when at least one hole has a name: scorecard tables add their Name column only then.</summary>
     public bool HasNames => Holes.Any(h => h.Name.Trim().Length > 0);

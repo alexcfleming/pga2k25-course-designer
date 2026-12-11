@@ -22,7 +22,7 @@ const string Usage = """
       --green-3d  a card on each page with the green in 3D (from the approach, heights x5), in the
                   map corner that keeps clearest of the hole
     pga2k25 illustrations <file.course> [-o <dir>] [--holes 1,4,11] [--png] [--no-pdf] [--waste]
-                          [--credit "NAME"] [--year 2026] [--look watercolour|coore] [--verbose]
+                          [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg|charcoal|engraved|raynor] [--raynor-font architects|caveat] [--template N=NAME] [--verbose]
       hole illustrations: one watercolour-and-ink plate per hole, 8.5 x 11 in portrait
       ("<course> - Hole Illustrations.pdf"), after the hole plates of Jim Ryan, illustrated
       by Tyler J. Rae; the ruler
@@ -1222,7 +1222,15 @@ static int Illustrations(string path, string[] rest)
             case "--year": options = options with { Year = int.Parse(Next(), CultureInfo.InvariantCulture) }; break;
             case "--seed-offset": options = options with { SeedOffset = int.Parse(Next(), CultureInfo.InvariantCulture) }; break;
             case "--no-mowing": options = options with { Mowing = false }; break;
-            case "--look": options = options with { Look = Next().ToLowerInvariant() switch { "coore" or "coore-crenshaw" or "cc" => IllustrationLook.CooreCrenshaw, "watercolour" or "watercolor" => IllustrationLook.Watercolour, "fried-egg" or "friedegg" or "fe" => IllustrationLook.FriedEgg, "charcoal" => IllustrationLook.Charcoal, "engraved" => IllustrationLook.Engraved, var l => throw new ArgumentException($"unknown look {l}") } }; break;
+            case "--raynor-font": options = options with { RaynorFont = Next().ToLowerInvariant().StartsWith("cav") ? RaynorFont.Caveat : RaynorFont.ArchitectsDaughter }; break;
+            case "--template":
+            {
+                var kv = Next().Split('=', 2);
+                var names = new Dictionary<int, string>(options.TemplateNames) { [int.Parse(kv[0])] = kv[1] };
+                options = options with { TemplateNames = names };
+                break;
+            }
+            case "--look": options = options with { Look = Next().ToLowerInvariant() switch { "coore" or "coore-crenshaw" or "cc" => IllustrationLook.CooreCrenshaw, "watercolour" or "watercolor" => IllustrationLook.Watercolour, "fried-egg" or "friedegg" or "fe" => IllustrationLook.FriedEgg, "charcoal" => IllustrationLook.Charcoal, "engraved" => IllustrationLook.Engraved, "raynor" => IllustrationLook.Raynor, var l => throw new ArgumentException($"unknown look {l}") } }; break;
             default: throw new ArgumentException($"unknown option {rest[i]}");
         }
     }

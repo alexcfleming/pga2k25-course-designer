@@ -18,6 +18,8 @@ public enum IllustrationLook
     Charcoal,
     /// <summary>Flow-hatched pen turf on sandy dune ground with scrub, an 11 × 14 in portrait plate and a framed cartouche; inspired by engraved hole maps.</summary>
     Engraved,
+    /// <summary>Coloured pencil on 30-yard grid paper, the line from tee to pin straight up the page; inspired by Seth Raynor's drawings.</summary>
+    Raynor,
 }
 
 /// <summary>What the builder needs from a plate style.</summary>

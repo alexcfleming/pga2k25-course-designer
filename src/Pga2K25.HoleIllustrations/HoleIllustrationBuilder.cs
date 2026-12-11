@@ -68,6 +68,8 @@ public static class HoleIllustrationBuilder
         var holes = course.Holes.Where(h => selected is null || selected.Contains(h.Number)).ToList();
         if (holes.Count == 0) throw new InvalidOperationException("No matching holes found in the course.");
 
+        if (options.Look == IllustrationLook.Raynor && options.LongestHoleYards == 0)
+            options = options with { LongestHoleYards = course.Holes.Max(h => (int)Math.Round(h.TeeSetLength(Math.Max(0, h.Tees.Count - 1)) / HoleAnalysis.Yard)) };
         var yardage = YardageFor(options, options.Holes);
         var water = course.HasWater ? GreensBook.WaterTracer.Trace(course, yardage.Terrain) : null;
         var waste = options.Waste ? new WasteShapes(layers.WasteAreas, layers.WasteRibbons, layers.WasteBrushes) : null;
@@ -84,6 +86,7 @@ public static class HoleIllustrationBuilder
             IllustrationLook.FriedEgg => new FriedEggPlateRenderer(options, log),
             IllustrationLook.Charcoal => new CharcoalPlateRenderer(options, log),
             IllustrationLook.Engraved => new EngravedPlateRenderer(options, log),
+            IllustrationLook.Raynor => new RaynorPlateRenderer(options, log),
             _ => new HoleIllustrationRenderer(options, log),
         };
         var page = renderer.PageSize;

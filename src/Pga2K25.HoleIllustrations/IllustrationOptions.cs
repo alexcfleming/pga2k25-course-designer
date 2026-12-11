@@ -45,6 +45,15 @@ public sealed record IllustrationOptions
     /// <summary>Also draw surface-15 waste areas, ribbons and brushes through the waste style.</summary>
     public bool Waste { get; init; }
 
+    /// <summary>Raynor plates: the longest hole's back-tee yards, which sets one scale for every plate (the builder fills it in).</summary>
+    public int LongestHoleYards { get; init; }
+
+    /// <summary>Raynor plates: the template each hole is built on (Redan, Eden, Biarritz…), entered by hand, never inferred.</summary>
+    public IReadOnlyDictionary<int, string> TemplateNames { get; init; } = new Dictionary<int, string>();
+
+    /// <summary>Raynor plates: the lettering.</summary>
+    public RaynorFont RaynorFont { get; init; } = RaynorFont.ArchitectsDaughter;
+
     public IllustrationStyle Style { get; init; } = IllustrationStyle.Default;
 
     /// <summary>Watercolour plates (the default), Coore &amp; Crenshaw pencil sketches or Fried Egg landscape sketches.</summary>
@@ -57,7 +66,7 @@ public sealed record IllustrationOptions
     public GreensBook.CourseLogoArt? Logos { get; init; }
 
     /// <summary>The look's name in brackets after "Hole Illustrations" and on each PNG ("Coore &amp; Crenshaw", "Fried Egg"); null for watercolour.</summary>
-    public string? LookName => Look switch { IllustrationLook.CooreCrenshaw => "Coore & Crenshaw", IllustrationLook.FriedEgg => "Fried Egg", IllustrationLook.Charcoal => "Charcoal", IllustrationLook.Engraved => "Engraved", _ => null };
+    public string? LookName => Look switch { IllustrationLook.CooreCrenshaw => "Coore & Crenshaw", IllustrationLook.FriedEgg => "Fried Egg", IllustrationLook.Charcoal => "Charcoal", IllustrationLook.Engraved => "Engraved", IllustrationLook.Raynor => "Raynor", _ => null };
 
     /// <summary>The files' name for this look: "Hole Illustrations", or "Hole Illustrations (Coore &amp; Crenshaw)" and so on, so every look can be built.</summary>
     public string ProductName => LookName is { } n ? $"Hole Illustrations ({n})" : "Hole Illustrations";
