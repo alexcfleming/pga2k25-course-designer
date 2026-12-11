@@ -71,6 +71,73 @@ public sealed class SheetPin
     public required string Players { get; init; }
 }
 
+/// <summary>
+/// One pin's best angle in, as its card draws it: a spoke per direction tried (or per tee on a par 3) with its cost
+/// against the best, how much the angle is worth, and the card's two sentences. Shared by the strategy sheet and the
+/// simulator's Approach map columns, so both say the same thing about a pin.
+/// </summary>
+public sealed record PinAngles(IReadOnlyList<SheetSpoke> Spokes, double Spread, bool Matters, string Direction, string WrongSide, double? WrongSideCost)
+{
+    static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+    /// <summary>Par 4s and 5s: the directions in from a fixed distance, each against the best.</summary>
+    public static PinAngles FromApproach(PinInfo info, IReadOnlyList<AngleOption> angles)
+    {
+        double bestE = angles.Min(a => a.Expected);
+        var spokes = angles.Select(a =>
+        {
+            var d = a.From - info.Frame; d = d * (1 / Math.Max(d.Length, 1e-9));
+            double cost = a.Expected - bestE;
+            return new SheetSpoke(a.Degrees, d, a.Expected, cost, cost < 1e-9, cost < 1e-9 ? "best" : "+" + cost.ToString("0.00", Inv));
+        }).ToList();
+        double spread = spokes.Max(s => s.Expected) - spokes.Min(s => s.Expected);
+        bool matters = spread > 0.06;
+        var ideal = spokes.First(s => s.Ideal);
+        string direction = !matters ? "Angle hardly matters (≤ 0.06)."
+            : Math.Abs(ideal.Degrees) < 1 ? "Best straight in, along the line of play."
+            : $"Best from {Math.Abs(ideal.Degrees):0}° {(ideal.Degrees > 0 ? "right" : "left")} of the line of play.";
+        // The wrong side: the side away from the ideal (the dearer side when the ideal is straight in).
+        int sign = Math.Abs(ideal.Degrees) >= 1 ? -Math.Sign(ideal.Degrees)
+            : spokes.Where(s => s.Degrees > 0).Select(s => s.Cost).DefaultIfEmpty(0).Max() >= spokes.Where(s => s.Degrees < 0).Select(s => s.Cost).DefaultIfEmpty(0).Max() ? 1 : -1;
+        var side = spokes.Where(s => Math.Sign(s.Degrees) == sign).ToList();
+        string wrong = ""; double? wrongCost = null;
+        if (matters && side.Count > 0)
+        {
+            var worst = side.MaxBy(s => s.Cost)!;
+            wrongCost = worst.Cost;
+            wrong = $"From the {(sign > 0 ? "right" : "left")}: up to +{worst.Cost.ToString("0.00", Inv)}.";
+        }
+        return new PinAngles(spokes, spread, matters, direction, wrong, wrongCost);
+    }
+
+    /// <summary>Par 3s: the tee shot from each tee instead (as in Tee shots), each against the best tee.</summary>
+    public static PinAngles FromTees(PinInfo info, IReadOnlyList<TeeShotOption> shots)
+    {
+        double bestE = shots.Min(x => x.Best.Expected);
+        var spokes = shots.Select(t =>
+        {
+            var d = t.From - info.Frame; d = d * (1 / Math.Max(d.Length, 1e-9));
+            double cost = t.Best.Expected - bestE;
+            return new SheetSpoke(0, d, t.Best.Expected, cost, cost < 1e-9, cost < 1e-9 ? t.Tee.Name : $"{t.Tee.Name} +{cost.ToString("0.00", Inv)}");
+        }).ToList();
+        double spread = spokes.Max(s => s.Expected) - spokes.Min(s => s.Expected);
+        bool matters = spread > 0.06;
+        var ideal = spokes.First(s => s.Ideal);
+        string direction = matters ? $"Best from the {ideal.Label} tee." : "Angle hardly matters (≤ 0.06).";
+        var worstT = spokes.MaxBy(s => s.Cost)!;
+        string wrong = matters ? $"From the {worstT.Label.Split(' ')[0]} tee: +{worstT.Cost.ToString("0.00", Inv)}." : "";
+        return new PinAngles(spokes, spread, matters, direction, wrong, matters ? worstT.Cost : null);
+    }
+
+    /// <summary>A card for this pin with no players' line: what the Approach map columns draw.</summary>
+    public SheetPin Card(PinInfo info, string types = "") => new()
+    {
+        Number = info.Number, Name = StrategySheetBuilder.PinName(info), Frame = info.Frame, World = info.World, Types = types,
+        Spokes = Spokes, Spread = Spread, AngleMatters = Matters, WrongSideCost = WrongSideCost, Direction = Direction, WrongSide = WrongSide,
+        PowerLine = "", Players = "",
+    };
+}
+
 public enum DecisionKind { Carry, CantCarry, SideZone, GreenGuard }
 
 /// <summary>A numbered decision highlight (6d, D13): its kind, the strokes at stake, the callout text and where its disc goes.</summary>
@@ -338,57 +405,9 @@ public static class StrategySheetBuilder
         string types = Types(pc), normalTypes = Types(nc);
         if (normalTypes.Length == 0 && types.Length > 0) normalTypes = "no clear shot type";
 
-        var spokes = new List<SheetSpoke>();
-        if (m.Par == 3)
-        {
-            // Par 3: the tee shot from each tee instead (as in Tee shots), each against the best tee.
-            var shots = ApproachMaps.TeeShots(ctx, pin);
-            double bestE = shots.Min(x => x.Best.Expected);
-            foreach (var t in shots)
-            {
-                var d = t.From - info.Frame; d = d * (1 / Math.Max(d.Length, 1e-9));
-                double cost = t.Best.Expected - bestE;
-                spokes.Add(new SheetSpoke(0, d, t.Best.Expected, cost, cost < 1e-9, cost < 1e-9 ? t.Tee.Name : $"{t.Tee.Name} +{cost.ToString("0.00", Inv)}"));
-            }
-        }
-        else
-        {
-            var angles = ApproachMaps.Angles(ctx, pin, 150, maxAngle, 15, cancel: cancel);
-            double bestE = angles.Min(a => a.Expected);
-            foreach (var a in angles)
-            {
-                var d = a.From - info.Frame; d = d * (1 / Math.Max(d.Length, 1e-9));
-                double cost = a.Expected - bestE;
-                spokes.Add(new SheetSpoke(a.Degrees, d, a.Expected, cost, cost < 1e-9, cost < 1e-9 ? "best" : "+" + cost.ToString("0.00", Inv)));
-            }
-        }
-        double spread = spokes.Max(s => s.Expected) - spokes.Min(s => s.Expected);
-        bool matters = spread > 0.06;
-        string direction, wrong = ""; double? wrongCost = null;
-        if (m.Par == 3)
-        {
-            var ideal = spokes.First(s => s.Ideal);
-            direction = matters ? $"Best from the {ideal.Label} tee." : "Angle hardly matters (≤ 0.06).";
-            var worst = spokes.MaxBy(s => s.Cost)!;
-            if (matters) { wrongCost = worst.Cost; wrong = $"From the {worst.Label.Split(' ')[0]} tee: +{worst.Cost.ToString("0.00", Inv)}."; }
-        }
-        else
-        {
-            var ideal = spokes.First(s => s.Ideal);
-            direction = !matters ? "Angle hardly matters (≤ 0.06)."
-                : Math.Abs(ideal.Degrees) < 1 ? "Best straight in, along the line of play."
-                : $"Best from {Math.Abs(ideal.Degrees):0}° {(ideal.Degrees > 0 ? "right" : "left")} of the line of play.";
-            // The wrong side: the side away from the ideal (the dearer side when the ideal is straight in).
-            int sign = Math.Abs(ideal.Degrees) >= 1 ? -Math.Sign(ideal.Degrees)
-                : spokes.Where(s => s.Degrees > 0).Select(s => s.Cost).DefaultIfEmpty(0).Max() >= spokes.Where(s => s.Degrees < 0).Select(s => s.Cost).DefaultIfEmpty(0).Max() ? 1 : -1;
-            var side = spokes.Where(s => Math.Sign(s.Degrees) == sign).ToList();
-            if (matters && side.Count > 0)
-            {
-                var worst = side.MaxBy(s => s.Cost)!;
-                wrongCost = worst.Cost;
-                wrong = $"From the {(sign > 0 ? "right" : "left")}: up to +{worst.Cost.ToString("0.00", Inv)}.";
-            }
-        }
+        var shape = m.Par == 3 ? PinAngles.FromTees(info, ApproachMaps.TeeShots(ctx, pin))
+            : PinAngles.FromApproach(info, ApproachMaps.Angles(ctx, pin, 150, maxAngle, 15, cancel: cancel));
+        var (spokes, spread, matters, direction, wrong, wrongCost) = (shape.Spokes, shape.Spread, shape.Matters, shape.Direction, shape.WrongSide, shape.WrongSideCost);
 
         // Each player's line to this pin; Normal's position against Power's on the same heat map, distance taken out.
         var pl = pc.Tee.Lines.Count > 0 ? pc.Tee.Lines[0] : null;

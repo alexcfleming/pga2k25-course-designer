@@ -18,14 +18,16 @@ The app stays analysis-only: the simulator reads course files and never writes t
 
 ## The session
 
-The section has a bar along the top and three sections under it (since 6 Nov 2026; before that it was ten numbered steps).
+The section has a bar along the top and a steps rail down the left (since 5.4; from 6 Nov 2026 it was three rows of section, step and view buttons, and before that ten numbered steps).
 
-- **The bar:** hole, tee, pin and player. Every view uses them: change the pin there and the green read, approach, map and second shot follow. Changing the hole or tee clears the read-back confirmation and results; changing the pin or player clears results.
-- **Set up**, done once per hole: Hole, Assumptions, Live checks, Terrain. The section's label counts how many are done ("2 of 4") and each finished tab gets a tick. Shots and Hole stay open while setup is unfinished, but they say what's left and every result carries its warnings.
-- **Shots**, by what the hole's par has: Drive, Second shot (par 5s), Approach (called Tee shot on a par 3), Green, Lines (since 4.6, see [Lines](#lines-46)) and Sightlines (since 4.7, see [Sightlines](#sightlines-47)). Approach has a switch between **Play a shot** and **Map**.
-- **Hole:** Summary and Experiments, the whole hole tee to cup, and the session Record.
+- **The bar:** one line of chips for the hole, tee, pin, player and wind. Each chip shows the current choice and opens the choices when clicked; picking one closes the list. Every view uses them: change the pin there and the green read, approach, map and second shot follow. Changing the hole or tee clears the read-back confirmation and results; changing the pin or player clears results. Beside the chips are the terrain, the seed and the save time. **Details** opens the rest: the wind source, the file, save watching and the terrain status. While setup is unfinished, an orange chip on the right ("Set up 1 of 4 · results carry warnings") goes to Set up.
+- **The rail** lists every step, grouped:
+  - **Set up**, done once per hole: Hole, Assumptions, Live checks, Terrain. The heading counts how many are done ("2 of 4") and each finished step gets a tick. Shots and Hole stay open while setup is unfinished; the set-up chip and every result carry its warnings, and Set up itself says what's left.
+  - **Shots**, by what the hole's par has: Drive, Second shot (par 5s), Approach (called Tee shot on a par 3), Green, Lines (since 4.6, see [Lines](#lines-46)) and Sightlines (since 4.7, see [Sightlines](#sightlines-47)). Approach's two views, **Play a shot** and **Map**, sit indented under it.
+  - **Hole:** Summary, Experiments, Strategy and the session Record, whose badge counts the findings to check.
+- **Quieter pages:** each page's method paragraph folds under **How to read**, and the extras (See in 3D, Save picture, Send findings to Record) sit in a **⋯** menu beside the page's main button, on Drive, Strategy and Sightlines.
 
-Each section remembers the tab it was left on.
+The set-up chip returns to the Set up step last used.
 
 ### Set up
 
@@ -179,6 +181,7 @@ Hole 12's replay green sheds most shots (30% of it is too steep to hold a ball) 
 
 ## Approach maps (Stage 4c)
 
+- **Every pin side by side.** Shots › Approach › Map opens with a column per pin. At the top of each is the pin's card as the [strategy sheet](strategy-sheet.md) draws it: the green turned so play runs left to right, a spoke for each direction in coloured against the best, and the sentence saying where to come in from and what the wrong side costs (`PinAngles`, shared with the sheet). Below it is the pin's heat map, then its best spot and what that's worth. The heat maps share one frame round every pin's spots (`HoleMapRenderer.CommonHeatFrame`), and the columns one width, so the maps are the same size with their yard lines level and a spot sits at the same height in every column. **Open details** shows that pin's heat map, tables, leave map and ideal angle below, as before. One background job builds every pin, the open pin first, and the columns fill in as each finishes; only the pins opened in detail go into the session record. On a par 3 the columns show the card, drawn from the tee shots, and the best tee aim, with no heat map. The cards use the angles this step plays (every 15° out to 75°), so a pin can read differently from its strategy sheet card, which uses the sheet's own settings.
 - **The heat map** (`ApproachMaps.Heat`). Spots every 5 yds on fairway, rough and bunkers within 45 yds of the line of play, from 40 yds out to the golfer's reach. At each spot, nine aims round the pin (3 × 3, 4 yds apart) on 200 shots, then the best of them on 600 fresh shots; every spot uses the same draws. On Pilolcura hole 8 that is about 450 spots, about 1 s from the command line. A hole's shot context keeps the map for each pin (`ShotContext.HeatMap`), so the whole-hole play-outs, the second shot and the map itself share one build.
 - **Colour by angle, not distance.** Each spot is compared with the median spot in its own 10-yd distance band. Against the baseline instead, the colours followed distance: the model's curve and the baseline's don't match at every distance. So green on the map means "better than other spots this far out", which is the side, the angle and the lie. The best angle is the fairway spot, 60 yds or more out, furthest ahead of its band, and only when that's at least 0.03 strokes (smaller is within the run's noise).
 - **Harder than Tour overall.** Nearly every spot plays worse than the baseline from the same lie and distance (Pilolcura hole 8: −0.17 for pin 1, −0.58 for pin 4). The golfer was fitted on a flat, round green, so real greens with contours and surrounds always read harder. The map states that offset in words and colours only the differences.

@@ -4,7 +4,10 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Pga2K25.CourseFormat;
 using Pga2K25.HoleSim;
+using Pga2K25.StrategySheet;
+using Pga2K25.YardageBook;
 
 namespace Pga2K25.Studio.ViewModels;
 
@@ -20,8 +23,10 @@ public partial class HoleSimViewModel
     /// <param name="AngleYards">The distance the angles were played from: 150 yds, or on a par 3 the chosen tee's.</param>
     /// <param name="LineName">The line they're measured from: the line of play, or on a par 3 the back tee's line.</param>
     /// <param name="TeeAngles">Par 3: each tee's own angle against that line.</param>
+    /// <param name="ColumnPng">The heat map on the columns' shared frame (par 4s and 5s).</param>
+    /// <param name="CardPng">The pin's card as the strategy sheet draws it, for the top of its column.</param>
     sealed record PinMaps(ApproachHeatMap? Heat, IReadOnlyList<TeeShotOption>? Tees, LeaveMap Leave, IReadOnlyList<AngleOption> Angles, byte[]? HeatPng, byte[] LeavePng,
-        double AngleYards, string LineName, IReadOnlyList<(string Tee, double Degrees, bool Selected)> TeeAngles);
+        double AngleYards, string LineName, IReadOnlyList<(string Tee, double Degrees, bool Selected)> TeeAngles, byte[]? ColumnPng = null, byte[]? CardPng = null);
 
     [ObservableProperty] private string _angleNote = "";
 
@@ -63,8 +68,10 @@ public partial class HoleSimViewModel
         foreach (var p in _model.Pins) { int n = p.Number; MapPinButtons.Add(new TabViewModel($"Pin {n}  {p.Where}", n == _mapPin, () => SelectMapPin(n))); }
         IsPar3Map = _model.Par == 3;
         MapTitle = (IsPar3Map ? $"Hole {_model.Number} (par 3): tee shots and where to leave them" : $"Hole {_model.Number} (par {_model.Par}): where to approach from") + WindTitle();
-        if (ShotKey() != _pinMapsKey) { _pinMaps.Clear(); _pinMapsKey = ShotKey(); }
-        if (_pinMaps.TryGetValue(_mapPin, out var maps)) ShowPinMaps(maps); else BuildPinMaps(_mapPin);
+        if (ShotKey() != _pinMapsKey) { _pinMaps.Clear(); _loggedMapPins.Clear(); _pinMapsKey = ShotKey(); }
+        RefreshColumns();
+        if (_pinMaps.TryGetValue(_mapPin, out var maps)) { ShowPinMaps(maps); LogMapsOnce(_mapPin, maps); }
+        if (_model.Pins.Any(p => !_pinMaps.ContainsKey(p.Number))) BuildPinMaps(_mapPin);
     }
 
     void SelectMapPin(int pin)
@@ -77,23 +84,33 @@ public partial class HoleSimViewModel
     void ResetApproachMaps()
     {
         _pinMapCancel?.Cancel();
-        _pinMaps.Clear(); _pinMapsKey = "";
+        _pinMaps.Clear(); _pinMapsKey = ""; _loggedMapPins.Clear();
         HasPinMaps = false; HeatImage = null; LeaveImage = null; BandRows.Clear(); TeeShotRows.Clear(); AngleRows.Clear(); MapStatus = ""; MapBusy = false;
+        ApproachColumns.Clear();
         _secondCancel?.Cancel();
         HasSecond = false; SecondMap = null; LayupRows.Clear(); SecondStatus = ""; SecondBusy = false;
     }
 
+    /// <summary>
+    /// Builds every pin's maps in one background job, <paramref name="pin"/> first, so the columns fill in pin by pin
+    /// and the open pin's details come first. Asking for another pin while it runs moves that pin to the front of the
+    /// queue instead of starting a second job on the same shot context.
+    /// </summary>
     void BuildPinMaps(int pin)
     {
         if (_model is null) return;
+        _mapWanted = pin;
+        if (MapBusy && _pinMapCancel is { IsCancellationRequested: false }) return;
         if (_greenSurface is null) { MapStatus = "The green is still building; open the step again in a moment."; return; }
         var m = _model; var green = _greenSurface; var fairway = CurrentTerrain()?.Model; var sheet = _sheet; double stimp = StimpNow;
         string key = ShotKey(); var wind = HoleWindFor(m);
         if (key != _shotKey) { _shotContext = null; _shotKey = key; }
         var baseCtx = _shotContext; var putts = _puttingMaps.ToList();
+        var course = _course; var layers = _layers; var water = _water; string outputDir = _outputDir;
+        var pins = m.Pins.Select(p => p.Number).ToList(); var done = new HashSet<int>(_pinMaps.Keys);
         _pinMapCancel?.Cancel();
         var cancel = new CancellationTokenSource(); _pinMapCancel = cancel;
-        MapBusy = true; HasPinMaps = false;
+        MapBusy = true; if (!done.Contains(pin)) HasPinMaps = false;
         MapStatus = baseCtx is null ? "Fitting the golfer to the anchors (cached after the first time)…" : $"Building the maps for pin {pin}…";
         var progress = new Progress<string>(s => { if (!cancel.IsCancellationRequested) MapStatus = s; });
         IProgress<string> report = progress;
@@ -107,59 +124,89 @@ public partial class HoleSimViewModel
                     (ctx, fit) = ApproachSetup.Build(m, green, fairway, sheet, TableBaseline.LoadShipped(sheet.BaselineId), stimp, FitCacheFolder, progress, cancel.Token, wind);
                     foreach (var (k, v) in putts) ctx.PuttingMaps[k] = v;
                 }
-                report.Report($"Building the short game round pin {pin}…");
-                ctx.ShortMap(pin);
-                ApproachHeatMap? heat = null; IReadOnlyList<TeeShotOption>? tees = null; byte[]? heatPng = null;
-                if (m.Par == 3)
+                // The columns: one frame round every pin's spots, so the heat maps share a scale, and the hole as the
+                // strategy sheet draws it for the pin cards (play left to right).
+                var frame = m.Par == 3 ? null : HoleMapRenderer.CommonHeatFrame(pins.SelectMany(p => ApproachMaps.Spots(m, p, ctx.Golfer.MaxCarry)), green, ColumnWidth);
+                HoleAnalysis? analysis = null;
+                if (course is not null && layers is not null)
+                    try { analysis = HoleAnalysis.Analyze(course, layers, course.Holes.First(x => x.Number == m.Number), new YardageOptions { Holes = CourseHolesFile.Load(outputDir) }, StrategySheetRenderer.MapAspect, water); }
+                    catch (Exception ex) { Program.LogCrash(new InvalidOperationException("Approach map pin cards: the hole analysis failed", ex)); }
+
+                while (true)
                 {
-                    report.Report("Playing tee shots from every tee (49 aims each)…");
-                    tees = ApproachMaps.TeeShots(ctx, pin);
-                }
-                else
-                {
-                    var spots = ApproachMaps.Spots(m, pin, ctx.Golfer.MaxCarry);
-                    report.Report($"Playing approaches from {spots.Count} spots, each with its best aim…");
-                    heat = ctx.HeatMap(pin, cancel.Token);   // the same spots; whole-hole play-outs on this pin reuse it
-                    heatPng = HoleMapRenderer.RenderHeatPng(m, heat, green);
-                }
-                cancel.Token.ThrowIfCancellationRequested();
-                report.Report("Finding the ideal angle in…");
-                // A par 3 is played from the chosen tee: the angles at that tee's distance, against the back tee's line,
-                // so the ideal direction belongs to the green and each tee shows where it comes in from.
-                var pinAt = m.Pins[pin - 1].Frame;
-                bool par3 = m.Par == 3;
-                var reference = par3 ? ApproachMaps.BackTeeLine(m, pin) : (FramePoint?)null;
-                double angleYards = par3 ? pinAt.Length : 150;
-                string lineName = !par3 ? "the line of play" : m.TeeIndex == m.Tees.Count - 1 ? "this tee's line" : $"{m.BackTee.Name}'s line";
-                var angles = ApproachMaps.Angles(ctx, pin, angleYards, cancel: cancel.Token, reference: reference);
-                var teeAngles = par3
-                    ? m.Tees.Select(t => (t.Name, ApproachMaps.AngleOf(pinAt, reference!.Value, m.Frame.ToFrame(t.World)), t.Index == m.TeeIndex)).ToList()
-                    : new List<(string, double, bool)>();
-                var leave = ApproachMaps.Leave(ctx, pin);
-                var leavePng = HoleMapRenderer.RenderLeavePng(m, leave, green, angles,
-                    tees: par3 ? m.Tees.Select(t => (m.Frame.ToFrame(t.World), t.Name, t.Index == m.TeeIndex)).ToList() : null);
-                var maps = new PinMaps(heat, tees, leave, angles, heatPng, leavePng, angleYards, lineName, teeAngles);
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (cancel.IsCancellationRequested || !ReferenceEquals(m, _model)) return;
-                    if (key != ShotKey())
+                    int want = Volatile.Read(ref _mapWanted);
+                    int next = !done.Contains(want) && pins.Contains(want) ? want : pins.FirstOrDefault(p => !done.Contains(p));
+                    if (next == 0) break;
+                    var maps = ComputePinMaps(m, ctx, green, next, frame, analysis, report, cancel.Token);
+                    done.Add(next);
+                    Dispatcher.UIThread.Post(() =>
                     {
-                        // The setup changed while this built (the terrain switched on, say): build again for the
-                        // setup as it is now, rather than dropping the result and leaving the step busy.
-                        MapBusy = false;
-                        if (IsApproachMap) RefreshApproachMap();
-                        return;
-                    }
-                    _shotContext = ctx; _shotKey = key; _golferFit = fit;
-                    _pinMapsKey = key; _pinMaps[pin] = maps;
-                    MapBusy = false; MapStatus = "";
-                    if (pin == _mapPin) ShowPinMaps(maps);
-                    LogMaps(pin, maps.Heat, maps.Tees, maps.Angles, maps.AngleYards, maps.LineName, maps.TeeAngles);
-                });
+                        if (cancel.IsCancellationRequested || !ReferenceEquals(m, _model)) return;
+                        if (key != ShotKey())
+                        {
+                            // The setup changed while this built (the terrain switched on, say): build again for the
+                            // setup as it is now, rather than dropping the result and leaving the step busy.
+                            cancel.Cancel(); MapBusy = false;
+                            if (IsApproachMap) RefreshApproachMap();
+                            return;
+                        }
+                        _shotContext = ctx; _shotKey = key; _golferFit = fit;
+                        _pinMapsKey = key; _pinMaps[next] = maps;
+                        if (next == _mapPin) { ShowPinMaps(maps); LogMapsOnce(next, maps); }
+                        RefreshColumns();
+                    });
+                }
+                Dispatcher.UIThread.Post(() => { if (_pinMapCancel == cancel) { MapBusy = false; MapStatus = ""; } });
             }
             catch (OperationCanceledException) { Dispatcher.UIThread.Post(() => { if (_pinMapCancel == cancel) MapBusy = false; }); }
             catch (Exception ex) { Dispatcher.UIThread.Post(() => { MapBusy = false; MapStatus = $"The approach map failed: {ex.Message}"; }); }
         });
+    }
+
+    /// <summary>One pin's maps: the heat map (or a par 3's tee shots), the ideal angle in, the leave map, and its column's card and heat map.</summary>
+    static PinMaps ComputePinMaps(HoleModel m, ShotContext ctx, GreenSurface green, int pin, HoleMapRenderer.HeatFrame? frame, HoleAnalysis? analysis,
+        IProgress<string> report, CancellationToken cancel)
+    {
+        report.Report($"Building the short game round pin {pin}…");
+        ctx.ShortMap(pin);
+        ApproachHeatMap? heat = null; IReadOnlyList<TeeShotOption>? tees = null; byte[]? heatPng = null, columnPng = null;
+        if (m.Par == 3)
+        {
+            report.Report($"Pin {pin}: playing tee shots from every tee (49 aims each)…");
+            tees = ApproachMaps.TeeShots(ctx, pin);
+        }
+        else
+        {
+            var spots = ApproachMaps.Spots(m, pin, ctx.Golfer.MaxCarry);
+            report.Report($"Pin {pin}: playing approaches from {spots.Count} spots, each with its best aim…");
+            heat = ctx.HeatMap(pin, cancel);   // the same spots; whole-hole play-outs on this pin reuse it
+            heatPng = HoleMapRenderer.RenderHeatPng(m, heat, green);
+            if (frame is not null) columnPng = HoleMapRenderer.RenderHeatPng(m, heat, green, frame: frame);
+        }
+        cancel.ThrowIfCancellationRequested();
+        report.Report($"Pin {pin}: finding the ideal angle in…");
+        // A par 3 is played from the chosen tee: the angles at that tee's distance, against the back tee's line,
+        // so the ideal direction belongs to the green and each tee shows where it comes in from.
+        var info = m.Pins[pin - 1]; var pinAt = info.Frame;
+        bool par3 = m.Par == 3;
+        var reference = par3 ? ApproachMaps.BackTeeLine(m, pin) : (FramePoint?)null;
+        double angleYards = par3 ? pinAt.Length : 150;
+        string lineName = !par3 ? "the line of play" : m.TeeIndex == m.Tees.Count - 1 ? "this tee's line" : $"{m.BackTee.Name}'s line";
+        var angles = ApproachMaps.Angles(ctx, pin, angleYards, cancel: cancel, reference: reference);
+        var teeAngles = par3
+            ? m.Tees.Select(t => (t.Name, ApproachMaps.AngleOf(pinAt, reference!.Value, m.Frame.ToFrame(t.World)), t.Index == m.TeeIndex)).ToList()
+            : new List<(string, double, bool)>();
+        var leave = ApproachMaps.Leave(ctx, pin);
+        var leavePng = HoleMapRenderer.RenderLeavePng(m, leave, green, angles,
+            tees: par3 ? m.Tees.Select(t => (m.Frame.ToFrame(t.World), t.Name, t.Index == m.TeeIndex)).ToList() : null);
+        // The pin card, drawn as the strategy sheet draws it: par 4s and 5s from the angles in, par 3s from each tee.
+        byte[]? cardPng = null;
+        if (analysis is not null)
+        {
+            var shape = par3 && tees is not null ? PinAngles.FromTees(info, tees) : PinAngles.FromApproach(info, angles);
+            cardPng = StrategySheetRenderer.RenderPinCardPng(shape.Card(info), analysis, m.Frame);
+        }
+        return new PinMaps(heat, tees, leave, angles, heatPng, leavePng, angleYards, lineName, teeAngles, columnPng, cardPng);
     }
 
     void ShowPinMaps(PinMaps maps)

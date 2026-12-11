@@ -16,9 +16,6 @@ public partial class HoleSimViewModel
     readonly Dictionary<string, string> _lastStepIn = new() { [SetupSection] = ReadBackStep, [ShotsSection] = RunStep, [HoleSection] = SummaryStep };
     bool _updatingNav;
 
-    public ObservableCollection<TabViewModel> SectionButtons { get; } = [];
-    public ObservableCollection<TabViewModel> SubButtons { get; } = [];
-    public ObservableCollection<TabViewModel> ApproachModeButtons { get; } = [];
     public ObservableCollection<int> HoleNumbers { get; } = [];
 
     [ObservableProperty] private string _setupProgress = "";
@@ -80,21 +77,11 @@ public partial class HoleSimViewModel
             _lastStepIn[section] = Step;
             int done = SetupDone().Count(d => d);
             SetupProgress = $"{done} of 4";
-            SectionButtons.Clear();
-            foreach (var s in new[] { SetupSection, ShotsSection, HoleSection })
-            {
-                string sec = s;
-                string label = s == SetupSection ? $"Set up  ·  {done} of 4" : s;
-                SectionButtons.Add(new TabViewModel(label, s == section, () => GoSection(sec)));
-            }
-            SubButtons.Clear();
-            foreach (var (step, label) in subs) { string st = step; SubButtons.Add(new TabViewModel(label, step == current, () => Step = st)); }
-            ApproachModeButtons.Clear();
-            ApproachModeButtons.Add(new TabViewModel("Play a shot", Step == ApproachStep, () => Step = ApproachStep));
-            ApproachModeButtons.Add(new TabViewModel("Map", Step == ApproachMapStep, () => Step = ApproachMapStep));
+            BuildRail(done);
+            var todo = new[] { "Hole", "Assumptions", "Live checks", "Terrain" }.Where((_, i) => !SetupDone()[i]).ToList();
             SectionHint = section == SetupSection ? "Done once per hole. Shots and Hole stay open, but warn while anything here is unconfirmed."
-                : done < 4 ? $"Set up is {done} of 4: {string.Join(", ", new[] { "Hole", "Assumptions", "Live checks", "Terrain" }.Where((_, i) => !SetupDone()[i]))} still to do, so results carry warnings."
-                : "";
+                + (todo.Count > 0 ? $" Still to do: {string.Join(", ", todo)}." : "") : "";
+            SetupChip = done < 4 && section != SetupSection ? $"Set up {done} of 4 · results carry warnings" : "";
             if (HoleNumbers.Count > 0 && SelectedHoleNumber != _hole) SelectedHoleNumber = _hole;
         }
         finally { _updatingNav = false; }

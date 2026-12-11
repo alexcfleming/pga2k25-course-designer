@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
 using Pga2K25.Studio.ViewModels;
 
@@ -12,6 +14,10 @@ public partial class HoleSimView : UserControl
     public HoleSimView()
     {
         AvaloniaXamlLoader.Load(this);
+        // The bar's chips: picking a choice closes the chip's list.
+        foreach (var chip in this.GetLogicalDescendants().OfType<Button>())
+            if (chip.Flyout is Flyout { Content: Control list } fly)
+                list.AddHandler(Button.ClickEvent, (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(fly.Hide), RoutingStrategies.Bubble);   // after the pick runs
         // The approach heat map: hover reads out a spot, a click picks it (4.7). Positions go to the view model in image pixels.
         if (this.FindControl<Image>("HeatPicture") is { } heat)
         {

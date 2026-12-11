@@ -317,14 +317,34 @@ public static class StrategySheetRenderer
         foreach (var pin in d.Pins)
         {
             var card = new SKRect(x, CardsRect.Top, x + w, CardsRect.Bottom);
-            Card(canvas, f, d, pin, a, mapProj, card);
+            Card(canvas, f, pin, a, mapProj.RotationDegrees, d.Power.Model.Frame, card);
             list.Add(("card", card));
             x += w + gap;
         }
         return list;
     }
 
-    static void Card(SKCanvas canvas, Faces f, StrategySheetData d, SheetPin pin, HoleAnalysis a, MapProjection mapProj, SKRect card)
+    /// <summary>
+    /// One pin's card on its own, as the sheet draws it (play left to right): the simulator's Approach map columns show
+    /// these above each pin's heat map. <paramref name="width"/> and <paramref name="height"/> are sheet units (100/in).
+    /// </summary>
+    public static byte[] RenderPinCardPng(SheetPin pin, HoleAnalysis a, HoleFrame frame, float width = 246, float height = 272, float scale = 2)
+    {
+        using var f = new Faces();
+        using var surface = SKSurface.Create(new SKImageInfo((int)Math.Ceiling(width * scale), (int)Math.Ceiling(height * scale)));
+        var canvas = surface.Canvas;
+        canvas.Clear(SKColors.Transparent);
+        canvas.Scale(scale);
+        Card(canvas, f, pin, a, PlayRightRotation(a), frame, new SKRect(0.5f, 0.5f, width - 0.5f, height - 0.5f));
+        using var image = surface.Snapshot();
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        return png.ToArray();
+    }
+
+    /// <summary>The map's turn with play running left to right, as the sheet's yardage map is drawn.</summary>
+    public static double PlayRightRotation(HoleAnalysis a) => a.RotationDegrees - 90;
+
+    static void Card(SKCanvas canvas, Faces f, SheetPin pin, HoleAnalysis a, double rotation, HoleFrame frame, SKRect card)
     {
         using (var fill = Fill(Paper)) canvas.DrawRoundRect(card, 6, 6, fill);
         using (var s = Stroke(CardEdge, 1)) canvas.DrawRoundRect(card, 6, 6, s);
@@ -342,17 +362,17 @@ public static class StrategySheetRenderer
         foreach (var l in Wrap(pin.Players, Small, f.Regular, tw)) textLines.Add((l, f.Regular, DeepGreen));
         float textTop = card.Bottom - 10 - textLines.Count * 15f;
         var panel = new SKRect(card.Left + 6, y - 4, card.Right - 6, textTop - 6);
-        DrawGreen(canvas, f, pin, a, mapProj, panel, d.Power.Model.Frame);
+        DrawGreen(canvas, f, pin, a, rotation, panel, frame);
         float ty = textTop + 11;
         foreach (var (t, face, c) in textLines) { Text(canvas, t, x, ty, Small, face, c); ty += 15f; }
     }
 
-    static void DrawGreen(SKCanvas canvas, Faces f, SheetPin pin, HoleAnalysis a, MapProjection mapProj, SKRect panel, HoleFrame frame)
+    static void DrawGreen(SKCanvas canvas, Faces f, SheetPin pin, HoleAnalysis a, double rotation, SKRect panel, HoleFrame frame)
     {
         if (panel.Height < 30) return;
         var outline = a.GreenOutline ?? a.Greens.FirstOrDefault() ?? [pin.World];
         // The green fills about the middle third of the panel; spokes run out from the pin to near its edge.
-        var proj = MapProjection.Fit(outline, SKRect.Inflate(panel, -panel.Width * 0.3f, -panel.Height * 0.3f), mapProj.RotationDegrees, 1.05);
+        var proj = MapProjection.Fit(outline, SKRect.Inflate(panel, -panel.Width * 0.3f, -panel.Height * 0.3f), rotation, 1.05);
         canvas.Save();
         canvas.ClipRect(panel);
         float reach = 40 / (float)HoleFrame.Yard;   // metres: hazards within 40 yds of the green's middle

@@ -170,8 +170,26 @@ public static class HoleMapRenderer
     /// The approach heat map for one pin: each spot coloured by how much better or worse it plays than the median spot the
     /// same distance from the pin (<see cref="ApproachHeatMap.Relative"/>), the best angle ringed.
     /// </summary>
-    public static byte[] RenderHeatPng(HoleModel m, ApproachHeatMap map, GreenSurface green, double full = 0.12, HeatPick? pick = null) =>
-        RenderPng(m, HeatView(m, map, green, full, pick));
+    public static byte[] RenderHeatPng(HoleModel m, ApproachHeatMap map, GreenSurface green, double full = 0.12, HeatPick? pick = null, HeatFrame? frame = null) =>
+        RenderPng(m, HeatView(m, map, green, full, pick, frame));
+
+    /// <summary>
+    /// Bounds and scale shared by several heat maps of one hole (the Approach map columns, one per pin), so every map
+    /// is the same size with its yard lines level and a spot sits at the same height in each.
+    /// </summary>
+    public sealed record HeatFrame(double LatFrom, double LatTo, double AlongFrom, double AlongTo, double PixelsPerYard)
+    {
+        public int Width => (int)Math.Ceiling((LatTo - LatFrom) * PixelsPerYard);
+        public int Height => (int)Math.Ceiling((AlongTo - AlongFrom) * PixelsPerYard);
+    }
+
+    /// <summary>One frame round every pin's spots and the green, with the same margins a single heat map takes, fitted to <paramref name="width"/> px (taller holes are capped at <paramref name="maxHeight"/>).</summary>
+    public static HeatFrame CommonHeatFrame(IEnumerable<FramePoint> spots, GreenSurface green, double width = 300, double maxHeight = 900)
+    {
+        var pts = spots.Concat(green.Cells).ToList();
+        double lat0 = pts.Min(p => p.Lat) - 12, lat1 = pts.Max(p => p.Lat) + 12, al0 = pts.Min(p => p.Along) - 12, al1 = pts.Max(p => p.Along) + 15;
+        return new HeatFrame(lat0, lat1, al0, al1, Math.Min(width / (lat1 - lat0), maxHeight / (al1 - al0)));
+    }
 
     /// <summary>A spot picked on the heat map (4.7): where the shot is played from and its best aim.</summary>
     public sealed record HeatPick(FramePoint From, FramePoint Aim, string Label);
@@ -182,7 +200,7 @@ public static class HoleMapRenderer
     /// The heat map's view: its bounds and overlay, with the picked spot (blue ring, dot and a line to its aim) when
     /// given. The bounds don't depend on the pick, so <see cref="PixelToFrame"/> reads clicks on any version of it.
     /// </summary>
-    public static MapView HeatView(HoleModel m, ApproachHeatMap map, GreenSurface green, double full = 0.12, HeatPick? pick = null)
+    public static MapView HeatView(HoleModel m, ApproachHeatMap map, GreenSurface green, double full = 0.12, HeatPick? pick = null, HeatFrame? frame = null)
     {
         var squares = map.Spots.Where(map.Relative.ContainsKey).Select(s => (s.Where, map.Spacing, GainColour(map.Relative[s], full))).ToList();
         var rings = new List<(FramePoint, SKColor)>(); var labels = new List<(FramePoint, string, SKColor)>();
@@ -194,9 +212,14 @@ public static class HoleMapRenderer
             lines.Add((pick.From, pick.Aim, PickInk, 2.5f));
             labels.Add((pick.From + new FramePoint(0, 8), pick.Label, PickInk));
         }
-        var pts = map.Spots.Select(s => s.Where).Concat(green.Cells).ToList();
-        double lat0 = pts.Min(p => p.Lat) - 12, lat1 = pts.Max(p => p.Lat) + 12, al0 = pts.Min(p => p.Along) - 12, al1 = pts.Max(p => p.Along) + 15;
-        double ppy = Math.Min(620 / (al1 - al0), 500 / (lat1 - lat0));
+        double lat0, lat1, al0, al1, ppy;
+        if (frame is not null) (lat0, lat1, al0, al1, ppy) = (frame.LatFrom, frame.LatTo, frame.AlongFrom, frame.AlongTo, frame.PixelsPerYard);
+        else
+        {
+            var pts = map.Spots.Select(s => s.Where).Concat(green.Cells).ToList();
+            lat0 = pts.Min(p => p.Lat) - 12; lat1 = pts.Max(p => p.Lat) + 12; al0 = pts.Min(p => p.Along) - 12; al1 = pts.Max(p => p.Along) + 15;
+            ppy = Math.Min(620 / (al1 - al0), 500 / (lat1 - lat0));
+        }
         return new MapView
         {
             PixelsPerYard = ppy, SelectedPin = map.Pin, ShowWidths = false, AlongFrom = al0, AlongTo = al1, LatFrom = lat0, LatTo = lat1,

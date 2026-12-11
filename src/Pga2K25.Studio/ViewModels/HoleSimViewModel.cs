@@ -53,6 +53,7 @@ public partial class HoleSimViewModel : ObservableObject
         UpdateNav();
         PlayerButtons.Add(new TabViewModel("Power Drive", true, () => SelectPlayer("power")));
         PlayerButtons.Add(new TabViewModel("Normal", false, () => SelectPlayer("normal")));
+        HookChips();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _timer.Tick += (_, _) => CheckForSave();
         LoadCourse();
@@ -335,6 +336,8 @@ public partial class HoleSimViewModel : ObservableObject
         if (_model is null) return;
         ContextText = $"Hole {_model.Number} · {_model.TeeLabel} · pin {_pin} · {(_player == "power" ? "Power Drive" : "Normal")} · no wind · seed {RunSettingsNow.Seed} · "
             + (Mode switch { TerrainMode.On => "terrain on", TerrainMode.Override => "terrain UNVERIFIED", _ => "flat ground" });
+        BarNote = (Mode switch { TerrainMode.On => "terrain on", TerrainMode.Override => "terrain UNVERIFIED", _ => "flat ground" })
+            + $" · seed {RunSettingsNow.Seed}" + (_stamp is null ? "" : $" · saved {_stamp.ModifiedUtc.ToLocalTime():d MMM, HH:mm}");
         UpdateRunState();
     }
 
