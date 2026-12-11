@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.4.0
+COURSE DESIGNER STUDIO - release 5.5.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -13,7 +13,8 @@ Reads your .course files and makes printable products from them:
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
     pencil, Fried Egg ink and washes on a landscape page, Charcoal
-    mixed media or Engraved pen hatching (PNG and PDF)
+    mixed media, Engraved pen hatching or Raynor coloured pencil on
+    grid paper (PNG and PDF)
   - Construction estimate: what the course might cost to build as a real
     course, with a low / likely / high range (illustrative, not a bid)
 And a Hole design simulator that plays one hole thousands of times, tee
@@ -235,6 +236,20 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 5.5.0
+Hole illustrations: a Raynor look, after Seth Raynor's hole drawings.
+- Coloured pencil on faint 30-yard grid paper, one hole per plate, the
+  back tee to the pin straight up the centre: mint fairway strokes, gold
+  bunkers hachured on the face toward the tee, a cross-hatched green,
+  rough ticks round the hole. Every plate shares the scale of the
+  course's longest hole, so short holes sit small on their page.
+- Lettered in pencil script: No. N, the scorecard yardage and the hole's
+  template name along the line, and your signature.
+- Tick Raynor under Styles to build on the Hole illustrations page.
+- Course settings > Holes has a new Template column (Redan, Eden,
+  Biarritz...). What you type prints on the hole's Raynor plate; blank
+  prints nothing.
 
 NEW IN 5.4.0
 Hole design simulator: every pin side by side on the Approach map, and a
