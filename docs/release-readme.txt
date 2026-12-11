@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.3.2
+COURSE DESIGNER STUDIO - release 5.4.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -235,6 +235,23 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 5.4.0
+Hole design simulator: every pin side by side on the Approach map, and a
+calmer layout.
+- Shots > Approach > Map opens with a column per pin: the pin's card as
+  the strategy sheet draws it (best direction in, what the wrong side
+  costs) above its heat map, then its best spot and what it's worth. The
+  maps share one scale, so the yard lines line up across the pins.
+  Open details shows that pin's tables, leave map and ideal angle below.
+- The bar is one line of chips (hole, tee, pin, player, wind): click one
+  to change it. Details opens the file, wind and terrain notes. An orange
+  chip goes to Set up while it's unfinished.
+- Every step is in one rail down the left, grouped Set up, Shots and
+  Hole, with Approach's Play a shot and Map under it and a count of
+  findings on Record.
+- Each page's explanation folds under How to read, and the extras (3D
+  views, Save picture, Send findings to Record) sit in a ... menu.
 
 NEW IN 5.3.2
 Hole design simulator: a Built sheets list on the Strategy tab.
