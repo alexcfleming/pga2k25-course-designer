@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.6.0
+COURSE DESIGNER STUDIO - release 5.6.1
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,14 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 5.6.1
+Fixed: mulch and pine straw drawn as Create Surfaces path material 3
+showed as water (blue in the 3D view, ponds on the maps, and counted
+as water hazards and carries). They now show as path areas, and open
+lines of it as paths.
+Fixed: a closed outline left unfilled (for routing or building
+reference) was drawn as a filled shape. It now draws as a ring.
 
 NEW IN 5.6.0
 Field Guide: a new scorecard map and hole illustration look, a quiet
