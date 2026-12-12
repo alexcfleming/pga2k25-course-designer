@@ -59,18 +59,23 @@ public class HoleIllustrationTests
         Assert.InRange(proj.Page(a.Green).X, PlateLayout.ArtZone.Left, PlateLayout.ArtZone.Right);
     }
 
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void Plate_Hole5GreenSitsAtItsStraightLineYardsFromTheBackTee()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class PlateYardage
     {
-        // 218 yds along the line of play, which bends at an aim point; 207 yds straight up the page.
-        var p = Hole5.Value;
-        Assert.Equal(250, p.RulerTop);
-        Assert.Equal(218, p.Analysis.LengthYards);
-        double straight = Vec2.Distance(p.Analysis.BackTee, p.Analysis.Green) / HoleAnalysis.Yard;
-        double onRuler = (PlateLayout.ZeroY - p.Green.Y) / p.UnitsPerYard;
-        Assert.InRange(onRuler, straight - 3, straight + 3);
-        Assert.InRange(onRuler, 204, 210);
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Plate_Hole5GreenSitsAtItsStraightLineYardsFromTheBackTee()
+        {
+            // 218 yds along the line of play, which bends at an aim point; 207 yds straight up the page.
+            var p = Hole5.Value;
+            Assert.Equal(250, p.RulerTop);
+            Assert.Equal(218, p.Analysis.LengthYards);
+            double straight = Vec2.Distance(p.Analysis.BackTee, p.Analysis.Green) / HoleAnalysis.Yard;
+            double onRuler = (PlateLayout.ZeroY - p.Green.Y) / p.UnitsPerYard;
+            Assert.InRange(onRuler, straight - 3, straight + 3);
+            Assert.InRange(onRuler, 204, 210);
+        }
     }
 
     [Trait("Speed", "Slow")]
@@ -185,71 +190,76 @@ public class HoleIllustrationTests
         Assert.False(Directory.Exists(dir));
     }
 
-    /// <summary>
-    /// The green is drawn over everything, so nothing drawn before it shows through: on Cassimbo hole 7 the fairway's
-    /// outline runs well inside the green, and neither look may draw that line there. (The pencil look shaded the green
-    /// with translucent strokes only, so the fairway's heavy line showed across it; found on Nodens hole 6, 21 Nov 2026.)
-    /// </summary>
-    [Trait("Speed", "Slow")]
-    [Theory]
-    [InlineData(IllustrationLook.Watercolour)]
-    [InlineData(IllustrationLook.CooreCrenshaw)]
-    [InlineData(IllustrationLook.FriedEgg)]
-    [InlineData(IllustrationLook.Charcoal)]
-    [InlineData(IllustrationLook.Engraved)]
-    [InlineData(IllustrationLook.Raynor)]
-    [InlineData(IllustrationLook.FieldGuide)]
-    public void Green_CoversTheFairwayOutlineUnderIt(IllustrationLook look)
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class GreenOverFairway
     {
-        var a = Analyses[7].Value;
-        IPlateRenderer r = look switch
+        /// <summary>
+        /// The green is drawn over everything, so nothing drawn before it shows through: on Cassimbo hole 7 the fairway's
+        /// outline runs well inside the green, and neither look may draw that line there. (The pencil look shaded the green
+        /// with translucent strokes only, so the fairway's heavy line showed across it; found on Nodens hole 6, 21 Nov 2026.)
+        /// </summary>
+        [Trait("Speed", "Slow")]
+        [Theory]
+        [InlineData(IllustrationLook.Watercolour)]
+        [InlineData(IllustrationLook.CooreCrenshaw)]
+        [InlineData(IllustrationLook.FriedEgg)]
+        [InlineData(IllustrationLook.Charcoal)]
+        [InlineData(IllustrationLook.Engraved)]
+        [InlineData(IllustrationLook.Raynor)]
+        [InlineData(IllustrationLook.FieldGuide)]
+        public void Green_CoversTheFairwayOutlineUnderIt(IllustrationLook look)
         {
-            IllustrationLook.CooreCrenshaw => new SketchPlateRenderer(Options with { Look = look }),
-            IllustrationLook.FriedEgg => new FriedEggPlateRenderer(Options with { Look = look }),
-            IllustrationLook.Charcoal => new CharcoalPlateRenderer(Options with { Look = look }),
-            IllustrationLook.Engraved => new EngravedPlateRenderer(Options with { Look = look }),
-            IllustrationLook.Raynor => new RaynorPlateRenderer(Options with { Look = look, LongestHoleYards = 600 }),
-            IllustrationLook.FieldGuide => new FieldGuidePlateRenderer(Options with { Look = look }),
-            _ => new HoleIllustrationRenderer(Options),
-        };
-        using var plate = r.Render(a);
-        r.Dispose();
-        var green = a.Greens.Where(g => !a.Foreign.Contains(g) && g.Count >= 3).OrderBy(g => Vec2.Distance(new Vec2(g.Average(p => p.X), g.Average(p => p.Z)), a.Green)).First();
-        static double Edge(Vec2 p, List<Vec2> ring) => ring.Select((s, i) =>
-        {
-            var e = ring[(i + 1) % ring.Count]; double dx = e.X - s.X, dz = e.Z - s.Z, l = dx * dx + dz * dz;
-            double t = l == 0 ? 0 : Math.Clamp(((p.X - s.X) * dx + (p.Z - s.Z) * dz) / l, 0, 1);
-            return Vec2.Distance(p, new Vec2(s.X + t * dx, s.Z + t * dz));
-        }).Min();
-        // Points on the fairway's outline at least 3 m inside the green, walked every 0.5 m.
-        var under = new List<Vec2>();
-        foreach (var fw in a.Fairways)
-            for (int i = 0; i < fw.Count; i++)
+            var a = Analyses[7].Value;
+            IPlateRenderer r = look switch
             {
-                var (s, e) = (fw[i], fw[(i + 1) % fw.Count]);
-                int n = Math.Max(1, (int)(Vec2.Distance(s, e) / 0.5));
-                for (int k = 0; k < n; k++)
+                IllustrationLook.CooreCrenshaw => new SketchPlateRenderer(Options with { Look = look }),
+                IllustrationLook.FriedEgg => new FriedEggPlateRenderer(Options with { Look = look }),
+                IllustrationLook.Charcoal => new CharcoalPlateRenderer(Options with { Look = look }),
+                IllustrationLook.Engraved => new EngravedPlateRenderer(Options with { Look = look }),
+                IllustrationLook.Raynor => new RaynorPlateRenderer(Options with { Look = look, LongestHoleYards = 600 }),
+                IllustrationLook.FieldGuide => new FieldGuidePlateRenderer(Options with { Look = look }),
+                _ => new HoleIllustrationRenderer(Options),
+            };
+            using var plate = r.Render(a);
+            r.Dispose();
+            var green = a.Greens.Where(g => !a.Foreign.Contains(g) && g.Count >= 3).OrderBy(g => Vec2.Distance(new Vec2(g.Average(p => p.X), g.Average(p => p.Z)), a.Green)).First();
+            static double Edge(Vec2 p, List<Vec2> ring) => ring.Select((s, i) =>
+            {
+                var e = ring[(i + 1) % ring.Count]; double dx = e.X - s.X, dz = e.Z - s.Z, l = dx * dx + dz * dz;
+                double t = l == 0 ? 0 : Math.Clamp(((p.X - s.X) * dx + (p.Z - s.Z) * dz) / l, 0, 1);
+                return Vec2.Distance(p, new Vec2(s.X + t * dx, s.Z + t * dz));
+            }).Min();
+            // Points on the fairway's outline at least 3 m inside the green, walked every 0.5 m.
+            var under = new List<Vec2>();
+            foreach (var fw in a.Fairways)
+                for (int i = 0; i < fw.Count; i++)
                 {
-                    var p = s + (e - s) * ((double)k / n);
-                    if (Geometry.Contains(green, p) && Edge(p, green) > 3) under.Add(p);
+                    var (s, e) = (fw[i], fw[(i + 1) % fw.Count]);
+                    int n = Math.Max(1, (int)(Vec2.Distance(s, e) / 0.5));
+                    for (int k = 0; k < n; k++)
+                    {
+                        var p = s + (e - s) * ((double)k / n);
+                        if (Geometry.Contains(green, p) && Edge(p, green) > 3) under.Add(p);
+                    }
                 }
-            }
-        Assert.True(under.Count >= 20, $"hole 7's fairway runs inside its green ({under.Count} points)");
-        int w = plate.Art.Width, h = plate.Art.Height;
-        float At(Vec2 p) { var px = plate.Projection.Pixel(p); return plate.Darkness(Math.Clamp((int)px.X, 0, w - 1), Math.Clamp((int)px.Y, 0, h - 1)); }
-        // The green's own shading, sampled on a grid inside it away from the fairway line.
-        var inside = new List<float>();
-        double minX = green.Min(p => p.X), maxX = green.Max(p => p.X), minZ = green.Min(p => p.Z), maxZ = green.Max(p => p.Z);
-        for (double x = minX; x <= maxX; x += 0.7)
-            for (double z = minZ; z <= maxZ; z += 0.7)
-            {
-                var p = new Vec2(x, z);
-                if (Geometry.Contains(green, p) && Edge(p, green) > 3 && under.All(q => Vec2.Distance(q, p) > 2)) inside.Add(At(p));
-            }
-        inside.Sort();
-        float typical = inside[inside.Count / 2], loud = inside[(int)(inside.Count * 0.9)];
-        double onLine = under.Select(At).OrderBy(d => d).ElementAt(under.Count / 2);
-        Assert.True(onLine <= loud + 0.08, $"{look}: the fairway line shows through the green (darkness {onLine:0.00} on the line, green {typical:0.00}, its 90th percentile {loud:0.00})");
+            Assert.True(under.Count >= 20, $"hole 7's fairway runs inside its green ({under.Count} points)");
+            int w = plate.Art.Width, h = plate.Art.Height;
+            float At(Vec2 p) { var px = plate.Projection.Pixel(p); return plate.Darkness(Math.Clamp((int)px.X, 0, w - 1), Math.Clamp((int)px.Y, 0, h - 1)); }
+            // The green's own shading, sampled on a grid inside it away from the fairway line.
+            var inside = new List<float>();
+            double minX = green.Min(p => p.X), maxX = green.Max(p => p.X), minZ = green.Min(p => p.Z), maxZ = green.Max(p => p.Z);
+            for (double x = minX; x <= maxX; x += 0.7)
+                for (double z = minZ; z <= maxZ; z += 0.7)
+                {
+                    var p = new Vec2(x, z);
+                    if (Geometry.Contains(green, p) && Edge(p, green) > 3 && under.All(q => Vec2.Distance(q, p) > 2)) inside.Add(At(p));
+                }
+            inside.Sort();
+            float typical = inside[inside.Count / 2], loud = inside[(int)(inside.Count * 0.9)];
+            double onLine = under.Select(At).OrderBy(d => d).ElementAt(under.Count / 2);
+            Assert.True(onLine <= loud + 0.08, $"{look}: the fairway line shows through the green (darkness {onLine:0.00} on the line, green {typical:0.00}, its 90th percentile {loud:0.00})");
+        }
     }
 
     [Trait("Speed", "Slow")]
@@ -387,101 +397,116 @@ public class HoleIllustrationTests
         Assert.True(toGreen.IsEmpty, "a band with no fairway to reach");
     }
 
-    /// <summary>
-    /// The Charcoal plate draws each of the hole's fairways and greens as its spline outlines it: nothing is cut off
-    /// (a cut showed as a straight edge), and nothing is added (a band along the line of play used to be drawn and mown
-    /// as fairway where the line cut the corner of a curving fairway, and between the tees and the fairway). Cassimbo
-    /// hole 7's fairways reach up to 20% of their outline past 75 yds from play, and hole 5 has another hole's fairway by it.
-    /// </summary>
-    [Trait("Speed", "Slow")]
-    [Theory]
-    [InlineData(1)]
-    [InlineData(5)]
-    [InlineData(7)]
-    public void Charcoal_FairwaysAndGreensAreTheirTrueShapes(int hole)
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class CharcoalShapes
     {
-        var a = Analyses[hole].Value;
-        using var r = new CharcoalPlateRenderer(Options with { Look = IllustrationLook.Charcoal });
-        var shapes = new Dictionary<string, SKPath>();
-        r.OnShape = (name, path) => shapes[name] = new SKPath(path);
-        using var plate = r.Render(a);
-        var proj = (CharcoalPlateRenderer.PortraitProjection)plate.Projection;
-        foreach (var (name, outlines) in new[] { ("fairway", a.Fairways), ("green", a.Greens) })
+        /// <summary>
+        /// The Charcoal plate draws each of the hole's fairways and greens as its spline outlines it: nothing is cut off
+        /// (a cut showed as a straight edge), and nothing is added (a band along the line of play used to be drawn and mown
+        /// as fairway where the line cut the corner of a curving fairway, and between the tees and the fairway). Cassimbo
+        /// hole 7's fairways reach up to 20% of their outline past 75 yds from play, and hole 5 has another hole's fairway by it.
+        /// </summary>
+        [Trait("Speed", "Slow")]
+        [Theory]
+        [InlineData(1)]
+        [InlineData(5)]
+        [InlineData(7)]
+        public void Charcoal_FairwaysAndGreensAreTheirTrueShapes(int hole)
         {
-            var own = outlines.Where(s => !a.Foreign.Contains(s) && s.Count >= 3 && (name == "green" || CharcoalPlateRenderer.ShowsFairway(s, a.Route))).ToList();
-            Assert.NotEmpty(own);
-            var drawn = shapes[name];
-            // Every point of each outline is inside what is drawn (a point exactly on the edge may test either way).
-            foreach (var s in own)
-                foreach (var p in s.Select(proj.Pixel))
-                    Assert.True(drawn.Contains(p.X, p.Y) || Enumerable.Range(0, 8).Any(k => drawn.Contains(p.X + 2 * MathF.Cos(k * MathF.PI / 4), p.Y + 2 * MathF.Sin(k * MathF.PI / 4))),
-                        $"hole {hole}: a {name} point at ({p.X:0}, {p.Y:0}) is not drawn");
-            // And nothing reaches past the outlines.
-            var outline = own.SelectMany(s => s.Select(proj.Pixel)).ToList();
-            var box = new SKRect(outline.Min(p => p.X) - 2, outline.Min(p => p.Y) - 2, outline.Max(p => p.X) + 2, outline.Max(p => p.Y) + 2);
-            Assert.True(box.Contains(drawn.Bounds), $"hole {hole}: the drawn {name} {drawn.Bounds} reaches past its outlines {box}");
+            var a = Analyses[hole].Value;
+            using var r = new CharcoalPlateRenderer(Options with { Look = IllustrationLook.Charcoal });
+            var shapes = new Dictionary<string, SKPath>();
+            r.OnShape = (name, path) => shapes[name] = new SKPath(path);
+            using var plate = r.Render(a);
+            var proj = (CharcoalPlateRenderer.PortraitProjection)plate.Projection;
+            foreach (var (name, outlines) in new[] { ("fairway", a.Fairways), ("green", a.Greens) })
+            {
+                var own = outlines.Where(s => !a.Foreign.Contains(s) && s.Count >= 3 && (name == "green" || CharcoalPlateRenderer.ShowsFairway(s, a.Route))).ToList();
+                Assert.NotEmpty(own);
+                var drawn = shapes[name];
+                // Every point of each outline is inside what is drawn (a point exactly on the edge may test either way).
+                foreach (var s in own)
+                    foreach (var p in s.Select(proj.Pixel))
+                        Assert.True(drawn.Contains(p.X, p.Y) || Enumerable.Range(0, 8).Any(k => drawn.Contains(p.X + 2 * MathF.Cos(k * MathF.PI / 4), p.Y + 2 * MathF.Sin(k * MathF.PI / 4))),
+                            $"hole {hole}: a {name} point at ({p.X:0}, {p.Y:0}) is not drawn");
+                // And nothing reaches past the outlines.
+                var outline = own.SelectMany(s => s.Select(proj.Pixel)).ToList();
+                var box = new SKRect(outline.Min(p => p.X) - 2, outline.Min(p => p.Y) - 2, outline.Max(p => p.X) + 2, outline.Max(p => p.Y) + 2);
+                Assert.True(box.Contains(drawn.Bounds), $"hole {hole}: the drawn {name} {drawn.Bounds} reaches past its outlines {box}");
+            }
+            // The turf mass is those shapes and the rough near play, its small gaps closed (4 yds): no band of its own.
+            float yard = SKPoint.Distance(proj.Pixel(a.Green), proj.Pixel(a.Green + new Vec2(HoleAnalysis.Yard, 0)));
+            var parts = new SKPath();
+            foreach (var name in new[] { "fairway", "green", "rough" })
+                if (parts.Op(shapes[name], SKPathOp.Union) is { } next) { parts.Dispose(); parts = next; }
+            using var ring = new SKPath();
+            using (var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 * (5 * yard), StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round })
+                stroke.GetFillPath(parts, ring);
+            var turf = shapes["turf"];
+            var b = turf.Bounds;
+            int outside = 0;
+            for (float y = b.Top; y < b.Bottom; y += yard)
+                for (float x = b.Left; x < b.Right; x += yard)
+                    if (turf.Contains(x, y) && !parts.Contains(x, y) && !ring.Contains(x, y)) outside++;
+            Assert.True(outside == 0, $"hole {hole}: {outside} sq yd of turf lie over 5 yds from any fairway, green or rough");
+            parts.Dispose();
+            foreach (var path in shapes.Values) path.Dispose();
         }
-        // The turf mass is those shapes and the rough near play, its small gaps closed (4 yds): no band of its own.
-        float yard = SKPoint.Distance(proj.Pixel(a.Green), proj.Pixel(a.Green + new Vec2(HoleAnalysis.Yard, 0)));
-        var parts = new SKPath();
-        foreach (var name in new[] { "fairway", "green", "rough" })
-            if (parts.Op(shapes[name], SKPathOp.Union) is { } next) { parts.Dispose(); parts = next; }
-        using var ring = new SKPath();
-        using (var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 * (5 * yard), StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round })
-            stroke.GetFillPath(parts, ring);
-        var turf = shapes["turf"];
-        var b = turf.Bounds;
-        int outside = 0;
-        for (float y = b.Top; y < b.Bottom; y += yard)
-            for (float x = b.Left; x < b.Right; x += yard)
-                if (turf.Contains(x, y) && !parts.Contains(x, y) && !ring.Contains(x, y)) outside++;
-        Assert.True(outside == 0, $"hole {hole}: {outside} sq yd of turf lie over 5 yds from any fairway, green or rough");
-        parts.Dispose();
-        foreach (var path in shapes.Values) path.Dispose();
     }
 
-    /// <summary>
-    /// The Charcoal look on a portrait page with the green at the top; every chance it takes is seeded from the hole,
-    /// so a render is identical each time and the reroll offset changes it; the title sits inside the margins on the
-    /// open side, and every tee set has its ruler.
-    /// </summary>
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void Charcoal_GreenOnTop_SameTwice_RerollChangesIt()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class CharcoalRepeat
     {
-        var a = Analyses[5].Value;
-        var o = Options with { Look = IllustrationLook.Charcoal };
-        using var r = new CharcoalPlateRenderer(o);
-        using var plate = r.Render(a);
-        Assert.True(plate.Green.Y < plate.BackTee.Y - 300, $"green at y {plate.Green.Y:0}, back tee at y {plate.BackTee.Y:0}");
-        var layout = ((CharcoalPlateRenderer.PortraitProjection)plate.Projection).Layout!;
-        Assert.True(layout.Title.Left >= 0 && layout.Title.Right <= CharcoalPlateRenderer.PageWidth && layout.Title.Bottom <= CharcoalPlateRenderer.PageHeight);
-        Assert.Equal(a.TeeSets.Select(t => t.Yards).Distinct().Count(), layout.Rulers.Count);
-        using var again = r.Render(a);
-        Assert.True(SamePixels(plate.Art, again.Art), "two Charcoal renders of hole 5 differ");
-        using var other = new CharcoalPlateRenderer(o with { SeedOffset = 1 });
-        using var rerolled = other.Render(a);
-        Assert.False(SamePixels(plate.Art, rerolled.Art), "the reroll offset changed nothing");
+        /// <summary>
+        /// The Charcoal look on a portrait page with the green at the top; every chance it takes is seeded from the hole,
+        /// so a render is identical each time and the reroll offset changes it; the title sits inside the margins on the
+        /// open side, and every tee set has its ruler.
+        /// </summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Charcoal_GreenOnTop_SameTwice_RerollChangesIt()
+        {
+            var a = Analyses[5].Value;
+            var o = Options with { Look = IllustrationLook.Charcoal };
+            using var r = new CharcoalPlateRenderer(o);
+            using var plate = r.Render(a);
+            Assert.True(plate.Green.Y < plate.BackTee.Y - 300, $"green at y {plate.Green.Y:0}, back tee at y {plate.BackTee.Y:0}");
+            var layout = ((CharcoalPlateRenderer.PortraitProjection)plate.Projection).Layout!;
+            Assert.True(layout.Title.Left >= 0 && layout.Title.Right <= CharcoalPlateRenderer.PageWidth && layout.Title.Bottom <= CharcoalPlateRenderer.PageHeight);
+            Assert.Equal(a.TeeSets.Select(t => t.Yards).Distinct().Count(), layout.Rulers.Count);
+            using var again = r.Render(a);
+            Assert.True(SamePixels(plate.Art, again.Art), "two Charcoal renders of hole 5 differ");
+            using var other = new CharcoalPlateRenderer(o with { SeedOffset = 1 });
+            using var rerolled = other.Render(a);
+            Assert.False(SamePixels(plate.Art, rerolled.Art), "the reroll offset changed nothing");
+        }
     }
 
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void Build_Charcoal_WritesItsOwnPortraitFilesAndALayerSheet()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class CharcoalBuild
     {
-        string dir = Path.Combine(Path.GetTempPath(), $"illustrations-{Guid.NewGuid():N}");
-        try
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Build_Charcoal_WritesItsOwnPortraitFilesAndALayerSheet()
         {
-            var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Options with { Look = IllustrationLook.Charcoal },
-                new IllustrationOutputs { Pngs = true, LayerSheets = true }, [5]);
-            var png = Assert.Single(result.PngPaths);
-            Assert.EndsWith(Path.Combine("Cassimbo - Hole Illustrations (Charcoal)", "Hole_05 (Charcoal).png"), png);
-            Assert.EndsWith("Cassimbo - Hole Illustrations (Charcoal).pdf", result.PdfPath);
-            using (var img = SKBitmap.Decode(png)) Assert.Equal((5400, 7200), (img.Width, img.Height));   // 18 × 24 in at 300 dpi
-            Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(png)!, "Hole_05 (Charcoal) - layers.png")), "layer contact sheet written");
-            var pdf = Encoding.Latin1.GetString(File.ReadAllBytes(result.PdfPath!));
-            Assert.Contains("/MediaBox [0 0 1296 1728]", pdf);
+            string dir = Path.Combine(Path.GetTempPath(), $"illustrations-{Guid.NewGuid():N}");
+            try
+            {
+                var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Options with { Look = IllustrationLook.Charcoal },
+                    new IllustrationOutputs { Pngs = true, LayerSheets = true }, [5]);
+                var png = Assert.Single(result.PngPaths);
+                Assert.EndsWith(Path.Combine("Cassimbo - Hole Illustrations (Charcoal)", "Hole_05 (Charcoal).png"), png);
+                Assert.EndsWith("Cassimbo - Hole Illustrations (Charcoal).pdf", result.PdfPath);
+                using (var img = SKBitmap.Decode(png)) Assert.Equal((5400, 7200), (img.Width, img.Height));   // 18 × 24 in at 300 dpi
+                Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(png)!, "Hole_05 (Charcoal) - layers.png")), "layer contact sheet written");
+                var pdf = Encoding.Latin1.GetString(File.ReadAllBytes(result.PdfPath!));
+                Assert.Contains("/MediaBox [0 0 1296 1728]", pdf);
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
         }
-        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }
 
     /// <summary>The Engraved look: green at the top of a portrait page, and every chance seeded from the hole, so a render is identical each time.</summary>
@@ -665,22 +690,27 @@ public class HoleIllustrationTests
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }
 
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void Build_Raynor_WritesItsOwnFiles_ScaledToTheCoursesLongestHole()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class RaynorBuild
     {
-        string dir = Path.Combine(Path.GetTempPath(), $"illustrations-raynor-{Guid.NewGuid():N}");
-        try
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Build_Raynor_WritesItsOwnFiles_ScaledToTheCoursesLongestHole()
         {
-            var log = new LogLines();
-            var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Options with { Look = IllustrationLook.Raynor },
-                new IllustrationOutputs { Pdf = true, Pngs = true }, [5], log);
-            Assert.EndsWith("Hole Illustrations (Raynor).pdf", result.PdfPath);
-            Assert.EndsWith("Hole_05 (Raynor).png", Assert.Single(result.PngPaths));
-            int longest = Samples.Cassimbo.Holes.Max(h => (int)Math.Round(h.TeeSetLength(Math.Max(0, h.Tees.Count - 1)) / HoleAnalysis.Yard));
-            Assert.Contains(log.Lines, l => l.Contains($"ruler to {longest} yds"));
+            string dir = Path.Combine(Path.GetTempPath(), $"illustrations-raynor-{Guid.NewGuid():N}");
+            try
+            {
+                var log = new LogLines();
+                var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Options with { Look = IllustrationLook.Raynor },
+                    new IllustrationOutputs { Pdf = true, Pngs = true }, [5], log);
+                Assert.EndsWith("Hole Illustrations (Raynor).pdf", result.PdfPath);
+                Assert.EndsWith("Hole_05 (Raynor).png", Assert.Single(result.PngPaths));
+                int longest = Samples.Cassimbo.Holes.Max(h => (int)Math.Round(h.TeeSetLength(Math.Max(0, h.Tees.Count - 1)) / HoleAnalysis.Yard));
+                Assert.Contains(log.Lines, l => l.Contains($"ruler to {longest} yds"));
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
         }
-        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }
 
     /// <summary>

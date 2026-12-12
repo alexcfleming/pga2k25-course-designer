@@ -5,7 +5,7 @@ The suite is one xUnit project, `tests/Pga2K25.Tests`. Every test is labelled wi
 ## How to run it
 
 ```powershell
-tools\test.ps1                 # fast: 358 tests, about 10 s of testing (plus the build)
+tools\test.ps1                 # fast: every test under 3 s, about 30 s of testing (plus the build)
 tools\test.ps1 area HoleSim    # one area, slow tests included
 tools\test.ps1 slow            # only the slow end-to-end tests
 tools\test.ps1 full            # everything: before a commit, a push or a release
@@ -47,7 +47,20 @@ The slow tests are the end-to-end ones: a whole-course water trace (Sangoma's to
 - **Build expensive things once per run.** `Samples` (in the test project) holds course models, the Cassimbo readiness measuring, traced water maps and the Pilolcura simulator setup, shared by every test class. They're read-only: a test that changes a course (a not-water mark, say) loads its own copy with `Samples.Fresh`.
 - **Long test classes are split into nested classes**, which xUnit runs in parallel with the rest (for example `SangomaTests.NotWaterMarks`). A nested class can use its outer class's shared samples.
 - **A test builds only what it checks.** Card tests that don't look at the hole notes turn off `AutoHoleNotes` and draw at low DPI.
+- **Give a long test a class of its own.** xUnit runs one class's tests one after another, so a class holding several minute-long builds finishes last however many cores are free. Move each test over about 20 s into a nested class of its own (`HoleIllustrationTests.CharcoalBuild`, say), and split a slow theory into one nested class per case (`SketchTests.SaganStrip`).
+- **Start the longest single tests first.** `[RunFirst]` (in `RunFirst.cs`) starts a class before the rest, so a test that can't be split, such as the whole-course difficulty run, doesn't begin late and run on alone. Keep it for the one or two longest; marking many classes only makes them crowd each other.
+- **Use the fixture courses for quick product checks.** `samples/fixtures` holds small courses built to a known answer (below); a whole product builds on them in seconds.
 - **Label a new test slow** (`[Trait("Speed", "Slow")]`) if it takes 3 s or more, and give a new class its `[Trait("Area", "...")]`. A test that only looks fast because another test built its shared sample first still belongs in the slow tier: run `tools\test.ps1 fast` and check nothing in it takes seconds.
+
+## Fixture courses
+
+`samples/fixtures` holds courses built to a known answer, listed in `fixtures.json`:
+
+- **`clean.course`** passes every readiness check the course file can answer: 18 straight holes in rows, par 72, 7,395 yds, on ground that tilts gently across the rows.
+- **One copy per readiness check** (21 of them, such as `no-green.course` or `long-walk.course`), each the clean course with one thing changed so that one check fails. `FixtureTests` checks each fails its own check, names the right holes, and that the same check passes on the clean course.
+- **`features.course`**: three holes (par 4, 3 and 5) with four bunkers, a pond dug short of the par 3 green under a water plane, a filled mulch bed and an unfilled mulch outline. `FeatureCourseTests` builds the yardage book, course book and a scorecard map on it in the fast tier.
+
+They're for testing how Studio reads a course, not for matching the game: the real courses stay for that.
 
 ## Timings (6 Nov 2026, 16 cores)
 
@@ -110,6 +123,19 @@ What changed:
 - **Tidying:** the four copies of the flood fill are `SurfaceGrid.StepsFrom`, and the three copies of the normal draw are `ShotDraws.Normal`.
 
 The longest tests are now a mixed bag (a Sangoma not-water trace, a par 5 second shot, the Murray sketch import, product builds), each 50-80 s on a saturated machine and none of them one function's fault.
+
+### 12 Dec 2026: long classes split
+
+The suite had grown to 904 tests and 6 m 50 s, with most of the end of the run spent on a few classes whose minute-long builds ran one after another (`HoleIllustrationTests` alone was over 6 minutes in a row). Each test over about 20 s now has a class of its own and the two slow theories have a class per case, and the whole-course difficulty and pin-rating runs start first. Nothing a test checks changed.
+
+| | Before | After |
+|---|---|---|
+| Full suite, test time (904 tests, PGA 2K25 closed) | 6 m 50 s | 5 m 15 s |
+| Sum of all test times | 4,059 s | 4,612 s |
+
+With the fixture courses added the same day (29 tests: the readiness copies and the feature course's products), the full suite is 933 tests in 5 m 36 s and the fast tier 657 tests in 34 s. The fixtures' 22 readiness reports are worked out side by side on first use: one after another they took 30 s.
+
+The sum rises because more runs at once and each test shares the processor more; the run ends sooner because nothing waits in line behind a long class. 4,600 s of work on 16 cores is about 4 m 50 s at best, so the run is now close to the processor's limit, and the next gain has to come from less work: the longest single test is the whole-course difficulty run (about a minute alone, five in the crowd).
 
 ### 6 Nov 2026: the readiness checker
 

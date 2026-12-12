@@ -35,28 +35,38 @@ public class YardageBookTests
         AssertLabel(a, front: false, 308, 45);
     }
 
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void Hole11_OwnFairwayIsNotFadedAndCrossHazardIsLabelled()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class Hole11
     {
-        var a = Analyze(11);
-        Assert.Contains(a.Fairways, f => !a.Foreign.Contains(f));
-        Assert.Contains(a.BunkerLabels, l => l.IsFront && Math.Abs(l.FromTeeYards - 272) <= 2);
-        Assert.Contains(a.BunkerLabels, l => !l.IsFront && Math.Abs(l.FromTeeYards - 326) <= 2);
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Hole11_OwnFairwayIsNotFadedAndCrossHazardIsLabelled()
+        {
+            var a = Analyze(11);
+            Assert.Contains(a.Fairways, f => !a.Foreign.Contains(f));
+            Assert.Contains(a.BunkerLabels, l => l.IsFront && Math.Abs(l.FromTeeYards - 272) <= 2);
+            Assert.Contains(a.BunkerLabels, l => !l.IsFront && Math.Abs(l.FromTeeYards - 326) <= 2);
+        }
     }
 
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void EveryHole_HasTeeSetsLabelsAndAGreen()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class EveryHole
     {
-        foreach (var h in Course.Value.Holes)
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void EveryHole_HasTeeSetsLabelsAndAGreen()
         {
-            var a = Analyze(h.Number);
-            Assert.Equal(h.Tees.Count, a.TeeSets.Count);
-            for (int i = 0; i < h.Tees.Count; i++)   // yardages come from the course file, front → back
-                Assert.InRange(a.TeeSets[i].Yards - h.TeeSetLength(i) / HoleAnalysis.Yard, -1, 1);
-            Assert.InRange(a.GreenDepthYards, 8, 60);
-            if (a.LengthYards >= 200) Assert.NotEmpty(a.Spots);   // spot heights start 125 yds out, so short par 3s have none
+            foreach (var h in Course.Value.Holes)
+            {
+                var a = Analyze(h.Number);
+                Assert.Equal(h.Tees.Count, a.TeeSets.Count);
+                for (int i = 0; i < h.Tees.Count; i++)   // yardages come from the course file, front → back
+                    Assert.InRange(a.TeeSets[i].Yards - h.TeeSetLength(i) / HoleAnalysis.Yard, -1, 1);
+                Assert.InRange(a.GreenDepthYards, 8, 60);
+                if (a.LengthYards >= 200) Assert.NotEmpty(a.Spots);   // spot heights start 125 yds out, so short par 3s have none
+            }
         }
     }
 

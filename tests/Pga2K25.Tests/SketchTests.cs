@@ -112,14 +112,52 @@ public class SketchTests
     /// gone) has contours no render of today's ground explains. It is matched on its route and grid, and its
     /// contours are told from the pencil by their ink.
     /// </summary>
-    [Trait("Speed", "Slow")]
-    [Theory]
-    [InlineData("sagan-khushun", HoleSheetLayout.Strip, 0.0, false, 50.0, false)]
-    [InlineData("sagan-khushun", HoleSheetLayout.Strip, 0.0, false, 0.0, false)]
-    [InlineData("sagan-khushun", HoleSheetLayout.FullWidth, 0.0, false, 50.0, false)]
-    [InlineData("murray-estate", HoleSheetLayout.Strip, 0.8, true, 50.0, false)]
-    [InlineData("sagan-khushun", HoleSheetLayout.Strip, 0.0, false, 50.0, true)]
-    public void Import_MatchesTheHoleAndPutsThePencilOnTheGround(string courseName, HoleSheetLayout kind, double printedLowerFeet, bool bowed,
+    /// <summary>One sheet import per class, so the five run side by side (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class SaganStrip
+    {
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Import_MatchesTheHoleAndPutsThePencilOnTheGround() => Import("sagan-khushun", HoleSheetLayout.Strip, 0.0, false, 50.0, false);
+    }
+
+    /// <summary>One sheet import per class, so the five run side by side (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class SaganStripNoInset
+    {
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Import_MatchesTheHoleAndPutsThePencilOnTheGround() => Import("sagan-khushun", HoleSheetLayout.Strip, 0.0, false, 0.0, false);
+    }
+
+    /// <summary>One sheet import per class, so the five run side by side (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class SaganFullWidth
+    {
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Import_MatchesTheHoleAndPutsThePencilOnTheGround() => Import("sagan-khushun", HoleSheetLayout.FullWidth, 0.0, false, 50.0, false);
+    }
+
+    /// <summary>One sheet import per class, so the five run side by side (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class MurrayBowed
+    {
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Import_MatchesTheHoleAndPutsThePencilOnTheGround() => Import("murray-estate", HoleSheetLayout.Strip, 0.8, true, 50.0, false);
+    }
+
+    /// <summary>One sheet import per class, so the five run side by side (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class SaganReshaped
+    {
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Import_MatchesTheHoleAndPutsThePencilOnTheGround() => Import("sagan-khushun", HoleSheetLayout.Strip, 0.0, false, 50.0, true);
+    }
+
+    static void Import(string courseName, HoleSheetLayout kind, double printedLowerFeet, bool bowed,
         double printedInsetYards, bool reshapedSince)
     {
         string dir = Path.Combine(Path.GetTempPath(), "pga2k25-sketch-" + Guid.NewGuid().ToString("N"));

@@ -5,6 +5,7 @@ namespace Pga2K25.Tests;
 
 /// <summary>"Rate pins from the greens": the across-the-course thirds, steep cups, and the designer's own pins kept.</summary>
 [Trait("Area", "Readiness")]
+[RunFirst]
 public class PinGreenRatingTests
 {
     static PinGreenResult Pin(int hole, int pin, double avg, bool steep = false) => new(hole, pin, avg, 0.5, steep ? 9 : 1, steep);

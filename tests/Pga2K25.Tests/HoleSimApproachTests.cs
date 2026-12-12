@@ -50,43 +50,53 @@ public class HoleSimApproachTests
         Assert.True(g.Spread(5, 1).Dist >= g.FloorYds * 0.99, "even a short chip has the floor spread");
     }
 
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void The_golfer_is_fitted_to_the_anchors_off_the_green()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "HoleSim")]
+    public class GolferFitRun
     {
-        var fit = Fit.Value;
-        Assert.Equal(21, fit.Rows.Count);                                      // every published row off the green, nothing between them
-        Assert.DoesNotContain(fit.Rows, r => r.Lie == Lie.Green);
-        Assert.True(fit.RmsError < 0.16, $"RMS {fit.RmsError:0.000}");
-        // Approach range: within 0.16 of every anchor from 100 to 240 yds off the fairway, rough and tee.
-        foreach (var r in fit.Rows.Where(r => r.Lie is Lie.Fairway or Lie.Rough or Lie.Tee && r.Yards is >= 100 and <= 240))
-            Assert.True(Math.Abs(r.Error) < 0.16, $"{r.Lie} {r.Yards}: {r.Model:0.00} vs {r.Anchor:0.00}");
-        // The fit stays plausible.
-        var g = fit.Golfer;
-        Assert.InRange(g.DistPct, 0.02, 0.1);
-        Assert.InRange(g.RoughMult, 1, 3.1);
-        Assert.InRange(g.RecoveryMult, 1.4, 4.2);
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void The_golfer_is_fitted_to_the_anchors_off_the_green()
+        {
+            var fit = Fit.Value;
+            Assert.Equal(21, fit.Rows.Count);                                      // every published row off the green, nothing between them
+            Assert.DoesNotContain(fit.Rows, r => r.Lie == Lie.Green);
+            Assert.True(fit.RmsError < 0.16, $"RMS {fit.RmsError:0.000}");
+            // Approach range: within 0.16 of every anchor from 100 to 240 yds off the fairway, rough and tee.
+            foreach (var r in fit.Rows.Where(r => r.Lie is Lie.Fairway or Lie.Rough or Lie.Tee && r.Yards is >= 100 and <= 240))
+                Assert.True(Math.Abs(r.Error) < 0.16, $"{r.Lie} {r.Yards}: {r.Model:0.00} vs {r.Anchor:0.00}");
+            // The fit stays plausible.
+            var g = fit.Golfer;
+            Assert.InRange(g.DistPct, 0.02, 0.1);
+            Assert.InRange(g.RoughMult, 1, 3.1);
+            Assert.InRange(g.RecoveryMult, 1.4, 4.2);
+        }
     }
 
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void A_fit_is_cached_on_disk_by_everything_it_depends_on()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "HoleSim")]
+    public class FitCache
     {
-        var dir = Path.Combine(Path.GetTempPath(), "holesim-fit-" + Guid.NewGuid().ToString("N"));
-        try
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void A_fit_is_cached_on_disk_by_everything_it_depends_on()
         {
-            var start = Sheet.Value.GolferStart() with { FloorYds = 1.6 };      // a key of its own, so this test fits afresh
-            var fit = GolferCalibration.Fit(Anchors.Value, Putter.Value, Ground, Sheet.Value.ShotRules(), Sheet.Value.Lies(), start, dir, samples: 60);
-            var file = Path.Combine(dir, $"golfer-fit-{fit.Key}.json");
-            Assert.True(File.Exists(file));
-            var back = JsonSerializer.Deserialize<GolferFit>(File.ReadAllText(file))!;
-            Assert.Equal(fit.Golfer, back.Golfer);
-            Assert.Equal(fit.Rows.Count, back.Rows.Count);
-            // Change anything the fit depends on and the key changes.
-            var other = GolferCalibration.KeyFor(Anchors.Value, Putter.Value, Ground, Sheet.Value.ShotRules() with { ReleasePct = 0.06 }, start, 60);
-            Assert.NotEqual(fit.Key, other);
+            var dir = Path.Combine(Path.GetTempPath(), "holesim-fit-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var start = Sheet.Value.GolferStart() with { FloorYds = 1.6 };      // a key of its own, so this test fits afresh
+                var fit = GolferCalibration.Fit(Anchors.Value, Putter.Value, Ground, Sheet.Value.ShotRules(), Sheet.Value.Lies(), start, dir, samples: 60);
+                var file = Path.Combine(dir, $"golfer-fit-{fit.Key}.json");
+                Assert.True(File.Exists(file));
+                var back = JsonSerializer.Deserialize<GolferFit>(File.ReadAllText(file))!;
+                Assert.Equal(fit.Golfer, back.Golfer);
+                Assert.Equal(fit.Rows.Count, back.Rows.Count);
+                // Change anything the fit depends on and the key changes.
+                var other = GolferCalibration.KeyFor(Anchors.Value, Putter.Value, Ground, Sheet.Value.ShotRules() with { ReleasePct = 0.06 }, start, 60);
+                Assert.NotEqual(fit.Key, other);
+            }
+            finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
         }
-        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
     }
 
     [Trait("Speed", "Slow")]
@@ -152,16 +162,21 @@ public class HoleSimApproachTests
         Assert.Equal(5, spot.Lat, 1);
     }
 
-    [Trait("Speed", "Slow")]
-    [PrivateSampleFact(Pilolcura)]
-    public void Pilolcura_hole_8_approach_from_153_yds()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "HoleSim")]
+    public class Pilolcura8Approach
     {
-        var m = Samples.PilolcuraHole(8);
-        var c = Samples.PilolcuraShots(8);
-        var from = ApproachSetup.SpotOnRoute(m, 1, 153);
-        var r = ApproachSim.Run(c, from, m.Pins[0].Frame, 1, 400);
-        Assert.Equal(HoleSim.Ground.Fairway, r.Lie);
-        Assert.InRange(r.GreenHit, 0.5, 0.95);
-        Assert.InRange(r.Expected, 2.85, 3.45);
+        [Trait("Speed", "Slow")]
+        [PrivateSampleFact(Pilolcura)]
+        public void Pilolcura_hole_8_approach_from_153_yds()
+        {
+            var m = Samples.PilolcuraHole(8);
+            var c = Samples.PilolcuraShots(8);
+            var from = ApproachSetup.SpotOnRoute(m, 1, 153);
+            var r = ApproachSim.Run(c, from, m.Pins[0].Frame, 1, 400);
+            Assert.Equal(HoleSim.Ground.Fairway, r.Lie);
+            Assert.InRange(r.GreenHit, 0.5, 0.95);
+            Assert.InRange(r.Expected, 2.85, 3.45);
+        }
     }
 }

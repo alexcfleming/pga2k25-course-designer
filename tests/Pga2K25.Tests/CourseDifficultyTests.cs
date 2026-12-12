@@ -5,6 +5,7 @@ namespace Pga2K25.Tests;
 
 /// <summary>The Course Difficulty Estimate: every hole played by the hole design simulator, summed and drawn on one sheet.</summary>
 [Trait("Area", "Products")]
+[RunFirst(0)]
 public class CourseDifficultyTests
 {
     static readonly string CassimboPath = Path.Combine(TestPaths.SamplesDir, "cassimbo.course");

@@ -125,28 +125,33 @@ public class ScorecardMapTests
         Assert.True(merged.Count < layers.BunkerBrushes.Count / 5, $"{merged.Count} shapes from {layers.BunkerBrushes.Count} dabs");
     }
 
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void Build_WritesBothThemes()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class BothThemes
     {
-        string dir = Path.Combine(Path.GetTempPath(), "pga2k25-maps-" + Guid.NewGuid().ToString("N"));
-        try
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Build_WritesBothThemes()
         {
-            var result = ScorecardMapBuilder.Build(Path.Combine(TestPaths.SamplesDir, "cassimbo.course"), dir,
-                new ScorecardMapOptions(), [MapThemeKind.Vintage, MapThemeKind.Modern], pdf: true, scale: 1);
-
-            Assert.Equal(4, result.Files.Count);
-            foreach (var png in result.Files.Where(f => f.EndsWith(".png")))
+            string dir = Path.Combine(Path.GetTempPath(), "pga2k25-maps-" + Guid.NewGuid().ToString("N"));
+            try
             {
-                using var bmp = SKBitmap.Decode(png);
-                Assert.Equal(result.Landscape ? (1100, 850) : (850, 1100), (bmp.Width, bmp.Height));
+                var result = ScorecardMapBuilder.Build(Path.Combine(TestPaths.SamplesDir, "cassimbo.course"), dir,
+                    new ScorecardMapOptions(), [MapThemeKind.Vintage, MapThemeKind.Modern], pdf: true, scale: 1);
+
+                Assert.Equal(4, result.Files.Count);
+                foreach (var png in result.Files.Where(f => f.EndsWith(".png")))
+                {
+                    using var bmp = SKBitmap.Decode(png);
+                    Assert.Equal(result.Landscape ? (1100, 850) : (850, 1100), (bmp.Width, bmp.Height));
+                }
+                Assert.All(result.Files.Where(f => f.EndsWith(".pdf")),
+                    f => Assert.Equal("%PDF-"u8.ToArray(), File.ReadAllBytes(f).Take(5).ToArray()));
             }
-            Assert.All(result.Files.Where(f => f.EndsWith(".pdf")),
-                f => Assert.Equal("%PDF-"u8.ToArray(), File.ReadAllBytes(f).Take(5).ToArray()));
-        }
-        finally
-        {
-            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+            }
         }
     }
 
@@ -493,44 +498,57 @@ public class ScorecardMapTests
         Assert.True(slot * sets <= ScorecardMapRenderer.ShortSide - 196 + 0.5f, "the stack stays above the scale");
     }
 
-    [Trait("Speed", "Slow")]
-    [Theory]
-    [InlineData(MapThemeKind.TravisSketch)]
-    [InlineData(MapThemeKind.MacKenzieSketch)]
-    [InlineData(MapThemeKind.HanseDesign)]
-    public void Build_ArchitectPlans_AreLandscapePngAndPdf(MapThemeKind kind)
+    /// <summary>The MacKenzie plan, the slowest of the three, in a class of its own so it runs beside them.</summary>
+    [Trait("Area", "Products")]
+    public class MacKenziePlan
     {
-        string dir = Path.Combine(Path.GetTempPath(), "pga2k25-maps-" + Guid.NewGuid().ToString("N"));
-        try
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Build_ArchitectPlans_AreLandscapePngAndPdf() => new ArchitectPlans().Build_ArchitectPlans_AreLandscapePngAndPdf(MapThemeKind.MacKenzieSketch);
+    }
+
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class ArchitectPlans
+    {
+        [Trait("Speed", "Slow")]
+        [Theory]
+        [InlineData(MapThemeKind.TravisSketch)]
+        [InlineData(MapThemeKind.HanseDesign)]
+        public void Build_ArchitectPlans_AreLandscapePngAndPdf(MapThemeKind kind)
         {
-            string path = Path.Combine(TestPaths.SamplesDir, "cassimbo.course");
-            var options = new ScorecardMapOptions { Orientation = PageOrientation.Portrait, Credit = "Test Designer" };
-            var result = ScorecardMapBuilder.Build(path, dir, options, [kind], pdf: true, scale: 1);
-            string name = MapTheme.For(kind).Name;
-            Assert.True(result.Landscape);
-            string pdf = result.Files.Single(f => f.EndsWith($"Scorecard Map ({name}).pdf"));
-            Assert.True(new FileInfo(pdf).Length < 20_000_000, "the PDF stays a shareable size");
-            using var bmp = SKBitmap.Decode(result.Files.Single(f => f.EndsWith($"Scorecard Map ({name}).png")));
-            Assert.Equal((1100, 850), (bmp.Width, bmp.Height));
-            int ink = bmp.Pixels.Count(p => p.Red < 80 && p.Green < 80 && p.Blue < 80);
-            int lime = bmp.Pixels.Count(p => p.Green > 190 && p.Green - p.Blue > 70 && p.Red > 160);
-            int salmon = bmp.Pixels.Count(p => p.Red > 215 && p.Red - p.Blue > 45 && p.Green is > 160 and < 215);
-            if (kind == MapThemeKind.HanseDesign)
+            string dir = Path.Combine(Path.GetTempPath(), "pga2k25-maps-" + Guid.NewGuid().ToString("N"));
+            try
             {
-                Assert.True(lime > 40_000, $"painted fairways ({lime})");
-                Assert.True(salmon > 800, $"salmon bunkers ({salmon})");
+                string path = Path.Combine(TestPaths.SamplesDir, "cassimbo.course");
+                var options = new ScorecardMapOptions { Orientation = PageOrientation.Portrait, Credit = "Test Designer" };
+                var result = ScorecardMapBuilder.Build(path, dir, options, [kind], pdf: true, scale: 1);
+                string name = MapTheme.For(kind).Name;
+                Assert.True(result.Landscape);
+                string pdf = result.Files.Single(f => f.EndsWith($"Scorecard Map ({name}).pdf"));
+                Assert.True(new FileInfo(pdf).Length < 20_000_000, "the PDF stays a shareable size");
+                using var bmp = SKBitmap.Decode(result.Files.Single(f => f.EndsWith($"Scorecard Map ({name}).png")));
+                Assert.Equal((1100, 850), (bmp.Width, bmp.Height));
+                int ink = bmp.Pixels.Count(p => p.Red < 80 && p.Green < 80 && p.Blue < 80);
+                int lime = bmp.Pixels.Count(p => p.Green > 190 && p.Green - p.Blue > 70 && p.Red > 160);
+                int salmon = bmp.Pixels.Count(p => p.Red > 215 && p.Red - p.Blue > 45 && p.Green is > 160 and < 215);
+                if (kind == MapThemeKind.HanseDesign)
+                {
+                    Assert.True(lime > 40_000, $"painted fairways ({lime})");
+                    Assert.True(salmon > 800, $"salmon bunkers ({salmon})");
+                }
+                else
+                {
+                    // Pen and ink: black lines on paper, and no colour.
+                    Assert.True(ink > 2_500, $"ink drawn ({ink})");
+                    Assert.Equal(0, lime);
+                    Assert.True(bmp.Pixels.Count(p => Math.Max(p.Red, Math.Max(p.Green, p.Blue)) - Math.Min(p.Red, Math.Min(p.Green, p.Blue)) > 30) < 2_000, "monochrome");
+                }
             }
-            else
+            finally
             {
-                // Pen and ink: black lines on paper, and no colour.
-                Assert.True(ink > 2_500, $"ink drawn ({ink})");
-                Assert.Equal(0, lime);
-                Assert.True(bmp.Pixels.Count(p => Math.Max(p.Red, Math.Max(p.Green, p.Blue)) - Math.Min(p.Red, Math.Min(p.Green, p.Blue)) > 30) < 2_000, "monochrome");
+                if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
             }
-        }
-        finally
-        {
-            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
     }
 
@@ -590,32 +608,37 @@ public class ScorecardMapTests
         Assert.Equal("Inspired by RGD", ScorecardMapRenderer.GrassingStyleCredit);
     }
 
-    [Trait("Speed", "Slow")]
-    [Theory]
-    [InlineData(PageOrientation.Auto, true)]       // Cassimbo is wider than tall
-    [InlineData(PageOrientation.Portrait, false)]
-    public void Build_RgdStyle2_DrawsRoseContoursAndGreenFairwaysEitherWayRound(PageOrientation orientation, bool landscape)
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class RgdStyle2
     {
-        string dir = Path.Combine(Path.GetTempPath(), "pga2k25-maps-" + Guid.NewGuid().ToString("N"));
-        try
+        [Trait("Speed", "Slow")]
+        [Theory]
+        [InlineData(PageOrientation.Auto, true)]       // Cassimbo is wider than tall
+        [InlineData(PageOrientation.Portrait, false)]
+        public void Build_RgdStyle2_DrawsRoseContoursAndGreenFairwaysEitherWayRound(PageOrientation orientation, bool landscape)
         {
-            string path = Path.Combine(TestPaths.SamplesDir, "cassimbo.course");
-            var options = new ScorecardMapOptions { Orientation = orientation, Credit = "Test Designer" };
-            var result = ScorecardMapBuilder.Build(path, dir, options, [MapThemeKind.GrassingPlan], pdf: true, scale: 1);
-            Assert.Equal(landscape, result.Landscape);
-            string pdf = result.Files.Single(f => f.EndsWith("Scorecard Map (RGD Style 2).pdf"));
-            Assert.True(new FileInfo(pdf).Length < 20_000_000, "the PDF stays a shareable size");
-            using var bmp = SKBitmap.Decode(result.Files.Single(f => f.EndsWith("Scorecard Map (RGD Style 2).png")));
-            Assert.Equal(landscape ? (1100, 850) : (850, 1100), (bmp.Width, bmp.Height));
-            // Rose contours (red and blue above green), green fairways (green well above red and blue).
-            int rose = bmp.Pixels.Count(p => p.Red - p.Green > 25 && p.Blue - p.Green > 10);
-            int green = bmp.Pixels.Count(p => p.Green - p.Red > 25 && p.Green - p.Blue > 40);
-            Assert.True(rose > 3_000, $"rose survey contours ({rose})");
-            Assert.True(green > 20_000, $"green fairways ({green})");
-        }
-        finally
-        {
-            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+            string dir = Path.Combine(Path.GetTempPath(), "pga2k25-maps-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string path = Path.Combine(TestPaths.SamplesDir, "cassimbo.course");
+                var options = new ScorecardMapOptions { Orientation = orientation, Credit = "Test Designer" };
+                var result = ScorecardMapBuilder.Build(path, dir, options, [MapThemeKind.GrassingPlan], pdf: true, scale: 1);
+                Assert.Equal(landscape, result.Landscape);
+                string pdf = result.Files.Single(f => f.EndsWith("Scorecard Map (RGD Style 2).pdf"));
+                Assert.True(new FileInfo(pdf).Length < 20_000_000, "the PDF stays a shareable size");
+                using var bmp = SKBitmap.Decode(result.Files.Single(f => f.EndsWith("Scorecard Map (RGD Style 2).png")));
+                Assert.Equal(landscape ? (1100, 850) : (850, 1100), (bmp.Width, bmp.Height));
+                // Rose contours (red and blue above green), green fairways (green well above red and blue).
+                int rose = bmp.Pixels.Count(p => p.Red - p.Green > 25 && p.Blue - p.Green > 10);
+                int green = bmp.Pixels.Count(p => p.Green - p.Red > 25 && p.Green - p.Blue > 40);
+                Assert.True(rose > 3_000, $"rose survey contours ({rose})");
+                Assert.True(green > 20_000, $"green fairways ({green})");
+            }
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+            }
         }
     }
 

@@ -54,37 +54,47 @@ public class StrategySheetTests
         Assert.Contains("5 pins", ex.Message);
     }
 
-    [Fact]
-    public void A_line_over_a_bunker_crosses_it_and_finds_its_far_edge()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "HoleSim")]
+    public class LineOverBunker
     {
-        var c = StrategyFixtures.DiagonalBunker();
-        var run = StrategySheetBuilder.Crossed(c.Grid, new FramePoint(0, 0), new FramePoint(0, 320));
-        Assert.NotNull(run);
-        Assert.Equal(Ground.Bunker, run!.Value.Ground);
-        Assert.InRange(run.Value.Far.Along, 277, 279);   // 262 + 0.4 × 40 at the centre line
-        Assert.Null(StrategySheetBuilder.Crossed(c.Grid, new FramePoint(0, 0), new FramePoint(0, 200)));
-        // A drive finishing in the sand hasn't crossed it, but it isn't a lay-up either.
-        Assert.Null(StrategySheetBuilder.Crossed(c.Grid, new FramePoint(0, 0), new FramePoint(0, 265)));
-        Assert.True(StrategySheetBuilder.Reaches(c.Grid, new FramePoint(0, 0), new FramePoint(0, 265)));
-        Assert.False(StrategySheetBuilder.Reaches(c.Grid, new FramePoint(0, 0), new FramePoint(0, 200)));
+        [Fact]
+        public void A_line_over_a_bunker_crosses_it_and_finds_its_far_edge()
+        {
+            var c = StrategyFixtures.DiagonalBunker();
+            var run = StrategySheetBuilder.Crossed(c.Grid, new FramePoint(0, 0), new FramePoint(0, 320));
+            Assert.NotNull(run);
+            Assert.Equal(Ground.Bunker, run!.Value.Ground);
+            Assert.InRange(run.Value.Far.Along, 277, 279);   // 262 + 0.4 × 40 at the centre line
+            Assert.Null(StrategySheetBuilder.Crossed(c.Grid, new FramePoint(0, 0), new FramePoint(0, 200)));
+            // A drive finishing in the sand hasn't crossed it, but it isn't a lay-up either.
+            Assert.Null(StrategySheetBuilder.Crossed(c.Grid, new FramePoint(0, 0), new FramePoint(0, 265)));
+            Assert.True(StrategySheetBuilder.Reaches(c.Grid, new FramePoint(0, 0), new FramePoint(0, 265)));
+            Assert.False(StrategySheetBuilder.Reaches(c.Grid, new FramePoint(0, 0), new FramePoint(0, 200)));
+        }
     }
 
-    /// <summary>
-    /// §10 fixture: Power carries the diagonal bunker and that carry leads the sheet; Normal reaches the bunker's short
-    /// left end, so it is told it takes the short end rather than that it can't carry; and the side zones don't run
-    /// all four pins together. Built with the four-decision cap lifted, so the short end shows below the top four.
-    /// </summary>
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void The_diagonal_bunker_gives_a_carry_a_short_end_and_separate_zones()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "HoleSim")]
+    public class DiagonalBunker
     {
-        var d = StrategySheetBuilder.Build(FixtureInput(StrategyFixtures.DiagonalBunker()) with { MaxDecisions = 20 });
-        var why = string.Join(" | ", d.Decisions.Select(x => $"{x.Kind} {x.Stake:0.00}: {x.Text}"));
-        var carry = d.Decisions.FirstOrDefault(x => x.Kind == DecisionKind.Carry);
-        Assert.True(carry is not null && carry.Text.StartsWith("Power carries the bunker") && carry == d.Decisions[0], why);
-        Assert.DoesNotContain(d.Decisions, x => x.Text.Contains("can’t carry"));
-        Assert.Contains(d.Decisions, x => x.Kind == DecisionKind.CantCarry && x.Text.StartsWith("Normal takes the short end"));
-        Assert.True(d.SideZones.Count >= 2 && d.SideZones.All(z => z.Pins.Count < 4), why);
+        /// <summary>
+        /// §10 fixture: Power carries the diagonal bunker and that carry leads the sheet; Normal reaches the bunker's short
+        /// left end, so it is told it takes the short end rather than that it can't carry; and the side zones don't run
+        /// all four pins together. Built with the four-decision cap lifted, so the short end shows below the top four.
+        /// </summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void The_diagonal_bunker_gives_a_carry_a_short_end_and_separate_zones()
+        {
+            var d = StrategySheetBuilder.Build(FixtureInput(StrategyFixtures.DiagonalBunker()) with { MaxDecisions = 20 });
+            var why = string.Join(" | ", d.Decisions.Select(x => $"{x.Kind} {x.Stake:0.00}: {x.Text}"));
+            var carry = d.Decisions.FirstOrDefault(x => x.Kind == DecisionKind.Carry);
+            Assert.True(carry is not null && carry.Text.StartsWith("Power carries the bunker") && carry == d.Decisions[0], why);
+            Assert.DoesNotContain(d.Decisions, x => x.Text.Contains("can’t carry"));
+            Assert.Contains(d.Decisions, x => x.Kind == DecisionKind.CantCarry && x.Text.StartsWith("Normal takes the short end"));
+            Assert.True(d.SideZones.Count >= 2 && d.SideZones.All(z => z.Pins.Count < 4), why);
+        }
     }
 
     /// <summary>§10 fixture: a flat open hole has no side zones and prints that no decision is worth anything off the tee.</summary>
@@ -174,19 +184,24 @@ public class StrategySheetTests
         Assert.True(d.Decisions.Count <= 4);
     }
 
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void The_same_sheet_writes_the_same_bytes()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "HoleSim")]
+    public class SameBytes
     {
-        var (d, a) = Cassimbo3.Value;
-        string dir = Path.Combine(Path.GetTempPath(), "strategy-sheet-" + Guid.NewGuid().ToString("N"));
-        try
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void The_same_sheet_writes_the_same_bytes()
         {
-            var when = new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc);
-            StrategySheetRenderer.WritePdf(Path.Combine(dir, "a.pdf"), d, a, new YardageOptions(), when);
-            StrategySheetRenderer.WritePdf(Path.Combine(dir, "b.pdf"), d, a, new YardageOptions(), when);
-            Assert.Equal(File.ReadAllBytes(Path.Combine(dir, "a.pdf")), File.ReadAllBytes(Path.Combine(dir, "b.pdf")));
+            var (d, a) = Cassimbo3.Value;
+            string dir = Path.Combine(Path.GetTempPath(), "strategy-sheet-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var when = new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc);
+                StrategySheetRenderer.WritePdf(Path.Combine(dir, "a.pdf"), d, a, new YardageOptions(), when);
+                StrategySheetRenderer.WritePdf(Path.Combine(dir, "b.pdf"), d, a, new YardageOptions(), when);
+                Assert.Equal(File.ReadAllBytes(Path.Combine(dir, "a.pdf")), File.ReadAllBytes(Path.Combine(dir, "b.pdf")));
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
         }
-        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }
 }

@@ -100,79 +100,89 @@ public class CourseBookTests
 
     // ───────── Hole facts ─────────
 
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void Facts_ForCassimboHole3_AreMeasuredAndConsistent()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class Hole3Facts
     {
-        var a = Analyze(3);
-        var f = HoleFacts.From(a, "Test");
-        Assert.Equal(a.LengthYards, f.Yards);
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Facts_ForCassimboHole3_AreMeasuredAndConsistent()
+        {
+            var a = Analyze(3);
+            var f = HoleFacts.From(a, "Test");
+            Assert.Equal(a.LengthYards, f.Yards);
 
-        // Tees: forward tees sit ahead of the back tee, which is at 0; climbs match the yardage book's tee heights.
-        Assert.Equal(0, f.Tees[^1].OffsetYards);
-        Assert.True(f.Tees.Zip(f.Tees.Skip(1)).All(p => p.First.OffsetYards >= p.Second.OffsetYards), "offsets shrink toward the back tee");
-        for (int i = 0; i < f.Tees.Count; i++) Assert.Equal(-a.TeeSets[i].ElevationFt, f.Tees[i].ClimbFeet, 1);
+            // Tees: forward tees sit ahead of the back tee, which is at 0; climbs match the yardage book's tee heights.
+            Assert.Equal(0, f.Tees[^1].OffsetYards);
+            Assert.True(f.Tees.Zip(f.Tees.Skip(1)).All(p => p.First.OffsetYards >= p.Second.OffsetYards), "offsets shrink toward the back tee");
+            for (int i = 0; i < f.Tees.Count; i++) Assert.Equal(-a.TeeSets[i].ElevationFt, f.Tees[i].ClimbFeet, 1);
 
-        // Profile every 2 yds from the back tee, starting at 0 ft.
-        Assert.Equal(0, f.Profile[0].Yards);
-        Assert.Equal(0, f.Profile[0].Feet, 1);
-        Assert.All(f.Profile.Zip(f.Profile.Skip(1)), p => Assert.Equal(HoleFacts.ProfileStepYards, p.Second.Yards - p.First.Yards));
-        Assert.Equal(f.Profile.Min(p => p.Feet), f.Low!.Feet);
-        Assert.Equal(f.Profile.Max(p => p.Feet), f.High!.Feet);
+            // Profile every 2 yds from the back tee, starting at 0 ft.
+            Assert.Equal(0, f.Profile[0].Yards);
+            Assert.Equal(0, f.Profile[0].Feet, 1);
+            Assert.All(f.Profile.Zip(f.Profile.Skip(1)), p => Assert.Equal(HoleFacts.ProfileStepYards, p.Second.Yards - p.First.Yards));
+            Assert.Equal(f.Profile.Min(p => p.Feet), f.Low!.Feet);
+            Assert.Equal(f.Profile.Max(p => p.Feet), f.High!.Feet);
 
-        // Fairway: starts somewhere, widths only at the stations, the narrowest no wider than the widest.
-        Assert.NotNull(f.FairwayStartYards);
-        Assert.All(f.Widths, w => Assert.Contains(w.Yards, HoleFacts.WidthStations));
-        Assert.All(f.Widths, w => Assert.True(w.LeftEdge < w.RightEdge));
-        Assert.True(f.Narrowest!.Width <= f.Widest!.Width);
+            // Fairway: starts somewhere, widths only at the stations, the narrowest no wider than the widest.
+            Assert.NotNull(f.FairwayStartYards);
+            Assert.All(f.Widths, w => Assert.Contains(w.Yards, HoleFacts.WidthStations));
+            Assert.All(f.Widths, w => Assert.True(w.LeftEdge < w.RightEdge));
+            Assert.True(f.Narrowest!.Width <= f.Widest!.Width);
 
-        // Hazards: in order along the line, each with a side that matches whether it crosses.
-        Assert.NotEmpty(f.Hazards);
-        Assert.All(f.Hazards, h => Assert.True(h.StartYards <= h.EndYards));
-        Assert.All(f.Hazards, h => Assert.Equal(h.CrossesLine, h.Side == "crossing"));
-        Assert.All(f.Hazards, h => Assert.True(h.NearestYards <= HoleFacts.HazardReachYards));
-        Assert.Equal(f.Hazards.OrderBy(h => h.StartYards).ToList(), f.Hazards);
+            // Hazards: in order along the line, each with a side that matches whether it crosses.
+            Assert.NotEmpty(f.Hazards);
+            Assert.All(f.Hazards, h => Assert.True(h.StartYards <= h.EndYards));
+            Assert.All(f.Hazards, h => Assert.Equal(h.CrossesLine, h.Side == "crossing"));
+            Assert.All(f.Hazards, h => Assert.True(h.NearestYards <= HoleFacts.HazardReachYards));
+            Assert.Equal(f.Hazards.OrderBy(h => h.StartYards).ToList(), f.Hazards);
 
-        Assert.NotNull(f.Green);
-        Assert.Equal(a.GreenDepthYards, f.Green!.DepthYards);
-        Assert.True(f.Green.WidthYards > 5);
-        Assert.Equal(f.Green.Bunkers, f.Green.BunkerSides.Count);
+            Assert.NotNull(f.Green);
+            Assert.Equal(a.GreenDepthYards, f.Green!.DepthYards);
+            Assert.True(f.Green.WidthYards > 5);
+            Assert.Equal(f.Green.Bunkers, f.Green.BunkerSides.Count);
+        }
     }
 
     // ───────── The course book ─────────
 
-    [Trait("Speed", "Slow")]
-    [Fact]
-    public void CourseBook_WritesTheBookAndFacts_WithNotesForTheTeeAndDroppedSentencesListed()
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class WholeBook
     {
-        string dir = Path.Combine(Path.GetTempPath(), "coursebook-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void CourseBook_WritesTheBookAndFacts_WithNotesForTheTeeAndDroppedSentencesListed()
         {
-            var holes = new CourseHoles { TeeNames = ["Red", "White", "Blue", "Black"] };
-            var e = holes.Entry(3);
-            e.Name = "Long Walk";
-            e.Notes = "A ditch crosses at {t:20}. Lay up short of {t:400}.";
-            CourseHolesFile.Save(dir, holes);
+            string dir = Path.Combine(Path.GetTempPath(), "coursebook-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var holes = new CourseHoles { TeeNames = ["Red", "White", "Blue", "Black"] };
+                var e = holes.Entry(3);
+                e.Name = "Long Walk";
+                e.Notes = "A ditch crosses at {t:20}. Lay up short of {t:400}.";
+                CourseHolesFile.Save(dir, holes);
 
-            var result = CourseBookBuilder.Build(CassimboPath, dir, new CourseBookOptions { Credit = "A. Designer" });
-            string md = File.ReadAllText(result.MarkdownPath);
-            Assert.StartsWith("# ", md);
-            Assert.Contains("Designed by A. Designer", md);
-            Assert.Contains("## Scorecard", md);
-            Assert.Contains("| Black |", md);
-            Assert.Contains("### 3 · Long Walk", md);
-            Assert.Contains("**Notes (Black tee):** A ditch crosses at 20. Lay up short of 400.", md);
-            Assert.Contains("## Data-quality notes", md);
-            // The ditch is behind every forward tee on hole 3 (499 to 537 yds), so it is left out there and listed.
-            Assert.Contains(result.Quality, q => q.StartsWith("Hole 3 notes, Red tee: left out \"A ditch crosses at {t:20}.\""));
-            Assert.Contains("**Strategy:** not analysed on this save.", md);
+                var result = CourseBookBuilder.Build(CassimboPath, dir, new CourseBookOptions { Credit = "A. Designer" });
+                string md = File.ReadAllText(result.MarkdownPath);
+                Assert.StartsWith("# ", md);
+                Assert.Contains("Designed by A. Designer", md);
+                Assert.Contains("## Scorecard", md);
+                Assert.Contains("| Black |", md);
+                Assert.Contains("### 3 · Long Walk", md);
+                Assert.Contains("**Notes (Black tee):** A ditch crosses at 20. Lay up short of 400.", md);
+                Assert.Contains("## Data-quality notes", md);
+                // The ditch is behind every forward tee on hole 3 (499 to 537 yds), so it is left out there and listed.
+                Assert.Contains(result.Quality, q => q.StartsWith("Hole 3 notes, Red tee: left out \"A ditch crosses at {t:20}.\""));
+                Assert.Contains("**Strategy:** not analysed on this save.", md);
 
-            using var json = JsonDocument.Parse(File.ReadAllText(result.JsonPath));
-            Assert.Equal(Course.Value.Holes.Count, json.RootElement.GetProperty("holes").GetArrayLength());
-            Assert.Equal("Long Walk", json.RootElement.GetProperty("holes")[2].GetProperty("name").GetString());
+                using var json = JsonDocument.Parse(File.ReadAllText(result.JsonPath));
+                Assert.Equal(Course.Value.Holes.Count, json.RootElement.GetProperty("holes").GetArrayLength());
+                Assert.Equal("Long Walk", json.RootElement.GetProperty("holes")[2].GetProperty("name").GetString());
+            }
+            finally { Directory.Delete(dir, true); }
         }
-        finally { Directory.Delete(dir, true); }
     }
 
     // ───────── Readiness ─────────
