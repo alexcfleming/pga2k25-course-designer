@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.5.0
+COURSE DESIGNER STUDIO - release 5.6.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -8,13 +8,15 @@ Reads your .course files and makes printable products from them:
     (PNG and PDF)
   - Hole sheets: a terrain sketch sheet per hole (PNG and PDF)
   - Greens book: slope and fall of every green, and each green in 3D
-  - Yardage book, scorecard maps (eighteen styles) and course cards
+  - Yardage book, scorecard maps (nineteen styles) and course cards
     (including a Wind Card when the course has a wind rose)
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
     pencil, Fried Egg ink and washes on a landscape page, Charcoal
-    mixed media, Engraved pen hatching or Raynor coloured pencil on
-    grid paper (PNG and PDF)
+    mixed media, Engraved pen hatching, Raynor coloured pencil on
+    grid paper or Field Guide topographic maps (PNG and PDF)
+  - Course book: a plain-text book of the course, hole by hole, with
+    measured hole facts and your notes
   - Construction estimate: what the course might cost to build as a real
     course, with a low / likely / high range (illustrative, not a bid)
 And a Hole design simulator that plays one hole thousands of times, tee
@@ -236,6 +238,30 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 5.6.0
+Field Guide: a new scorecard map and hole illustration look, a quiet
+topographic style inspired by GroundWorthKnowing.
+- Scorecard map: an 18 x 24 in portrait course map with thin contours,
+  soft rough halos, purple (front nine) and dark green (back nine)
+  routes, and a title panel with a ruled scorecard.
+- Hole plates: the back tee to the pin straight up the page, contours,
+  dashed purple distance arcs from the pin every 50 yds from 100 to 300,
+  tee markers at each tee set, and a big purple hole number.
+- Tick Field Guide under Styles to build on either page.
+Yardage book: a "Distance arcs from the pin" tick swaps the circles from
+the green centre for short arcs from the pin, across the hole only.
+Course book (new product): one plain-text (Markdown) book for the whole
+course: the scorecard for every tee, and per hole its climb from each
+tee, fairway widths, hazards near the line, carries, the green, your
+notes and the simulator's Strategy verdicts, plus a data-quality list.
+The facts are also written as "<course> - Hole Facts.json".
+Course settings > Holes has a Notes box under each hole. Write distances
+from the back tee as {t:255} and each tee set reads its own distance; a
+sentence under 10 yds from a tee is left out on that tee.
+Publish readiness: two new notes, a par longer than a par above it and a
+hazard behind a forward tee.
+Fixed: Raynor plates were mirrored left to right in 5.5.0. Rebuild them.
 
 NEW IN 5.5.0
 Hole illustrations: a Raynor look, after Seth Raynor's hole drawings.
