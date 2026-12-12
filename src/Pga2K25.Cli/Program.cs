@@ -16,13 +16,19 @@ const string Usage = """
                        [--holes 1,2,3] [--hardness 0.85] [--blur 1.0] [--bunker-depths] [--credit "NAME"]
                        [--3d] [--3d-sheet] [--html3d] [--exaggeration 1|3|5|8|12] [--colour elevation|slope]
     pga2k25 yardage <file.course> [-o <dir>] [--holes 1,2] [--png] [--no-pdf]
-                    [--verbose] [--credit "NAME"] [--green-3d]
+                    [--verbose] [--credit "NAME"] [--green-3d] [--pin-arcs]
       default output: one PDF workbook, a portrait 4.25 x 11 in page per hole
       --png       also write a 1275 x 3300 px PNG per hole
       --green-3d  a card on each page with the green in 3D (from the approach, heights x5), in the
                   map corner that keeps clearest of the hole
+      --pin-arcs  distance arcs from the pin across the hole (100-300 yds every 50) in place of the
+                  circles from the green centre
+    pga2k25 coursebook <file.course> [-o <dir>] [--credit "NAME"] [--tee N]
+      writes "<course> - Course Book.md" (meta, scorecard, per-hole facts, notes, Strategy verdicts, data-quality
+      notes) and "<course> - Hole Facts.json"; reads Holes.json, Place.json and Hole Sim/strategy types.json in <dir>
+      --tee N     write the notes out for tee set N (1 = shortest); default the back tee
     pga2k25 illustrations <file.course> [-o <dir>] [--holes 1,4,11] [--png] [--no-pdf] [--waste]
-                          [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg|charcoal|engraved|raynor] [--raynor-font architects|caveat] [--template N=NAME] [--verbose]
+                          [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg|charcoal|engraved|raynor|field-guide] [--raynor-font architects|caveat] [--template N=NAME] [--verbose]
       hole illustrations: one watercolour-and-ink plate per hole, 8.5 x 11 in portrait
       ("<course> - Hole Illustrations.pdf"), after the hole plates of Jim Ryan, illustrated
       by Tyler J. Rae; the ruler
@@ -165,6 +171,7 @@ try
         case "greensbook": return GreensBook(args[1], args[2..]);
         case "scorecard": return Scorecard(args[1], args[2..]);
         case "yardage": return Yardage(args[1], args[2..]);
+        case "coursebook": return CourseBook(args[1], args[2..]);
         case "illustrations": return Illustrations(args[1], args[2..]);
         case "terrain": return Terrain(args[1], args[2..]);
         case "cards": return Cards(args[1], args[2..]);
@@ -1191,11 +1198,31 @@ static int Yardage(string path, string[] rest)
             case "--pdf": break;   // default; accepted for compatibility
             case "--credit": options = options with { Credit = Next() }; break;
             case "--green-3d": options = options with { Green3D = true }; break;
+            case "--pin-arcs": options = options with { PinArcs = true }; break;
             default: throw new ArgumentException($"unknown option {rest[i]}");
         }
     }
     if (!outputs.Pdf && !outputs.Pngs) throw new ArgumentException("--no-pdf needs --png, or there is nothing to write");
     YardageBookBuilder.Build(path, outDir, options, outputs, holes, new SyncProgress(Console.WriteLine), verbose);
+    return 0;
+}
+
+static int CourseBook(string path, string[] rest)
+{
+    var options = new Pga2K25.CourseCard.CourseBookOptions();
+    string outDir = Path.GetDirectoryName(Path.GetFullPath(path))!;
+    for (int i = 0; i < rest.Length; i++)
+    {
+        string Next() => i + 1 < rest.Length ? rest[++i] : throw new ArgumentException($"{rest[i]} needs a value");
+        switch (rest[i])
+        {
+            case "-o": case "--out": outDir = Next(); break;
+            case "--credit": options = options with { Credit = Next() }; break;
+            case "--tee": options = options with { NotesTee = int.Parse(Next()) - 1 }; break;
+            default: throw new ArgumentException($"unknown option {rest[i]}");
+        }
+    }
+    Pga2K25.CourseCard.CourseBookBuilder.Build(path, outDir, options, new SyncProgress(Console.WriteLine));
     return 0;
 }
 
@@ -1230,7 +1257,7 @@ static int Illustrations(string path, string[] rest)
                 options = options with { TemplateNames = names };
                 break;
             }
-            case "--look": options = options with { Look = Next().ToLowerInvariant() switch { "coore" or "coore-crenshaw" or "cc" => IllustrationLook.CooreCrenshaw, "watercolour" or "watercolor" => IllustrationLook.Watercolour, "fried-egg" or "friedegg" or "fe" => IllustrationLook.FriedEgg, "charcoal" => IllustrationLook.Charcoal, "engraved" => IllustrationLook.Engraved, "raynor" => IllustrationLook.Raynor, var l => throw new ArgumentException($"unknown look {l}") } }; break;
+            case "--look": options = options with { Look = Next().ToLowerInvariant() switch { "coore" or "coore-crenshaw" or "cc" => IllustrationLook.CooreCrenshaw, "watercolour" or "watercolor" => IllustrationLook.Watercolour, "fried-egg" or "friedegg" or "fe" => IllustrationLook.FriedEgg, "charcoal" => IllustrationLook.Charcoal, "engraved" => IllustrationLook.Engraved, "raynor" => IllustrationLook.Raynor, "fieldguide" or "field-guide" => IllustrationLook.FieldGuide, var l => throw new ArgumentException($"unknown look {l}") } }; break;
             default: throw new ArgumentException($"unknown option {rest[i]}");
         }
     }
@@ -1431,6 +1458,7 @@ static int Scorecard(string path, string[] rest)
                     "record" or "courserecord" or "course-record" => [MapThemeKind.Record],
                     "club" or "clubmap" or "club-map" => [MapThemeKind.ClubMap],
                     "1974" or "print1974" or "1974-print" or "izatt" => [MapThemeKind.Print1974],
+                    "fieldguide" or "field-guide" => [MapThemeKind.FieldGuide],
                     "illustrated" => [MapThemeKind.Illustrated],
                     "plansheet" or "plan-sheet" or "plan" or "rgd1" or "rgd-style-1" => [MapThemeKind.PlanSheet],
                     "modernillustrated" or "modern-illustrated" => [MapThemeKind.ModernIllustrated],

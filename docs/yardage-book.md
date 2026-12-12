@@ -87,6 +87,18 @@ With **3D green card** ticked on the Yardage book page (Studio: the **Add:** row
 dotnet run --project src/Pga2K25.Cli -- yardage samples/courses/cassimbo.course -o out --green-3d
 ```
 
+## Distance arcs from the pin (5.5)
+
+With **Distance arcs from the pin** ticked on the Yardage book page (Studio: the **Add:** row beside 3D green card, saved per course in `CourseExtras.YardagePinArcs`, off to start with; CLI `--pin-arcs`), the page swaps its full circles from the green centre for short dashed arcs from the pin, as the Field Guide hole plates draw them (`PinArcs`, shared by both):
+
+- **Where:** every 50 yds from 100 to 300, from the first pin, none within 30 yds of the back tee. Each arc reaches 62 yds either side of the line back to the tee, so it crosses the hole and its rough, not the whole page.
+- **Labels:** in the page's gold at the arc's end on the player's right. Where a carry, width or aim-point number already sits there, the label slides out along the arc; if it still has no room it is left off, since the number already on the page says the same.
+- The dashed arcs from the tee (when the page draws them) are unchanged.
+
+```bash
+dotnet run --project src/Pga2K25.Cli -- yardage samples/courses/cassimbo.course -o out --pin-arcs
+```
+
 ## Rock footprints
 
 Rocks are drawn as they show above the ground, from the measured rock shapes in [Rocks](rocks.md). Each rock's outline is

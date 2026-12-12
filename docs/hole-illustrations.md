@@ -1,12 +1,12 @@
 # Hole illustrations
 
-One illustrated plate per hole, in any of six looks: watercolour and ink (below), Coore & Crenshaw pencil (see **Coore & Crenshaw look**), Fried Egg ink and washes on a landscape page (see **Fried Egg look**), Charcoal mixed media on an 18 × 24 in portrait page (see **Charcoal look**) Engraved flow-hatched pen work on an 11 × 14 in portrait page (see **Engraved look**) and Raynor coloured pencil on 30-yard grid paper (see **Raynor look**). The watercolour plate is on US Letter portrait (8.5 × 11 in), after the hole plates posted by Jim Ryan (`jimryangcdesign`), such as the Wakonda Club plates illustrated by Tyler J. Rae, and every plate credits both in its footer, before the designer credit, the same way the Plan Sheet scorecard map credits the RGD Artworks Course Graphics Dept.
+One illustrated plate per hole, in any of seven looks: watercolour and ink (below), Coore & Crenshaw pencil (see **Coore & Crenshaw look**), Fried Egg ink and washes on a landscape page (see **Fried Egg look**), Charcoal mixed media on an 18 × 24 in portrait page (see **Charcoal look**) Engraved flow-hatched pen work on an 11 × 14 in portrait page (see **Engraved look**), Raynor coloured pencil on 30-yard grid paper (see **Raynor look**) and Field Guide topographic hole maps (see **Field Guide look**). The watercolour plate is on US Letter portrait (8.5 × 11 in), after the hole plates posted by Jim Ryan (`jimryangcdesign`), such as the Wakonda Club plates illustrated by Tyler J. Rae, and every plate credits both in its footer, before the designer credit, the same way the Plan Sheet scorecard map credits the RGD Artworks Course Graphics Dept.
 
 Every look draws the hole's own surfaces, decided as on the [yardage book](yardage-book.md) (where other holes' shapes are faded): one green, the one holding the pin, so a practice green by the tee and its apron and bunkers are not the hole's; and a neighbour's fairway that passes near the line but mostly lies by the neighbour's line stays the neighbour's.
 
 ```
 pga2k25 illustrations <file.course> [-o <dir>] [--holes 1,4,11] [--png] [--no-pdf] [--waste]
-                      [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg|charcoal|engraved] [--verbose]
+                      [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg|charcoal|engraved|raynor|field-guide] [--verbose]
                       [--seed-offset N] [--no-mowing] [--layers]          (Charcoal)
 ```
 
@@ -109,3 +109,15 @@ Added in 5.5 (spec: Raynor hole plate template, 11 Dec 2026): coloured pencil on
 - **Pencil marks keep their size on the page** (ticks about 1/14 in), whatever the course's scale; only the shapes scale. Plates are seeded by hole, so a plate redraws the same.
 - **Not yet:** the hand-placed overlays from the sheet (a hachured ridge across a fairway, horseshoe arcs or a squared plateau in a green), SVG output, and a hole name under "No. N".
 - **Tests** (`HoleIllustrationTests`): the line runs up the centre at the course's scale and a plate renders the same twice; the scale fits the longest hole; templates come from the Holes card (and Holes.json keeps them); the build writes its own files at the longest hole's scale; the green covers the fairway outline under it.
+
+## Field Guide look
+
+Added in 5.5: a quiet topographic hole map, after the hole maps on GroundWorthKnowing, and every plate prints "Inspired by GroundWorthKnowing" (`FieldGuidePlateRenderer`, `IllustrationLook.FieldGuide`, CLI `--look field-guide`; a **Field Guide** tick under **Styles to build**). It goes with the Field Guide scorecard map. It writes `<course> - Hole Illustrations (Field Guide).pdf` and `<course> - Hole Illustrations (Field Guide)/Hole_NN (Field Guide).png` (US Letter portrait, 2550 × 3300 px).
+
+- **Orientation:** the back tee to the first pin runs straight up the page, the player's right on the right; the compass shows where north is. Each hole is fitted to its own page: 45 yds below the tee and to each side, 28 yds beyond the green.
+- **Ground:** tan contours from the terrain at 1, 2, 5 or 10 ft, whichever gives at most about 60 lines, every fifth darker. Neighbouring holes are drawn faintly.
+- **Drawn:** a pale rough halo, trees as faint blobs, the fairway, tee ovals, bunkers with an inner shade, the green with a purple-pennant flag, and a grey line of play.
+- **Distance arcs:** short dashed purple arcs from the pin every 50 yds from 100 to 300, reaching 62 yds either side of the line, labelled at the end on the player's right (`PinArcs`, shared with the yardage book's **Distance arcs from the pin** choice).
+- **Tee markers:** a pair of small squares at each tee set; the back tee's filled purple.
+- **Title panel:** a big purple hole number, the hole name (the Holes card's, else the course name), "PAR n · YYY YARDS" in spaced capitals, the tee sets' yards, "Laid out by" the designer credit, the course name and the style credit.
+- **Tests** (`HoleIllustrationTests`): play runs straight up the map inside the map area, contours are drawn, a plate renders the same twice; the player's right stays on the right; the build writes its own files; the green covers the fairway outline under it.

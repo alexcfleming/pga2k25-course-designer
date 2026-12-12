@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974 }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -143,6 +143,12 @@ public sealed record MapTheme
     /// </summary>
     public static MapTheme Print1974 { get; } = Vintage with { Kind = MapThemeKind.Print1974, Name = "1974 Print" };
 
+    /// <summary>
+    /// Field Guide (5.5): a quiet topographic course map inspired by GroundWorthKnowing, drawn by its own <see cref="FieldGuideRenderer"/>.
+    /// This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme FieldGuide { get; } = Vintage with { Kind = MapThemeKind.FieldGuide, Name = "Field Guide" };
+
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
     public static MapTheme Illustrated { get; } = Vintage with { Kind = MapThemeKind.Illustrated, Name = "Illustrated", Landscape = true };
 
@@ -282,6 +288,7 @@ public sealed record MapTheme
         MapThemeKind.Record => Record,
         MapThemeKind.ClubMap => ClubMap,
         MapThemeKind.Print1974 => Print1974,
+        MapThemeKind.FieldGuide => FieldGuide,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,

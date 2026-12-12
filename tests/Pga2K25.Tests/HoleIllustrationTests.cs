@@ -34,8 +34,8 @@ public class HoleIllustrationTests
         var names = Products.All.Select(p => p.Name).ToList();
         Assert.Equal(names.IndexOf("Yardage book") + 1, names.IndexOf("Hole illustrations"));
         var p = Products.All.Single(x => x.Name == "Hole illustrations");
-        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png"], p.Pages);
-        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf"], p.Pdfs);
+        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png"], p.Pages);
+        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf"], p.Pdfs);
     }
 
     [Trait("Speed", "Slow")]
@@ -163,6 +163,9 @@ public class HoleIllustrationTests
         var ry = new IllustrationOptions { Look = IllustrationLook.Raynor };
         Assert.Equal(("Hole Illustrations (Raynor)", "Hole_05 (Raynor)"), (ry.ProductName, ry.PngName(5)));
         Assert.Equal("Inspired by Seth Raynor drawings", RaynorPlateRenderer.StyleCredit);
+        var fg = new IllustrationOptions { Look = IllustrationLook.FieldGuide };
+        Assert.Equal(("Hole Illustrations (Field Guide)", "Hole_05 (Field Guide)"), (fg.ProductName, fg.PngName(5)));
+        Assert.Equal("Inspired by GroundWorthKnowing", FieldGuidePlateRenderer.StyleCredit);
     }
 
     sealed class LogLines : IProgress<string>
@@ -195,6 +198,7 @@ public class HoleIllustrationTests
     [InlineData(IllustrationLook.Charcoal)]
     [InlineData(IllustrationLook.Engraved)]
     [InlineData(IllustrationLook.Raynor)]
+    [InlineData(IllustrationLook.FieldGuide)]
     public void Green_CoversTheFairwayOutlineUnderIt(IllustrationLook look)
     {
         var a = Analyses[7].Value;
@@ -205,6 +209,7 @@ public class HoleIllustrationTests
             IllustrationLook.Charcoal => new CharcoalPlateRenderer(Options with { Look = look }),
             IllustrationLook.Engraved => new EngravedPlateRenderer(Options with { Look = look }),
             IllustrationLook.Raynor => new RaynorPlateRenderer(Options with { Look = look, LongestHoleYards = 600 }),
+            IllustrationLook.FieldGuide => new FieldGuidePlateRenderer(Options with { Look = look }),
             _ => new HoleIllustrationRenderer(Options),
         };
         using var plate = r.Render(a);
@@ -674,6 +679,78 @@ public class HoleIllustrationTests
             Assert.EndsWith("Hole_05 (Raynor).png", Assert.Single(result.PngPaths));
             int longest = Samples.Cassimbo.Holes.Max(h => (int)Math.Round(h.TeeSetLength(Math.Max(0, h.Tees.Count - 1)) / HoleAnalysis.Yard));
             Assert.Contains(log.Lines, l => l.Contains($"ruler to {longest} yds"));
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    /// <summary>
+    /// Every look draws the hole the right way round: a point on the player's right lands right of the line on the
+    /// Raynor and Field Guide plates, as on the watercolour plate (5.5.0 Raynor plates were mirrored).
+    /// </summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void OwnProjections_KeepThePlayersRightOnTheRight()
+    {
+        var a = Analyses[5].Value;
+        var water = (PlateProjection)Hole5.Value.Projection;
+        var mid = a.BackTee + (a.Green - a.BackTee) * 0.5;
+        var fwd = (a.Green - a.BackTee).Normalized();
+        var side = new Vec2(fwd.Z, -fwd.X) * 30;
+        // Which side is the player's right, as the watercolour plate draws it.
+        var right = water.Page(mid + side).X > water.Page(mid).X ? side : side * -1;
+        using var raynor = new RaynorPlateRenderer(Options with { Look = IllustrationLook.Raynor, LongestHoleYards = 600 });
+        using var guide = new FieldGuidePlateRenderer(Options with { Look = IllustrationLook.FieldGuide });
+        foreach (IPlateRenderer r in new IPlateRenderer[] { raynor, guide })
+        {
+            using var plate = r.Render(a);
+            Assert.True(plate.Projection.Page(mid + right).X > plate.Projection.Page(mid).X, $"{r.GetType().Name} draws the hole mirrored");
+        }
+    }
+
+    // ───────── Field Guide (5.5) ─────────
+
+    /// <summary>
+    /// The Field Guide plate: play straight up the page with the pin above the back tee, the hole fitted inside the map
+    /// above the title panel, contours drawn, and the same pixels twice.
+    /// </summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void FieldGuide_PlayRunsUpTheMap_ContoursDrawn_SameTwice()
+    {
+        var a = Analyses[5].Value;
+        using var r = new FieldGuidePlateRenderer(Options with { Look = IllustrationLook.FieldGuide });
+        using var plate = r.Render(a);
+        var tee = plate.Projection.Page(a.BackTee);
+        var pin = plate.Projection.Page(a.Hole.Pins.Count > 0 ? a.Hole.Pins[0] : a.Green);
+        Assert.Equal(tee.X, pin.X, 0.01f);
+        Assert.True(pin.Y < tee.Y - 200, $"pin at y {pin.Y:0}, tee at y {tee.Y:0}");
+        Assert.True(tee.Y < FieldGuidePlateRenderer.MapBottom && pin.Y > 0, "the hole runs off the map");
+        // Contour tan shows somewhere off the hole.
+        int tan = 0;
+        using (var bmp = SKBitmap.FromImage(plate.Art))
+            for (int y = 0; y < (int)(FieldGuidePlateRenderer.MapBottom * 3); y += 4)
+                for (int x = 0; x < bmp.Width; x += 4)
+                {
+                    var col = bmp.GetPixel(x, y);
+                    if (col.Red > col.Blue + 40 && col.Red < 225) tan++;
+                }
+        Assert.True(tan > 500, $"only {tan} contour pixels");
+        using var again = r.Render(a);
+        Assert.True(SamePixels(plate.Art, again.Art), "two Field Guide renders of hole 5 differ");
+    }
+
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void Build_FieldGuide_WritesItsOwnFiles()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), $"illustrations-fieldguide-{Guid.NewGuid():N}");
+        try
+        {
+            var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Options with { Look = IllustrationLook.FieldGuide },
+                new IllustrationOutputs { Pdf = true, Pngs = true }, [5]);
+            Assert.EndsWith("Hole Illustrations (Field Guide).pdf", result.PdfPath);
+            Assert.EndsWith("Hole_05 (Field Guide).png", Assert.Single(result.PngPaths));
+            Assert.True(new FileInfo(result.PdfPath!).Length > 10_000);
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }

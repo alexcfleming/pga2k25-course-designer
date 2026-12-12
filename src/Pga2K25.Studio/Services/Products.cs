@@ -25,6 +25,12 @@ public sealed record ProductDefinition(string Name, string FileSuffix, Func<Buil
     /// entry for entry; empty for a product with one look. The viewer shows these as a gallery, one card per style.
     /// </summary>
     public IReadOnlyList<string> StyleNames { get; init; } = [];
+
+    /// <summary>
+    /// For a product that is a text document rather than pages (the course book): what its open button calls it. Its
+    /// file is the first of <see cref="Pdfs"/>, and the viewer shows its text. Null for a product with pages.
+    /// </summary>
+    public string? DocumentLabel { get; init; }
 }
 
 public sealed record BuildContext(string CoursePath, string OutputDir, StudioSettings Settings, CourseExtras Extras, IProgress<string> Log);
@@ -117,7 +123,7 @@ public static class Products
             var options = new YardageOptions
             {
                 Credit = c.Settings.Credit, WidthStationsYards = YardageOptions.StationsFor(tee.DesignDriveMinYards, tee.DesignDriveMaxYards),
-                Green3D = c.Extras.YardageGreen3D,
+                Green3D = c.Extras.YardageGreen3D, PinArcs = c.Extras.YardagePinArcs,
             };
             return YardageBookBuilder.Build(c.CoursePath, c.OutputDir, options, new YardageBookOutputs { Pdf = true, Pngs = true }, log: c.Log).PdfPath;
         })
@@ -138,9 +144,15 @@ public static class Products
                 new IllustrationOutputs { Pdf = true, Pngs = true }, log: c.Log).PdfPath).ToList().FirstOrDefault();
         })
         {
-            Pages = ["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png"],
-            Pdfs = ["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf"],
-            StyleNames = ["Watercolour", "Coore & Crenshaw", "Fried Egg", "Charcoal", "Engraved", "Raynor"],
+            Pages = ["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png"],
+            Pdfs = ["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf"],
+            StyleNames = ["Watercolour", "Coore & Crenshaw", "Fried Egg", "Charcoal", "Engraved", "Raynor", "Field Guide"],
+        },
+        // A plain-text course book (Markdown) and the hole facts as JSON; notes from Holes.json, written out for the back tee.
+        new("Course book", " - Course Book.md", c =>
+            Pga2K25.CourseCard.CourseBookBuilder.Build(c.CoursePath, c.OutputDir, new Pga2K25.CourseCard.CourseBookOptions { Credit = c.Settings.Credit }, c.Log).MarkdownPath)
+        {
+            Pdfs = ["{0} - Course Book.md"], DocumentLabel = "course book",
         },
         // Reads Estimate.json from the course's output folder for per-course choices (zones, overrides).
         new("Construction estimate", " - Estimate.pdf", c => EstimateBuilder.Build(c.CoursePath, c.OutputDir, log: c.Log).PdfPath)

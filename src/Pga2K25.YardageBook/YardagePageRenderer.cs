@@ -38,6 +38,7 @@ public sealed class YardagePageRenderer : IDisposable
     static readonly SKColor RockEdge = SKColor.Parse("#a9a293");
     static readonly SKColor PathColour = SKColor.Parse("#e4ddcb");
     static readonly SKColor ArcGreen = SKColor.Parse("#bdb7ac");
+    static readonly SKColor PinArc = SKColor.Parse("#8f8676");
     static readonly SKColor ArcTee = SKColor.Parse("#d3cec4");
     static readonly SKColor Ink = SKColor.Parse("#23302a");
     static readonly SKColor Muted = SKColor.Parse("#6b6f68");
@@ -363,7 +364,29 @@ public sealed class YardagePageRenderer : IDisposable
 
         var box = _rect;
         bool right = _orientation == MapOrientation.PlayRight;
-        for (int y = 50; y <= hole - 25; y += 25)
+        if (_o.PinArcs)
+        {
+            // Across the hole only, from the pin, labelled at the end on the player's right.
+            var pin = p.Map(a.Hole.Pins.Count > 0 ? a.Hole.Pins[0] : a.Green);
+            float upy = (float)(Yard * k);
+            using var arc = Stroke(PinArc, 1.0f);
+            arc.PathEffect = SKPathEffect.CreateDash([6f, 4f], 0);
+            // The page's other numbers (bunker carries, widths, aim points): a label slides out along its arc past them, or is left off.
+            var busy = a.BunkerLabels.Select(l => p.Map(l.Point)).Concat(a.Widths.Select(w => p.Map(w.Centre))).Concat(a.AimPoints.Select(x => p.Map(x.Point))).ToList();
+            foreach (int y in PinArcs.Radii(Vec2.Distance(a.BackTee, a.Hole.Pins.Count > 0 ? a.Hole.Pins[0] : a.Green) / Yard))
+            {
+                PinArcs.Draw(canvas, pin, tee, upy, y, arc);
+                var (end, outward) = PinArcs.LabelEnd(pin, tee, upy, y);
+                foreach (float d in new[] { 9f, 22f, 35f })
+                {
+                    var at = new SKPoint(end.X + outward.X * d, end.Y + outward.Y * d);
+                    if (!box.Contains(at.X, at.Y) || busy.Any(q => Math.Abs(q.X - at.X) < 26 && Math.Abs(q.Y - at.Y) < 16)) continue;
+                    Label(canvas, y.ToString(), at.X, at.Y + 3.5f, 8.5f, _bold, Gold, SKTextAlign.Center, halo: true);
+                    break;
+                }
+            }
+        }
+        else for (int y = 50; y <= hole - 25; y += 25)
         {
             float r = (float)(y * Yard * k);
             DrawVisibleArc(canvas, green, r, gs);

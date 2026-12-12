@@ -96,18 +96,22 @@ public partial class WorkspaceViewModel
 
     const string ScorecardProduct = "Scorecard map", IllustrationsProduct = "Hole illustrations", GreensBookProduct = "Greens book", YardageProduct = "Yardage book";
 
-    /// <summary>The yardage book's one choice: a 3D green card on each page (off to start with).</summary>
+    /// <summary>The yardage book's choices: a 3D green card on each page, and distance arcs from the pin (both off to start with).</summary>
     List<StyleChoiceViewModel> YardageChoices()
     {
         var extras = Settings.ExtrasFor(Entry.Path);
-        return [new StyleChoiceViewModel("3D green card", extras.YardageGreen3D, on => { extras.YardageGreen3D = on; Settings.Save(); return true; })];
+        return
+        [
+            new StyleChoiceViewModel("3D green card", extras.YardageGreen3D, on => { extras.YardageGreen3D = on; Settings.Save(); return true; }),
+            new StyleChoiceViewModel("Distance arcs from the pin", extras.YardagePinArcs, on => { extras.YardagePinArcs = on; Settings.Save(); return true; }),
+        ];
     }
 
     /// <summary>A tick per hole illustration style, saved for this course, none ticked to start with, like the scorecard maps'.</summary>
     List<StyleChoiceViewModel> IllustrationStyles()
     {
         var picked = Settings.ExtrasFor(Entry.Path).IllustrationLookKinds();
-        var looks = new[] { (Pga2K25.HoleIllustrations.IllustrationLook.Watercolour, "Watercolour"), (Pga2K25.HoleIllustrations.IllustrationLook.CooreCrenshaw, "Coore & Crenshaw"), (Pga2K25.HoleIllustrations.IllustrationLook.FriedEgg, "Fried Egg"), (Pga2K25.HoleIllustrations.IllustrationLook.Charcoal, "Charcoal"), (Pga2K25.HoleIllustrations.IllustrationLook.Engraved, "Engraved"), (Pga2K25.HoleIllustrations.IllustrationLook.Raynor, "Raynor") };
+        var looks = new[] { (Pga2K25.HoleIllustrations.IllustrationLook.Watercolour, "Watercolour"), (Pga2K25.HoleIllustrations.IllustrationLook.CooreCrenshaw, "Coore & Crenshaw"), (Pga2K25.HoleIllustrations.IllustrationLook.FriedEgg, "Fried Egg"), (Pga2K25.HoleIllustrations.IllustrationLook.Charcoal, "Charcoal"), (Pga2K25.HoleIllustrations.IllustrationLook.Engraved, "Engraved"), (Pga2K25.HoleIllustrations.IllustrationLook.Raynor, "Raynor"), (Pga2K25.HoleIllustrations.IllustrationLook.FieldGuide, "Field Guide") };
         return looks.Select(l => new StyleChoiceViewModel(l.Item2, picked.Contains(l.Item1), on =>
         {
             Settings.ExtrasFor(Entry.Path).SetIllustrationLook(l.Item1, on);

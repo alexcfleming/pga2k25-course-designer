@@ -66,7 +66,7 @@ public sealed record IllustrationOptions
     public GreensBook.CourseLogoArt? Logos { get; init; }
 
     /// <summary>The look's name in brackets after "Hole Illustrations" and on each PNG ("Coore &amp; Crenshaw", "Fried Egg"); null for watercolour.</summary>
-    public string? LookName => Look switch { IllustrationLook.CooreCrenshaw => "Coore & Crenshaw", IllustrationLook.FriedEgg => "Fried Egg", IllustrationLook.Charcoal => "Charcoal", IllustrationLook.Engraved => "Engraved", IllustrationLook.Raynor => "Raynor", _ => null };
+    public string? LookName => Look switch { IllustrationLook.CooreCrenshaw => "Coore & Crenshaw", IllustrationLook.FriedEgg => "Fried Egg", IllustrationLook.Charcoal => "Charcoal", IllustrationLook.Engraved => "Engraved", IllustrationLook.Raynor => "Raynor", IllustrationLook.FieldGuide => "Field Guide", _ => null };
 
     /// <summary>The files' name for this look: "Hole Illustrations", or "Hole Illustrations (Coore &amp; Crenshaw)" and so on, so every look can be built.</summary>
     public string ProductName => LookName is { } n ? $"Hole Illustrations ({n})" : "Hole Illustrations";

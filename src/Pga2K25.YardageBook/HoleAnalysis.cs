@@ -68,6 +68,12 @@ public sealed record YardageOptions
     /// the Clubhouse green-to-gold, placed in the corner of the map that keeps clearest of the hole (4.5, off by default).
     /// </summary>
     public bool Green3D { get; init; }
+
+    /// <summary>
+    /// Distance arcs from the pin in place of the full circles from the green centre: across the hole only, every 50
+    /// yds from 100 to 300, labelled at the end (<see cref="PinArcs"/>; off by default).
+    /// </summary>
+    public bool PinArcs { get; init; }
 }
 
 public sealed record TeeSet(string Name, int Yards, Vec2 Tee, double ElevationFt);
@@ -465,6 +471,10 @@ public sealed class HoleAnalysis
         line.AddRange(Route.Skip(1));
         return MeasureWidths(WidthArea, line, WidthStationsYards, teeYards);
     }
+
+    /// <summary>Widths at any stations from the back tee, measured as <see cref="Widths"/> are (empty without a fairway).</summary>
+    public IReadOnlyList<WidthLabel> WidthsAtStations(IEnumerable<int> stations) =>
+        WidthArea is null ? [] : MeasureWidths(WidthArea, Route, stations, LengthYards);
 
     /// <summary>
     /// Edge-to-edge widths square to the line of play, at stations a straight-line distance from the line's first point

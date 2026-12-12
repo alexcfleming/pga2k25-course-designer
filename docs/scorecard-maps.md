@@ -267,6 +267,17 @@ A felt-tip architect's print, added in 5.3 (`MapThemeKind.Print1974`, `Print1974
     - "depicted by", the designer credit and "GOLF COURSE ARCHITECT", the copyright year, the style credit and the "Created using" note.
 - **PDF:** the marker art goes in as a JPEG at 200 dpi under vector type, rules and ornaments.
 
+## Field Guide
+
+A quiet topographic course map, added in 5.5 (`MapThemeKind.FieldGuide`, `FieldGuideRenderer.cs`, CLI `--theme field-guide`). It follows the course maps on GroundWorthKnowing, and every page prints "Inspired by GroundWorthKnowing". Everything is drawn from the course file; no reference artwork or lettering is used.
+
+- **Page:** 18 × 24 in portrait, the map above a title panel.
+- **Ground:** warm paper with thin tan contours from the terrain (at most about 55 levels, every fifth darker). They fade outside the property line and stay off greens, sand and water. The property line is a fine dash-dot.
+- **Features:** a soft pale rough halo round each hole; trees as faint blurred blobs; fairways a pale semi-transparent green with a darker edge; tee ovals; bunkers near-white with a dark outline; greens mid green with a dark outline; water flat.
+- **Routes:** purple for the front nine, dark green for the back, each with a tee dot, a flag and a numbered disc part way along.
+- **Map corner:** a compass and a "100 yards" bar.
+- **Title panel:** the course name in Old Standard, "Laid out by" the designer credit and the year in italic, a ruled scorecard (hole, up to four tee rows, par), the style credit and the "Created using" note.
+
 ## Illustrated landscape
 
 The Illustrated theme is Vintage with the land around the holes drawn like an old engraved map (`Landscape`). Everything comes from the course file, and the course is drawn on top, so fairways, greens and bunkers stay clean.

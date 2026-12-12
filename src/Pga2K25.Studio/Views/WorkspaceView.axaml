@@ -1167,6 +1167,9 @@
               </StackPanel>
             </ScrollViewer>
             <views:ZoomImage Source="{Binding Image}" FitWidth="False" IsVisible="{Binding ShowPage}"/>
+            <ScrollViewer IsVisible="{Binding HasDocument}" Background="#FBFBF8" Padding="24,16">
+              <SelectableTextBlock Text="{Binding DocumentText}" TextWrapping="Wrap" FontFamily="Consolas, Cascadia Mono, monospace" FontSize="12.5" MaxWidth="980" HorizontalAlignment="Left"/>
+            </ScrollViewer>
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" IsVisible="{Binding NotBuilt}">
               <TextBlock HorizontalAlignment="Center" Classes="h2">
                 <Run Text="{Binding Name}"/>
@@ -1409,7 +1412,7 @@
             <StackPanel Spacing="8" IsVisible="{Binding SetHoles.IsOpen}">
               <TextBlock Classes="muted" TextWrapping="Wrap" Text="Optional. Tee and hole names, and hand-written hazards and green notes."/>
               <ToggleButton Name="HowHoles" Classes="howto" Content="How this works"/>
-              <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding #HowHoles.IsChecked}" Text="Tee names head the yardage columns of the yardage book, scorecard maps and course cards; hole names add a Name column to every scorecard table (left out when no hole is named). A template (Redan, Eden, Biarritz…) is written on the hole's Raynor illustration. Hazards and green notes fill the hole data card: leave them blank to use what is read from the course file, shown faint. Pars, yardages and bearings always come from the course file."/>
+              <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding #HowHoles.IsChecked}" Text="Tee names head the yardage columns of the yardage book, scorecard maps and course cards; hole names add a Name column to every scorecard table (left out when no hole is named). A template (Redan, Eden, Biarritz…) is written on the hole's Raynor illustration. Notes go in the course book: write distances from the back tee as {t:255} and each tee set reads its own (a sentence whose distance falls under 10 yds from a tee is left out on that tee and listed in the book's data-quality notes). Hazards and green notes fill the hole data card: leave them blank to use what is read from the course file, shown faint. Pars, yardages and bearings always come from the course file."/>
               <StackPanel Spacing="3" Margin="0,4,0,0">
                 <TextBlock Text="Tee set names, shortest first" Classes="muted small"/>
                 <TextBox Text="{Binding TeeNamesText}" PlaceholderText="e.g. Red, Green, White, Blue" AutomationProperties.Name="Tee set names"/>
@@ -1425,12 +1428,14 @@
               <ItemsControl ItemsSource="{Binding HoleEntries}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:HoleEntryViewModel">
-                    <Grid ColumnDefinitions="44,200,130,*,*" Margin="0,2">
+                    <Grid ColumnDefinitions="44,200,130,*,*" RowDefinitions="Auto,Auto" Margin="0,2">
                       <TextBlock Text="{Binding Hole}" FontWeight="Medium" VerticalAlignment="Center"/>
                       <TextBox Grid.Column="1" Text="{Binding Name}" PlaceholderText="Name" AutomationProperties.Name="Hole name"/>
                       <TextBox Grid.Column="2" Text="{Binding Template}" PlaceholderText="e.g. Redan" Margin="8,0,0,0" AutomationProperties.Name="Template"/>
                       <TextBox Grid.Column="3" Text="{Binding Hazards}" PlaceholderText="{Binding HazardsPlaceholder}" Margin="8,0,0,0" AutomationProperties.Name="Hazards"/>
                       <TextBox Grid.Column="4" Text="{Binding GreenNotes}" PlaceholderText="{Binding GreenNotesPlaceholder}" Margin="8,0,0,0" AutomationProperties.Name="Green notes"/>
+                      <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Text="{Binding Notes}" Margin="0,2,0,6" TextWrapping="Wrap" AcceptsReturn="True"
+                               PlaceholderText="Notes for the course book: distances from the back tee as {t:255} read right from every tee" AutomationProperties.Name="Hole notes"/>
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

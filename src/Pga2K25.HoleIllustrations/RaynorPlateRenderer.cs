@@ -81,7 +81,7 @@ public sealed class RaynorPlateRenderer : IPlateRenderer
         double U(Vec2 p) => p.X * _cos - p.Z * _sin;
 
         public SKPoint Page(Vec2 w) =>
-            new(W / 2 - (float)((U(w) - _uTee) * UnitsPerMetre), TeeY - (float)((V(w) - _vTee) * UnitsPerMetre));
+            new(W / 2 + (float)((U(w) - _uTee) * UnitsPerMetre), TeeY - (float)((V(w) - _vTee) * UnitsPerMetre));
 
         public SKPoint Pixel(Vec2 w) { var p = Page(w); return new SKPoint(p.X * R, p.Y * R); }
         public List<SKPoint> Pixels(IReadOnlyList<Vec2> pts) => pts.Select(Pixel).ToList();

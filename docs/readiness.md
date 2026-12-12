@@ -84,6 +84,8 @@ Yardages are from the back tees. Lengths use card yards; yards left use the stra
 | `par4-under400` | Par 4s under the length (Warning) | 400 yds, at most 3 | §12.4 |
 | `shortest-par5` | Shortest par 5 (Warning); lists what each par 5 leaves after a 350 drive | 560+ | §12.4 |
 | `card-straight` | Card and straight-line yards 15+ apart (Info) | | §12 |
+| `par-overlap` | A par 3 longer than the shortest par 4, or a par 4 longer than the shortest par 5, back tee card yards (Info; says when it's longer than every hole of the par above). Listed, not changed (5.6) | | Flag, don't normalise |
+| `hazard-behind-tee` | A bunker or water hazard within 40 yds of the line that reaches in front of the back tee but ends within 10 yds of, or behind, the forward tee, so that tee's golfer never plays over it (Info). Hazards within 40 yds of another hole's green are that hole's and are left out (5.6) | | Flag, don't normalise |
 | `landing-widths` | Width of the built fairway across the line at driver distance (300, 325 and 350 yds) and at 3-wood distance (260, 275 and 290), each against its own range, warned both ways (Warning). Shared fairways count. Over 60 at driver distance needs a written reason on the hole. Holes with no fairway built by the line are listed as not measured | driver 25–35, 3-wood 30–50 | §12.2, tester's ranges (Nov 2026) |
 | `width-steadiness` | Past 200 yds, the line's fairway width at its 90th over its 10th percentile (Warning), so one neck or one gap between fairways doesn't decide it | under 3× | §12.2 |
 | `width-pattern` | Roomier at 3-wood distance (260–290 yds) than at driver distance: warns when the landing zone is over 10% wider than the lay-up (median widths) | | §12.2 |

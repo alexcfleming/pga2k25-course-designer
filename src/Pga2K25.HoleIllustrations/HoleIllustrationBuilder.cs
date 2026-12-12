@@ -87,6 +87,7 @@ public static class HoleIllustrationBuilder
             IllustrationLook.Charcoal => new CharcoalPlateRenderer(options, log),
             IllustrationLook.Engraved => new EngravedPlateRenderer(options, log),
             IllustrationLook.Raynor => new RaynorPlateRenderer(options, log),
+            IllustrationLook.FieldGuide => new FieldGuidePlateRenderer(options, log),
             _ => new HoleIllustrationRenderer(options, log),
         };
         var page = renderer.PageSize;

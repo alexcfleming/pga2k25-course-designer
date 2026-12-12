@@ -10,6 +10,7 @@ A custom Windows desktop application that analyses PGA TOUR 2K25 Course Designer
 - [Greens book](docs/greens-book.md): what it produces, how the terrain is reconstructed, current limits, and calibration.
 - [Scorecard maps](docs/scorecard-maps.md): themes, layout, how features are traced, and known limits.
 - [Yardage book](docs/yardage-book.md): page contents, hazard numbering, rocks, and PDF output.
+- [Course book](docs/course-book.md): a plain-text course book and hole facts (climb, profile, widths, hazard chains, carries, green), with hole notes that read right from every tee.
 - [Rocks](docs/rocks.md): rock shapes measured in game, how each rock's outline above the ground is worked out, and where products draw rocks.
 - [Studio, tee to green](docs/history/index.html): an illustrated history of Course Designer Studio from the first experiments to 4.2, as one long golf hole with real product images (open the HTML file in a browser).
 - [Hole illustrations](docs/hole-illustrations.md): one plate per hole, in watercolour and ink after the hole plates of Jim Ryan, illustrated by Tyler J. Rae, in pencil after Coore & Crenshaw's hole sketches, in ink and washes on a landscape page inspired by Fried Egg Golf, in ink over loose watercolour with drips and spatter, illustration style inspired by Charcoal Golf, or as flow-hatched pen work on dune ground inspired by engraved hole maps.

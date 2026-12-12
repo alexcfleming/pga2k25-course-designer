@@ -20,6 +20,8 @@ public enum IllustrationLook
     Engraved,
     /// <summary>Coloured pencil on 30-yard grid paper, the line from tee to pin straight up the page; inspired by Seth Raynor's drawings.</summary>
     Raynor,
+    /// <summary>A quiet topographic hole map, play up the page, distance arcs from the pin; inspired by GroundWorthKnowing.</summary>
+    FieldGuide,
 }
 
 /// <summary>What the builder needs from a plate style.</summary>

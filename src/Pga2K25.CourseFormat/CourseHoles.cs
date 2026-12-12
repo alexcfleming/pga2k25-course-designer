@@ -18,6 +18,12 @@ public sealed class HoleEntry
 
     /// <summary>Green contours and hole positions written by hand; blank uses the course file's.</summary>
     public string GreenNotes { get; set; } = "";
+
+    /// <summary>
+    /// The designer's notes on the hole, distances from the back tee written as {t:255} so each tee set reads its own
+    /// (<see cref="TeeNotes"/>). Blank prints nothing.
+    /// </summary>
+    public string Notes { get; set; } = "";
 }
 
 /// <summary>

@@ -22,7 +22,7 @@ public partial class WorkspaceViewModel
         public const string Back = "", Terrain = "", Simulator = "", Measure = "", Readiness = "",
             Sheets = "", Cards = "", Greens = "", Yardage = "", Illustrations = "",
             Estimate = "", Scorecard = "", Products = "", Settings = "", EstimateInputs = "", Difficulty = "",
-            Recent = "", Collapse = "", Expand = "", Open = "", Shut = "";
+            Recent = "", Collapse = "", Expand = "", Open = "", Shut = "", Book = "\uE736";
     }
 
     static readonly Dictionary<string, string> Icons = new()
@@ -31,7 +31,7 @@ public partial class WorkspaceViewModel
         [ReadinessSection] = Glyph.Readiness, [SettingsSection] = Glyph.Settings, [EstimateInputsSection] = Glyph.EstimateInputs,
         ["Hole sheets"] = Glyph.Sheets, ["Course cards"] = Glyph.Cards, ["Greens book"] = Glyph.Greens, ["Yardage book"] = Glyph.Yardage,
         ["Hole illustrations"] = Glyph.Illustrations, [EstimateProduct] = Glyph.Estimate, ["Scorecard map"] = Glyph.Scorecard,
-        [Products.DifficultyProduct] = Glyph.Difficulty,
+        [Products.DifficultyProduct] = Glyph.Difficulty, ["Course book"] = Glyph.Book,
     };
 
     public string BackGlyph => Glyph.Back;

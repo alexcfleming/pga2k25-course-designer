@@ -36,17 +36,21 @@ public partial class ProductViewerViewModel : ObservableObject
     public ObservableCollection<OtherStyleViewModel> OtherStyles { get; } = [];
 
     public bool IsGrouped => Groups.Count > 0;
-    public bool Built => _pageCount > 0;
+    public bool Built => _pageCount > 0 || HasDocument;
+
+    /// <summary>A text product's contents (the course book), shown in place of pages; null otherwise or when not built.</summary>
+    public string? DocumentText { get; }
+    public bool HasDocument => DocumentText is not null;
     public bool NotBuilt => !Built;
     public bool ShowGallery => IsGrouped && OpenGroup is null;
-    public bool ShowPage => Built && !ShowGallery;
+    public bool ShowPage => _pageCount > 0 && !ShowGallery;
     public bool HasPages => ShowPage;
     public bool ManyPages => ShowPage && Pages.Count > 1;
     /// <summary>The page buttons (1–18) above a style's page.</summary>
     public bool ShowNumbers => OpenGroup is not null && Pages.Count > 1;
     public bool ShowOthers => ShowNumbers && OtherStyles.Count > 0;
     public bool HasPdf => IsGrouped ? OpenGroup?.Style.Pdf is not null : _pdfs.Count > 0;
-    public string OpenPdfLabel => OpenGroup is { } g ? $"Open {g.Name} PDF" : "Open PDF";
+    public string OpenPdfLabel => OpenGroup is { } g ? $"Open {g.Name} PDF" : Product.DocumentLabel is { } d ? $"Open {d}" : "Open PDF";
 
     public bool HasPrevGroup => OpenGroup is { } g && Groups.IndexOf(g) > 0;
     public bool HasNextGroup => OpenGroup is { } g && Groups.IndexOf(g) < Groups.Count - 1;
@@ -55,7 +59,7 @@ public partial class ProductViewerViewModel : ObservableObject
     public string OthersLabel => SelectedPage is { } p ? $"{p.Title} in other styles:" : "";
 
     /// <summary>The toolbar's bold text: the product in the gallery, "product · style" in a style, else the page.</summary>
-    public string Heading => OpenGroup is { } g ? $"{Name} · {g.Name}" : IsGrouped ? Name : SelectedPage?.Title ?? "";
+    public string Heading => OpenGroup is { } g ? $"{Name} · {g.Name}" : IsGrouped ? Name : HasDocument ? Name : SelectedPage?.Title ?? "";
 
     /// <summary>The toolbar's grey text.</summary>
     public string Summary
@@ -63,6 +67,7 @@ public partial class ProductViewerViewModel : ObservableObject
         get
         {
             if (!Built) return "Not built yet";
+            if (HasDocument) return $"built {File.GetLastWriteTime(_pdfs[0]):d MMM HH:mm}";
             if (OpenGroup is { } g)
             {
                 int at = SelectedPage is { } p ? Pages.IndexOf(p) + 1 : 0;
@@ -101,6 +106,9 @@ public partial class ProductViewerViewModel : ObservableObject
         Styles = styles ?? [];
         Green3D = green3D;
         _pdfs = Products.PdfsOf(product, place);
+        if (product.DocumentLabel is not null && _pdfs.Count > 0)
+            try { DocumentText = File.ReadAllText(_pdfs[0]); }
+            catch (IOException) { /* a book that can't be read shows as not built */ }
 
         var built = Products.StylesOf(product, place);
         if (built.Count > 0)
@@ -270,7 +278,7 @@ public partial class ProductViewerViewModel : ObservableObject
     /// <summary>The selected page in its folder; in the gallery, the newest style's first page.</summary>
     [RelayCommand] private void ShowInFolder()
     {
-        var path = SelectedPage?.Page.Path ?? Groups.FirstOrDefault()?.Style.Pages[0].Path;
+        var path = SelectedPage?.Page.Path ?? Groups.FirstOrDefault()?.Style.Pages[0].Path ?? (HasDocument ? _pdfs[0] : null);
         if (path is not null) Message = ShellOpen.Reveal(path) ?? "";
     }
 

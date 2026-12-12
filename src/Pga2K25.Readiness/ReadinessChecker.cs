@@ -182,6 +182,7 @@ public static partial class ReadinessChecker
         checks.AddRange(ScorecardChecks(measures, runs));
         checks.AddRange(MinimumChecks(measures, L));
         checks.AddRange(LengthChecks(measures, teeSets, L));
+        checks.AddRange(AnomalyChecks(holes, measures, hazards));
         checks.AddRange(WidthChecks(measures, L));
         checks.AddRange(TerrainChecks(measures, plotRange, L));
         checks.AddRange(CorridorChecks(holes, measures, outlines, L));
@@ -499,6 +500,61 @@ public static partial class ReadinessChecker
             i = j + 1;
         }
         return runs;
+    }
+
+    /// <summary>
+    /// Two things worth a second look, listed and left as they are: a par longer than the shortest hole of the par above
+    /// it (back tee, card yards), and a bunker or water hazard near the line that sits behind a forward tee, so that tee's
+    /// golfer never plays over or past it.
+    /// </summary>
+    static IEnumerable<ReadinessCheck> AnomalyChecks(List<Hole> holes, List<HoleMeasures> m, List<Hazard> hazards)
+    {
+        const string rule = "Flag, don't normalise · a design choice, not an approval rule";
+        var overlaps = new List<string>();
+        var overlapHoles = new List<int>();
+        foreach (int par in new[] { 3, 4 })
+        {
+            var above = m.Where(x => x.Par == par + 1).ToList();
+            if (above.Count == 0) continue;
+            int shortest = above.Min(x => x.Yards), longest = above.Max(x => x.Yards);
+            foreach (var h in m.Where(x => x.Par == par && x.Yards > shortest).OrderBy(x => x.Number))
+            {
+                var against = above.MinBy(x => x.Yards)!;
+                overlaps.Add($"par {par} hole {h.Number} ({h.Yards}) is longer than par {par + 1} hole {against.Number} ({against.Yards})" +
+                             (h.Yards > longest ? $" and every par {par + 1} (longest {longest})" : ""));
+                overlapHoles.Add(h.Number);
+            }
+        }
+        yield return new("par-overlap", "Each par shorter than the shortest of the par above", overlaps.Count > 0 ? Severity.Info : Severity.Pass,
+            overlaps.Count == 0 ? "No par 3 longer than a par 4, and no par 4 longer than a par 5, from the back tee." : Capital(string.Join("; ", overlaps)) + ".",
+            rule, overlapHoles.Distinct().OrderBy(n => n).ToList());
+
+        var behind = new List<string>();
+        var behindHoles = new List<int>();
+        foreach (var h in holes.Where(h => h.Tees.Count > 1 && h.Route.Count >= 2))
+        {
+            var line = new List<Vec2> { BackTee(h) };
+            line.AddRange(h.Route.Skip(1));
+            var frame = new RouteFrame(line);
+            double forward = frame.ToFrame(h.Tees[0]).Along;
+            // Another hole's green-side hazards often sit by this hole's tees; they're that hole's, not this one's.
+            var otherGreens = holes.Where(o => o.Number != h.Number).Select(o => o.GreenAnchor).ToList();
+            foreach (var hz in hazards)
+            {
+                var pts = hz.Outline.Select(frame.ToFrame).Where(p => Math.Abs(p.Lat) <= 40).ToList();
+                if (pts.Count == 0) continue;
+                double start = pts.Min(p => p.Along), end = pts.Max(p => p.Along);
+                if (end <= 0 || end >= forward + 10) continue;   // wholly behind the back tee, or in play from the forward tee
+                if (otherGreens.Any(g => hz.Outline.Min(v => Vec2.Distance(v, g)) * YardsPerMetre <= 40)) continue;
+                behind.Add($"hole {h.Number}: a {hz.Kind} {Math.Max(0, start):0}–{end:0} yds from the back tee, the forward tee {forward:0}");
+                behindHoles.Add(h.Number);
+            }
+        }
+        yield return new("hazard-behind-tee", "No hazard near the line behind a forward tee", behind.Count > 0 ? Severity.Info : Severity.Pass,
+            behind.Count == 0 ? "Every bunker and water hazard within 40 yds of the line is in front of every tee."
+                : Capital(string.Join("; ", behind.Take(12))) + (behind.Count > 12 ? $"; and {behind.Count - 12} more" : "") +
+                  ". The forward tee's golfer never plays over it; tee-relative notes about it drop on that tee.",
+            rule, behindHoles.Distinct().OrderBy(n => n).ToList());
     }
 
     static IEnumerable<ReadinessCheck> ScorecardChecks(List<HoleMeasures> m, List<SameParRun> runs)

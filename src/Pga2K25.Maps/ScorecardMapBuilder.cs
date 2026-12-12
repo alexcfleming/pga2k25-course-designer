@@ -51,6 +51,11 @@ public static class ScorecardMapBuilder
                 files.AddRange(BuildRecord(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
                 continue;
             }
+            if (theme == MapThemeKind.FieldGuide)
+            {
+                files.AddRange(BuildFieldGuide(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
+                continue;
+            }
             if (theme == MapThemeKind.ClubMap)
             {
                 files.AddRange(BuildClubMap(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
@@ -205,6 +210,40 @@ public static class ScorecardMapBuilder
                 Title = $"{course.Name} — Course Record", Author = options.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 300,
             });
             renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)), grade: false);
+            doc.EndPage();
+            doc.Close();
+            files.Add(pdfPath);
+        }
+        return files;
+    }
+
+    /// <summary>The Field Guide: 18 × 24 in portrait, 300 dpi at the default scale; PNG and a vector PDF.</summary>
+    static List<string> BuildFieldGuide(CourseModel course, CourseLayers layers, ScorecardMapOptions options, string stem, bool pdf, float scale, IProgress<string>? log)
+    {
+        using var renderer = new FieldGuideRenderer(course, layers, options);
+        var files = new List<string>();
+        string png = stem + ".png";
+        var info = new SKImageInfo((int)Math.Round(renderer.Page.Width * scale), (int)Math.Round(renderer.Page.Height * scale));
+        using (var surface = SKSurface.Create(info))
+        {
+            surface.Canvas.Scale(scale);
+            renderer.Draw(surface.Canvas);
+            using var image = surface.Snapshot();
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var f = File.Create(png);
+            data.SaveTo(f);
+        }
+        files.Add(png);
+        log?.Report($"Field Guide: rotated {renderer.Projection.RotationDegrees:0}°  →  {png}");
+        if (pdf)
+        {
+            string pdfPath = stem + ".pdf";
+            using var stream = File.Create(pdfPath);
+            using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
+            {
+                Title = $"{course.Name} — Field Guide", Author = options.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 300,
+            });
+            renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)));
             doc.EndPage();
             doc.Close();
             files.Add(pdfPath);
