@@ -70,6 +70,13 @@ public sealed record SurfaceSpline(int Index, int Surface, bool Closed, double W
 {
     /// <summary>A bunker spline's own depth sliders (<c>bunkerOverrideParameters</c>); null when it uses the course's.</summary>
     public BunkerOverride? Bunker { get; init; }
+
+    /// <summary>
+    /// A closed loop the designer left unfilled (<c>state</c> 1): the surface runs round the loop as a line its width
+    /// wide and the inside is left alone. Read as an open spline (<see cref="Closed"/> false) whose last point repeats
+    /// the first, so every product draws it as a ring.
+    /// </summary>
+    public bool Outline { get; init; }
 }
 
 /// <summary>
@@ -371,7 +378,18 @@ public sealed record WaterPath(SurfaceSpline Path, double? Level)
 /// </summary>
 public static class Surfaces
 {
-    public const int Bunker = 0, Green = 1, Fairway = 2, Rough = 3, HeavyRough = 4, CartPath = 7, Water = 10;
+    public const int Bunker = 0, Green = 1, Fairway = 2, Rough = 3, HeavyRough = 4, CartPath = 7;
+
+    /// <summary>
+    /// Path slot 3 of Create Surfaces (often mulch or pine straw). Once read as water: every save with surface-10
+    /// splines has a material in that slot (Halvoy's and Devil's Perch's mulch, the Pinehurst plots' pine straw, Diwata's
+    /// sand pebbles), Luke Muscat's open ones are gravel footpaths in game, and splines never hold water: water is
+    /// <c>water[]</c> entries and water-tool paths.
+    /// </summary>
+    public const int Path3 = 10;
+
+    /// <summary>Not a surface the designer paints: the tag given to water-tool paths (<see cref="WaterPath"/>).</summary>
+    public const int Water = -10;
 
     /// <summary>Dirt/service road (wide open ribbons).</summary>
     public const int Road = 8;
@@ -386,14 +404,8 @@ public static class Surfaces
     /// </summary>
     public const int Weathering = 18;
 
-    /// <summary>
-    /// Open surface-10 splines narrower than this (m) are walking paths, not streams: on Luke Muscat's course
-    /// twenty 1.7–3.6 m ones are the gravel footpaths in game (one crosses the hole 1 creek on a bridge).
-    /// </summary>
-    public const double MaxWalkingPathWidth = 4.0;
-
-    /// <summary>True for an open spline drawn as a walking path rather than as water.</summary>
-    public static bool IsWalkingPath(SurfaceSpline s) => s.Surface == Water && !s.Closed && s.Width < MaxWalkingPathWidth;
+    /// <summary>True for an open path-slot-3 spline, drawn as a walking path (Luke Muscat's gravel footpaths).</summary>
+    public static bool IsWalkingPath(SurfaceSpline s) => s.Surface == Path3 && !s.Closed;
 }
 
 /// <summary>Read-only typed view over a CourseDescription JSON document.</summary>
@@ -627,9 +639,13 @@ public sealed class CourseModel
         for (int i = 0; i < splines.Count; i++)
         {
             var s = splines[i]!.AsObject();
-            result.Add(new SurfaceSpline(i, (int)Num(s["surface"], -1), IsClosed(s), Num(s["width"]), SplinePoints(s))
+            bool filled = IsFilled(s), outline = !filled && IsClosed(s);
+            var points = SplinePoints(s);
+            if (outline && points.Count >= 2) points.Add(points[0]);
+            result.Add(new SurfaceSpline(i, (int)Num(s["surface"], -1), filled, Num(s["width"]), points)
             {
                 Bunker = ReadBunkerOverride(s["bunkerOverrideParameters"] as JsonObject),
+                Outline = outline,
             });
         }
         return result;
@@ -653,6 +669,14 @@ public sealed class CourseModel
 
     static List<SplinePoint> SplinePoints(JsonObject s) => Array(s["waypoints"]).Select(w => new SplinePoint(
         ReadVec(w!["pointOne"]), ReadVec(w["waypoint"]), ReadVec(w["pointTwo"]), Num(w["width"]))).ToList();
+
+    /// <summary>
+    /// A surface spline fills its inside when <c>state</c> has its fill flag (2): 3 on every filled outline seen. State 1
+    /// is a closed loop left unfilled, 0 an open line. Older files say <c>isClosed</c> / <c>isFilled</c>.
+    /// </summary>
+    static bool IsFilled(JsonObject s) => s.TryGetPropertyValue("state", out var state) && state is not null
+        ? ((int)Num(state) & 2) != 0
+        : (s["isClosed"]?.GetValue<bool>() ?? false) || (s["isFilled"]?.GetValue<bool>() ?? false);
 
     static bool IsClosed(JsonObject s) => s.TryGetPropertyValue("state", out var state) && state is not null
         ? Num(state) != 0

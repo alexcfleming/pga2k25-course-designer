@@ -129,7 +129,7 @@ Used by `surfaceSplines2[]`, map-edit layers (`clearTrees`, `clearDetail`, …) 
 `P0 = a.waypoint`, `P1 = a.pointTwo`, `P2 = b.pointOne`, `P3 = b.waypoint`.
 A closed spline also joins the last waypoint back to the first.
 
-**Closed vs open (Confirmed):** `state != 0` means closed/filled (`3` in samples). `state == 0` means an open polyline such as a cart path, stream, or object path. Older files may use `isClosed` / `isFilled` booleans instead.
+**Closed vs open (Confirmed):** `state` holds two flags, 1 = closed and 2 = filled. `3` (closed and filled) is every filled outline; `0` is an open line such as a cart path. `1` is a closed loop left unfilled, used for reference outlines: the surface runs round the loop as a line and the inside is left alone (a tester's mulch outlines; a few weathering loops on Cassimbo and Blackwolf, whose ends lie 1–5 m apart). Water-tool bodies are object paths saved as `2`. Older files may use `isClosed` / `isFilled` booleans instead.
 
 When `hasCurves` is `false`, handles usually coincide with neighbouring anchors or are colinear (the "Designer Smooth" feature rewrites them to create curves).
 
@@ -284,7 +284,7 @@ Surface ids (Confirmed across the sample courses, with sample counts):
 | 4 | **Heavy rough** | closed or open | Also the `surfaceCategory` used for heavy-rough paint brushes |
 | 7 | **Cart path** | open (`state 0`) | Classified as a cart path when `width >= 1.9` and not filled |
 | 8, 16, 17 | Unknown (path/waste-area variants) | open/closed | Observed in Jungle Plot 2 and Delta Test |
-| 10 | **Water** | closed = pond/lake (`width <= 0.25`); open = stream (`width >= 4`) | Open ones narrower than 4 m are **walking paths**: Luke Muscat's course has twenty, 1.7–3.6 m wide, and they are the gravel footpaths in game (`Surfaces.IsWalkingPath`) |
+| 10 | **Path slot 3** (often mulch or pine straw) | open or closed | Once read as water. Every save with surface-10 splines has a material in path slot 3 (Mulch04, Mulch08, PineStraw02/08, SandPebbles01), and Luke Muscat's twenty open ones are gravel footpaths in game. Splines never hold water: water is `water[]` entries and water-tool object paths. Path slot 5 is surface 13 on every save with a slot 5 material |
 
 #### 4.9.2 `surfaceBrushes2[]` — painted surface stamps
 

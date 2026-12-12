@@ -105,6 +105,7 @@ public static class GroundPicture
         Stroke(canvas, layers.WasteRibbons, Waste);
         Dab(canvas, layers.WasteBrushes, Waste);
         Stroke(canvas, layers.Roads, Road);
+        Fill(canvas, layers.PathAreas, Path);
         Stroke(canvas, layers.Paths, Path);
 
         using (var fringe = new SKPaint { IsAntialias = true, Color = Fringe, Style = SKPaintStyle.StrokeAndFill, StrokeWidth = FringeMetres * 2, StrokeJoin = SKStrokeJoin.Round })

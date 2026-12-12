@@ -194,7 +194,7 @@ public sealed class HoleAnalysis
         // Bunker outlines holding water are water (a carry, a penalty), drawn with their wall.
         var wallsInView = layers.WaterWalls.Select((w, i) => (w, i)).Where(x => AnyInView(x.w)).ToList();
         var walls = wallsInView.Select(x => x.w).ToList();
-        var water = Closed(Surfaces.Water).Concat(walls).ToList();
+        var water = walls.ToList();
         var waterBodies = (inlandWater?.Bodies ?? []).Where(b => AnyInView(b.Outline)).ToList();
         var waterShapes = new HashSet<List<Vec2>>(water.Concat(waterBodies.Select(b => b.Outline)), ReferenceEqualityComparer.Instance);
         var greenOutline = greens.Where(g => Geometry.Contains(g, green)).OrderBy(Geometry.Area).FirstOrDefault();

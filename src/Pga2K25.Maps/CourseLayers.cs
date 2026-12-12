@@ -25,6 +25,9 @@ public sealed class CourseLayers
     public required List<List<Vec2>> WaterAreas { get; init; }
     public required List<Ribbon> WaterRibbons { get; init; }
 
+    /// <summary>Filled areas of a path material (path slot 3, often mulch or pine straw beds).</summary>
+    public List<List<Vec2>> PathAreas { get; } = [];
+
     /// <summary>
     /// Ponds and creeks from the course's <c>water[]</c> entries (water planes and painted streams): each body's
     /// shores, outer first then islands (fill even-odd). Empty until <see cref="AddInlandWater"/>, since tracing
@@ -122,7 +125,7 @@ public sealed class CourseLayers
                 if (s.Surface == Surfaces.Fairway) layers.Fairways.Add(pts);
                 else if (s.Surface == Surfaces.Green) layers.Greens.Add(pts);
                 else if (s.Surface == Surfaces.Bunker) layers.BunkerAreas.Add(pts);
-                else if (s.Surface == Surfaces.Water) layers.WaterAreas.Add(pts);
+                else if (s.Surface == Surfaces.Path3) layers.PathAreas.Add(pts);
                 else if (s.Surface == Surfaces.Waste) layers.WasteAreas.Add(pts);
             }
             else if (!s.Closed)
@@ -132,7 +135,6 @@ public sealed class CourseLayers
                 switch (s.Surface)
                 {
                     case Surfaces.Bunker: layers.BunkerRibbons.Add(ribbon); break;
-                    case Surfaces.Water: layers.WaterRibbons.Add(ribbon); break;
                     case Surfaces.Waste: layers.WasteRibbons.Add(ribbon); break;
                     case Surfaces.CartPath: layers.Paths.Add(ribbon); break;
                     case Surfaces.Road: layers.Roads.Add(ribbon); break;
@@ -205,6 +207,7 @@ public sealed class CourseLayers
             WaterWallOver = WaterWalls.Select((w, i) => (w, i)).Where(x => Near(x.w)).Select(x => WaterWallOver[x.i]).ToList(),
         };
         routed.Fairways.AddRange(Fairways.Where(f => grass.Contains(f)));
+        routed.PathAreas.AddRange(Keep(PathAreas));
         routed.WaterBodies.AddRange(WaterBodies);
         return routed;
     }
