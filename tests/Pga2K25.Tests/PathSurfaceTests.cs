@@ -71,4 +71,21 @@ public class PathSurfaceTests
         Assert.Empty(layers.Fairways);
         Assert.Empty(layers.Grass);
     }
+
+    /// <summary>
+    /// The tester's course that showed the fault (Point Defiance, samples/private/point-defiance-2026-12-12.course): 33
+    /// mulch reference outlines in path slot 3 (Mulch07), every one closed and unfilled, and no water but the sea.
+    /// </summary>
+    [PrivateSampleFact("point-defiance-2026-12-12.course")]
+    public void PointDefiance_MulchOutlines_AreRingsNotWater()
+    {
+        var course = Samples.Course("point-defiance-2026-12-12.course", privateDir: true);
+        var mulch = course.SurfaceSplines.Where(s => s.Surface == Surfaces.Path3).ToList();
+        Assert.Equal(33, mulch.Count);
+        Assert.All(mulch, s => { Assert.True(s.Outline); Assert.False(s.Closed); });
+        var layers = CourseLayers.From(course);
+        Assert.Empty(layers.WaterAreas);
+        Assert.Empty(layers.WaterRibbons);
+        Assert.Empty(layers.PathAreas);
+    }
 }
