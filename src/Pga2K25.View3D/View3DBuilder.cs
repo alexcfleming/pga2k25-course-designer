@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Pga2K25.CourseFormat;
+using Pga2K25.GreensBook;
 using Pga2K25.TerrainMap;
 
 namespace Pga2K25.View3D;
@@ -28,7 +29,7 @@ public static class View3DBuilder
                     (scene.Plants.Count < scene.PlantsInFile ? $" (of about {scene.PlantsInFile:N0} in the file; thinned, or outside the model or in water)." : "."));
 
         string name = string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(coursePath) : course.Name;
-        string html = Html(scene, name, options, log);
+        string html = Html(scene, name, options, log, GreensJson(course, new GreensBookOptions(), name, log));
 
         Directory.CreateDirectory(outputDir);
         string baseName = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
@@ -39,13 +40,40 @@ public static class View3DBuilder
         return new View3DResult(path, bytes, scene);
     }
 
+    /// <summary>
+    /// The greens book's 3D greens for the page, each with its place in the world, so the view can show the greens
+    /// book's own surface, contours, arrows and pins in place when the camera comes close. A hole whose green can't
+    /// be analysed (no green yet) is left out; null when none can.
+    /// </summary>
+    public static string? GreensJson(CourseModel course, GreensBookOptions options, string name, IProgress<string>? log = null)
+    {
+        // Each green is analysed on its own, so they are worked out side by side; hole order is kept.
+        var holes = course.Holes.OrderBy(h => h.Number).ToList();
+        var found = new GreenAnalysis?[holes.Count];
+        var missing = new string?[holes.Count];
+        Parallel.For(0, holes.Count, i =>
+        {
+            try { found[i] = GreenAnalyzer.Analyze(course, holes[i], options); }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IndexOutOfRangeException)
+            {
+                missing[i] = $"Hole {holes[i].Number}: no greens book green in the 3D view ({ex.Message}).";
+            }
+        });
+        foreach (var note in missing) if (note is not null) log?.Report(note);
+        var greens = found.OfType<GreenAnalysis>().ToList();
+        if (greens.Count == 0) return null;
+        log?.Report($"Greens book greens for close-up: {greens.Count}.");
+        return Greens3DViewerBuilder.Json(greens, name, options);
+    }
+
     /// <summary>The page for a scene already built, as text: Studio writes it where its web view can load it.</summary>
-    public static string Html(Scene3D scene, string name, View3DOptions options, IProgress<string>? log = null)
+    public static string Html(Scene3D scene, string name, View3DOptions options, IProgress<string>? log = null, string? greens = null)
     {
         var picture = GroundPicture.Build(scene, options);
         log?.Report($"Ground picture: {picture.Width:N0} × {picture.Height:N0} px ({picture.PixelsPerMetre:0.##} px/m), {picture.Jpeg.Length / 1024.0 / 1024:0.0} MB.");
         return Resource("view3d.html")
             .Replace("{{TITLE}}", System.Net.WebUtility.HtmlEncode(name))
+            .Replace("{{GREENS}}", greens ?? "null")
             .Replace("{{SCENE}}", SceneJson(scene, name))
             .Replace("{{HEIGHTS}}", HeightsBase64(scene))
             .Replace("{{PICTURE}}", Convert.ToBase64String(picture.Jpeg))

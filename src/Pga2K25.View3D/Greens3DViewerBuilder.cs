@@ -74,9 +74,11 @@ public static class Greens3DViewerBuilder
     public static string Json(IReadOnlyList<GreenAnalysis> greens, string courseName, GreensBookOptions options)
     {
         const double MetresToInches = 39.3700787;
-        var list = new List<object>();
-        foreach (var a in greens)
+        // Each green is independent, so they are worked out side by side; the list keeps hole order.
+        var list = new object[greens.Count];
+        Parallel.For(0, greens.Count, gi =>
         {
+            var a = greens[gi];
             var mesh = GreenMesh.Build(a);
             var f = a.Field;
             int gw = f.Width, gh = f.Height;
@@ -116,7 +118,7 @@ public static class Greens3DViewerBuilder
                     p = new[] { Pt(ar.Position - d * (len / 2)), Pt(bse), Pt(tip), Pt(bse + n * (head / 2)), Pt(bse - n * (head / 2)) },
                 };
             }).ToList();
-            list.Add(new
+            list[gi] = new
             {
                 hole = a.Hole.Number, par = a.Hole.Par,
                 sqft = Math.Round(a.AreaSquareMetres * GreenSizes.SquareFeetPerSquareMetre),
@@ -135,8 +137,16 @@ public static class Greens3DViewerBuilder
                 })),
                 arrows,
                 pins = a.Pins.Select(p => new { n = p.Number, at = Pt(p.Position), label = GreenAnalyzer.FormatFeetInches(p.Inches) }),
-            });
-        }
-        return JsonSerializer.Serialize(new { course = courseName, credit = options.Credit, steep = options.SteepThresholdDegrees, stops = Green3DOptions.Stops, greens = list });
+                // Where the green's own frame sits in the world, so the course's 3D view can put it in place:
+                // world X/Z = centre + u × right + v × forward, world height = z + reference.
+                place = new
+                {
+                    x = R(mesh.Centre.X), z = R(mesh.Centre.Z), rx = R(mesh.Right.X), rz = R(mesh.Right.Z),
+                    fx = R(mesh.Forward.X), fz = R(mesh.Forward.Z), reference = R(a.ReferenceMetres),
+                },
+            };
+        });
+        string colour = options.ColourMode == GreenColourMode.Slope ? "slope" : "elevation";
+        return JsonSerializer.Serialize(new { course = courseName, credit = options.Credit, steep = options.SteepThresholdDegrees, stops = Green3DOptions.Stops, colour, greens = list });
     }
 }

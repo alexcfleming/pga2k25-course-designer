@@ -10,7 +10,7 @@ public sealed record View3DOptions
     public TerrainMapOptions Map { get; init; } = new() { MarginMetres = 200, ShowSummits = false };
 
     /// <summary>Most ground points along the model's longer side; the grid coarsens to fit (never finer than the replay).</summary>
-    public int MaxGrid { get; init; } = 1024;
+    public int MaxGrid { get; init; } = 1400;
 
     /// <summary>The draped ground picture's longer side, pixels.</summary>
     public int MaxTexture { get; init; } = 4096;

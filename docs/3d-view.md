@@ -13,7 +13,8 @@ On the **Terrain map** page, **3D view** swaps the map for the model. The first 
 - **Pick a hole** in the Holes strip to stand behind its back tee. The box at the top left then offers **From the tee**, **At the green** and **Fly the hole**.
 - **Walk the course** walks the routing about 2.4 m above the ground: each hole from its back tee along the line of play to the green, then straight on to the next tee (at twice the pace between holes). It starts from the selected hole, or hole 1. Contour lines switch on at 1 ft (every fifth heavier) for the walk and go back to how they were when it ends. **Space** pauses and carries on; while paused you can drag and zoom to look round, and Space walks on from where it stopped. **+** and **−** change the pace (18 mph to start), picking a hole walks on from its tee, and **Esc** or **Stop walking** ends it. At the 18th green it backs out to the whole course.
 - **Hole view** goes to the selected hole's tee again; **Whole map** backs out to the whole course.
-- The panel at the top right turns trees, contour lines, routing lines, hole numbers and shadows on and off, and moves the sun through the day.
+- **Greens up close.** Within about 80 m of a green, the map's green gives way to the greens book's own: its 0.25 m ground at true scale, coloured as the course's greens book is (elevation or slope, from its 3D green choices), with its contours, slope arrows and each pin's cup and height against the green's centre. A key at the bottom right names the hole and gives the colour range. The greens book's ground is finer than the map's, so the green is lifted just clear of the map's ground (about 0.1 m on Cassimbo) with a grey skirt down to it. **Greens book greens up close** in the panel turns it off.
+- The panel at the top right turns trees, contour lines, routing lines, hole numbers, shadows and the close-up greens on and off, and moves the sun through the day.
 - The readout at the bottom left gives the height and slope under the pointer.
 - **Open in browser** opens the same page in your web browser.
 
@@ -22,16 +23,17 @@ The model covers the same area as the map (Map options: routing with its margin,
 ## From the command line
 
 ```
-pga2k25 view3d <file.course> [-o <dir>] [--margin 200] [--full-plot] [--grid 1024] [--texture 4096] [--plants 60000] [--cell 1.0]
+pga2k25 view3d <file.course> [-o <dir>] [--margin 200] [--full-plot] [--grid 1400] [--texture 4096] [--plants 60000] [--cell 1.0]
 ```
 
-Writes `<course> - 3D View.html` (about 4.6 MB for Sagan-Khushun, built in about 4 seconds). `--grid` is the most ground points along the longer side, `--texture` the ground picture's longer side in pixels, `--plants` the most trees and bushes.
+Writes `<course> - 3D View.html` (about 9.9 MB for Sagan-Khushun with its 18 greens book greens, built in about 10 seconds). `--grid` is the most ground points along the longer side, `--texture` the ground picture's longer side in pixels, `--plants` the most trees and bushes.
 
 ## What it shows, and what it doesn't
 
 | Shown | How |
 |---|---|
-| Ground | The terrain replay on a regular grid (1.55 m for Sagan-Khushun), cut out as a block with earth sides. |
+| Ground | The terrain replay on a regular grid (at most 1,400 points along the longer side: 1.13 m for Sagan-Khushun), cut out as a block with earth sides. |
+| Greens up close | The greens book's own greens (see In Studio), one per hole with a green, analysed side by side while the page is built. |
 | Sea | A flat surface at sea level, when the map has a sea. |
 | Ponds and lakes | Flat surfaces at their level, inside their traced shores. Painted streams are drawn on the ground. |
 | Water colour | Sea and ponds take their colour from the depth of ground under them: pale and clear over the shallows, dark over deep water, fading out at the shore. Seen low they reflect the sky, and fixed fine ripples break up the sun's highlight (the water doesn't move). |

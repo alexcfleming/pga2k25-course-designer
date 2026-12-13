@@ -22,7 +22,7 @@ dotnet run --project src/Pga2K25.Cli -- view3d samples/courses/cassimbo.course -
 node tools/check-view3d.mjs "$env:TEMP\v3d\Cassimbo - 3D View.html"
 ```
 
-It needs Node 22 or later and Edge or Chrome. It drives the page on a steady 60 fps clock (so timings are exact), checks that a redirected glide keeps its speed, that a flick coasts and a stopped drag doesn't, that the walk starts, pauses and carries on with Space and ends with Esc, and that drives replay and clear, with no console errors. It saves screenshots and `results.json` to `--out` (default `%TEMP%\view3d-check`) and exits 1 on any failure. It draws on the graphics card; `--software` draws on the processor for a machine without one, at about a second a frame. Run it after changing `view3d.html`.
+It needs Node 22 or later and Edge or Chrome. It drives the page on a steady 60 fps clock (so timings are exact), checks that a redirected glide keeps its speed, that a flick coasts and a stopped drag doesn't, that the walk starts, pauses and carries on with Space and ends with Esc, and that drives replay and clear, that each greens book green stays hidden from afar, shows in place at its green (lifted under 1 m) and goes when its box is unticked, with no console errors. It saves screenshots and `results.json` to `--out` (default `%TEMP%\view3d-check`) and exits 1 on any failure. It draws on the graphics card; `--software` draws on the processor for a machine without one, at about a second a frame. Run it after changing `view3d.html`.
 
 | Tier | When | What it covers |
 |---|---|---|

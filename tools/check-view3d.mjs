@@ -151,6 +151,33 @@ try {
   const cleared = await js(`(() => { document.getElementById('shotsClear').click(); __step(2); return !view3d.shotsShown() && document.getElementById('shotsBox').style.display === 'none'; })()`);
   check("Clear removes the drives", cleared);
 
+  // Greens book greens: hidden from afar, the hole's own green shown at the green, gone again when the box is unticked.
+  const greens = await js(`(() => {
+    const all = view3d.greens();
+    if (!all.length) return { none: true };
+    view3d.choose(null); __step(400);
+    const far = view3d.greens().filter(g => g.shown).length;
+    const n = view3d.holes[0].n; view3d.showHole(n, 'green'); __step(400);
+    const near = view3d.greens().filter(g => g.shown), key = document.getElementById('greenKey');
+    return { none: false, count: all.length, far, near: near.map(g => g.hole), lift: near.length ? Math.max(...near.map(g => g.lift)) : 0,
+             key: key.style.display, keyText: document.getElementById('greenKeyName').textContent, hole: n };
+  })()`);
+  if (!greens.none) {
+    check("greens book greens are hidden from afar", greens.far === 0, `${greens.count} greens in the page`);
+    check("at the green, its greens book green shows in place", greens.near.includes(greens.hole) && greens.key === "block", `${greens.keyText}; lift ${greens.lift.toFixed(2)} m`);
+    check("the green sits on the map's ground (lift under 1 m)", greens.lift < 1, `${greens.lift.toFixed(2)} m`);
+    await shot("5 greens book green.png");
+    // Scroll in towards the green, as a mouse wheel would, for a close look at its contours, arrows and pins.
+    const close = await js(`(() => { const c = document.getElementById('view'), r = c.getBoundingClientRect();
+      for (let i = 0; i < 9; i++) { c.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, clientX: r.width / 2, clientY: r.height * 0.52, bubbles: true, cancelable: true })); __step(8); }
+      __step(300); return view3d.greens().filter(g => g.shown).map(g => g.hole); })()`);
+    check("scrolled in close, the green is still shown", close.includes(greens.hole));
+    await shot("6 greens book green close.png");
+    const off = await js(`(() => { const b = document.getElementById('tGreens'); b.checked = false; b.onchange(); __step(2);
+      const n = view3d.greens().filter(g => g.shown).length, k = document.getElementById('greenKey').style.display; b.checked = true; b.onchange(); __step(2); return { n, k }; })()`);
+    check("unticking the box hides it", off.n === 0 && off.k === "none");
+  }
+
   check("no console errors during the checks", errors.length === 0, errors.slice(0, 2).join(" | "));
   writeFileSync(join(out, "results.json"), JSON.stringify({ page: basename(page), failures, results }, null, 2));
   console.log(`\n${results.length - failures} of ${results.length} checks passed. Screenshots in ${out}`);

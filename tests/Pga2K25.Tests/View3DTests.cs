@@ -70,7 +70,38 @@ public class View3DTests
         Assert.True(thin.Plants.Count <= all.Plants.Count);
     }
 
-    [Fact]
+    [Fact, Trait("Speed", "Slow")]
+    public void GreensJson_PutsEachGreensBookGreenWhereItIsInTheWorld()
+    {
+        var course = Samples.Course(Sagan);
+        var options = new Pga2K25.GreensBook.GreensBookOptions();
+        using var doc = JsonDocument.Parse(View3DBuilder.GreensJson(course, options, "Sagan-Khushun")!);
+        Assert.Equal("elevation", doc.RootElement.GetProperty("colour").GetString());
+        var greens = doc.RootElement.GetProperty("greens").EnumerateArray().ToList();
+        Assert.Equal(course.Holes.Count, greens.Count);
+        foreach (var g in greens)
+        {
+            var hole = course.Holes.Single(h => h.Number == g.GetProperty("hole").GetInt32());
+            var pl = g.GetProperty("place");
+            double D(string name) => pl.GetProperty(name).GetDouble();
+            // Each pin, taken from the green's own frame back into the world, lands on that pin in the course file.
+            foreach (var (pin, at) in hole.Pins.Zip(g.GetProperty("pins").EnumerateArray().Select(p => p.GetProperty("at"))))
+            {
+                double u = at[0].GetDouble(), v = at[1].GetDouble();
+                Assert.Equal(pin.X, D("x") + u * D("rx") + v * D("fx"), 1);
+                Assert.Equal(pin.Z, D("z") + u * D("rz") + v * D("fz"), 1);
+            }
+        }
+        // And at the greens book's height for it (one hole is enough), and in its colour choice.
+        var first = course.Holes.OrderBy(h => h.Number).First();
+        var analysis = Pga2K25.GreensBook.GreenAnalyzer.Analyze(course, first, options);
+        var pin1 = greens[0].GetProperty("pins")[0].GetProperty("at");
+        Assert.Equal(analysis.Field.Sample(first.Pins[0]), pin1[2].GetDouble() + greens[0].GetProperty("place").GetProperty("reference").GetDouble(), 2);
+        using var slope = JsonDocument.Parse(Greens3DViewerBuilder.Json([analysis], "S", options with { ColourMode = Pga2K25.GreensBook.GreenColourMode.Slope }));
+        Assert.Equal("slope", slope.RootElement.GetProperty("colour").GetString());
+    }
+
+    [Fact, Trait("Speed", "Slow")]
     public void Build_WritesOneSelfContainedPageWithTheGroundPackedInside()
     {
         string dir = Path.Combine(Path.GetTempPath(), "pga2k25-view3d-" + Guid.NewGuid().ToString("N"));
@@ -110,6 +141,10 @@ public class View3DTests
 
             var jpeg = Convert.FromBase64String(Block("picture"));
             Assert.Equal((0xFF, 0xD8), (jpeg[0], jpeg[1]));
+
+            // The greens book's greens ride along for the close-up, one per hole with a green.
+            using var greens = JsonDocument.Parse(Block("greens"));
+            Assert.Equal(result.Scene.Survey.Holes.Count, greens.RootElement.GetProperty("greens").GetArrayLength());
         }
         finally
         {

@@ -149,7 +149,7 @@ const string Usage = """
       walks, crowded corridors), and --pdf writes the routing card; --suggest searches for orders
       that meet the constraints, best first. -o is the products folder, for the Holes card's tee
       names and the Place card's latitude and wind rose
-    pga2k25 view3d <file.course> [-o <dir>] [--margin 200] [--full-plot] [--grid 1024] [--texture 4096]
+    pga2k25 view3d <file.course> [-o <dir>] [--margin 200] [--full-plot] [--grid 1400] [--texture 4096]
                    [--plants 60000] [--cell 1.0] [--bunker-depths]
       3D view (first look): one self-contained page, "<course> - 3D View.html", with the replayed ground,
       the drawn surfaces draped over it, water, planted trees and bushes, and a view down every hole

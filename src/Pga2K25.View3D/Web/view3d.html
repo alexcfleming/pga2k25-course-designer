@@ -36,6 +36,10 @@
   button { font: inherit; color: var(--ink); background: rgba(255, 255, 255, .08); border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; min-width: 32px; cursor: pointer; }
   button:hover { background: rgba(255, 255, 255, .18); }
   button.on { background: var(--gold); border-color: var(--gold); color: #1d2420; font-weight: 600; }
+  #greenKey { right: 14px; bottom: 14px; padding: 8px 12px; width: 210px; display: none; }
+  #greenKey b { font-size: 13px; }
+  #greenKey .bar { height: 8px; border-radius: 2px; margin-top: 6px; }
+  #greenKey .ends { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; margin-top: 2px; }
   #read { left: 14px; bottom: 14px; padding: 6px 10px; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 150px; }
   #wait { position: fixed; inset: 0; display: grid; place-items: center; background: #dfe9ea; color: #24302b; font-size: 15px; z-index: 5; }
   @media (max-width: 760px) { #read { display: none; } #panel { width: 160px; } #title p { display: none; } }
@@ -63,13 +67,16 @@
   <label><input type="checkbox" id="tRoutes" checked> Routing lines</label>
   <label><input type="checkbox" id="tLabels" checked> Hole numbers</label>
   <label><input type="checkbox" id="tShadows" checked> Shadows</label>
+  <label title="Within about 80 m of a green, show the greens book's own green there: its surface colours, contours, slope arrows and pins."><input type="checkbox" id="tGreens" checked> Greens book greens up close</label>
   <div class="sun"><div><span>Sun</span><span id="clock"></span></div><input type="range" id="sun" min="5.5" max="20.5" step="0.25"></div>
 </div>
 <div id="holes" class="glass"></div>
 <div id="read" class="glass">&nbsp;</div>
+<div id="greenKey" class="glass"><b id="greenKeyName"></b><div class="bar" id="greenKeyBar"></div><div class="ends"><span id="greenKeyLo"></span><span id="greenKeyHi"></span></div></div>
 <div id="wait">Building the model…</div>
 
 <script id="scene" type="application/json">{{SCENE}}</script>
+<script id="greens" type="application/json">{{GREENS}}</script>
 <script id="heights" type="text/plain">{{HEIGHTS}}</script>
 <script id="picture" type="text/plain">{{PICTURE}}</script>
 <script>/*{{THREE}}*/</script>
@@ -414,6 +421,109 @@ float wDepth; vec3 wNormal;
   }
   scene.add(routes, labels, furniture);
 
+  // ---- greens book greens, in place: shown when the camera comes within NEAR metres of a green ----
+  // Each is the greens book's own green (its 0.25 m ground, sampled every 0.5 m), at true scale, with its colours,
+  // contours, slope arrows and pins. The map's ground is coarser and can stand a little proud of it, so each green
+  // is lifted just clear of the map's ground and a short skirt runs down to it.
+  const GB = JSON.parse($('greens').textContent || 'null');
+  const NEAR = 80;
+  const ELEV = ['#2b5cb5', '#3aa5d3', '#56b864', '#e3d243', '#ec8b35', '#cf3a2c'].map(h => new THREE.Color(h));
+  const SLOPE = [[0, '#237040'], [1.25, '#308b43'], [2.25, '#4da044'], [3, '#74b142'], [3.3, '#a0bb3f'], [3.5, '#cfc23a'], [4.25, '#ebab32'], [5.25, '#ee7f2d'], [6.25, '#e0512a'], [7.25, '#c7332b'], [8, '#a1232b']].map(([p, h]) => [p, new THREE.Color(h)]);
+  const ramp = t => { t = clamp(t, 0, 1) * (ELEV.length - 1); const i = Math.min(Math.floor(t), ELEV.length - 2); return ELEV[i].clone().lerp(ELEV[i + 1], t - i); };
+  const slopeColour = p => { if (p <= 0) return SLOPE[0][1].clone(); for (let i = 1; i < SLOPE.length; i++) if (p <= SLOPE[i][0]) { const [a, ca] = SLOPE[i - 1], [b, cb] = SLOPE[i]; return ca.clone().lerp(cb, (p - a) / (b - a)); } return SLOPE[SLOPE.length - 1][1].clone(); };
+  function note(text) {   // a pin's label: dark text on a pale tag, a fixed size on screen
+    const c = document.createElement('canvas'), g = c.getContext('2d'), font = '600 40px "Segoe UI", system-ui, sans-serif';
+    g.font = font; const w = Math.ceil(g.measureText(text).width) + 28;
+    c.width = w; c.height = 60;
+    g.fillStyle = 'rgba(250,249,246,0.92)'; g.beginPath(); g.roundRect(0, 0, w, 60, 12); g.fill();
+    g.font = font; g.fillStyle = '#1f1d1a'; g.textBaseline = 'middle'; g.fillText(text, 14, 32);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, sizeAttenuation: false, transparent: true }));
+    s.scale.set(0.026 * w / 60, 0.026, 1); s.center.set(0, 0); s.renderOrder = 21;
+    return s;
+  }
+  function greenModel(g) {
+    const pl = g.place, slope = GB.colour === 'slope';
+    const wx = (u, v) => pl.x + u * pl.rx + v * pl.fx, wz = (u, v) => pl.z + u * pl.rz + v * pl.fz;
+    // How far the map's ground stands above the green anywhere on it: the lift that keeps the green on top.
+    const n = g.verts.length / 4;
+    let lift = 0;
+    for (let k = 0; k < n; k++) {
+      const u = g.verts[4 * k], v = g.verts[4 * k + 1], z = g.verts[4 * k + 2];
+      lift = Math.max(lift, ground(wx(u, v), wz(u, v)) - (z + pl.reference));
+    }
+    lift += 0.03;
+    const P3 = (u, v, z, up) => new THREE.Vector3(wx(u, v), z + pl.reference + lift + (up || 0), -wz(u, v));
+    const group = new THREE.Group();
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), span = Math.max(0.01, g.highM - g.lowM);
+    for (let k = 0; k < n; k++) {
+      const [u, v, z, s] = [g.verts[4 * k], g.verts[4 * k + 1], g.verts[4 * k + 2], g.verts[4 * k + 3]];
+      const p = P3(u, v, z); pos.set([p.x, p.y, p.z], 3 * k);
+      const c = slope ? slopeColour(s) : ramp((z - g.lowM) / span); col.set([c.r, c.g, c.b], 3 * k);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setIndex(g.tris); geo.computeVertexNormals();
+    const surface = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    surface.receiveShadow = true;
+    group.add(surface);
+    // The skirt from the green's edge down to the map's ground, and the outline (dashed when estimated).
+    const out = g.outline, sk = [];
+    for (let k = 0; k < out.length; k++) {
+      const a = out[k], b = out[(k + 1) % out.length];
+      const A = P3(a[0], a[1], a[2]), B = P3(b[0], b[1], b[2]);
+      const Ab = A.clone().setY(ground(A.x, -A.z) - 0.05), Bb = B.clone().setY(ground(B.x, -B.z) - 0.05);
+      sk.push(A, B, Bb, A, Bb, Ab);
+    }
+    const skirt = new THREE.BufferGeometry().setFromPoints(sk); skirt.computeVertexNormals();
+    group.add(new THREE.Mesh(skirt, new THREE.MeshLambertMaterial({ color: 0xa8a49c, side: THREE.DoubleSide })));
+    const edge = new THREE.Line(new THREE.BufferGeometry().setFromPoints(out.concat([out[0]]).map(p => P3(p[0], p[1], p[2], 0.02))),
+      g.estimated ? new THREE.LineDashedMaterial({ color: 0x1f1d1a, dashSize: 0.8, gapSize: 0.6 }) : new THREE.LineBasicMaterial({ color: 0x1f1d1a }));
+    if (g.estimated) edge.computeLineDistances();
+    group.add(edge);
+    // Contours (white, heavier every 6 in.) and downhill arrows, on true heights as in the greens book.
+    for (const c of g.contours)
+      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.p.map(q => P3(q[0], q[1], c.z, 0.025))),
+        new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: c.heavy ? 0.9 : 0.45 })));
+    const ink = new THREE.LineBasicMaterial({ color: 0x1f1d1a }), inkFill = new THREE.MeshBasicMaterial({ color: 0x1f1d1a, side: THREE.DoubleSide });
+    for (const a of g.arrows) {
+      const q = a.p.map(p => P3(p[0], p[1], p[2], 0.035));
+      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([q[0], q[1]]), ink));
+      group.add(new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([q[2], q[3], q[4]]), inkFill));
+    }
+    // Each pin: a white cup ring and its number and height against the green's centre.
+    for (const p of g.pins) {
+      const cup = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.16, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+      cup.position.copy(P3(p.at[0], p.at[1], p.at[2], 0.04)); group.add(cup);
+      const tag = note('P' + p.n + '  ' + p.label); tag.position.copy(P3(p.at[0], p.at[1], p.at[2], 0.6)); group.add(tag);
+    }
+    group.visible = false;
+    const radius = Math.max(...out.map(p => Math.hypot(p[0], p[1])));
+    return { g, group, radius, centre: P3(0, 0, 0), lift };
+  }
+  const greenSets = GB ? GB.greens.map(greenModel) : [];
+  for (const m of greenSets) scene.add(m.group);
+  let keyShown = null;
+  function greensNear() {
+    const on = $('tGreens').checked;
+    let nearest = null, best = Infinity;
+    for (const m of greenSets) {
+      const d = P.distanceTo(m.centre) - m.radius, show = on && d < NEAR;
+      if (m.group.visible !== show) { m.group.visible = show; shadowKey = ''; }
+      if (show && d < best) { best = d; nearest = m; }
+    }
+    if (nearest === keyShown) return;
+    keyShown = nearest;
+    $('greenKey').style.display = nearest ? 'block' : 'none';
+    if (!nearest) return;
+    const g = nearest.g, slope = GB.colour === 'slope';
+    $('greenKeyName').textContent = 'Hole ' + g.hole + ' green · greens book' + (g.estimated ? ' (est. outline)' : '');
+    $('greenKeyBar').style.background = slope ? 'linear-gradient(90deg,#237040,#4da044,#a0bb3f,#ebab32,#e0512a,#a1232b)' : 'linear-gradient(90deg,#2b5cb5,#3aa5d3,#56b864,#e3d243,#ec8b35,#cf3a2c)';
+    $('greenKeyLo').textContent = slope ? '0%' : 'Low ' + g.low;
+    $('greenKeyHi').textContent = slope ? '8%+' : 'High ' + g.high;
+  }
+
   // ---- camera: a position and the point it looks at; every control moves those two ----
   // Controls move a target (TP, TL). The drawn camera (P, L) follows it on a critically damped spring
   // with time constant `tau`, so a move can be redirected mid-way (another hole, a drag, a scroll)
@@ -739,6 +849,7 @@ float wDepth; vec3 wNormal;
       dirty = false;
       camera.position.copy(P); camera.lookAt(L);
       sky.position.copy(P);
+      greensNear();
       shade();
       renderer.render(scene, camera);
     }
@@ -911,6 +1022,7 @@ float wDepth; vec3 wNormal;
   toggle('tRoutes', on => { routes.visible = on; });
   toggle('tLabels', on => { labels.visible = on; });
   toggle('tShadows', on => { sun.castShadow = on; groundMat.needsUpdate = true; });
+  toggle('tGreens', () => { keyShown = undefined; });
   const hour0 = S.timeOfDay != null && S.timeOfDay * 24 >= 6.5 && S.timeOfDay * 24 <= 19.5 ? S.timeOfDay * 24 : 10.5;
   $('sun').value = hour0;
   $('sun').oninput = () => setSun(parseFloat($('sun').value));
@@ -931,7 +1043,7 @@ float wDepth; vec3 wNormal;
   // A host (Studio's web view) hides the page's own course heading and picks holes from outside.
   if (new URLSearchParams(location.search).get('host')) document.body.classList.add('hosted');
   const showHole = (n, view) => { const h = S.holes.find(x => x.n === n); if (h) choose(h, view || 'tee'); else choose(null); };
-  window.view3d = { scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, plants: S.plants.length / 4, tris: renderer.info.render.triangles }) };
+  window.view3d = { scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, greens: () => greenSets.map(m => ({ hole: m.g.hole, shown: m.group.visible, lift: m.lift })), state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, plants: S.plants.length / 4, tris: renderer.info.render.triangles }) };
 })();
 </script>
 </body>

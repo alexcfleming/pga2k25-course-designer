@@ -61,6 +61,13 @@ public partial class WorkspaceViewModel
         _view3DSurvey = survey;
         int build = ++_view3DBuild;
         string name = Entry.Name;
+        // Close up, each green is the greens book's own, coloured as this course's greens book is.
+        var greensOptions = new Pga2K25.GreensBook.GreensBookOptions
+        {
+            Credit = Settings.Credit,
+            ColourMode = string.Equals(Settings.ExtrasFor(Entry.Path).GreenColour, "Slope", StringComparison.OrdinalIgnoreCase)
+                ? Pga2K25.GreensBook.GreenColourMode.Slope : null,
+        };
         View3DPage = null;
         View3DStatus = "Building the 3D model…";
         View3DBuilding = true;
@@ -69,7 +76,8 @@ public partial class WorkspaceViewModel
             try
             {
                 var options = new View3DOptions();
-                string html = View3DBuilder.Html(Scene3D.From(survey, options), name, options);
+                string? greens = View3DBuilder.GreensJson(survey.Course, greensOptions, name);
+                string html = View3DBuilder.Html(Scene3D.From(survey, options), name, options, greens: greens);
                 Directory.CreateDirectory(View3DFolder);
                 string file = Path.Combine(View3DFolder, string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim() + ".html");
                 File.WriteAllText(file, html, new UTF8Encoding(false));
