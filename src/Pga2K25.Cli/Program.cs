@@ -1248,7 +1248,6 @@ static int Illustrations(string path, string[] rest)
             case "--credit": options = options with { Credit = Next() }; break;
             case "--year": options = options with { Year = int.Parse(Next(), CultureInfo.InvariantCulture) }; break;
             case "--seed-offset": options = options with { SeedOffset = int.Parse(Next(), CultureInfo.InvariantCulture) }; break;
-            case "--no-mowing": options = options with { Mowing = false }; break;
             case "--raynor-font": options = options with { RaynorFont = Next().ToLowerInvariant().StartsWith("cav") ? RaynorFont.Caveat : RaynorFont.ArchitectsDaughter }; break;
             case "--template":
             {

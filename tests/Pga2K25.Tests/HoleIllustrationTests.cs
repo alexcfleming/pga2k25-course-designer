@@ -404,7 +404,8 @@ public class HoleIllustrationTests
         /// <summary>
         /// The Charcoal plate draws each of the hole's fairways and greens as its spline outlines it: nothing is cut off
         /// (a cut showed as a straight edge), and nothing is added (a band along the line of play used to be drawn and mown
-        /// as fairway where the line cut the corner of a curving fairway, and between the tees and the fairway). Cassimbo
+        /// as fairway where the line cut the corner of a curving fairway, and between the tees and the fairway), and rough rings
+        /// them. Cassimbo
         /// hole 7's fairways reach up to 20% of their outline past 75 yds from play, and hole 5 has another hole's fairway by it.
         /// </summary>
         [Trait("Speed", "Slow")]
@@ -437,20 +438,42 @@ public class HoleIllustrationTests
             }
             // The turf mass is those shapes and the rough near play, its small gaps closed (4 yds): no band of its own.
             float yard = SKPoint.Distance(proj.Pixel(a.Green), proj.Pixel(a.Green + new Vec2(HoleAnalysis.Yard, 0)));
-            var parts = new SKPath();
-            foreach (var name in new[] { "fairway", "green", "rough" })
-                if (parts.Op(shapes[name], SKPathOp.Union) is { } next) { parts.Dispose(); parts = next; }
-            using var ring = new SKPath();
-            using (var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 * (5 * yard), StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round })
-                stroke.GetFillPath(parts, ring);
+            // Each part is tested on its own: merging them can fail on the rough's many-sided outline.
+            var parts = new[] { "fairway", "green", "rough" }.Select(n => shapes[n]).ToList();
+            var rings = parts.Select(p =>
+            {
+                var ring = new SKPath();
+                using var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 * (5 * yard), StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
+                stroke.GetFillPath(p, ring);
+                return ring;
+            }).ToList();
             var turf = shapes["turf"];
             var b = turf.Bounds;
             int outside = 0;
             for (float y = b.Top; y < b.Bottom; y += yard)
                 for (float x = b.Left; x < b.Right; x += yard)
-                    if (turf.Contains(x, y) && !parts.Contains(x, y) && !ring.Contains(x, y)) outside++;
+                    if (turf.Contains(x, y) && !parts.Any(p => p.Contains(x, y)) && !rings.Any(q => q.Contains(x, y))) outside++;
             Assert.True(outside == 0, $"hole {hole}: {outside} sq yd of turf lie over 5 yds from any fairway, green or rough");
-            parts.Dispose();
+            // Rough rings the fairway and green, as on the Charcoal Golf plates, even where the course draws none:
+            // nearly all the ground 4 to 8 yds out from them is rough (Cassimbo has no water by these holes).
+            var playing = new[] { shapes["fairway"], shapes["green"] };
+            SKPath Grown(SKPath p, float yds)
+            {
+                var g = new SKPath();
+                using var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 * (yds * yard), StrokeJoin = SKStrokeJoin.Round };
+                stroke.GetFillPath(p, g);
+                return g;
+            }
+            var near = playing.Select(p => Grown(p, 8)).ToList();
+            var close = playing.Select(p => Grown(p, 4)).ToList();
+            var rough = shapes["rough"];
+            int band = 0, inRough = 0;
+            var nb = near.Select(p => p.Bounds).Aggregate(SKRect.Union);
+            for (float y = nb.Top; y < nb.Bottom; y += yard)
+                for (float x = nb.Left; x < nb.Right; x += yard)
+                    if (near.Any(p => p.Contains(x, y)) && !close.Any(p => p.Contains(x, y)) && !playing.Any(p => p.Contains(x, y))) { band++; if (rough.Contains(x, y)) inRough++; }
+            Assert.True(inRough >= band * 0.9, $"hole {hole}: only {inRough} of {band} sq yd round the fairway and green are rough");
+            foreach (var g in rings.Concat(near).Concat(close)) g.Dispose();
             foreach (var path in shapes.Values) path.Dispose();
         }
     }

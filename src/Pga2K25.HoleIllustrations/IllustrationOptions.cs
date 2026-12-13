@@ -36,9 +36,6 @@ public sealed record IllustrationOptions
     public bool ShowTeeStrip { get; init; } = true;
     public bool ShowLineOfPlay { get; init; } = true;
 
-    /// <summary>Charcoal plates: the checker of a fresh cut on fairway and green.</summary>
-    public bool Mowing { get; init; } = true;
-
     /// <summary>Added to the seed of the looks that draw with chance (Charcoal), to reroll a plate.</summary>
     public int SeedOffset { get; init; }
 

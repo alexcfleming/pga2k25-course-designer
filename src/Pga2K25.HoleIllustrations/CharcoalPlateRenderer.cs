@@ -8,11 +8,12 @@ namespace Pga2K25.HoleIllustrations;
 
 /// <summary>
 /// The Charcoal look, in the style of Charcoal Golf's mixed-media hole plates: a precise ink plan over a loose
-/// watercolour body, roughed up with drips and spatter. Portrait 18 × 24 in, green at the top, tees floating below.
-/// One continuous turf mass, darker where its pigment pools at the edge, with an earthy halo bleeding into the paper;
-/// bunkers left as paper with jagged lips; translucent circles, wash bands and pencil construction lines behind; wobbly
-/// ink contours, hatching on the shadow side, hair strokes and seismograph lines on top; yardage rulers to each tee
-/// and a hand-lettered title (Studio's own stroke capitals) in the open side. Built procedurally from the hole data:
+/// watercolour body, roughed up with drips and spatter. Portrait 18 × 24 in, green at the top, tees floating below as
+/// small rounded islands. A pale yellow-green fairway with a fine ink line inside a deep blue-green rough corridor that
+/// hugs it, darker where its pigment pools at the ragged edge, with an ochre and sienna stain and pencil scratches
+/// bleeding into the paper; bunkers near-white with jagged lips and a lavender shadow; wash bands and pencil
+/// construction lines behind; wobbly ink contours, hatching all round the edge, hair strokes and seismograph lines on
+/// top; yardage rulers to each tee and a hand-lettered title (Studio's own stroke capitals) in the open side. Built procedurally from the hole data:
 /// nothing is traced or sampled from any plate. Every random choice is seeded from the hole, so a plate renders the
 /// same pixels each time; <see cref="IllustrationOptions.SeedOffset"/> rerolls it.
 /// </summary>
@@ -27,33 +28,42 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
     /// <summary>The style's colours and weights in one place (tune on proofs).</summary>
     public sealed record Style
     {
-        public SKColor Paper { get; init; } = SKColor.Parse("#F4F0E6");
+        public SKColor Paper { get; init; } = SKColor.Parse("#F7F6F1");
         public SKColor Ink { get; init; } = SKColor.Parse("#2A2622");
         public SKColor Pencil { get; init; } = SKColor.Parse("#8C8880");
-        public SKColor TurfDeep { get; init; } = SKColor.Parse("#4F6B2E");
-        public SKColor TurfMid { get; init; } = SKColor.Parse("#8DAA55");
-        public SKColor GreenSurface { get; init; } = SKColor.Parse("#A7C07A");
-        public SKColor MowLight { get; init; } = SKColor.Parse("#C3D69A");
-        public SKColor Sand { get; init; } = SKColor.Parse("#F1E9D4");
+        /// <summary>The rough: a deep blue-green body and the colour it pools to at the edge.</summary>
+        public SKColor TurfDeep { get; init; } = SKColor.Parse("#36573F");
+        public SKColor TurfMid { get; init; } = SKColor.Parse("#6F9262");
+        /// <summary>The fairway: a pale yellow-green laid over the rough, and its pooled edge.</summary>
+        public SKColor Fairway { get; init; } = SKColor.Parse("#D3DEA2");
+        public SKColor FairwayEdge { get; init; } = SKColor.Parse("#A3B871");
+        public SKColor GreenSurface { get; init; } = SKColor.Parse("#DCE7B4");
+        public SKColor Sand { get; init; } = SKColor.Parse("#FBFAF6");
+        /// <summary>The shadow inside a bunker's lip.</summary>
+        public SKColor SandShadow { get; init; } = SKColor.Parse("#A79FC2");
         public SKColor Sienna { get; init; } = SKColor.Parse("#8A6A3E");
         public SKColor Ochre { get; init; } = SKColor.Parse("#D9A83A");
         public SKColor Lavender { get; init; } = SKColor.Parse("#B8B4C6");
         public SKColor Sage { get; init; } = SKColor.Parse("#C9D3B5");
-        public SKColor Blush { get; init; } = SKColor.Parse("#E3B3B3");
         public SKColor Water { get; init; } = SKColor.Parse("#9DB4BE");
-        /// <summary>The pale rough band from the tees to the fairway, and its width (yds).</summary>
-        public SKColor TeeBand { get; init; } = SKColor.Parse("#C3CD9C");
-        public double TeeBandYards { get; init; } = 20;
         /// <summary>Ink contour width (pt) and its wobble (pt).</summary>
         public float ContourPt { get; init; } = 1.25f;
-        public float WobblePt { get; init; } = 1.0f;
-        public (int Min, int Max) Circles { get; init; } = (3, 7);
-        public (int Min, int Max) Drips { get; init; } = (6, 16);
+        public float WobblePt { get; init; } = 1.4f;
+        public (int Min, int Max) Drips { get; init; } = (10, 22);
         public (int Min, int Max) Seismographs { get; init; } = (2, 5);
         public (int Min, int Max) HairStrokes { get; init; } = (20, 60);
-        /// <summary>How far the turf reaches either side of the line of play (yds), and round a par 3's green.</summary>
-        public double CorridorYards { get; init; } = 30;
-        public double Par3GreenYards { get; init; } = 40;
+        /// <summary>Pencil scratches round the turf's edge, per 100 pt of edge.</summary>
+        public double ScratchesPer100Pt { get; init; } = 34;
+        /// <summary>
+        /// How far the rough reaches (yds): either side of the line of play, past the fairway's edge and round the green,
+        /// and round a par 3's green. The rough hugs the fairway as one corridor.
+        /// </summary>
+        public double CorridorYards { get; init; } = 18;
+        public double PastFairwayYards { get; init; } = 14;
+        public double PastGreenYards { get; init; } = 14;
+        public double Par3GreenYards { get; init; } = 28;
+        /// <summary>Tee spots closer than this (m) share one pad.</summary>
+        public double TeeMergeMetres { get; init; } = 9;
     }
 
     const float R = PlateLayout.RasterScale;          // raster px per page unit (300 dpi)
@@ -78,7 +88,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
     /// <summary>Called after each band of the art with a snapshot of the raster so far (for the layer contact sheet).</summary>
     public Action<string, SKImage>? OnBand { get; set; }
 
-    /// <summary>Called with each turf shape as it is settled, in page pixels: "tee band", "fairway" (as drawn and mown), "rough", "green" and "turf" (the whole mass).</summary>
+    /// <summary>Called with each turf shape as it is settled, in page pixels: "fairway" (as drawn), "rough", "green" and "turf" (the whole mass).</summary>
     public Action<string, SKPath>? OnShape { get; set; }
 
     /// <summary>Where the page's type goes, worked out with the art so they never touch.</summary>
@@ -177,12 +187,17 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         }
         using var green = InkLines.Union(a.Greens.Where(Own).Select(P));
         using var roughAll = InkLines.Union(a.Rough.Where(Own).Select(P));
-        // The turf reaches out an organic shape round the line of play (round the green on a par 3): a corridor whose
-        // edge swells and narrows, so the mass never shows a compass-drawn edge.
+        // Fairways and greens keep their true outline, never cut to fit (see ShowsFairway).
+        using var fairNear = InkLines.Union(a.Fairways.Where(Own).Where(f => ShowsFairway(f, a.Route)).Select(P));
+        // The rough hugs the fairway as one corridor: a little either side of the line of play, past the fairway's edge
+        // and round the green (round the green on a par 3), its edge ragged so it never shows a compass-drawn line.
         var shapeRnd = new Random(seed ^ 0x5bd1e995);
         using var teeClear = InkLines.Union(a.TeeSets.Select(t => t.Tee).Distinct().Select(t => Disk(t, 18 * yd)));
-        using var reachBase = par3 ? Disk(a.Green, _s.Par3GreenYards * yd) : new SKPath(corridor);
-        using var reachPath = Blob(reachBase, shapeRnd, (float)(9 * yd) * ppm, (float)(45 * yd) * ppm);
+        using var hugFairway = fairNear.IsEmpty ? new SKPath() : Grow(fairNear, (float)(_s.PastFairwayYards * yd) * ppm);
+        using var hugGreen = green.IsEmpty ? new SKPath() : Grow(green, (float)((par3 ? _s.Par3GreenYards : _s.PastGreenYards) * yd) * ppm);
+        using var reachBase = InkLines.Union([par3 ? Disk(a.Green, _s.Par3GreenYards * yd) : new SKPath(corridor), new SKPath(hugFairway), new SKPath(hugGreen)]);
+        using var swell = Blob(reachBase, shapeRnd, (float)(5 * yd) * ppm, (float)(40 * yd) * ppm);
+        using var reachPath = Blob(swell, shapeRnd, (float)(1.6 * yd) * ppm, (float)(7 * yd) * ppm);
         // A wider organic reach: how far waste fields are drawn. One can run on far past this hole, so only the part
         // near play is shown.
         using var wideBase = new SKPath();
@@ -199,17 +214,20 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         using var roughReach = roughAll.IsEmpty ? new SKPath() : roughAll.Op(reachPath, SKPathOp.Intersect) ?? new SKPath();
         // Slivers (narrower than 10 yds) and specks (under 20 yds across) that the reach leaves of a rough spline are
         // dropped: they read as cuts.
-        using var roughCut = roughReach.Op(teeClear, SKPathOp.Difference) ?? new SKPath();
+        // A band of rough always rings the fairway and green, whether or not the course draws rough there: the game's
+        // ground outside the splines is rough. It stops at water.
+        using var water = InkLines.Union(a.Water.Where(Own).Concat(a.WaterBodies.SelectMany(b => b).Where(s => s.Count >= 3)).Select(P));
+        using var hugBase = InkLines.Union([new SKPath(hugFairway), new SKPath(hugGreen)]);
+        using var hugSwell = Blob(hugBase, shapeRnd, (float)(3 * yd) * ppm, (float)(30 * yd) * ppm);
+        using var hug = Blob(hugSwell, shapeRnd, (float)(1.4 * yd) * ppm, (float)(6 * yd) * ppm);
+        // The course's rough stops short of the tees, so they float as their own pads; the ring round a fairway that
+        // runs under the tees stays whole.
+        using var roughClear = roughReach.Op(teeClear, SKPathOp.Difference) ?? new SKPath();
+        using var roughAround = InkLines.Union([new SKPath(roughClear), new SKPath(hug)]);
+        using var roughCut = water.IsEmpty ? new SKPath(roughAround) : roughAround.Op(water, SKPathOp.Difference) ?? new SKPath(roughAround);
         using var roughOpen = Open(roughCut, (float)(5 * yd) * ppm);
         using var roughNear = DropSpecks(roughOpen, (float)(20 * yd) * ppm);
-        // Fairways and greens keep their true outline, never cut to fit (see ShowsFairway).
-        using var fairNear = InkLines.Union(a.Fairways.Where(Own).Where(f => ShowsFairway(f, a.Route)).Select(P));
-        // A pale rough band from the tees to where play reaches the fairway (or rough), so the tees read as part of
-        // the hole. It is drawn under the turf, never mown, and left out where water or a green comes first (a carry).
-        using var water = InkLines.Union(a.Water.Where(Own).Concat(a.WaterBodies.SelectMany(b => b).Where(s => s.Count >= 3)).Select(P));
-        using var teeBand = TeeBand(route, teePixels, [fairNear, roughNear], [green, water], (float)(6 * yd) * ppm,
-            (float)(_s.TeeBandYards * yd) * ppm, (float)yd * ppm, shapeRnd);
-        OnShape?.Invoke("tee band", teeBand);
+        // The tees float on the paper as their own pads, with no band of rough joining them to the fairway.
         OnShape?.Invoke("fairway", fairNear);
         OnShape?.Invoke("rough", roughNear);
         OnShape?.Invoke("green", green);
@@ -220,7 +238,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         pageBox.AddRect(new SKRect(70 * R, 70 * R, w - 70 * R, h - 150 * R));
         using var turf = smooth.Op(pageBox, SKPathOp.Intersect) ?? new SKPath(smooth);
         OnShape?.Invoke("turf", turf);
-        var teePads = TeePads(a, proj, ppm);
+        var teePads = TeePads(a, proj, ppm, _s.TeeMergeMetres, shapeRnd);
 
         double wasteM2 = _o.WasteThresholdSqYd * yd * yd;
         var bunkers = a.Bunkers.Where(Own).Select(b => (Shape: b, Path: P(b), Waste: Geometry.Area(b) > wasteM2))
@@ -240,28 +258,35 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
 
         ConstructionLines(c, a, proj, layout, w, h, rnd); Band("construction lines");
         WashBands(c, layout, w, rnd); Band("wash bands");
-        var circles = BackgroundCircles(c, turf, green, layout, w, rnd); Band("background circles");
-        RoughHalo(c, turf, rnd);
-        PaleWash(c, teeBand, seed + 2);
-        foreach (var pad in teePads) RoughHalo(c, pad, rnd, 0.5f);
-        Band("rough halo");
+        EarthHalo(c, turf, rnd);
+        foreach (var pad in teePads) EarthHalo(c, pad, rnd, 0.45f);
+        Band("earth halo");
         TurfWash(c, turf, _s.TurfMid, seed);
-        foreach (var pad in teePads) TurfWash(c, pad, _s.TurfDeep.WithAlpha(255), seed + 1);
-        Band("turf wash");
+        foreach (var pad in teePads) TurfWash(c, pad, _s.TurfMid, seed + 1);
+        Band("rough wash");
+        // The fairway is laid inside the turf by clipping the canvas (a path intersection can give up on the turf's
+        // many-sided outline and lose the whole fairway).
+        c.Save(); c.ClipPath(turf, antialias: true);
+        FairwayWash(c, fairNear, seed + 3);
+        FairwayInk(c, fairNear, rnd);   // under the green and bunkers, which cover it where they lie on the fairway
+        c.Restore();
+        foreach (var pad in teePads) { using var top = Shrink(pad, 2.2f * PT); FairwayWash(c, top, seed + 4, light: true); }
+        Band("fairway wash");
         WaterWash(c, a, proj, P, Own); Band("water");
         GreenWash(c, green, seed); Band("green wash");
-        if (_o.Mowing) Mowing(c, fairNear, green, ppy);
-        Band("mowing");
         Bunkers(c, bunkers.Select(b => (b.Path, b.Waste)).ToList(), a, proj, rnd, wideReach); Band("bunkers");
         Hatching(c, turf, rnd); Band("hatching");
         Contours(c, turf, rnd, _s.ContourPt, _s.WobblePt, 0.4f); Band("ink contours");
+        Scratches(c, turf, rnd);
+        foreach (var pad in teePads) Scratches(c, pad, rnd, 0.4f);
+        Band("scratches");
         HairStrokes(c, turf, rnd); Band("hair strokes");
         Seismographs(c, turf, rnd); Band("seismograph lines");
         Trees(c, a, proj, turf, green, ppm, rnd); Band("trees");
         foreach (var pad in teePads) TeeMarks(c, pad, rnd);
         Band("tees");
         GreenInk(c, green, proj.Pixel(a.Hole.Pins.Count > 0 ? a.Hole.Pins[0] : a.Green)); Band("green ink");
-        Drips(c, turf, circles, h, rnd); Band("drips");
+        Drips(c, turf, [], h, rnd); Band("drips");
         Splatter(c, turf, rnd); Band("splatter");
         Grain(c, w, h, seed); Band("grain");
         foreach (var b in bunkers) b.Path.Dispose();
@@ -395,21 +420,6 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         using var organic = Blob(band, rnd, 2 * yard, 30 * yard);
         result.AddPath(organic);
         return result;
-    }
-
-    /// <summary>A pale, thin wash with soft edges and a light mottle: rough, quieter than the turf.</summary>
-    void PaleWash(SKCanvas c, SKPath shape, int seed)
-    {
-        if (shape.IsEmpty) return;
-        using (var f = new SKPaint { IsAntialias = true, Color = _s.TeeBand.WithAlpha(200), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 3 * PT) })
-            c.DrawPath(shape, f);
-        c.Save();
-        c.ClipPath(shape, antialias: true);
-        using (var noise = SKShader.CreatePerlinNoiseFractalNoise(0.003f / (R / 3), 0.003f / (R / 3), 2, seed % 977))
-        using (var tint = SKColorFilter.CreateColorMatrix(Tint(_s.TurfMid, 0.35f)))
-        using (var blot = new SKPaint { Shader = noise, ColorFilter = tint, BlendMode = SKBlendMode.Multiply })
-            c.DrawRect(shape.Bounds, blot);
-        c.Restore();
     }
 
     /// <summary>How far along <paramref name="line"/> (px) it last passes within <paramref name="clear"/> px of a tee; 0 if never.</summary>
@@ -554,22 +564,50 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
 
     // ───────────────────────── layout ─────────────────────────
 
-    /// <summary>Tee pads: one box per tee spot (tees within 4 m share one), 5 × 9 m, turned along the line of play, never under 10 pt.</summary>
-    static List<SKPath> TeePads(HoleAnalysis a, PortraitProjection proj, float ppm)
+    /// <summary>
+    /// Tee pads: a small rounded island per tee spot (spots within <paramref name="merge"/> m share one), about 7 × 11 m
+    /// up the page and never under 9 × 13 pt, its outline gently uneven. Pads that would touch are pulled a little apart,
+    /// so a staggered set of tees reads as separate islands rather than one bar.
+    /// </summary>
+    static List<SKPath> TeePads(HoleAnalysis a, PortraitProjection proj, float ppm, double merge, Random rnd)
     {
         var spots = new List<Vec2>();
         foreach (var t in a.TeeSets.Select(t => t.Tee))
-            if (spots.All(s => Vec2.Distance(s, t) > 4)) spots.Add(t);
+            if (spots.All(s => Vec2.Distance(s, t) > merge)) spots.Add(t);
+        float halfW = Math.Max(4.5f * PT, 3.5f * ppm), halfH = Math.Max(6.5f * PT, 5.5f * ppm);
+        var centres = spots.Select(proj.Pixel).ToList();
+        // Pull touching pads apart along the line joining them (a few passes settle a staggered row).
+        for (int pass = 0; pass < 12; pass++)
+            for (int i = 0; i < centres.Count; i++)
+                for (int j = i + 1; j < centres.Count; j++)
+                {
+                    var d = centres[j] - centres[i];
+                    float ex = d.X / (2.9f * halfW), ey = d.Y / (2.9f * halfH), gap = MathF.Sqrt(ex * ex + ey * ey);
+                    if (gap >= 1) continue;
+                    var dir = gap < 1e-3f ? new SKPoint(0, 1) : new SKPoint(d.X / d.Length, d.Y / d.Length);
+                    float push = (1 - gap) * MathF.Min(halfW, halfH) * 1.2f;
+                    centres[i] -= new SKPoint(dir.X * push, dir.Y * push);
+                    centres[j] += new SKPoint(dir.X * push, dir.Y * push);
+                }
         var pads = new List<SKPath>();
-        foreach (var s in spots)
+        foreach (var p in centres)
         {
-            var p = proj.Pixel(s);
-            float halfW = Math.Max(5 * PT, 2.5f * ppm), halfH = Math.Max(9 * PT, 4.5f * ppm);
-            var path = new SKPath();
-            path.AddRoundRect(new SKRect(p.X - halfW, p.Y - halfH, p.X + halfW, p.Y + halfH), 3 * PT, 3 * PT);
-            pads.Add(path);
+            using var oval = new SKPath();
+            float wv = halfW * (0.85f + 0.3f * (float)rnd.NextDouble()), hv = halfH * (0.85f + 0.3f * (float)rnd.NextDouble());
+            oval.AddOval(new SKRect(p.X - wv, p.Y - hv, p.X + wv, p.Y + hv));
+            pads.Add(Blob(oval, rnd, 0.9f * PT, 10 * PT));
         }
         return pads;
+    }
+
+    /// <summary>The path pulled in by <paramref name="by"/> px all round (nothing if it is thinner than that).</summary>
+    internal static SKPath Shrink(SKPath p, float by)
+    {
+        if (p.IsEmpty) return new SKPath();
+        using var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 * by, StrokeJoin = SKStrokeJoin.Round };
+        using var ring = new SKPath();
+        stroke.GetFillPath(p, ring);
+        return p.Op(ring, SKPathOp.Difference) ?? new SKPath();
     }
 
     /// <summary>
@@ -656,54 +694,63 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         }
     }
 
-    /// <summary>3–7 translucent discs on or just outside the turf edge, kept off the green and the title; each with a pencil rim.</summary>
-    List<SKPoint> BackgroundCircles(SKCanvas c, SKPath turf, SKPath green, Layout layout, int w, Random rnd)
+    /// <summary>
+    /// An earthy stain behind the turf: blurred dabs of ochre, sienna and lavender (a little sage) feathering out into
+    /// the paper, strongest hard against the edge, with a few darker sienna blooms where the paint pooled.
+    /// </summary>
+    void EarthHalo(SKCanvas c, SKPath turf, Random rnd, float strength = 1)
     {
-        var edge = Samples(turf, 12 * PT);
-        var bottoms = new List<SKPoint>();
-        if (edge.Count == 0) return bottoms;
-        int n = _s.Circles.Min + rnd.Next(_s.Circles.Max - _s.Circles.Min + 1);
-        var title = SKRect.Inflate(new SKRect(layout.Title.Left * R, layout.Title.Top * R, layout.Title.Right * R, layout.Title.Bottom * R), 10 * R, 10 * R);
-        var greenBox = green.Bounds;
-        bool blushUsed = false;
-        using var fill = new SKPaint { IsAntialias = true, BlendMode = SKBlendMode.Multiply };
-        using var rim = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 0.45f * PT, Color = _s.Pencil.WithAlpha(150) };
-        for (int tries = 0; tries < 200 && bottoms.Count < n; tries++)
-        {
-            var (p, nrm) = edge[rnd.Next(edge.Count)];
-            float r = (0.04f + 0.10f * (float)rnd.NextDouble()) * w;
-            var centre = new SKPoint(p.X + nrm.X * r * (0.2f + 0.4f * (float)rnd.NextDouble()), p.Y + nrm.Y * r * (0.2f + 0.4f * (float)rnd.NextDouble()));
-            var box = new SKRect(centre.X - r, centre.Y - r, centre.X + r, centre.Y + r);
-            if (box.IntersectsWith(greenBox) || box.IntersectsWith(title)) continue;
-            var colours = new List<SKColor> { _s.Lavender, _s.Sage, _s.Lavender, _s.Ochre.WithAlpha(255) };
-            if (!blushUsed) colours.Add(_s.Blush);
-            var colour = colours[rnd.Next(colours.Count)];
-            if (colour == _s.Blush) blushUsed = true;
-            byte alpha = (byte)((colour == _s.Ochre ? 0.18 : 0.25 + 0.15 * rnd.NextDouble()) * 255);
-            fill.Color = colour.WithAlpha(alpha);
-            c.DrawCircle(centre, r, fill);
-            c.DrawCircle(centre, r, rim);
-            bottoms.Add(new SKPoint(centre.X, centre.Y + r));
-        }
-        return bottoms;
-    }
-
-    /// <summary>An earthy bleed behind the turf: blurred dabs of sienna, ochre, lavender and green feathering into the paper.</summary>
-    void RoughHalo(SKCanvas c, SKPath turf, Random rnd, float strength = 1)
-    {
-        var edge = Samples(turf, 9 * PT);
+        var edge = Samples(turf, 7 * PT);
         using var dab = new SKPaint { IsAntialias = true, BlendMode = SKBlendMode.Multiply };
-        var colours = new[] { _s.Sienna, _s.Ochre, _s.Lavender, _s.TurfMid, _s.TurfMid };
+        var colours = new[] { _s.Ochre, _s.Ochre, _s.Ochre, _s.Sienna, _s.Lavender, _s.Sage };
         foreach (var (p, n) in edge)
         {
-            if (rnd.NextDouble() > 0.7) continue;
-            float r = (6 + (float)rnd.NextDouble() * 22) * PT * strength, off = (float)rnd.NextDouble() * 18 * PT * strength;
+            if (rnd.NextDouble() > 0.8) continue;
+            float r = (5 + (float)rnd.NextDouble() * 26) * PT * strength, off = (2 + (float)Math.Pow(rnd.NextDouble(), 1.5) * 30) * PT * strength;
             var colour = colours[rnd.Next(colours.Length)];
-            dab.Color = colour.WithAlpha((byte)((colour == _s.TurfMid ? 40 : 55) + rnd.Next(40)));
-            dab.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, r * 0.6f);
+            dab.Color = colour.WithAlpha((byte)((colour == _s.Sienna ? 30 : 38) + rnd.Next(40)));
+            dab.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, r * 0.3f);
             c.DrawCircle(p.X + n.X * off, p.Y + n.Y * off, r, dab);
+            if (rnd.NextDouble() < 0.06)
+            {
+                dab.Color = _s.Sienna.WithAlpha((byte)(90 + rnd.Next(50)));
+                dab.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 2.5f * PT);
+                c.DrawCircle(p.X + n.X * off * 0.4f, p.Y + n.Y * off * 0.4f, r * 0.35f, dab);
+            }
         }
         dab.MaskFilter = null;
+    }
+
+    /// <summary>
+    /// Pencil and ink scratches round the turf's edge: many thin strokes flicked outward into the stain like grass, of
+    /// every length (mostly short), some in pencil, some in sienna and some in ink, with now and then a criss-cross
+    /// stroke laid along the edge.
+    /// </summary>
+    void Scratches(SKCanvas c, SKPath turf, Random rnd, float strength = 1)
+    {
+        var edge = Samples(turf, 1.6f * PT);
+        if (edge.Count == 0) return;
+        double chance = Math.Min(1, _s.ScratchesPer100Pt * strength * 1.6 / 100);
+        using var pen = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round };
+        foreach (var (p, n) in edge)
+        {
+            if (rnd.NextDouble() > chance) continue;
+            double pick = rnd.NextDouble();
+            (pen.Color, pen.StrokeWidth) = pick < 0.45 ? (_s.Ink.WithAlpha((byte)(110 + rnd.Next(90))), (0.3f + 0.3f * (float)rnd.NextDouble()) * PT)
+                : pick < 0.8 ? (_s.Pencil.WithAlpha((byte)(120 + rnd.Next(80))), 0.4f * PT)
+                : (_s.Sienna.WithAlpha((byte)(110 + rnd.Next(80))), 0.5f * PT);
+            float start = (float)(rnd.NextDouble() * 3 - 2) * PT;   // from just inside the edge
+            float len = (2 + (float)Math.Pow(rnd.NextDouble(), 2.2) * 42) * PT * Math.Max(0.5f, strength);
+            bool along = rnd.NextDouble() < 0.12;
+            double ang = Math.Atan2(n.Y, n.X) + (along ? (rnd.NextDouble() < 0.5 ? 1 : -1) * (1.1 + rnd.NextDouble() * 0.4) : (rnd.NextDouble() - 0.5) * 0.9);
+            var a0 = new SKPoint(p.X + n.X * start, p.Y + n.Y * start);
+            var a1 = new SKPoint(a0.X + (float)Math.Cos(ang) * len, a0.Y + (float)Math.Sin(ang) * len);
+            float bend = (float)(rnd.NextDouble() - 0.5) * len * 0.15f;
+            using var path = new SKPath();
+            path.MoveTo(a0);
+            path.QuadTo((a0.X + a1.X) / 2 - (float)Math.Sin(ang) * bend, (a0.Y + a1.Y) / 2 + (float)Math.Cos(ang) * bend, a1.X, a1.Y);
+            c.DrawPath(path, pen);
+        }
     }
 
     /// <summary>
@@ -726,11 +773,11 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         using (var blot = new SKPaint { Shader = noise, ColorFilter = tint, BlendMode = SKBlendMode.Multiply })
             c.DrawRect(box, blot);
         using (var noise = SKShader.CreatePerlinNoiseFractalNoise(0.0045f / (R / 3), 0.0045f / (R / 3), 2, seed % 983 + 5))
-        using (var tint = SKColorFilter.CreateColorMatrix(Tint(SKColor.Parse("#3E5524"), 0.45f)))
+        using (var tint = SKColorFilter.CreateColorMatrix(Tint(SKColor.Parse("#2E4A35"), 0.45f)))
         using (var blot = new SKPaint { Shader = noise, ColorFilter = tint, BlendMode = SKBlendMode.Multiply })
             c.DrawRect(box, blot);
         using (var noise = SKShader.CreatePerlinNoiseFractalNoise(0.0010f / (R / 3), 0.0010f / (R / 3), 2, seed % 991 + 3))
-        using (var tint = SKColorFilter.CreateColorMatrix(Tint(SKColor.Parse("#EEF3CF"), 0.8f)))
+        using (var tint = SKColorFilter.CreateColorMatrix(Tint(SKColor.Parse("#E4EEDA"), 0.6f)))
         using (var lift = new SKPaint { Shader = noise, ColorFilter = tint, BlendMode = SKBlendMode.Screen })
             c.DrawRect(box, lift);
 
@@ -748,7 +795,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
                 var end = new SKPoint(start.X + (float)Math.Cos(ang) * len, start.Y + (float)Math.Sin(ang) * len);
                 bool dark = rnd.NextDouble() < 0.55;
                 brush.StrokeWidth = (5 + (float)rnd.NextDouble() * 12) * PT;
-                brush.Color = dark ? _s.TurfDeep.WithAlpha((byte)(28 + rnd.Next(30))) : SKColor.Parse("#DDE8B4").WithAlpha((byte)(24 + rnd.Next(28)));
+                brush.Color = dark ? _s.TurfDeep.WithAlpha((byte)(28 + rnd.Next(30))) : SKColor.Parse("#D3E3C4").WithAlpha((byte)(24 + rnd.Next(28)));
                 brush.BlendMode = dark ? SKBlendMode.Multiply : SKBlendMode.Screen;
                 brush.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 1.6f * PT);
                 using var path = new SKPath();
@@ -761,7 +808,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
 
         // Granulation: a fine pigment grain settling into the paper.
         using (var noise = SKShader.CreatePerlinNoiseTurbulence(0.09f / (R / 3), 0.09f / (R / 3), 2, seed % 977 + 9))
-        using (var tint = SKColorFilter.CreateColorMatrix(Tint(SKColor.Parse("#2F4219"), 0.28f)))
+        using (var tint = SKColorFilter.CreateColorMatrix(Tint(SKColor.Parse("#22382A"), 0.28f)))
         using (var grain = new SKPaint { Shader = noise, ColorFilter = tint, BlendMode = SKBlendMode.Multiply })
             c.DrawRect(box, grain);
 
@@ -775,7 +822,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         using (var rim = Wobble(turf, rnd, 2.5f, 22, gaps: false, stepPt: 3))
         using (var tight = new SKPaint
         {
-            IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 9 * PT, Color = SKColor.Parse("#33471C").WithAlpha(150),
+            IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 9 * PT, Color = SKColor.Parse("#26402E").WithAlpha(150),
             MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 1.5f * PT), BlendMode = SKBlendMode.Multiply,
         })
             c.DrawPath(rim, tight);
@@ -813,30 +860,74 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         c.ClipPath(green, antialias: true);
         using (var f = new SKPaint { IsAntialias = true, Color = _s.GreenSurface }) c.DrawPath(green, f);
         using (var noise = SKShader.CreatePerlinNoiseFractalNoise(0.004f / (R / 3), 0.004f / (R / 3), 2, seed % 983 + 7))
-        using (var tint = SKColorFilter.CreateColorMatrix(Tint(_s.TurfMid, 0.25f)))
+        using (var tint = SKColorFilter.CreateColorMatrix(Tint(_s.FairwayEdge, 0.3f)))
         using (var blot = new SKPaint { Shader = noise, ColorFilter = tint, BlendMode = SKBlendMode.Multiply })
             c.DrawRect(green.Bounds, blot);
-        using (var pool = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 6 * PT, Color = _s.TurfMid.WithAlpha(120), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 2 * PT) })
+        using (var pool = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 9 * PT, Color = _s.FairwayEdge.WithAlpha(170), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 2 * PT) })
             c.DrawPath(green, pool);
         c.Restore();
     }
 
-    /// <summary>Two sets of 45° stripes, low opacity, on the fairway and green: the checker of a fresh cut.</summary>
-    void Mowing(SKCanvas c, SKPath fairway, SKPath green, float ppy)
+    /// <summary>
+    /// The fairway laid over the rough in a pale yellow-green: a body with a light mottle, brushwork up the hole, a
+    /// soft darker pool just inside its edge and a few fine pencil strokes along it. <paramref name="light"/> is the
+    /// smaller, plainer version on a tee pad's top.
+    /// </summary>
+    void FairwayWash(SKCanvas c, SKPath fairway, int seed, bool light = false)
     {
-        using var area = fairway.Op(green, SKPathOp.Union) ?? new SKPath(fairway);
-        if (area.IsEmpty) return;
-        var b = area.Bounds;
-        float stripe = Math.Clamp(9 * ppy, 14 * PT, 40 * PT), span = b.Width + b.Height;
+        if (fairway.IsEmpty) return;
+        var rnd = new Random(seed * 11 + 5);
+        var box = fairway.Bounds;
         c.Save();
-        c.ClipPath(area, antialias: true);
-        using var paint = new SKPaint { IsAntialias = true, Color = _s.MowLight.WithAlpha(28), Style = SKPaintStyle.Stroke, StrokeWidth = stripe };
-        for (float d = -span; d < span; d += stripe * 2)
+        c.ClipPath(fairway, antialias: true);
+        using (var f = new SKPaint { IsAntialias = true, Color = _s.Fairway }) c.DrawPath(fairway, f);
+        using (var noise = SKShader.CreatePerlinNoiseFractalNoise(0.002f / (R / 3), 0.002f / (R / 3), 3, seed % 971))
+        using (var tint = SKColorFilter.CreateColorMatrix(Tint(_s.FairwayEdge, 0.4f)))
+        using (var blot = new SKPaint { Shader = noise, ColorFilter = tint, BlendMode = SKBlendMode.Multiply })
+            c.DrawRect(box, blot);
+        if (!light)
         {
-            c.DrawLine(b.Left + d, b.Top, b.Left + d + b.Height, b.Bottom, paint);
-            c.DrawLine(b.Left + d, b.Bottom, b.Left + d + b.Height, b.Top, paint);
+            using var brush = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round };
+            using var pencil = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, StrokeWidth = 0.35f * PT };
+            int strokes = (int)Math.Clamp(box.Width * box.Height / (40 * PT * 40 * PT), 20, 700);
+            for (int i = 0; i < strokes; i++)
+            {
+                var start = new SKPoint(box.Left + (float)rnd.NextDouble() * box.Width, box.Top + (float)rnd.NextDouble() * box.Height);
+                if (!fairway.Contains(start.X, start.Y)) continue;
+                double ang = -Math.PI / 2 + (rnd.NextDouble() - 0.5) * 0.5;
+                float len = (20 + (float)rnd.NextDouble() * 60) * PT;
+                var end = new SKPoint(start.X + (float)Math.Cos(ang) * len, start.Y + (float)Math.Sin(ang) * len);
+                bool dark = rnd.NextDouble() < 0.5;
+                brush.StrokeWidth = (4 + (float)rnd.NextDouble() * 9) * PT;
+                brush.Color = dark ? _s.FairwayEdge.WithAlpha((byte)(12 + rnd.Next(16))) : SKColor.Parse("#F3F5D8").WithAlpha((byte)(14 + rnd.Next(18)));
+                brush.BlendMode = dark ? SKBlendMode.Multiply : SKBlendMode.Screen;
+                brush.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 4f * PT);
+                c.DrawLine(start, end, brush);
+                brush.MaskFilter = null;
+                // A fine pencil line up the hole now and then, as on a drawn plan.
+                if (rnd.NextDouble() < 0.06)
+                {
+                    pencil.Color = _s.Pencil.WithAlpha((byte)(40 + rnd.Next(40)));
+                    c.DrawLine(start.X, start.Y, start.X + (float)Math.Cos(ang) * len * 1.4f, start.Y + (float)Math.Sin(ang) * len * 1.4f, pencil);
+                }
+            }
         }
+        using (var pool = new SKPaint
+        {
+            IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = (light ? 4 : 12) * PT, Color = _s.FairwayEdge.WithAlpha(150),
+            MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, (light ? 1.5f : 3.5f) * PT), BlendMode = SKBlendMode.Multiply,
+        })
+            c.DrawPath(fairway, pool);
         c.Restore();
+    }
+
+    /// <summary>The fairway's ink: a fine, slightly wobbly line with short pen lifts, lighter than the turf's outline.</summary>
+    void FairwayInk(SKCanvas c, SKPath fairway, Random rnd)
+    {
+        if (fairway.IsEmpty) return;
+        using var line = Wobble(fairway, rnd, 0.6f, 16);
+        using var pen = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 0.7f * PT, Color = _s.Ink.WithAlpha(190), StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
+        c.DrawPath(line, pen);
     }
 
     /// <summary>
@@ -854,7 +945,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         using var bleed = new SKPaint { IsAntialias = true, BlendMode = SKBlendMode.Multiply };
         foreach (var (path, isWaste) in bunkers)
         {
-            bleed.Color = (rnd.NextDouble() < 0.6 ? _s.Sienna : _s.Lavender).WithAlpha((byte)(isWaste ? 60 : 90));
+            bleed.Color = (rnd.NextDouble() < 0.15 ? _s.Sienna : _s.Lavender).WithAlpha((byte)(isWaste ? 60 : 90));
             bleed.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, (isWaste ? 10 : 6) * PT);
             using var grown = Grow(path, (isWaste ? 6 : 4) * PT);
             Clip(isWaste);
@@ -869,6 +960,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
             using var line = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = (isWaste ? 0.9f : 1.3f) * PT, Color = _s.Ink.WithAlpha((byte)(isWaste ? 170 : 235)), StrokeJoin = SKStrokeJoin.Round };
             Clip(isWaste);
             using (var paper = new SKPaint { IsAntialias = true, Color = isWaste ? _s.Paper : _s.Sand }) c.DrawPath(closed, paper);
+            if (!isWaste) SandShadow(c, closed);
             c.DrawPath(lip, line);
             c.Restore();
             if (isWaste) continue;
@@ -886,6 +978,25 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
                 c.DrawLine(p.X + n.X * 1.5f * PT, p.Y + n.Y * 1.5f * PT, p.X + (n.X + 0.7f) * len, p.Y + (n.Y - 0.7f) * len, hatch);
             }
         }
+    }
+
+    /// <summary>
+    /// A lavender shadow inside a bunker's lip: the face under the upper-left lip (light from the upper left) is in
+    /// shade, as the sand drops away from it, fading towards the middle.
+    /// </summary>
+    void SandShadow(SKCanvas c, SKPath bunker)
+    {
+        var b = bunker.Bounds;
+        float depth = Math.Clamp(Math.Min(b.Width, b.Height) * 0.35f, 3 * PT, 16 * PT);
+        using var moved = new SKPath();
+        bunker.Transform(SKMatrix.CreateTranslation(depth, depth), moved);
+        using var shade = bunker.Op(moved, SKPathOp.Difference);
+        if (shade is null || shade.IsEmpty) return;
+        c.Save();
+        c.ClipPath(bunker, antialias: true);
+        using var paint = new SKPaint { IsAntialias = true, Color = _s.SandShadow.WithAlpha(150), BlendMode = SKBlendMode.Multiply, MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, depth * 0.35f) };
+        c.DrawPath(shade, paint);
+        c.Restore();
     }
 
     static SKPath Closed(SKPath p)
@@ -914,7 +1025,7 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         return result;
     }
 
-    /// <summary>Dense 45° pen strokes in a 6–14 pt band inside the turf edge on its shadow side (light from the upper left).</summary>
+    /// <summary>45° pen strokes in a band inside the turf's edge all round: 4–13 pt, deeper and denser on the shadow side (light from the upper left).</summary>
     void Hatching(SKCanvas c, SKPath turf, Random rnd)
     {
         c.Save();
@@ -924,8 +1035,9 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         foreach (var (p, n) in Samples(turf, 2.4f * PT))
         {
             float shade = n.X * light.X + n.Y * light.Y;
-            if (shade < 0.3f) continue;
-            float band = (6 + 8 * shade) * PT * (0.8f + 0.4f * (float)rnd.NextDouble());
+            // All round the edge, as the rough's ragged rim is drawn; deeper and denser on the shadow side.
+            if (shade < 0.3f && rnd.NextDouble() < 0.55) continue;
+            float band = (4 + 9 * Math.Max(0, shade)) * PT * (0.7f + 0.6f * (float)rnd.NextDouble());
             double angle = Math.PI / 4 + (rnd.NextDouble() - 0.5) * 0.1;   // ±3°
             float dx = (float)Math.Cos(angle) * band / 2, dy = -(float)Math.Sin(angle) * band / 2;
             var mid = new SKPoint(p.X - n.X * band / 2, p.Y - n.Y * band / 2);
@@ -1059,16 +1171,15 @@ public sealed class CharcoalPlateRenderer : IPlateRenderer
         }
     }
 
-    /// <summary>A tee pad's ink: a wobbly outline and its two tee-marker dots.</summary>
+    /// <summary>A tee pad's ink: a slightly wobbly outline with a thinner second pass on part of it.</summary>
     void TeeMarks(SKCanvas c, SKPath pad, Random rnd)
     {
         using var line = Wobble(pad, rnd, 0.5f, 8, gaps: false, stepPt: 1.5f);
         using var pen = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.0f * PT, Color = _s.Ink.WithAlpha(230) };
         c.DrawPath(line, pen);
-        var b = pad.Bounds;
-        using var dot = new SKPaint { IsAntialias = true, Color = _s.Ink };
-        c.DrawCircle(b.MidX - b.Width * 0.22f, b.MidY - b.Height * 0.2f, 1.3f * PT, dot);
-        c.DrawCircle(b.MidX + b.Width * 0.22f, b.MidY - b.Height * 0.2f, 1.3f * PT, dot);
+        using var again = Wobble(pad, rnd, 0.6f, 6, gaps: true, stepPt: 1.5f);
+        pen.StrokeWidth = 0.5f * PT; pen.Color = _s.Ink.WithAlpha(150);
+        c.DrawPath(again, pen);
     }
 
     /// <summary>The green's ink: the cleanest line on the plate, a double outline with no wobble, and a small flag tick.</summary>
