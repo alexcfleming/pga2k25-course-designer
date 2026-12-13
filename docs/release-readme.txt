@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.6.1
+COURSE DESIGNER STUDIO - release 5.7.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,20 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 5.7.0
+3D view: zoom in on a green (within about 80 m) and the greens book's
+own 3D green appears in place on the map, at true scale, coloured as
+your greens book is (elevation or slope), with its contours, slope
+arrows and each pin's height. A key at the bottom right names the hole.
+"Greens book greens up close" in the panel turns it off.
+3D view: the ground is drawn a little finer (up to 1,400 points along
+the longer side, from 1,024).
+Charcoal hole illustrations reworked: the fairway is now a pale
+yellow-green inside a darker blue-green band of rough that hugs it,
+with a scratchy ochre and sienna edge. Tees are small separate islands,
+bunkers have a lavender shadow, and the mowing checker and see-through
+circles are gone. Rebuild Charcoal plates to pick it up.
 
 NEW IN 5.6.1
 Fixed: mulch and pine straw drawn as Create Surfaces path material 3
