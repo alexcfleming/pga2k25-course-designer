@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.7.0
+COURSE DESIGNER STUDIO - release 5.8.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -8,7 +8,7 @@ Reads your .course files and makes printable products from them:
     (PNG and PDF)
   - Hole sheets: a terrain sketch sheet per hole (PNG and PDF)
   - Greens book: slope and fall of every green, and each green in 3D
-  - Yardage book, scorecard maps (nineteen styles) and course cards
+  - Yardage book, scorecard maps (twenty styles) and course cards
     (including a Wind Card when the course has a wind rose)
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
@@ -32,7 +32,7 @@ INSTALL
 2. Run CourseDesignerStudio.exe. Nothing else needs installing.
    Keep the "fonts" and "estimate" folders next to the exe; the course
    cards, the yardage book, the hole illustrations, the Plan Sheet, Travis,
-   MacKenzie, Hanse, Course Record and Club Map maps and the construction
+   MacKenzie, Hanse, Course Record, Club Map and Artisan Plan maps and the construction
    estimate use them.
 3. Windows may show "Windows protected your PC" because the app is not
    signed. Click "More info", then "Run anyway".
@@ -238,6 +238,22 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 5.8.0
+Artisan Plan: a new scorecard map style, an inked renovation master
+plan inspired by Artisan Golf Design, on a 40 x 24 in landscape page.
+- The course is seen from high overhead at an angle, turned and tilted
+  to fill the page, with the ground's heights showing in the drawing.
+- Fairways, greens and tee pads (every tee set) are flat olive with a
+  heavy black outline; bunkers pale tan; water slate blue-grey.
+- Scrub is soft grey-green watercolour, merged from the trees, bushes
+  and grasses you placed near the holes, on pale sand that fades into
+  the white page.
+- Short black ticks mark where a fairway steps down and where ground
+  falls away from a green.
+- A title block, a three-row scorecard strip (back tees), your course
+  mark and a credit line.
+Tick "Artisan Plan" under Styles to build on the Scorecard map page.
 
 NEW IN 5.7.0
 3D view: zoom in on a green (within about 80 m) and the greens book's
