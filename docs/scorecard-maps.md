@@ -278,6 +278,20 @@ A quiet topographic course map, added in 5.5 (`MapThemeKind.FieldGuide`, `FieldG
 - **Map corner:** a compass and a "100 yards" bar.
 - **Title panel:** the course name in Old Standard, "Laid out by" the designer credit and the year in italic, a ruled scorecard (hole, up to four tee rows, par), the style credit and the "Created using" note.
 
+## Artisan Plan
+
+An inked renovation master plan, added in 5.8 (`MapThemeKind.ArtisanPlan`, `ArtisanPlanRenderer.cs`, CLI `--theme artisan`). It follows Artisan Golf Design's master plans, and every page prints "Inspired by Artisan Golf Design". Everything is drawn from the course file; no reference artwork or lettering is used.
+
+- **Page:** 40 × 24 in landscape on white, no border, compass, scale bar or legend. PNG at up to 200 dpi (8000 × 4800 px) and a PDF.
+- **View:** an oblique bird's-eye view (`ObliqueView`), not a plan. Every turn in 3° steps and every view angle from about 37° to 59° above the horizon is tried, and the one whose bounds fill the map area best is kept; north is not shown. Ground heights are drawn at true scale, so the relief shows. Hole numerals and all page text stay upright.
+- **Playing features:** inked cels. Flat olive fairways and darker greens with a heavy black outline, small outlined tee pads at every tee set (spots within 9 m share one pad), pale tan bunkers with a thin edge, slate water with the heavy outline, a tiny white-and-blue flag on every green and a bold condensed white numeral with a dark outline on each fairway.
+- **Scrub:** soft mottled grey-green watercolour clumps with a darker rim and a sketchy edge, merged from the trees, bushes and grasses placed within 90 m of the holes (scatter groups and planted areas too). Fairways and greens keep clumps apart, and a margin of bare sand separates scrub from play. With nothing placed the ground stays bare sand.
+- **Ground:** pale warm sand under the holes, scrub and water, fading softly into the white page.
+- **Slope ticks:** the only landform cue, from the course's heights. A band of short ticks across a fairway where the grade along the line of play passes 9% (one band per 50 m at most), and ticks fanning out from a green where the ground falls away past 10%. Both thresholds are placeholders, to be set against the built course. Tick length and spacing are fixed on the page.
+- **Title block:** upper left, the course name in large bold caps (Montserrat), then small centred lines: the Place card's place lines if any, "GOLF COURSE MASTER PLAN" and the date.
+- **Scorecard strip:** bottom, right of centre, borderless: HOLE, YARDS (the back tee set) and PAR, holes 1–9, OUT, 10–18, IN and TOTAL in bold, totals summed from the holes.
+- **Foot:** the course mark in the bottom right corner, then "Master plan by" the designer credit, the year and the style credit in small tracked caps, and the "Created using" note.
+
 ## Illustrated landscape
 
 The Illustrated theme is Vintage with the land around the holes drawn like an old engraved map (`Landscape`). Everything comes from the course file, and the course is drawn on top, so fairways, greens and bunkers stay clean.

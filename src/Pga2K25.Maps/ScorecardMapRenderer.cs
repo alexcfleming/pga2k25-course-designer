@@ -57,6 +57,9 @@ public sealed record ScorecardMapOptions
     /// <summary>Course Portrait only: the year after the designer credit (null = this year).</summary>
     public int? Year { get; init; }
 
+    /// <summary>Artisan Plan only: the date printed under the plan type (null = today).</summary>
+    public DateOnly? PlanDate { get; init; }
+
     /// <summary>Course Portrait only: wash the sea in where the course has ocean foam (off = no coast).</summary>
     public bool ShowCoast { get; init; } = true;
 

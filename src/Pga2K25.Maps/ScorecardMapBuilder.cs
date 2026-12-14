@@ -56,6 +56,11 @@ public static class ScorecardMapBuilder
                 files.AddRange(BuildFieldGuide(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
                 continue;
             }
+            if (theme == MapThemeKind.ArtisanPlan)
+            {
+                files.AddRange(BuildArtisanPlan(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
+                continue;
+            }
             if (theme == MapThemeKind.ClubMap)
             {
                 files.AddRange(BuildClubMap(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
@@ -242,6 +247,42 @@ public static class ScorecardMapBuilder
             using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
             {
                 Title = $"{course.Name} — Field Guide", Author = options.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 300,
+            });
+            renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)));
+            doc.EndPage();
+            doc.Close();
+            files.Add(pdfPath);
+        }
+        return files;
+    }
+
+    /// <summary>The Artisan Plan: 40 × 24 in landscape, art at up to 200 dpi; PNG, and a PDF.</summary>
+    static List<string> BuildArtisanPlan(CourseModel course, CourseLayers layers, ScorecardMapOptions options, string stem, bool pdf, float scale, IProgress<string>? log)
+    {
+        using var renderer = new ArtisanPlanRenderer(course, layers, options);
+        var files = new List<string>();
+        string png = stem + ".png";
+        float s = Math.Min(scale, 2f);
+        var info = new SKImageInfo((int)Math.Round(renderer.Page.Width * s), (int)Math.Round(renderer.Page.Height * s));
+        using (var surface = SKSurface.Create(info))
+        {
+            surface.Canvas.Scale(s);
+            renderer.Draw(surface.Canvas);
+            using var image = surface.Snapshot();
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var f = File.Create(png);
+            data.SaveTo(f);
+        }
+        files.Add(png);
+        log?.Report($"Artisan Plan: turned {renderer.View.RotationDegrees:0}°, viewed from {renderer.View.ElevationDegrees:0}° up, " +
+                    $"{renderer.ScrubMasses.Count} scrub clumps  →  {png}");
+        if (pdf)
+        {
+            string pdfPath = stem + ".pdf";
+            using var stream = File.Create(pdfPath);
+            using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
+            {
+                Title = $"{course.Name} — Artisan Plan", Author = options.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 200,
             });
             renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)));
             doc.EndPage();

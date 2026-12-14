@@ -1458,6 +1458,7 @@ static int Scorecard(string path, string[] rest)
                     "club" or "clubmap" or "club-map" => [MapThemeKind.ClubMap],
                     "1974" or "print1974" or "1974-print" or "izatt" => [MapThemeKind.Print1974],
                     "fieldguide" or "field-guide" => [MapThemeKind.FieldGuide],
+                    "artisan" or "artisanplan" or "artisan-plan" => [MapThemeKind.ArtisanPlan],
                     "illustrated" => [MapThemeKind.Illustrated],
                     "plansheet" or "plan-sheet" or "plan" or "rgd1" or "rgd-style-1" => [MapThemeKind.PlanSheet],
                     "modernillustrated" or "modern-illustrated" => [MapThemeKind.ModernIllustrated],

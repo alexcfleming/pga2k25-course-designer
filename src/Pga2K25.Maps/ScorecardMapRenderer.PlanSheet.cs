@@ -34,7 +34,7 @@ public sealed partial class ScorecardMapRenderer
     }
 
     /// <summary>A variable font set to <paramref name="weight"/>; its default instance (Josefin's is Thin) is too faint for small labels.</summary>
-    static SKTypeface? Weight(SKTypeface? variable, float weight)
+    internal static SKTypeface? Weight(SKTypeface? variable, float weight)
     {
         if (variable is null) return null;
         const uint Wght = ('w' << 24) | ('g' << 16) | ('h' << 8) | 't';
