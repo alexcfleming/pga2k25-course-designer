@@ -1100,6 +1100,14 @@
               <ProgressBar IsIndeterminate="True" Width="90" IsVisible="{Binding DroneBusy}" VerticalAlignment="Center"/>
               <TextBlock Text="{Binding DroneStatus}" Classes="muted small" VerticalAlignment="Center" TextWrapping="Wrap"/>
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Content="Save MP4" Command="{Binding SaveDroneVideoCommand}" IsEnabled="{Binding CanSaveVideo}"
+                      ToolTip.Tip="This hole's clip as a 1920 × 1080 MP4 with sound, in the products folder's Drone playthroughs folder"/>
+              <Button Content="Cancel" Command="{Binding CancelDroneVideoCommand}" IsVisible="{Binding VideoBusy}"/>
+              <ProgressBar Minimum="0" Maximum="100" Value="{Binding VideoPercent}" Width="160" IsVisible="{Binding VideoBusy}" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding VideoStatus}" Classes="muted small" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560"/>
+              <Button Content="Show file" Command="{Binding ShowDroneVideoCommand}" IsVisible="{Binding VideoFile, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            </StackPanel>
           </StackPanel>
         </Border>
         <Border Classes="card" Padding="0" ClipToBounds="True">

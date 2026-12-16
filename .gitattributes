@@ -7,3 +7,4 @@
 *.dll binary
 *.exe binary
 *.course binary
+*.wav binary

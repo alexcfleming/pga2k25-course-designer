@@ -2,6 +2,7 @@
   // Inserted into view3d.html's script, so it shares the page's scene, ground and camera. It runs only when the page
   // carries a plan (#play). The camera is a pure function of the clip's time, so any moment can be drawn on its own
   // (the scrub bar and Studio's checks use that).
+  /*{{SOUNDS}}*/
   const PLAY = JSON.parse(($('play') && $('play').textContent) || 'null');
   if (PLAY && PLAY.shots && PLAY.shots.length) startPlaythrough(PLAY);
 
@@ -194,7 +195,7 @@
     #hRead { left: 50%; bottom: 64px; transform: translateX(-50%); padding: 8px 18px; display: flex; gap: 22px; align-items: baseline; font-variant-numeric: tabular-nums; }
     #hRead .k { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; } #hRead .v { font-size: 20px; font-weight: 600; }
     #hEnd { left: 50%; top: 42%; transform: translate(-50%,-50%); padding: 16px 30px; text-align: center; display: none; }
-    #hEnd b { font-size: 30px; color: var(--gold); display: block; } #hEnd span { color: var(--dim); }
+    #hEnd b { font-size: 30px; color: var(--gold); display: block; } #hEnd span { color: var(--dim); } #hEnd small { display: block; margin-top: 8px; color: var(--dim); font-size: 10px; opacity: 0.8; }
     #hBar { left: 14px; right: 14px; bottom: 14px; padding: 6px 10px; display: flex; gap: 10px; align-items: center; }
     #hBar input[type=range] { flex: 1; accent-color: var(--gold); } #hTime { color: var(--dim); font-variant-numeric: tabular-nums; min-width: 84px; text-align: right; }
     #hNote { left: 14px; top: 104px; padding: 5px 10px; color: var(--dim); font-size: 11px; max-width: 340px; }
@@ -208,27 +209,44 @@
     if (putts.length) steps.push([`Putts · ${putts.length}`, putts.map(p => `${p.feet < 3 ? p.feet.toFixed(1) : Math.round(p.feet)} ft`).join(', then ')]);
     const plan = div('hPlan', steps.map((s, i) => `<div class="st"><div class="n">${i + 1}</div><div>${esc(s[0])}</div><div class="w">${s[1]}</div></div>`).join(''));
     const read = div('hRead', '');
-    const end = div('hEnd', `<b>${esc(D.score)} ${D.strokes}</b><span>The sim expects ${D.expected.toFixed(2)} from this tee · its best plan shown</span>`);
+    const end = div('hEnd', `<b>${esc(D.score)} ${D.strokes}</b><span>The sim expects ${D.expected.toFixed(2)} from this tee · its best plan shown</span>${SOUNDS ? '<small>Cup sound: “Drop ball in cup-1” by AGFX, freesound.org, CC BY 4.0</small>' : ''}`);
     div('hNote', esc(D.placeholders || '') + (D.notes && D.notes.length ? ' ' + esc(D.notes.join(' ')) : ''));
     div('hBar', `<button id="hPlay" title="Play or pause (Space)">❚❚</button><button id="hAgain" title="Play again">↺</button><input id="hScrub" type="range" min="0" max="${TOTAL}" step="0.01" value="0"><span id="hTime"></span><button id="hSpeed" title="Speed">1×</button><button id="hSound" title="Sound on or off">🔊 Sound</button>`);
 
-    // ---- sound, made on the spot (no files) ----
-    let ac = null, soundOn = true; const played = new Set();
-    function audio() { if (!ac) { try { ac = new AudioContext(); } catch (e) { soundOn = false; } } if (ac && ac.state !== 'running') ac.resume().catch(() => {}); return ac; }
-    function tone(f, t, d, g) { const o = ac.createOscillator(), a = ac.createGain(); o.frequency.value = f; a.gain.setValueAtTime(g, ac.currentTime + t); a.gain.exponentialRampToValueAtTime(1e-4, ac.currentTime + t + d); o.connect(a).connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + d + 0.05); }
-    function noise(t, d, g, f) { const n = ac.createBuffer(1, Math.ceil(ac.sampleRate * d), ac.sampleRate), c = n.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / c.length, 3); const s = ac.createBufferSource(), b = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = n; b.type = 'bandpass'; b.frequency.value = f; a.gain.value = g; s.connect(b).connect(a).connect(ac.destination); s.start(ac.currentTime + t); }
+    // ---- sound: recorded strikes, putt and cup (SOUNDS, packed in the page at the top), a made-up chime; made-up stand-ins until they're decoded ----
+    let ac = null, soundOn = true, T0 = 0; const played = new Set(), REC = {};   // T0: start offset, for the export's soundtrack
+    function audio() {
+      if (!ac) {
+        try { ac = new AudioContext(); } catch (e) { soundOn = false; }
+        if (ac && typeof SOUNDS === 'object') for (const [k, url] of Object.entries(SOUNDS))
+          fetch(url).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(buf => { REC[k] = buf; }).catch(() => {});
+      }
+      if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+      return ac;
+    }
+    function rec(k, g, t) { if (!REC[k]) return false; const s = ac.createBufferSource(), a = ac.createGain(); s.buffer = REC[k]; a.gain.value = g; s.connect(a).connect(ac.destination); s.start((ac.currentTime + T0) + (t || 0)); return true; }
+    function tone(f, t, d, g) { const o = ac.createOscillator(), a = ac.createGain(); o.frequency.value = f; a.gain.setValueAtTime(g, (ac.currentTime + T0) + t); a.gain.exponentialRampToValueAtTime(1e-4, (ac.currentTime + T0) + t + d); o.connect(a).connect(ac.destination); o.start((ac.currentTime + T0) + t); o.stop((ac.currentTime + T0) + t + d + 0.05); }
+    function noise(t, d, g, f) { const n = ac.createBuffer(1, Math.ceil(ac.sampleRate * d), ac.sampleRate), c = n.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / c.length, 3); const s = ac.createBufferSource(), b = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = n; b.type = 'bandpass'; b.frequency.value = f; a.gain.value = g; s.connect(b).connect(a).connect(ac.destination); s.start((ac.currentTime + T0) + t); }
     const SFX = {
-      strike: () => { noise(0, 0.08, 1.6, 2600); tone(180, 0, 0.12, 0.25); },
-      putt: () => noise(0, 0.04, 0.6, 1800),
-      cup: () => { [0, 0.07, 0.13, 0.17].forEach((t, i) => noise(t, 0.05, 0.9 - i * 0.15, 1400 + i * 300)); tone(140, 0.2, 0.25, 0.35); tone(784, 0.55, 0.9, 0.12); tone(1175, 0.62, 1.1, 0.09); },
+      // Woods get the driver's crack; irons, wedges and chips the iron strike (chips softer).
+      strike: s => {
+        const wood = /driver|wood/i.test(s.club || ''), chip = s.kind === 'Chip';
+        if (!rec(wood ? 'driver' : 'iron', chip ? 0.5 : 1)) { noise(0, 0.08, chip ? 0.8 : 1.6, wood ? 2600 : 2000); tone(180, 0, 0.12, 0.25); }
+      },
+      // A tap-in is struck softer than a long putt.
+      putt: p => { const g = clamp(0.45 + p.feet / 30, 0.45, 1); if (!rec('putt', g)) noise(0, 0.04, 0.6 * g, 1800); },
+      cup: () => {
+        if (!rec('cup', 1)) { [0, 0.07, 0.13, 0.17].forEach((t, i) => noise(t, 0.05, 0.9 - i * 0.15, 1400 + i * 300)); tone(140, 0.2, 0.25, 0.35); }
+        tone(784, 0.9, 0.9, 0.08); tone(1175, 0.97, 1.1, 0.06);
+      },
     };
-    const cues = CLIP.filter(x => x.name === 'flight').map(x => [x.t0, 'strike']).concat(CLIP.filter(x => x.name === 'putt').map(x => [x.t0, 'putt']));
+    const cues = CLIP.filter(x => x.name === 'flight').map(x => [x.t0, 'strike', shots[x.s]]).concat(CLIP.filter(x => x.name === 'putt').map(x => [x.t0, 'putt', putts[x.p]]));
     if (putts.length && putts[putts.length - 1].holed) cues.push([puttOf(putts.length - 1).t1 - 0.05, 'cup']);
     function cue(t) {
-      for (const [ct, n] of cues) {
+      for (const [ct, n, what] of cues) {
         const id = n + ct; if (t < ct || played.has(id)) continue;
         played.add(id);
-        if (soundOn && t - ct < 0.3 && audio() && ac.state === 'running') SFX[n]();
+        if (soundOn && t - ct < 0.3 && audio() && ac.state === 'running') SFX[n](what);
       }
     }
     const soundLabel = () => { $('hSound').textContent = !soundOn ? '🔈 Sound off' : ac && ac.state !== 'running' ? '🔈 Click for sound' : '🔊 Sound'; };
@@ -304,8 +322,108 @@
     const fixed = new URLSearchParams(location.search).get('t');
     window.dronePlaythrough = {
       total: TOTAL, timeline: CLIP.map(x => ({ name: x.name, t0: x.t0, t1: x.t1 })), draw: x => { setPlaying(false); t = clamp(+x, 0, TOTAL); draw(t); },
-      play: () => setPlaying(true), pause: () => setPlaying(false), restart, state: () => ({ t, playing, total: TOTAL, sound: !!(ac && ac.state === 'running') }),
+      play: () => setPlaying(true), pause: () => setPlaying(false), restart, state: () => ({ t, playing, total: TOTAL, sound: !!(ac && ac.state === 'running'), recorded: Object.keys(REC) }),
     };
+    // ---- MP4 export (6.0): Studio drives this in a hidden browser, one hole per run ----
+    // Every frame is drawn at its own moment of the clip (not recorded off the screen, so the video is smooth on any
+    // computer), the panels are painted over it, and the browser's own encoders make H.264 video and AAC sound.
+    // Studio collects the encoded pieces a batch at a time (step) and writes the MP4 itself, so little is held here.
+    dronePlaythrough.exporter = (() => {
+      let venc = null, aenc = null, comp = null, g = null, fps = 30, frames = 0, next = 0, vcfg = null, acfg = null, err = null;
+      const vout = [], aout = [];
+      const b64 = bytes => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.slice(f.result.indexOf(',') + 1)); f.readAsDataURL(new Blob([bytes])); });
+      const bytesOf = chunk => { const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); return b; };
+      // The panels (title, plan, readout, note, end card) are page elements, not part of the 3D picture: paint each
+      // box's background and border, then its text line by line where the page laid it out.
+      const PANELS = ['hHead', 'hPlan', 'hRead', 'hNote', 'hEnd'];
+      function paintBox(el, alpha, k) {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return;
+        const a = alpha * +cs.opacity; if (a <= 0.01) return;
+        const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+        const rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, r.width / 2, r.height / 2) * k;
+        g.globalAlpha = a;
+        if (!/rgba\(.*,\s*0\)|transparent/.test(cs.backgroundColor)) { g.fillStyle = cs.backgroundColor; g.beginPath(); g.roundRect(r.left * k, r.top * k, r.width * k, r.height * k, rad); g.fill(); }
+        const bw = parseFloat(cs.borderTopWidth) || 0;
+        if (bw > 0 && cs.borderTopStyle !== 'none') { g.strokeStyle = cs.borderTopColor; g.lineWidth = bw * k; g.beginPath(); g.roundRect((r.left + bw / 2) * k, (r.top + bw / 2) * k, (r.width - bw) * k, (r.height - bw) * k, rad); g.stroke(); }
+        for (const n of el.childNodes) {
+          if (n.nodeType === 1) paintBox(n, a, k);
+          else if (n.nodeType === 3 && n.data.trim()) paintText(n, cs, a, k);
+        }
+      }
+      function paintText(node, cs, a, k) {
+        const s = cs.textTransform === 'uppercase' ? node.data.toUpperCase() : node.data;
+        g.globalAlpha = a; g.fillStyle = cs.color; g.textBaseline = 'alphabetic';
+        g.font = `${cs.fontStyle} ${cs.fontWeight} ${parseFloat(cs.fontSize) * k}px ${cs.fontFamily}`;
+        const range = document.createRange();
+        let line = '', x = 0, top = null, bottom = 0;
+        const flush = () => {
+          if (!line.trim()) { line = ''; return; }
+          const m = g.measureText(line), asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent;
+          g.fillText(line, x * k, top * k + ((bottom - top) * k - (asc + desc)) / 2 + asc); line = '';
+        };
+        for (let i = 0; i < node.data.length; i++) {
+          range.setStart(node, i); range.setEnd(node, i + 1);
+          const b = range.getBoundingClientRect(); if (!b.width && !b.height) continue;
+          if (top === null || Math.abs(b.top - top) > 2) { flush(); x = b.left; top = b.top; bottom = b.bottom; }
+          line += s[i];
+        }
+        flush();
+      }
+      async function soundtrack(seconds) {
+        const off = new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000), recs = {};
+        for (const [k2, url] of Object.entries(SOUNDS)) recs[k2] = await off.decodeAudioData(await (await fetch(url)).arrayBuffer());
+        const was = ac, wasRec = { ...REC };
+        ac = off; Object.assign(REC, recs);
+        try { for (const [ct, n, what] of cues) { T0 = ct; SFX[n](what); } } finally { T0 = 0; ac = was; for (const k2 of Object.keys(recs)) delete REC[k2]; Object.assign(REC, wasRec); }
+        return off.startRendering();
+      }
+      return {
+        async start(opts) {
+          fps = opts?.fps || 30; next = 0; vout.length = 0; aout.length = 0; err = null; vcfg = null; acfg = null;
+          const src = renderer.domElement, W = src.width & ~1, H = src.height & ~1;
+          frames = Math.ceil(TOTAL * fps) + Math.round(fps * 1.5);   // a moment on the end card
+          comp = document.createElement('canvas'); comp.width = W; comp.height = H; g = comp.getContext('2d');
+          venc = new VideoEncoder({ output: (c, meta) => { if (meta?.decoderConfig?.description && !vcfg) vcfg = new Uint8Array(meta.decoderConfig.description); vout.push([c.type === 'key', c.timestamp, bytesOf(c)]); }, error: e => { err = 'video: ' + e.message; } });
+          venc.configure({ codec: 'avc1.640028', width: W, height: H, bitrate: opts?.bitrate || 10e6, framerate: fps, latencyMode: 'quality', avc: { format: 'avc' } });
+          let audio = false;
+          try {
+            const buf = await soundtrack(frames / fps);
+            aenc = new AudioEncoder({ output: (c, meta) => { if (meta?.decoderConfig?.description && !acfg) acfg = new Uint8Array(meta.decoderConfig.description); aout.push(bytesOf(c)); }, error: e => { err = 'audio: ' + e.message; } });
+            aenc.configure({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 });
+            const L = buf.getChannelData(0), R = buf.getChannelData(1), step = 4800;
+            for (let i = 0; i < buf.length; i += step) {
+              const n = Math.min(step, buf.length - i), d = new Float32Array(n * 2); d.set(L.subarray(i, i + n), 0); d.set(R.subarray(i, i + n), n);
+              const ad = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / 48 * 1000), data: d });
+              aenc.encode(ad); ad.close();
+            }
+            await aenc.flush(); aenc.close(); audio = true;
+          } catch (e) { err = null; aout.length = 0; audio = false; }
+          return { width: W, height: H, fps, frames, audio };
+        },
+        async step(n) {
+          if (err) throw new Error(err);
+          const end = Math.min(frames, next + n), k = comp.width / innerWidth;
+          for (; next < end; next++) {
+            dronePlaythrough.draw(Math.min(TOTAL, next / fps));
+            g.globalAlpha = 1; g.drawImage(renderer.domElement, 0, 0, comp.width, comp.height);
+            for (const id of PANELS) if ($(id)) paintBox($(id), 1, k);
+            g.globalAlpha = 1;
+            const f = new VideoFrame(comp, { timestamp: Math.round(next * 1e6 / fps), duration: Math.round(1e6 / fps) });
+            venc.encode(f, { keyFrame: next % (fps * 2) === 0 }); f.close();
+            while (venc.encodeQueueSize > 6) await new Promise(r => setTimeout(r, 2));
+          }
+          if (next >= frames) await venc.flush();
+          if (err) throw new Error(err);
+          const video = [];
+          for (const [key, ts, bytes] of vout.splice(0)) video.push([key, ts, await b64(bytes)]);
+          const audio = [];
+          for (const bytes of aout.splice(0)) audio.push(await b64(bytes));
+          return { done: next >= frames, at: next, frames, video, audio, videoConfig: vcfg ? await b64(vcfg) : null, audioConfig: acfg ? await b64(acfg) : null };
+        },
+        close() { try { venc?.close(); } catch (e) { } venc = null; comp = null; g = null; },
+      };
+    })();
     soundLabel();
     if (fixed !== null) { setPlaying(false); t = clamp(+fixed, 0, TOTAL); draw(t); }
     else { draw(0); if (playing) { audio(); setTimeout(soundLabel, 80); kick(); } }

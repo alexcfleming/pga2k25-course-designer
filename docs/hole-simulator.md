@@ -419,7 +419,7 @@ On Cassimbo hole 1 in Studio, the grid (4 pins × 2 calm columns) took about 3 m
     - The second putt is read and holed.
     - A middle approach that stops beside the hole (under 0.6 ft) is one tap-in, and the notes say so.
   - The score is what this one play-out made. The sim's expected score for the line is shown beside it.
-- **The camera.** A drone sits behind the ball at address, then chases each shot along its tracer. It peels off to watch the shot land and roll, and drops low behind the ball for the putts. The tracer fades after landing. A gold ring marks where the next shot is aimed, and putt lines are drawn in white. Sounds are made in the page: a strike for each shot, a putt, the cup and a chime. They can be turned off on the clip's bar, which also pauses (Space), scrubs and slows the clip.
+- **The camera.** A drone sits behind the ball at address, then chases each shot along its tracer. It peels off to watch the shot land and roll, and drops low behind the ball for the putts. The tracer fades after landing. A gold ring marks where the next shot is aimed, and putt lines are drawn in white. Each shot, putt and the cup have a recorded sound (Freesound recordings, listed with their licences in [3D view](3d-view.md#drone-playthrough-60)), and a chime ends the clip. They can be turned off on the clip's bar, which also pauses (Space), scrubs and slows the clip.
 - **Sharp ground.** The page is the 3D view's page built for the one hole:
   - the area around its tees, pins and shots plus 110 m;
   - ground at 0.35 m, the ground picture at about 12 pixels a metre;
@@ -429,6 +429,10 @@ On Cassimbo hole 1 in Studio, the grid (4 pins × 2 calm columns) took about 3 m
   - The sim is flat (2D), so how high and how long a shot flies is only a picture: apex 27 m for a full shot of 120 yds or more, lower for shorter ones; driver hang time 6.4 s; peak at 57% of the carry.
   - The club names for the second shot, approach and chips come from the carry (the approach model has no clubs).
 - **Kept per bar state** for the session: changing the hole, tee, pin, player or wind builds a new clip, and changing back shows the old one at once. The strategy cell comes from the Strategy tab when it has graded the same bar state. Pages are written to `%TEMP%\CourseDesignerStudio\3D view`. **Open in browser** plays the clip full-window, and **Play again** restarts it.
+- **Save MP4** saves the shown clip as a 1920 × 1080 video at 30 frames a second with its sound (H.264 and AAC, about 40 MB and 40 seconds for a par 5), in the products folder's `Drone playthroughs` folder, named for the hole, tee, pin, player and wind (saving the same again replaces it). One hole at a time:
+  - A hidden Microsoft Edge (on every Windows 10 and 11 computer) opens the hole's page and draws each frame at its own moment of the clip, so the video is smooth however busy the computer is. The panels (title, plan, readout, note, end card) are painted over each frame.
+  - Studio writes the video into the file as the frames arrive, so little is held in memory, and the hidden browser is closed (and its scratch folder deleted) when the hole is done or **Cancel** is pressed. The file appears only once it's complete.
+  - If the computer can't encode the sound, the video is saved without it and the status says so.
 
 ## CLI
 

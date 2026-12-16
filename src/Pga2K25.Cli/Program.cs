@@ -106,7 +106,7 @@ const string Usage = """
                     [--sightlines] [--sightlines-png file.png]
                     [--strategy] [--strategy-sweep] [--strategy-png prefix] [--strategy-json file.json]
                     [--strategy-sheet file.pdf] [--sheet-png] [--sheet-json file.json]
-                    [--playthrough file.html] [--playthrough-json file.json]
+                    [--playthrough file.html] [--playthrough-json file.json] [--playthrough-mp4 file.mp4]
       hole design simulator, one hole: the read-back (par, yards, aim marker, widths, green,
       pins, hazards near the line, unknown surfaces) and a geometry-only tee-shot sweep over
       aims right (+) / left (-) of the game's aim marker, valued with strokes gained against
@@ -393,7 +393,7 @@ static int HoleSimCommand(string path, string[] rest)
     bool secondShot = false; string? secondPng = null; bool fromSet = false;
     bool wholeHole = false, experiments = false;
     string windArg = "calm"; string? placeDir = null; bool lines = false, linesWind = false; string? linesPng = null;
-    bool strategy = false, strategySweep = false; string? strategyPng = null, strategyJson = null, playHtml = null, playJson = null;
+    bool strategy = false, strategySweep = false; string? strategyPng = null, strategyJson = null, playHtml = null, playJson = null, playMp4 = null;
     string? sheetPdf = null, sheetJson = null; bool sheetPng = false;
     var settings = new Pga2K25.HoleSim.RunSettings();
     var treat = new Dictionary<int, Pga2K25.HoleSim.Ground?>();
@@ -449,6 +449,7 @@ static int HoleSimCommand(string path, string[] rest)
             case "--strategy-json": strategy = true; strategyJson = Next(); break;
             case "--playthrough": strategy = true; playHtml = Next(); break;
             case "--playthrough-json": strategy = true; playJson = Next(); break;
+            case "--playthrough-mp4": strategy = true; playMp4 = Next(); break;
             case "--place": placeDir = Next(); break;
             case "--treat":
                 foreach (var kv in Next().Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -780,7 +781,7 @@ static int HoleSimCommand(string path, string[] rest)
             File.WriteAllText(strategyJson, sjson.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             Console.WriteLine($"Wrote {strategyJson}");
         }
-        if (playHtml is not null || playJson is not null)
+        if (playHtml is not null || playJson is not null || playMp4 is not null)
         {
             var playPlan = Pga2K25.HoleSim.Playthrough.Plan(HoleAt(m.TeeIndex), cell);
             Console.WriteLine();
@@ -791,6 +792,7 @@ static int HoleSimCommand(string path, string[] rest)
             foreach (var note in playPlan.Notes) Console.WriteLine($"  {note}");
             string pj = Pga2K25.HoleSim.Playthrough.Json(playPlan, string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(path) : course.Name);
             if (playJson is not null) { File.WriteAllText(playJson, pj); Console.WriteLine($"Wrote {playJson}"); }
+            if (playMp4 is not null && playHtml is null) playHtml = Path.ChangeExtension(Path.GetFullPath(playMp4), ".html");
             if (playHtml is not null)
             {
                 var must = playPlan.Shots.SelectMany(s => new[] { s.From, s.Land, s.Finish });
@@ -799,6 +801,16 @@ static int HoleSimCommand(string path, string[] rest)
                     log: new SyncProgress(Console.WriteLine));
                 long bytes = Pga2K25.View3D.PlaythroughBuilder.Write(playHtml, html);
                 Console.WriteLine($"Wrote {playHtml} ({bytes / 1024.0 / 1024:0.0} MB)");
+            }
+            if (playMp4 is not null)
+            {
+                int lastPct = -1;
+                var video = Pga2K25.View3D.PlaythroughVideo.ExportAsync(playHtml!, Path.GetFullPath(playMp4), progress: new SyncProgress<Pga2K25.View3D.VideoProgress>(pr =>
+                {
+                    int pct = pr.Total > 0 ? pr.Frames * 100 / pr.Total : -1;
+                    if (pct / 10 != lastPct / 10 || pr.Total == 0) { Console.WriteLine($"  {pr.Stage}"); lastPct = pct; }
+                })).GetAwaiter().GetResult();
+                Console.WriteLine($"Wrote {video.Path} ({video.Width} × {video.Height}, {video.Frames:N0} frames at {video.Fps} fps, {(video.HasSound ? "with sound" : "no sound")}, {video.Bytes / 1024.0 / 1024:0.0} MB, {video.Took.TotalSeconds:0} s)");
             }
         }
         Console.WriteLine($"  ({sw.Elapsed.TotalSeconds:0.0} s)");
@@ -1546,4 +1558,9 @@ static Region CliRegion(string path, string shape, int seed, double km) =>
 sealed class SyncProgress(Action<string> write) : IProgress<string>
 {
     public void Report(string value) => write(value);
+}
+
+sealed class SyncProgress<T>(Action<T> write) : IProgress<T>
+{
+    public void Report(T value) => write(value);
 }

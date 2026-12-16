@@ -33,10 +33,19 @@ Writes `<course> - 3D View.html` (about 9.9 MB for Sagan-Khushun with its 18 gre
 The hole simulator's **Hole › Drone playthrough** tab uses this page for one hole: the area around the hole's tees, pins and shots plus 110 m, built finer than the whole-course view (0.35 m ground, about 12 pixels a metre), with only that hole's greens book green and the plan's shots inside. A drone camera chases each shot's tracer, then the clip shows two putts. See [Hole simulator › Drone playthrough](hole-simulator.md#drone-playthrough-60). From the command line:
 
 ```
-pga2k25 holesim <file.course> --hole 3 --playthrough "Hole 3 playthrough.html" [--playthrough-json plan.json]
+pga2k25 holesim <file.course> --hole 3 --playthrough "Hole 3 playthrough.html" [--playthrough-json plan.json] [--playthrough-mp4 "Hole 3 playthrough.mp4"]
 ```
 
-`?t=12.5` on the page's address freezes the clip at 12.5 seconds (for stills); `window.dronePlaythrough` has `play`, `pause`, `restart`, `draw(t)` and `total`.
+The clip's four sounds are recordings from Freesound, cut to one hit each (32 kHz mono), faded and levelled, and packed into the page (about 300 KB). The tee shot with a wood plays the driver; irons, wedges and chips the iron (chips softer); putts are softer the shorter they are; the end chime is made in the page.
+
+| Sound | Recording | Licence |
+| --- | --- | --- |
+| Driver | "Driver hitting golf ball.wav" by Scottrex05 (freesound.org/s/593483) | CC0 |
+| Iron | "golf club hit series.wav" by Mikes-MultiMedia (freesound.org/s/402994), one hit | CC0 |
+| Putt | "putt.wav" by 170129 (freesound.org/s/408260), one take | CC0 |
+| Cup | "Drop ball in cup-1.wav" by AGFX (freesound.org/s/20428) | CC BY 4.0, credited on the clip's end card |
+
+`--playthrough-mp4` also saves the clip as an MP4 (the page beside it when `--playthrough` isn't given); the video is made by a hidden Microsoft Edge drawing each frame (`dronePlaythrough.exporter`), and `Mp4Writer` writes the file. `?t=12.5` on the page's address freezes the clip at 12.5 seconds (for stills); `window.dronePlaythrough` has `play`, `pause`, `restart`, `draw(t)` and `total`.
 
 ## What it shows, and what it doesn't
 

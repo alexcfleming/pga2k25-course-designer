@@ -78,7 +78,7 @@ public static class View3DBuilder
             .Replace("{{TITLE}}", System.Net.WebUtility.HtmlEncode(name))
             .Replace("{{GREENS}}", greens ?? "null")
             .Replace("{{PLAY}}", (play ?? "null").Replace("</", "<\\/"))
-            .Replace("/*{{PLAYTHROUGH}}*/", Resource("playthrough.js"))
+            .Replace("/*{{PLAYTHROUGH}}*/", play is null ? "" : Resource("playthrough.js").Replace("/*{{SOUNDS}}*/", Sounds()))
             .Replace("{{SCENE}}", SceneJson(scene, name))
             .Replace("{{HEIGHTS}}", HeightsBase64(scene))
             .Replace("{{PICTURE}}", Convert.ToBase64String(picture.Jpeg))
@@ -147,6 +147,22 @@ public static class View3DBuilder
         // The warning is the first operand of a comma expression; "0," keeps what follows an expression.
         if (js.StartsWith("console.warn(", StringComparison.Ordinal) && licence > 0) js = "0," + js[licence..];
         return js.Replace("</script", "<\\/script");
+    }
+
+    /// <summary>
+    /// The playthrough's four recorded sounds as data addresses, so the page stays one offline file. Cut from Freesound
+    /// recordings (see docs/3d-view.md): driver, iron and putt CC0; the cup CC BY 4.0, credited to AGFX on the page.
+    /// </summary>
+    static string Sounds()
+    {
+        var list = new[] { "driver", "iron", "putt", "cup" }.Select(n =>
+        {
+            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"sounds.{n}.wav")
+                ?? throw new InvalidOperationException($"Missing embedded sound {n}.");
+            using var bytes = new MemoryStream(); stream.CopyTo(bytes);
+            return $"{n}: 'data:audio/wav;base64,{Convert.ToBase64String(bytes.ToArray())}'";
+        });
+        return "const SOUNDS = { " + string.Join(", ", list) + " };";
     }
 
     internal static string Resource(string name)

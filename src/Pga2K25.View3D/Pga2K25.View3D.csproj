@@ -17,6 +17,10 @@
     <EmbeddedResource Include="Web\three.min.js" LogicalName="three.min.js" />
     <EmbeddedResource Include="Web\greens3d.html" LogicalName="greens3d.html" />
     <EmbeddedResource Include="Web\playthrough.js" LogicalName="playthrough.js" />
+    <EmbeddedResource Include="Web\sounds\driver.wav" LogicalName="sounds.driver.wav" />
+    <EmbeddedResource Include="Web\sounds\iron.wav" LogicalName="sounds.iron.wav" />
+    <EmbeddedResource Include="Web\sounds\putt.wav" LogicalName="sounds.putt.wav" />
+    <EmbeddedResource Include="Web\sounds\cup.wav" LogicalName="sounds.cup.wav" />
   </ItemGroup>
 
   <PropertyGroup>

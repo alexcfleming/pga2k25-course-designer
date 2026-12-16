@@ -52,6 +52,65 @@ public partial class HoleSimViewModel
         catch (Exception ex) { DroneStatus = $"Couldn't open the browser: {ex.Message}"; }
     }
 
+    // ───────── Save MP4 (6.0): one hole at a time, in a hidden browser that closes when it's done ─────────
+    CancellationTokenSource? _videoCancel;
+    [ObservableProperty] private bool _videoBusy;
+    [ObservableProperty] private double _videoPercent;
+    [ObservableProperty] private string _videoStatus = "";
+    [ObservableProperty] private string? _videoFile;
+    public bool CanSaveVideo => DronePage is not null && !VideoBusy && !DroneBusy;
+    partial void OnDronePageChanged(string? value) => OnPropertyChanged(nameof(CanSaveVideo));
+    partial void OnDroneBusyChanged(bool value) => OnPropertyChanged(nameof(CanSaveVideo));
+    partial void OnVideoBusyChanged(bool value) => OnPropertyChanged(nameof(CanSaveVideo));
+
+    /// <summary>The clip's file for this plan: the products folder's Drone playthroughs folder, one file per hole and bar state.</summary>
+    string VideoPathFor(PlaythroughPlan plan) => Path.Combine(_outputDir, "Drone playthroughs",
+        Safe($"{CourseName} - Hole {plan.Hole} drone playthrough ({plan.Tee}, pin {plan.Pin}, {plan.Player}, {plan.Condition})") + ".mp4");
+
+    [RelayCommand]
+    private void SaveDroneVideo()
+    {
+        if (!CanSaveVideo || _droneKey is null || !_drones.TryGetValue(_droneKey, out var drone)) return;
+        string target = VideoPathFor(drone.Plan), page = drone.Page;
+        var cancel = new CancellationTokenSource(); _videoCancel = cancel;
+        VideoBusy = true; VideoPercent = 0; VideoFile = null; VideoStatus = $"Saving hole {drone.Plan.Hole} as an MP4…";
+        var progress = new Progress<VideoProgress>(pr =>
+        {
+            if (cancel.IsCancellationRequested) return;
+            VideoPercent = pr.Total > 0 ? 100.0 * pr.Frames / pr.Total : 0;
+            VideoStatus = pr.Total > 0 ? $"Saving hole {drone.Plan.Hole}: {pr.Stage.ToLowerInvariant()}" : pr.Stage;
+        });
+        Task.Run(async () =>
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                var r = await PlaythroughVideo.ExportAsync(page, target, progress: progress, cancel: cancel.Token);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    VideoBusy = false; VideoPercent = 100; VideoFile = r.Path;
+                    VideoStatus = $"Saved {Path.GetFileName(r.Path)}: {r.Width} × {r.Height}, {r.Frames / (double)r.Fps:0} s{(r.HasSound ? " with sound" : ", no sound (this computer couldn't encode it)")}, {r.Bytes / 1024.0 / 1024:0} MB, made in {r.Took.TotalSeconds:0} s.";
+                });
+            }
+            catch (OperationCanceledException) { Dispatcher.UIThread.Post(() => { VideoBusy = false; VideoPercent = 0; VideoStatus = "MP4 cancelled; nothing was saved."; }); }
+            catch (Exception ex)
+            {
+                Program.LogCrash(ex);
+                Dispatcher.UIThread.Post(() => { VideoBusy = false; VideoPercent = 0; VideoStatus = $"The MP4 couldn't be made: {ex.Message}"; });
+            }
+        });
+    }
+
+    [RelayCommand] private void CancelDroneVideo() => _videoCancel?.Cancel();
+
+    [RelayCommand]
+    private void ShowDroneVideo()
+    {
+        if (VideoFile is not { } f || !File.Exists(f)) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{f}\"") { UseShellExecute = true }); }
+        catch (Exception ex) { VideoStatus = $"Couldn't open the folder: {ex.Message}"; }
+    }
+
     void ClearDrone()
     {
         _droneCancel?.Cancel();

@@ -114,6 +114,15 @@ public class View3DTests
 
         Assert.DoesNotContain("{{", html[..html.IndexOf("<script>", StringComparison.Ordinal)]);
         Assert.Contains("function startPlaythrough", html);
+        // The four recorded sounds travel inside the page, each a whole WAV, with the cup recording's credit.
+        foreach (var name in new[] { "driver", "iron", "putt", "cup" })
+        {
+            var b64 = Regex.Match(html, $"{name}: 'data:audio/wav;base64,([A-Za-z0-9+/=]+)'").Groups[1].Value;
+            var wav = Convert.FromBase64String(b64);
+            Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(wav, 0, 4));
+            Assert.Equal(wav.Length - 8, BitConverter.ToInt32(wav, 4));
+        }
+        Assert.Contains("by AGFX, freesound.org, CC BY 4.0", html);
         string Block(string id) => Regex.Match(html, $"<script id=\"{id}\"[^>]*>(.*?)</script>", RegexOptions.Singleline).Groups[1].Value;
         using (var play = JsonDocument.Parse(Block("play")))
             Assert.Equal("</script> stays inside", play.RootElement.GetProperty("shots")[0].GetProperty("note").GetString());
@@ -154,6 +163,7 @@ public class View3DTests
 
             string Block(string id) => Regex.Match(html, $"<script id=\"{id}\"[^>]*>(.*?)</script>", RegexOptions.Singleline).Groups[1].Value;
             Assert.Equal("null", Block("play"));
+            Assert.DoesNotContain("const SOUNDS", html);
             using var scene = JsonDocument.Parse(Block("scene"));
             var grid = scene.RootElement.GetProperty("grid");
             int nx = grid.GetProperty("nx").GetInt32(), nz = grid.GetProperty("nz").GetInt32();
