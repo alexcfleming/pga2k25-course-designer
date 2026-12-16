@@ -78,10 +78,8 @@ public partial class HoleSimView : UserControl
                 _web = new NativeWebView();
                 _web.EnvironmentRequested += (_, e) =>
                 {
-                    // The same browser profile as the terrain map's 3D view.
-                    if (e is WindowsWebView2EnvironmentRequestedEventArgs windows)
-                        windows.UserDataFolder = Path.Combine(
-                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CourseDesignerStudio", "WebView2");
+                    // The browser profile and options all of Studio's web views share.
+                    if (e is WindowsWebView2EnvironmentRequestedEventArgs windows) WebViewProfile.Apply(windows);
                 };
                 _web.AdapterCreated += (_, _) => _webStarted = true;
                 _droneHost.Children.Add(_web);

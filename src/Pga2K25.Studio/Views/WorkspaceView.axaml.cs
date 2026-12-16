@@ -122,10 +122,8 @@ public partial class WorkspaceView : UserControl
                 _web = new NativeWebView();
                 _web.EnvironmentRequested += (_, e) =>
                 {
-                    // Its browser profile goes with Studio's other files, not beside the program.
-                    if (e is WindowsWebView2EnvironmentRequestedEventArgs windows)
-                        windows.UserDataFolder = Path.Combine(
-                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CourseDesignerStudio", "WebView2");
+                    // The browser profile and options all of Studio's web views share.
+                    if (e is WindowsWebView2EnvironmentRequestedEventArgs windows) WebViewProfile.Apply(windows);
                 };
                 _web.AdapterCreated += (_, _) => _webStarted = true;
                 _view3DHost.Children.Add(_web);

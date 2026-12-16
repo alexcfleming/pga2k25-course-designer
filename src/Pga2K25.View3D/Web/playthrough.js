@@ -211,7 +211,7 @@
     const read = div('hRead', '');
     const end = div('hEnd', `<b>${esc(D.score)} ${D.strokes}</b><span>The sim expects ${D.expected.toFixed(2)} from this tee · its best plan shown</span>${SOUNDS ? '<small>Cup sound: “Drop ball in cup-1” by AGFX, freesound.org, CC BY 4.0</small>' : ''}`);
     div('hNote', esc(D.placeholders || '') + (D.notes && D.notes.length ? ' ' + esc(D.notes.join(' ')) : ''));
-    div('hBar', `<button id="hPlay" title="Play or pause (Space)">❚❚</button><button id="hAgain" title="Play again">↺</button><input id="hScrub" type="range" min="0" max="${TOTAL}" step="0.01" value="0"><span id="hTime"></span><button id="hSpeed" title="Speed">1×</button><button id="hSound" title="Sound on or off">🔊 Sound</button>`);
+    div('hBar', `<button id="hPlay" title="Play or pause (Space)">❚❚</button><button id="hAgain" title="Play again">↺</button><input id="hScrub" type="range" min="0" max="${TOTAL}" step="0.01" value="0"><span id="hTime"></span><button id="hSpeed" title="Speed">1×</button><button id="hSound" title="Turn the sound off">🔊 Mute</button>`);
 
     // ---- sound: recorded strikes, putt and cup (SOUNDS, packed in the page at the top), a made-up chime; made-up stand-ins until they're decoded ----
     let ac = null, soundOn = true, T0 = 0; const played = new Set(), REC = {};   // T0: start offset, for the export's soundtrack
@@ -221,7 +221,7 @@
         if (ac && typeof SOUNDS === 'object') for (const [k, url] of Object.entries(SOUNDS))
           fetch(url).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(buf => { REC[k] = buf; }).catch(() => {});
       }
-      if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+      if (ac && soundOn && ac.state !== 'running') ac.resume().catch(() => {});   // muted stays quiet
       return ac;
     }
     function rec(k, g, t) { if (!REC[k]) return false; const s = ac.createBufferSource(), a = ac.createGain(); s.buffer = REC[k]; a.gain.value = g; s.connect(a).connect(ac.destination); s.start((ac.currentTime + T0) + (t || 0)); return true; }
@@ -249,8 +249,21 @@
         if (soundOn && t - ct < 0.3 && audio() && ac.state === 'running') SFX[n](what);
       }
     }
-    const soundLabel = () => { $('hSound').textContent = !soundOn ? '🔈 Sound off' : ac && ac.state !== 'running' ? '🔈 Click for sound' : '🔊 Sound'; };
-    $('hSound').onclick = () => { soundOn = !(soundOn && ac && ac.state === 'running'); if (soundOn) audio(); setTimeout(soundLabel, 80); };
+    // Sound is on unless muted. Studio's web view lets it play straight away; a browser that wants a click first gets
+    // its sound back on the first click or key anywhere on the page, and the button says so meanwhile.
+    const soundLabel = () => {
+      const b = $('hSound'), blocked = soundOn && ac && ac.state !== 'running';
+      b.textContent = !soundOn ? '🔇 Muted' : blocked ? '🔈 Click for sound' : '🔊 Mute';
+      b.title = !soundOn ? 'Turn the sound back on' : blocked ? 'This browser plays sound after a click' : 'Turn the sound off';
+    };
+    $('hSound').onclick = e => {
+      e.stopPropagation();
+      if (soundOn && ac && ac.state !== 'running') audio();   // the click that lets the browser play: keep the sound on
+      else { soundOn = !soundOn; if (soundOn) audio(); else if (ac) ac.suspend().catch(() => {}); }
+      setTimeout(soundLabel, 80);
+    };
+    const wake = () => { if (soundOn) { audio(); setTimeout(soundLabel, 80); } };
+    window.addEventListener('pointerdown', wake, { once: true }); window.addEventListener('keydown', wake, { once: true });
 
     // ---- drawing one moment ----
     function draw(t) {
