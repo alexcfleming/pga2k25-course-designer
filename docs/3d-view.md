@@ -28,6 +28,16 @@ pga2k25 view3d <file.course> [-o <dir>] [--margin 200] [--full-plot] [--grid 140
 
 Writes `<course> - 3D View.html` (about 9.9 MB for Sagan-Khushun with its 18 greens book greens, built in about 10 seconds). `--grid` is the most ground points along the longer side, `--texture` the ground picture's longer side in pixels, `--plants` the most trees and bushes.
 
+## Drone playthrough (6.0)
+
+The hole simulator's **Hole › Drone playthrough** tab uses this page for one hole: the area around the hole's tees, pins and shots plus 110 m, built finer than the whole-course view (0.35 m ground, about 12 pixels a metre), with only that hole's greens book green and the plan's shots inside. A drone camera chases each shot's tracer, then the clip shows two putts. See [Hole simulator › Drone playthrough](hole-simulator.md#drone-playthrough-60). From the command line:
+
+```
+pga2k25 holesim <file.course> --hole 3 --playthrough "Hole 3 playthrough.html" [--playthrough-json plan.json]
+```
+
+`?t=12.5` on the page's address freezes the clip at 12.5 seconds (for stills); `window.dronePlaythrough` has `play`, `pause`, `restart`, `draw(t)` and `total`.
+
 ## What it shows, and what it doesn't
 
 | Shown | How |

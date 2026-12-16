@@ -99,9 +99,16 @@ public static class GeometryRun
     /// </summary>
     public static (FramePoint Landing, FramePoint Finish) Drive(HoleModel hole, SurfaceGrid grid, GroundTable ground, PlayerProfile player, double aim, Random rng, TerrainUse? terrain = null, ShotWind? wind = null)
     {
+        double carryDraw = ShotDraws.Normal(rng), sideDraw = ShotDraws.Normal(rng);
+        return Drive(hole, grid, ground, player, aim, carryDraw, sideDraw, terrain, wind);
+    }
+
+    /// <summary>One drive with its two draws given (standard normals: carry, then side). Draws of 0 give the line's middle drive.</summary>
+    public static (FramePoint Landing, FramePoint Finish) Drive(HoleModel hole, SurfaceGrid grid, GroundTable ground, PlayerProfile player, double aim,
+        double carryDraw, double sideDraw, TerrainUse? terrain = null, ShotWind? wind = null)
+    {
         var aimDir = hole.AimFrame.Length > 1e-6 ? hole.AimFrame * (1 / hole.AimFrame.Length) : new FramePoint(0, 1);
         var aimRight = new FramePoint(aimDir.Along, -aimDir.Lat);
-        double carryDraw = ShotDraws.Normal(rng), sideDraw = ShotDraws.Normal(rng);
         double carry = player.Carry + carryDraw * player.CarrySd;
         double side = aim + sideDraw * player.SideSd;
         if (wind is { IsCalm: false })

@@ -406,6 +406,30 @@ On Cassimbo hole 3 from T4, pin 1, Power Drive, calm (CLI, flat ground outside t
 
 On Cassimbo hole 1 in Studio, the grid (4 pins × 2 calm columns) took about 3 minutes after the bar's result. Pins 1, 3 and 4 read Detour for Power Drive, and four cells read One line, not single.
 
+## Drone playthrough (6.0)
+
+**Hole › Drone playthrough** films the Strategy tab's best plan for the bar's hole, tee, pin, player and wind in 3D, as a clip of about half a minute that starts as soon as it's built (about 10 seconds on Nodens Estate hole 3).
+
+- **The plan, played once with no spread.**
+  - The best tee line's middle drive: the club's own carry along that line, then its bounce and roll on the ground (the same drive Lines and Strategy draw around).
+  - The next shot is graded again from where that drive stopped and played at its best aim. A par 5 goes for the green when the second-shot plan says going is better than the best lay-up, and lays up to the best lay-up spot when it isn't.
+  - If the ball is still off the green, up to two chips follow.
+  - The putting is shown as two putts rolled over the green's slopes:
+    - The first putt uses the golfer's read. If it would drop, it is nudged just off line, or struck a touch short from close in, so that it stops within 1.5 m.
+    - The second putt is read and holed.
+    - A middle approach that stops beside the hole (under 0.6 ft) is one tap-in, and the notes say so.
+  - The score is what this one play-out made. The sim's expected score for the line is shown beside it.
+- **The camera.** A drone sits behind the ball at address, then chases each shot along its tracer. It peels off to watch the shot land and roll, and drops low behind the ball for the putts. The tracer fades after landing. A gold ring marks where the next shot is aimed, and putt lines are drawn in white. Sounds are made in the page: a strike for each shot, a putt, the cup and a chime. They can be turned off on the clip's bar, which also pauses (Space), scrubs and slows the clip.
+- **Sharp ground.** The page is the 3D view's page built for the one hole:
+  - the area around its tees, pins and shots plus 110 m;
+  - ground at 0.35 m, the ground picture at about 12 pixels a metre;
+  - 1 ft contours on;
+  - the hole's greens book green in its elevation colours.
+- **PLACEHOLDERs.**
+  - The sim is flat (2D), so how high and how long a shot flies is only a picture: apex 27 m for a full shot of 120 yds or more, lower for shorter ones; driver hang time 6.4 s; peak at 57% of the carry.
+  - The club names for the second shot, approach and chips come from the carry (the approach model has no clubs).
+- **Kept per bar state** for the session: changing the hole, tee, pin, player or wind builds a new clip, and changing back shows the old one at once. The strategy cell comes from the Strategy tab when it has graded the same bar state. Pages are written to `%TEMP%\CourseDesignerStudio\3D view`. **Open in browser** plays the clip full-window, and **Play again** restarts it.
+
 ## CLI
 
 ```

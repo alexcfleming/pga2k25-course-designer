@@ -1083,6 +1083,32 @@
         </Grid>
       </StackPanel>
 
+      <!-- Hole › Drone playthrough: the best plan filmed in 3D -->
+      <StackPanel Spacing="14" IsVisible="{Binding IsDrone}">
+        <Border Classes="card" Padding="16">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Drone playthrough: the best plan, filmed" FontSize="16" FontWeight="SemiBold"/>
+            <Expander Classes="howto" Header="How to read">
+              <TextBlock Classes="muted small" TextWrapping="Wrap"
+                         Text="The Strategy tab's best plan for the bar's pin, player and wind, played once with no spread: the best tee line's middle drive, then the next shot at its best aim (going for a par 5 green or laying up, as the second-shot plan says), a chip if that misses the green, and two putts rolled over the green's slopes with the golfer's read. Carry, bounce, roll and putts are the simulator's own. A drone chases each shot along its tracer, peels off to watch it land, then drops to the green. How high and how long a shot flies is only a picture (PLACEHOLDER), and the club names for the second shot and approach come from the carry. The hole is built finer than the whole-course 3D view (0.35 m ground, about 12 pixels a metre) with 1 ft contours and the greens book's green. Space pauses; the bar at the bottom scrubs, slows the clip and turns the sound on or off."/>
+            </Expander>
+            <TextBlock Text="{Binding DroneTitle}" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="{Binding DroneTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Text="{Binding DroneSummary}" Classes="small" TextWrapping="Wrap" IsVisible="{Binding DroneSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Classes="primary" Content="Play again" Command="{Binding ReplayDroneCommand}" IsEnabled="{Binding DronePage, Converter={x:Static ObjectConverters.IsNotNull}}" MinWidth="120"/>
+              <Button Content="Open in browser" Command="{Binding OpenDroneInBrowserCommand}" IsEnabled="{Binding DronePage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+              <ProgressBar IsIndeterminate="True" Width="90" IsVisible="{Binding DroneBusy}" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding DroneStatus}" Classes="muted small" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Padding="0" ClipToBounds="True">
+          <Panel x:Name="DroneHost" Height="640" Background="#DFE9EA">
+            <TextBlock Text="The clip appears here when it's ready." Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Panel>
+        </Border>
+      </StackPanel>
+
       <StackPanel Spacing="14" IsVisible="{Binding IsStrategy}">
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="10">

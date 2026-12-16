@@ -158,7 +158,9 @@ public sealed class PuttingModel
     public static ISlopeField Field(GreenSurface surface) => new SurfaceField(surface);
 
     /// <summary>One putt from <paramref name="start"/> at <paramref name="hole"/> (yards in the hole frame).</summary>
-    public (bool Holed, FramePoint Stop) Putt(ISlopeField field, FramePoint start, FramePoint hole, double aimOffsetM, double pace, double aimError, double paceError)
+    /// <remarks>With <paramref name="trace"/>, every step's position is added to it, one each <see cref="PuttingSettings.StepSeconds"/> (the drone playthrough draws the roll from it).</remarks>
+    public (bool Holed, FramePoint Stop) Putt(ISlopeField field, FramePoint start, FramePoint hole, double aimOffsetM, double pace, double aimError, double paceError,
+        List<FramePoint>? trace = null)
     {
         const double Y = HoleFrame.Yard, G = GreenPhysics.Gravity;
         double dt = Settings.StepSeconds, mu = Friction;
@@ -172,6 +174,7 @@ public sealed class PuttingModel
         var u2 = new FramePoint(u.Lat * c - u.Along * sn, u.Lat * sn + u.Along * c);
         var v = u2 * (Math.Sqrt(2 * mu * G * (dist + Settings.PastM)) * Math.Max(0.05, pace + paceError));
         var p = start;
+        trace?.Add(p);
         for (int k = 0; k < 3000; k++)
         {
             var slope = field.Slope(p); double sp = v.Length;
@@ -179,8 +182,9 @@ public sealed class PuttingModel
             var fdir = sp > 1e-9 ? v * (1 / sp) : new FramePoint(0, 0);
             var vn = v - fdir * Math.Min(drag, sp) - slope * pull;
             var pn = p + vn * move;
-            if (sp < capture && CouldReach(p, pn, hole, radiusYd2) && SegmentDistance(p, pn, hole) * Y < holeRadius) return (true, hole);
+            if (sp < capture && CouldReach(p, pn, hole, radiusYd2) && SegmentDistance(p, pn, hole) * Y < holeRadius) { trace?.Add(hole); return (true, hole); }
             p = pn; v = vn;
+            trace?.Add(p);
             if (!field.Inside(p)) break;
         }
         return (false, p);

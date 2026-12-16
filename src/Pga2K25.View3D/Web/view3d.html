@@ -77,6 +77,7 @@
 
 <script id="scene" type="application/json">{{SCENE}}</script>
 <script id="greens" type="application/json">{{GREENS}}</script>
+<script id="play" type="application/json">{{PLAY}}</script>
 <script id="heights" type="text/plain">{{HEIGHTS}}</script>
 <script id="picture" type="text/plain">{{PICTURE}}</script>
 <script>/*{{THREE}}*/</script>
@@ -1044,6 +1045,7 @@ float wDepth; vec3 wNormal;
   if (new URLSearchParams(location.search).get('host')) document.body.classList.add('hosted');
   const showHole = (n, view) => { const h = S.holes.find(x => x.n === n); if (h) choose(h, view || 'tee'); else choose(null); };
   window.view3d = { scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, greens: () => greenSets.map(m => ({ hole: m.g.hole, shown: m.group.visible, lift: m.lift })), state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, plants: S.plants.length / 4, tris: renderer.info.render.triangles }) };
+/*{{PLAYTHROUGH}}*/
 })();
 </script>
 </body>

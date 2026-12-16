@@ -16,6 +16,7 @@
     <EmbeddedResource Include="Web\view3d.html" LogicalName="view3d.html" />
     <EmbeddedResource Include="Web\three.min.js" LogicalName="three.min.js" />
     <EmbeddedResource Include="Web\greens3d.html" LogicalName="greens3d.html" />
+    <EmbeddedResource Include="Web\playthrough.js" LogicalName="playthrough.js" />
   </ItemGroup>
 
   <PropertyGroup>

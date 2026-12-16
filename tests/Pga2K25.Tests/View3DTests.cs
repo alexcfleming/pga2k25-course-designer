@@ -101,6 +101,37 @@ public class View3DTests
         Assert.Equal("slope", slope.RootElement.GetProperty("colour").GetString());
     }
 
+    /// <summary>6.0: the drone playthrough page is the 3D view's page for one hole, with the plan and that hole's green inside.</summary>
+    [Fact, Trait("Speed", "Slow")]
+    public void Playthrough_BuildsOneHoleWithThePlanAndItsGreenInside()
+    {
+        var course = Samples.Course(Sagan);
+        var hole = course.Holes.OrderBy(h => h.Number).First();
+        var shot = new Vec2(hole.Pins[0].X + 60, hole.Pins[0].Z - 60);   // a shot well off the line must still be in the model
+        const string plan = "{\"shots\":[{\"kind\":\"Tee shot\",\"note\":\"</script> stays inside\"}],\"putts\":[]}";
+        var options = new PlaythroughOptions { CellMetres = 4, MaxGrid = 160, MaxTexture = 256, MaxPixelsPerMetre = 1, MarginMetres = 20 };
+        string html = PlaythroughBuilder.Html(course, hole.Number, plan, [shot], "Sagan-Khushun", options);
+
+        Assert.DoesNotContain("{{", html[..html.IndexOf("<script>", StringComparison.Ordinal)]);
+        Assert.Contains("function startPlaythrough", html);
+        string Block(string id) => Regex.Match(html, $"<script id=\"{id}\"[^>]*>(.*?)</script>", RegexOptions.Singleline).Groups[1].Value;
+        using (var play = JsonDocument.Parse(Block("play")))
+            Assert.Equal("</script> stays inside", play.RootElement.GetProperty("shots")[0].GetProperty("note").GetString());
+        using var greens = JsonDocument.Parse(Block("greens"));
+        Assert.Equal(hole.Number, greens.RootElement.GetProperty("greens").EnumerateArray().Single().GetProperty("hole").GetInt32());
+        using var scene = JsonDocument.Parse(Block("scene"));
+        var g = scene.RootElement.GetProperty("grid");
+        double minX = g.GetProperty("minX").GetDouble(), minZ = g.GetProperty("minZ").GetDouble(), cell = g.GetProperty("cell").GetDouble();
+        double maxX = minX + (g.GetProperty("nx").GetInt32() - 1) * cell, maxZ = minZ + (g.GetProperty("nz").GetInt32() - 1) * cell;
+        foreach (var p in hole.Tees.Concat(hole.Pins).Append(shot))
+        {
+            Assert.InRange(p.X, minX, maxX);
+            Assert.InRange(p.Z, minZ, maxZ);
+        }
+        // One hole, not the course: the model is far smaller than the routing's.
+        Assert.True(maxX - minX < Scene.Value.Max.X - Scene.Value.Origin.X);
+    }
+
     [Fact, Trait("Speed", "Slow")]
     public void Build_WritesOneSelfContainedPageWithTheGroundPackedInside()
     {
@@ -122,6 +153,7 @@ public class View3DTests
             Assert.Contains("<script>0,/**", html);
 
             string Block(string id) => Regex.Match(html, $"<script id=\"{id}\"[^>]*>(.*?)</script>", RegexOptions.Singleline).Groups[1].Value;
+            Assert.Equal("null", Block("play"));
             using var scene = JsonDocument.Parse(Block("scene"));
             var grid = scene.RootElement.GetProperty("grid");
             int nx = grid.GetProperty("nx").GetInt32(), nz = grid.GetProperty("nz").GetInt32();

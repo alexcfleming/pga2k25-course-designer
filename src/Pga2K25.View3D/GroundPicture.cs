@@ -29,7 +29,7 @@ public static class GroundPicture
     {
         var survey = scene.Survey;
         double spanX = (scene.Width - 1) * scene.Cell, spanZ = (scene.Depth - 1) * scene.Cell;
-        double ppm = Math.Min(4, Math.Min(options.MaxTexture / spanX, options.MaxTexture / spanZ));
+        double ppm = Math.Min(options.MaxPixelsPerMetre, Math.Min(options.MaxTexture / spanX, options.MaxTexture / spanZ));
         int w = Math.Max(2, (int)Math.Round(spanX * ppm)), h = Math.Max(2, (int)Math.Round(spanZ * ppm));
         double sx = spanX / w, sz = spanZ / h;   // metres per pixel
 

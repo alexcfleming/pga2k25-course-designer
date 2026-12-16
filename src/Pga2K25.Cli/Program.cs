@@ -106,6 +106,7 @@ const string Usage = """
                     [--sightlines] [--sightlines-png file.png]
                     [--strategy] [--strategy-sweep] [--strategy-png prefix] [--strategy-json file.json]
                     [--strategy-sheet file.pdf] [--sheet-png] [--sheet-json file.json]
+                    [--playthrough file.html] [--playthrough-json file.json]
       hole design simulator, one hole: the read-back (par, yards, aim marker, widths, green,
       pins, hazards near the line, unknown surfaces) and a geometry-only tee-shot sweep over
       aims right (+) / left (-) of the game's aim marker, valued with strokes gained against
@@ -392,7 +393,7 @@ static int HoleSimCommand(string path, string[] rest)
     bool secondShot = false; string? secondPng = null; bool fromSet = false;
     bool wholeHole = false, experiments = false;
     string windArg = "calm"; string? placeDir = null; bool lines = false, linesWind = false; string? linesPng = null;
-    bool strategy = false, strategySweep = false; string? strategyPng = null, strategyJson = null;
+    bool strategy = false, strategySweep = false; string? strategyPng = null, strategyJson = null, playHtml = null, playJson = null;
     string? sheetPdf = null, sheetJson = null; bool sheetPng = false;
     var settings = new Pga2K25.HoleSim.RunSettings();
     var treat = new Dictionary<int, Pga2K25.HoleSim.Ground?>();
@@ -446,6 +447,8 @@ static int HoleSimCommand(string path, string[] rest)
             case "--sheet-png": sheetPng = true; break;
             case "--sheet-json": sheetJson = Next(); break;
             case "--strategy-json": strategy = true; strategyJson = Next(); break;
+            case "--playthrough": strategy = true; playHtml = Next(); break;
+            case "--playthrough-json": strategy = true; playJson = Next(); break;
             case "--place": placeDir = Next(); break;
             case "--treat":
                 foreach (var kv in Next().Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -776,6 +779,27 @@ static int HoleSimCommand(string path, string[] rest)
         {
             File.WriteAllText(strategyJson, sjson.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             Console.WriteLine($"Wrote {strategyJson}");
+        }
+        if (playHtml is not null || playJson is not null)
+        {
+            var playPlan = Pga2K25.HoleSim.Playthrough.Plan(HoleAt(m.TeeIndex), cell);
+            Console.WriteLine();
+            Console.WriteLine($"Drone playthrough, pin {pn}, {bar.Label}: {playPlan.ScoreName} {playPlan.Strokes} (the sim expects {playPlan.Expected.ToString("0.00", inv)})");
+            foreach (var s in playPlan.Shots)
+                Console.WriteLine($"  {s.Kind,-12} {s.Club,-15} {s.CarryYards,4:0} carry {s.TotalYards,4:0} total, lands in {Pga2K25.HoleSim.Grounds.Name(s.LandsOn).ToLowerInvariant()}, finishes in {Pga2K25.HoleSim.Grounds.Name(s.FinishesOn).ToLowerInvariant()} · {s.Note}");
+            foreach (var p in playPlan.Putts) Console.WriteLine($"  Putt         {p.Feet,5:0.0} ft, {(p.Holed ? "holed" : "stops short")} after {(p.Path.Count - 1) * p.Step:0.0} s");
+            foreach (var note in playPlan.Notes) Console.WriteLine($"  {note}");
+            string pj = Pga2K25.HoleSim.Playthrough.Json(playPlan, string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(path) : course.Name);
+            if (playJson is not null) { File.WriteAllText(playJson, pj); Console.WriteLine($"Wrote {playJson}"); }
+            if (playHtml is not null)
+            {
+                var must = playPlan.Shots.SelectMany(s => new[] { s.From, s.Land, s.Finish });
+                if (placeDir is not null) course.NotWater = NotWaterMarks.Points(placeDir);
+                string html = Pga2K25.View3D.PlaythroughBuilder.Html(course, m.Number, pj, must, string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(path) : course.Name,
+                    log: new SyncProgress(Console.WriteLine));
+                long bytes = Pga2K25.View3D.PlaythroughBuilder.Write(playHtml, html);
+                Console.WriteLine($"Wrote {playHtml} ({bytes / 1024.0 / 1024:0.0} MB)");
+            }
         }
         Console.WriteLine($"  ({sw.Elapsed.TotalSeconds:0.0} s)");
     }

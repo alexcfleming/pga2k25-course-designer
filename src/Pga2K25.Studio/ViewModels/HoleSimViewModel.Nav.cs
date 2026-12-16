@@ -7,7 +7,7 @@ namespace Pga2K25.Studio.ViewModels;
 /// The simulator's navigation: a shared bar (hole, tee, pin, player) over three sections. Set up is done once per hole
 /// (Hole, Assumptions, Live checks, Terrain) and shows how far along it is; Shots plays the shot types the hole's par
 /// has (Drive, Second shot, Approach or Tee shot with its Play/Map switch, Green); Hole plays whole holes (Summary,
-/// Experiments). Each section remembers the tab it was left on.
+/// Experiments, Strategy, Drone playthrough, Record). Each section remembers the tab it was left on.
 /// </summary>
 public partial class HoleSimViewModel
 {
@@ -35,7 +35,7 @@ public partial class HoleSimViewModel
     static string SectionOf(string step) => step switch
     {
         ReadBackStep or AssumptionsStep or LiveChecksStep or GateStep => SetupSection,
-        SummaryStep or ExperimentsStep or StrategyStep or RecordStep => HoleSection,
+        SummaryStep or ExperimentsStep or StrategyStep or DroneStep or RecordStep => HoleSection,
         _ => ShotsSection,
     };
 
@@ -55,7 +55,7 @@ public partial class HoleSimViewModel
         return section switch
         {
             SetupSection => [(ReadBackStep, Tick(0, "Hole")), (AssumptionsStep, Tick(1, "Assumptions")), (LiveChecksStep, Tick(2, "Live checks")), (GateStep, Tick(3, "Terrain"))],
-            HoleSection => [(SummaryStep, "Summary"), (ExperimentsStep, "Experiments"), (StrategyStep, "Strategy"), (RecordStep, OpenFindings > 0 ? $"Record · {OpenFindings} to check" : "Record")],
+            HoleSection => [(SummaryStep, "Summary"), (ExperimentsStep, "Experiments"), (StrategyStep, "Strategy"), (DroneStep, "Drone playthrough"), (RecordStep, OpenFindings > 0 ? $"Record · {OpenFindings} to check" : "Record")],
             _ => par == 3 ? [(ApproachStep, "Tee shot"), (GreenStep, "Green"), (LinesStep, "Lines"), (SightlinesStep, "Sightlines")]
                 : par >= 5 ? [(RunStep, "Drive"), (SecondShotStep, "Second shot"), (ApproachStep, "Approach"), (GreenStep, "Green"), (LinesStep, "Lines"), (SightlinesStep, "Sightlines")]
                 : [(RunStep, "Drive"), (ApproachStep, "Approach"), (GreenStep, "Green"), (LinesStep, "Lines"), (SightlinesStep, "Sightlines")],

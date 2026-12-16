@@ -205,5 +205,6 @@ public partial class HoleSimViewModel
         if (IsApproach) RefreshApproach();
         if (IsApproachMap) RefreshApproachMap();
         if (IsSecondShot) RefreshSecondShot();
+        if (IsDrone) RefreshDrone();
     }
 }

@@ -75,7 +75,7 @@ public partial class HoleSimViewModel : ObservableObject
         OnPropertyChanged(nameof(IsReadBack)); OnPropertyChanged(nameof(IsAssumptions));
         OnPropertyChanged(nameof(IsLiveChecks)); OnPropertyChanged(nameof(IsGate)); OnPropertyChanged(nameof(IsRun));
         OnPropertyChanged(nameof(IsGreen)); OnPropertyChanged(nameof(IsApproach)); OnPropertyChanged(nameof(IsApproachMap)); OnPropertyChanged(nameof(IsSecondShot));
-        OnPropertyChanged(nameof(IsApproachGroup)); OnPropertyChanged(nameof(IsSummary)); OnPropertyChanged(nameof(IsExperiments)); OnPropertyChanged(nameof(IsRecord)); OnPropertyChanged(nameof(IsLines)); OnPropertyChanged(nameof(IsSightlines)); OnPropertyChanged(nameof(IsStrategy));
+        OnPropertyChanged(nameof(IsApproachGroup)); OnPropertyChanged(nameof(IsSummary)); OnPropertyChanged(nameof(IsExperiments)); OnPropertyChanged(nameof(IsRecord)); OnPropertyChanged(nameof(IsLines)); OnPropertyChanged(nameof(IsSightlines)); OnPropertyChanged(nameof(IsStrategy)); OnPropertyChanged(nameof(IsDrone));
         if (value == GreenStep) RefreshGreenRead();
         if (value == ApproachStep) RefreshApproach();
         if (value == ApproachMapStep) RefreshApproachMap();
@@ -83,6 +83,7 @@ public partial class HoleSimViewModel : ObservableObject
         if (value == LinesStep) RefreshLines();
         if (value == SightlinesStep) RefreshSightlines();
         if (value == StrategyStep) RefreshStrategy();
+        if (value == DroneStep) RefreshDrone();
     }
     [RelayCommand] private void GoReadBack() => Step = ReadBackStep;
     [RelayCommand] private void GoAssumptions() => Step = AssumptionsStep;
@@ -465,6 +466,8 @@ public partial class HoleSimViewModel : ObservableObject
         ClearLines();
         ClearSightlines();
         ClearStrategy();
+        _droneCancel?.Cancel(); _droneKey = null; DroneBusy = false; DronePage = null;
+        if (IsDrone) Dispatcher.UIThread.Post(RefreshDrone);
         HasResults = false; PatternMap = null; AimRows.Clear(); RunNotes.Clear(); PatternLegend.Clear(); BestText = ""; ResultTitle = ""; DependsText = "";
     }
 

@@ -15,6 +15,9 @@ public sealed record View3DOptions
     /// <summary>The draped ground picture's longer side, pixels.</summary>
     public int MaxTexture { get; init; } = 4096;
 
+    /// <summary>The ground picture is never finer than this, pixels a metre (the drone playthrough's one-hole model asks for more).</summary>
+    public double MaxPixelsPerMetre { get; init; } = 4;
+
     /// <summary>Most trees and bushes sent to the page; scatter groups and planted areas are thinned to fit.</summary>
     public int MaxPlants { get; init; } = 60_000;
 }
