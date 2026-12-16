@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.9.0
+COURSE DESIGNER STUDIO - release 5.9.1
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,11 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 5.9.1
+Routing Lab fix: the buttons and tick boxes on the page (routing
+pills, tee picks, layer ticks, routing cards, arrows) answer clicks
+again. 5.9.0's new dragging had stopped them.
 
 NEW IN 5.9.0
 Routing Lab: drag and drop reworked so it works where you look.
