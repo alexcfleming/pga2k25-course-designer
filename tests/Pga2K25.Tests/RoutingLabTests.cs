@@ -161,4 +161,42 @@ public class RoutingLabTests
         int shown = cut.Sum(l => l.Split(", ").Count(x => x.Contains('&')));
         Assert.EndsWith($"… and {30 - shown} more", cut[^1]);
     }
+
+    [Theory]
+    // Dropped on the line above row "before": the hole lands there and the holes between shift one.
+    [InlineData(5, 2, 2)]     // up: above row 2
+    [InlineData(2, 6, 5)]     // down: above row 6, so it ends 5th once it has left slot 2
+    [InlineData(3, 19, 18)]   // to the end, below the last row
+    [InlineData(1, 1, 1)]     // its own line: no move
+    [InlineData(4, 5, 4)]     // the line just below itself: no move
+    public void A_drop_between_rows_lands_where_the_gold_line_was(int from, int before, int slot) =>
+        Assert.Equal(slot, Pga2K25.Studio.ViewModels.RoutingLabViewModel.DropSlot(from, before));
+
+    [Fact]
+    public void Map_badges_are_where_the_map_draws_them_one_per_hole()
+    {
+        var course = Cassimbo; var pool = HolePool.From(course);
+        var layers = Pga2K25.Maps.CourseLayers.From(course);
+        var routing = new CourseRouting { Name = "Two out", Order = [.. Enumerable.Range(1, 18)] }.WithOutOfPlay(pool);
+        var report = RoutingMetrics.Report(course, pool, routing);
+        var badges = RoutingMap.Badges(layers, pool, report, 1300, 900);
+        Assert.Equal(18, badges.Count(b => b.Slot is not null));
+        Assert.Equal(pool.Holes.Count, badges.Count);
+        Assert.Equal(Enumerable.Range(1, 18), badges.Where(b => b.Slot is not null).Select(b => b.Slot!.Value).Order());
+        // Each badge is a white disc on the drawn map: most of the ground inside its ring, round the number, is white.
+        using var bmp = SkiaSharp.SKBitmap.Decode(RoutingMap.RenderPng(layers, pool, report, 1300, 900));
+        foreach (var b in badges)
+        {
+            int white = 0, all = 0;
+            for (int dy = -(int)b.Radius; dy <= b.Radius; dy++)
+                for (int dx = -(int)b.Radius; dx <= b.Radius; dx++)
+                {
+                    if (dx * dx + dy * dy > 0.6 * b.Radius * b.Radius) continue;
+                    all++;
+                    var c = bmp.GetPixel((int)Math.Round(b.X) + dx, (int)Math.Round(b.Y) + dy);
+                    if (c.Red > 245 && c.Green > 245 && c.Blue > 245) white++;
+                }
+            Assert.True(white > all / 3, $"no badge at slot {b.Slot} (club {b.HoleId}): {white} of {all} white");
+        }
+    }
 }

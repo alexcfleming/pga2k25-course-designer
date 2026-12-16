@@ -77,23 +77,22 @@ Added in 5.0. Every figure comes from the course file and the Place card; nothin
 ## Studio
 
 - **Header:** the course file, its hole count, "read only" and where routings are saved. Buttons: **Duplicate routing**, **Export routing card (PDF)**, **Suggest sequences…** and **+ New routing from pool**.
-- **Left:**
-  - **Routing cards:** name, tag, par, length, walks, and what's out of play.
-  - **Selected routing:** rename, re-tag or delete it.
-  - **Hole pool:** each hole's club number, par bar, par, yards and a chip. The chip reads "Plays n" (green when the hole plays its own number, gold when it has moved), "Spare" or "Rested".
+- **Left: the sequence.** Reworked in 5.9 so the drag happens where you look.
+  - A row per slot, top to bottom: a grip, the slot number, its par bar, the club number, par, yards, its tee-shot tag ("Tee shot HHD·") and the walk after it. Rows that play another club number have a gold edge, and a gap under the 9th marks the turn.
+  - **To reorder:** press a row and drag it up or down. A dark tag follows the pointer and a gold line shows where it will land; let go and the hole plays there, the holes between shifting one. The ▲ and ▼ buttons move a row one place.
+  - **Out of play** (below, when the routing leaves any out): each spare or rested hole with its club number, par, yards and chip. Drag one onto a row in the sequence to play it in that slot; the hole there goes out of play. A row dragged onto an out-of-play hole swaps the other way.
+  - Every edit recomputes every check, redraws the map and saves at once when the routing is valid. Moving a hole in the course order starts a new routing.
 - **Centre: the map.**
   - A pill per routing, plus the tee picker.
   - Corridors in ink, greens as dots, and dotted gold walks.
   - Out-of-play holes dashed grey, with an ordinal badge ("19th").
   - The routing's slot numbers in badges ringed by par: green 3, orange 4, violet 5.
   - The clubhouse marker, with its source.
-- **Right: Routing checks.** The selected routing beside one other (the **Compare with** picker, course order to start), the same tee-shot runs, the exposure rows, then the same-par runs and the exposure **Issues**. Pool rows end with each hole's tee-shot tag.
-- **Sequence strip:**
-  - A card per slot: slot number, "from club n", par bar, par, yards, its tee-shot tag ("Tee shot HHD·") and the walk after it.
-  - Cards that play another club number have a gold edge, and a gap marks the turn.
-  - **To reorder:** drag a card onto another slot, or use the arrows.
-  - **To swap a hole in:** drag a hole from the pool onto a slot. The hole there goes out of play, or the two swap if the pool hole was already playing.
-  - Every edit recomputes every check and saves at once when the routing is valid.
+  - **Drag on the map:** drag a numbered badge onto another and the two holes swap places in the order. Drag a grey badge onto a number to play that hole in that slot. The target badge is ringed in gold while you drag.
+- **Right:**
+  - **Routing cards:** name, tag, par, length, walks, and what's out of play.
+  - **Selected routing:** rename, re-tag or delete it, and the two-tee start.
+  - **Routing checks:** the selected routing beside one other (the **Compare with** picker, course order to start), the same tee-shot runs, the exposure rows, then the same-par runs and the exposure **Issues**.
 - **Suggest sequences…** opens the suggester (below). **Preview** shows a result on the map without saving; **Save as routing** names and saves it.
 - **Export routing card (PDF)** writes `<course> - Routing Card (<routing>).pdf` to the products folder and opens it.
 

@@ -68,6 +68,14 @@ public partial class RoutingLabViewModel : ObservableObject
     public ObservableCollection<TabViewModel> TeePills { get; } = [];
     public ObservableCollection<string> CompareNames { get; } = [];
     public ObservableCollection<PoolRowViewModel> Pool { get; } = [];
+    /// <summary>The pool's holes not played in the selected routing, listed under the sequence to drag in.</summary>
+    public ObservableCollection<PoolRowViewModel> OutOfPlayHoles { get; } = [];
+    [ObservableProperty] private bool _hasOutOfPlay;
+
+    /// <summary>The map PNG's size in pixels; <see cref="Badges"/> are in these pixels.</summary>
+    public const int MapWidth = 1300, MapHeight = 900;
+    /// <summary>Where each hole's badge is on the map, for dragging on it.</summary>
+    public IReadOnlyList<RoutingMap.BadgeSpot> Badges { get; private set; } = [];
     public ObservableCollection<CheckRowViewModel> Checks { get; } = [];
     public ObservableCollection<SequenceCardViewModel> Sequence { get; } = [];
     public ObservableCollection<SuggestionRowViewModel> Suggestions { get; } = [];
@@ -175,6 +183,9 @@ public partial class RoutingLabViewModel : ObservableObject
             var ink = slotOf.TryGetValue(h.Id, out var sl) ? sl == h.Id ? GreenChip : Gold : GreyChip;
             Pool.Add(new PoolRowViewModel(h, h.YardsAt(_teeSet), chip, ink, !slotOf.ContainsKey(h.Id), TeeTypes(h.Id)?.Letters ?? "—"));
         }
+        OutOfPlayHoles.Clear();
+        foreach (var row in Pool.Where(r => r.OutOfPlay)) OutOfPlayHoles.Add(row);
+        HasOutOfPlay = OutOfPlayHoles.Count > 0;
 
         Checks.Clear();
         Issues.Clear();
@@ -213,7 +224,8 @@ public partial class RoutingLabViewModel : ObservableObject
     {
         if (_shown is null || _pool is null || _layers is null) return;
         var show = new ExposureLayers(ShowSun, ShowWind, ShowCrossings, ShowBuffers, _highlight);
-        Map = new Bitmap(new MemoryStream(RoutingMap.RenderPng(_layers, _pool, _shown, 1300, 900, show)));
+        Map = new Bitmap(new MemoryStream(RoutingMap.RenderPng(_layers, _pool, _shown, MapWidth, MapHeight, show)));
+        Badges = RoutingMap.Badges(_layers, _pool, _shown, MapWidth, MapHeight);
     }
 
     partial void OnShowSunChanged(bool value) => RenderMap();
@@ -284,6 +296,23 @@ public partial class RoutingLabViewModel : ObservableObject
 
     /// <summary>Puts pool hole <paramref name="id"/> into slot <paramref name="slot"/>; the hole there goes out of play.</summary>
     public void SwapIn(int id, int slot) => Guarded("swapping that hole in", () => SwapInCore(id, slot));
+
+    /// <summary>The holes in slots <paramref name="a"/> and <paramref name="b"/> change places (a drop of one map badge on another).</summary>
+    public void SwapSlots(int a, int b) => Guarded("swapping those holes", () =>
+    {
+        if (a == b || a < 1 || b < 1) return;
+        var r = Editable();
+        var order = r.Order.ToList();
+        if (a > order.Count || b > order.Count) return;
+        (order[a - 1], order[b - 1]) = (order[b - 1], order[a - 1]);
+        Replace(r with { Order = order });
+    });
+
+    /// <summary>
+    /// The slot a hole dragged from <paramref name="from"/> lands in when dropped on the line above row
+    /// <paramref name="before"/> (1-based; one past the last row for the end). The holes in between shift up or down one.
+    /// </summary>
+    public static int DropSlot(int from, int before) => before > from ? before - 1 : before;
 
     /// <summary>Runs an edit; an error is shown on the page and written to the crash log instead of closing Studio.</summary>
     void Guarded(string what, Action edit)
@@ -474,6 +503,8 @@ public sealed class PoolRowViewModel(PoolHole h, int yards, string chip, IBrush 
 {
     public int Id { get; } = h.Id;
     public string Club { get; } = h.Id.ToString();
+    /// <summary>Its name for screen readers and UI Automation.</summary>
+    public string Name { get; } = $"Out of play hole {h.Id}";
     public IBrush ParBar { get; } = ToBrush(RoutingMap.ParColour(h.Par));
     public string Line { get; } = $"Par {h.Par} · {yards} yds · tee shot {teeShot}";
     public string Chip { get; } = chip;
@@ -507,7 +538,9 @@ public sealed partial class SequenceCardViewModel(SlotInfo s, int yards, SkiaSha
 {
     public int Slot { get; } = s.Slot;
     public string SlotText { get; } = s.Slot.ToString();
-    public string From { get; } = $"from club {s.Hole.Id}";
+    public string From { get; } = $"club {s.Hole.Id}";
+    /// <summary>Its name for screen readers and UI Automation.</summary>
+    public string SlotName { get; } = $"Slot {s.Slot}";
     public IBrush ParBar { get; } = PoolRowViewModel.ToBrush(par);
     public string Line { get; } = $"Par {s.Hole.Par} · {yards}";
     public string Walk { get; } = s.WalkAfter is { } w ? $"walk ≈{w}" + (w > RoutingMetrics.LongWalkYards ? " !" : "") : "";
@@ -515,7 +548,8 @@ public sealed partial class SequenceCardViewModel(SlotInfo s, int yards, SkiaSha
     public string TeeShot { get; init; } = "Tee shot —";
     public IBrush Edge { get; } = s.Moved ? Brush.Parse("#B09766") : Brush.Parse("#D6D3CB");
     public Thickness EdgeWidth { get; } = new(s.Moved ? 2 : 1);
-    public Thickness Gap { get; } = new(0, 0, turnAfter ? 22 : 0, 0);
+    /// <summary>The turn: a gap under the 9th slot.</summary>
+    public Thickness Gap { get; } = new(0, 0, 0, turnAfter ? 14 : 0);
     public bool TurnAfter { get; } = turnAfter;
     [RelayCommand] private void Left() => lab.MoveSlot(Slot, Slot - 1);
     [RelayCommand] private void Right() => lab.MoveSlot(Slot, Slot + 1);

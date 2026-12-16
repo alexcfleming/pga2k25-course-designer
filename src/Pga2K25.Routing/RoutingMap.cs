@@ -164,6 +164,28 @@ public static class RoutingMap
         }
     }
 
+    /// <summary>A hole's badge on the map: its slot in the routing (null when out of play), where it sits in pixels and its radius.</summary>
+    public sealed record BadgeSpot(int HoleId, int? Slot, float X, float Y, float Radius);
+
+    /// <summary>
+    /// Where <see cref="RenderPng"/> draws each badge, in the PNG's pixels, so a click or drag on the map can be matched
+    /// to a hole.
+    /// </summary>
+    public static IReadOnlyList<BadgeSpot> Badges(CourseLayers layers, HolePool pool, RoutingReport report, int width, int height)
+    {
+        float k = Math.Max(1, width / 900f);
+        var p = Fit(layers, pool, new SKRect(0, 0, width, height));
+        var spots = report.Slots.Select(s => (s.Hole, (int?)s.Slot)).ToList();
+        var playing = report.Slots.Select(s => s.Hole.Id).ToHashSet();
+        spots.AddRange(pool.Holes.Where(h => !playing.Contains(h.Id)).Select(h => (h, (int?)null)));
+        return spots.Select(x =>
+        {
+            var at = BadgeAt(p, x.Item1);
+            string text = x.Item2?.ToString() ?? Ordinal(x.Item1.Id);
+            return new BadgeSpot(x.Item1.Id, x.Item2, at.X, at.Y, (text.Length > 2 ? 11 : 9) * k);
+        }).ToList();
+    }
+
     /// <summary>Halfway along the corridor by length.</summary>
     static SKPoint BadgeAt(MapProjection p, PoolHole h)
     {

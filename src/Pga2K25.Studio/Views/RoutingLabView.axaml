@@ -9,6 +9,7 @@
     </DataTemplate>
   </UserControl.Resources>
 
+  <Grid>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="12" Margin="0,0,12,24">
 
@@ -80,57 +81,50 @@
         </StackPanel>
       </Border>
 
-      <Grid ColumnDefinitions="260,*,330" ColumnSpacing="12">
-        <!-- Left: routings and the pool -->
-        <StackPanel Spacing="10">
-          <ItemsControl ItemsSource="{Binding Routings}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:RoutingCardViewModel">
-                <Button Command="{Binding SelectCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="0" Background="Transparent">
-                  <Border Background="White" BorderBrush="{Binding Border}" BorderThickness="{Binding BorderWidth}" CornerRadius="8" Padding="12,10">
-                    <StackPanel Spacing="2">
-                      <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Tag}" Classes="muted small"/>
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                      </DockPanel>
-                      <TextBlock Text="{Binding Line}" Classes="small"/>
-                      <TextBlock Text="{Binding OutOfPlay}" Classes="muted small" TextWrapping="Wrap"/>
-                      <TextBlock Text="{Binding Problem}" Foreground="#B4471F" Classes="small" TextWrapping="Wrap" IsVisible="{Binding HasProblem}"/>
-                    </StackPanel>
+      <Grid ColumnDefinitions="310,*,330" ColumnSpacing="12">
+        <!-- Left: the sequence and the holes out of play -->
+        <Border Classes="card" Padding="10" VerticalAlignment="Top">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Sequence" FontWeight="SemiBold"/>
+            <TextBlock Text="Drag a hole up or down; a gold line shows where it lands and the holes between shift one. The map redraws when you let go." Classes="muted small" TextWrapping="Wrap"/>
+            <ItemsControl ItemsSource="{Binding Sequence}" Name="SequenceList">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SequenceCardViewModel">
+                  <Border Margin="{Binding Gap}" Background="White" BorderBrush="{Binding Edge}" BorderThickness="{Binding EdgeWidth}" CornerRadius="6" Padding="4,3" Cursor="SizeAll" Classes="slot"
+                          AutomationProperties.Name="{Binding SlotName}">
+                    <Grid ColumnDefinitions="14,26,5,*,Auto" ColumnSpacing="4">
+                      <TextBlock Text="⋮⋮" Foreground="#b5b0a6" VerticalAlignment="Center" FontSize="11"/>
+                      <TextBlock Grid.Column="1" Text="{Binding SlotText}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                      <Border Grid.Column="2" Background="{Binding ParBar}" CornerRadius="2" Height="24"/>
+                      <StackPanel Grid.Column="3" Spacing="0" VerticalAlignment="Center">
+                        <TextBlock Classes="small"><Run Text="{Binding From}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding Line}"/></TextBlock>
+                        <TextBlock Classes="muted small" TextTrimming="CharacterEllipsis"><Run Text="{Binding TeeShot}"/><Run Text="  "/><Run Text="{Binding Walk}"/></TextBlock>
+                      </StackPanel>
+                      <StackPanel Grid.Column="4" Spacing="1" VerticalAlignment="Center">
+                        <Button Content="▲" Command="{Binding LeftCommand}" Padding="5,0" FontSize="9" MinHeight="0" AutomationProperties.Name="Move up"/>
+                        <Button Content="▼" Command="{Binding RightCommand}" Padding="5,0" FontSize="9" MinHeight="0" AutomationProperties.Name="Move down"/>
+                      </StackPanel>
+                    </Grid>
                   </Border>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Text="Saved by Studio in its own folder. The .course file is never changed." Classes="muted small" TextWrapping="Wrap"/>
-          <Border Classes="card" Padding="12">
-            <StackPanel Spacing="6">
-              <TextBlock Text="Selected routing" FontWeight="SemiBold"/>
-              <TextBox Text="{Binding RoutingNameText}" IsEnabled="{Binding CanEditName}" Watermark="name"/>
-              <TextBox Text="{Binding RoutingTagText}" IsEnabled="{Binding CanEditName}" Watermark="tag, e.g. Event"/>
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="Rename" Command="{Binding RenameCommand}" IsEnabled="{Binding CanEditName}"/>
-                <Button Content="Delete" Command="{Binding DeleteRoutingCommand}" IsEnabled="{Binding CanEditName}"/>
-              </StackPanel>
-              <CheckBox Content="Two-tee start (1st and 10th)" IsChecked="{Binding TwoTeeStart}" AutomationProperties.Name="Two-tee start"
-                        ToolTip.Tip="Slots 10–12 are also played early and 7–9 late, for the sun checks."/>
-              <TextBlock Text="The course order is fixed: moving a hole in it, or ticking a two-tee start, starts a new routing." Classes="muted small" TextWrapping="Wrap"/>
-            </StackPanel>
-          </Border>
-          <Border Classes="card" Padding="12">
-            <StackPanel Spacing="4">
-              <TextBlock Text="Hole pool" FontWeight="SemiBold"/>
-              <TextBlock Text="Drag a hole onto a slot in the sequence to play it there." Classes="muted small" TextWrapping="Wrap"/>
-              <ItemsControl ItemsSource="{Binding Pool}" Name="PoolList">
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Spacing="4" IsVisible="{Binding HasOutOfPlay}" Margin="0,8,0,0">
+              <TextBlock Text="Out of play" FontWeight="SemiBold"/>
+              <TextBlock Text="Drag one onto a hole in the sequence to play it in that slot instead." Classes="muted small" TextWrapping="Wrap"/>
+              <ItemsControl ItemsSource="{Binding OutOfPlayHoles}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:PoolRowViewModel">
-                    <Border Background="Transparent" Padding="0,3" Cursor="Hand" Classes="pool">
-                      <Grid ColumnDefinitions="30,6,*,Auto" ColumnSpacing="6">
-                        <TextBlock Text="{Binding Club}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <Border Grid.Column="1" Background="{Binding ParBar}" CornerRadius="2" Height="18"/>
-                        <TextBlock Grid.Column="2" Text="{Binding Line}" Classes="small" VerticalAlignment="Center"/>
-                        <Border Grid.Column="3" Background="{Binding ChipInk}" CornerRadius="9" Padding="8,1">
+                    <Border Background="#F4F1EA" BorderBrush="#D6D3CB" BorderThickness="1" CornerRadius="6" Padding="4,3" Cursor="SizeAll" Classes="pool"
+                            AutomationProperties.Name="{Binding Name}">
+                      <Grid ColumnDefinitions="14,26,5,*,Auto" ColumnSpacing="4">
+                        <TextBlock Text="⋮⋮" Foreground="#b5b0a6" VerticalAlignment="Center" FontSize="11"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Club}" FontSize="14" FontWeight="SemiBold" Foreground="#6f6b63" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                        <Border Grid.Column="2" Background="{Binding ParBar}" CornerRadius="2" Height="20"/>
+                        <TextBlock Grid.Column="3" Text="{Binding Line}" Classes="small" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <Border Grid.Column="4" Background="{Binding ChipInk}" CornerRadius="9" Padding="7,1" VerticalAlignment="Center">
                           <TextBlock Text="{Binding Chip}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
                         </Border>
                       </Grid>
@@ -139,8 +133,8 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
-          </Border>
-        </StackPanel>
+          </StackPanel>
+        </Border>
 
         <!-- Centre: the map -->
         <Border Grid.Column="1" Classes="card" Padding="12" VerticalAlignment="Top">
@@ -165,13 +159,50 @@
               <CheckBox Content="Buffers" IsChecked="{Binding ShowBuffers}"/>
             </WrapPanel>
             <TextBlock Text="{Binding MapTitle}" Classes="mono small" TextWrapping="Wrap"/>
-            <Image Source="{Binding Map}" Stretch="Uniform" MaxHeight="720" AutomationProperties.Name="Routing map"/>
+            <Image Name="MapImage" Source="{Binding Map}" Stretch="Uniform" MaxHeight="720" AutomationProperties.Name="Routing map" Cursor="Hand"/>
+            <TextBlock Text="Drag a number onto another to swap those two holes in the order. Drag a grey hole onto a number to play it there instead." Classes="small" TextWrapping="Wrap"/>
             <TextBlock Text="Numbers are the routing's slots, ringed by par (green 3, orange 4, violet 5). Dotted gold: the walk from each green to the next tee. Dashed grey: holes out of play. Sun marks: tee shots into a low sun. Red ✕: lines of play crossing; amber ✕: a walk across a line of play. Dashed red and amber: corridors under 70 and 100 yds apart. Wind colours each line red into the wind, green downwind, blue across." Classes="muted small" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
 
-        <!-- Right: checks -->
-        <Border Grid.Column="2" Classes="card" Padding="12" VerticalAlignment="Top">
+        <!-- Right: the routings and their checks -->
+        <StackPanel Grid.Column="2" Spacing="10">
+            <ItemsControl ItemsSource="{Binding Routings}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RoutingCardViewModel">
+                  <Button Command="{Binding SelectCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="0" Background="Transparent">
+                    <Border Background="White" BorderBrush="{Binding Border}" BorderThickness="{Binding BorderWidth}" CornerRadius="8" Padding="12,10">
+                      <StackPanel Spacing="2">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Tag}" Classes="muted small"/>
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding Line}" Classes="small"/>
+                        <TextBlock Text="{Binding OutOfPlay}" Classes="muted small" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Problem}" Foreground="#B4471F" Classes="small" TextWrapping="Wrap" IsVisible="{Binding HasProblem}"/>
+                      </StackPanel>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Saved by Studio in its own folder. The .course file is never changed." Classes="muted small" TextWrapping="Wrap"/>
+            <Border Classes="card" Padding="12">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Selected routing" FontWeight="SemiBold"/>
+                <TextBox Text="{Binding RoutingNameText}" IsEnabled="{Binding CanEditName}" Watermark="name"/>
+                <TextBox Text="{Binding RoutingTagText}" IsEnabled="{Binding CanEditName}" Watermark="tag, e.g. Event"/>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Button Content="Rename" Command="{Binding RenameCommand}" IsEnabled="{Binding CanEditName}"/>
+                  <Button Content="Delete" Command="{Binding DeleteRoutingCommand}" IsEnabled="{Binding CanEditName}"/>
+                </StackPanel>
+                <CheckBox Content="Two-tee start (1st and 10th)" IsChecked="{Binding TwoTeeStart}" AutomationProperties.Name="Two-tee start"
+                          ToolTip.Tip="Slots 10–12 are also played early and 7–9 late, for the sun checks."/>
+                <TextBlock Text="The course order is fixed: moving a hole in it, or ticking a two-tee start, starts a new routing." Classes="muted small" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+        <Border Classes="card" Padding="12" VerticalAlignment="Top">
           <StackPanel Spacing="8">
             <TextBlock Text="Routing checks" FontWeight="SemiBold"/>
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -207,42 +238,17 @@
             <TextBlock Text="Walks are straight lines, green to the next back tee (≈). Click a flagged item to find it on the map." Classes="muted small" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
-      </Grid>
-
-      <!-- The sequence strip -->
-      <Border Classes="card" Padding="12">
-        <StackPanel Spacing="6">
-          <TextBlock Text="Sequence" FontWeight="SemiBold"/>
-          <TextBlock Text="Drag a card onto another slot to move it there, or use the arrows. Gold edge: the slot plays another club number. The gap marks the turn." Classes="muted small" TextWrapping="Wrap"/>
-          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding Sequence}" Name="SequenceList">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:SequenceCardViewModel">
-                  <Border Margin="{Binding Gap}" Background="Transparent">
-                    <Border Background="White" BorderBrush="{Binding Edge}" BorderThickness="{Binding EdgeWidth}" CornerRadius="8" Padding="8,6" Width="104" Cursor="SizeAll" Classes="slot">
-                      <StackPanel Spacing="2">
-                        <DockPanel>
-                          <Border DockPanel.Dock="Left" Background="{Binding ParBar}" CornerRadius="2" Width="5" Height="22" Margin="0,0,6,0"/>
-                          <TextBlock Text="{Binding SlotText}" FontSize="18" FontWeight="Bold"/>
-                        </DockPanel>
-                        <TextBlock Text="{Binding From}" Classes="muted small"/>
-                        <TextBlock Text="{Binding Line}" Classes="small"/>
-                        <TextBlock Text="{Binding TeeShot}" Classes="muted small"/>
-                        <TextBlock Text="{Binding Walk}" Classes="muted small"/>
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                          <Button Content="◀" Command="{Binding LeftCommand}" Padding="6,0" FontSize="11"/>
-                          <Button Content="▶" Command="{Binding RightCommand}" Padding="6,0" FontSize="11"/>
-                        </StackPanel>
-                      </StackPanel>
-                    </Border>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
         </StackPanel>
-      </Border>
+      </Grid>
     </StackPanel>
   </ScrollViewer>
+  <!-- What a drag shows: the hole under the pointer, and where it will land. Never hit by the pointer. -->
+  <Canvas Name="DragLayer" IsHitTestVisible="False">
+    <Border Name="DropLine" Background="#B09766" Height="4" CornerRadius="2" IsVisible="False"/>
+    <Border Name="DropBox" BorderBrush="#B09766" BorderThickness="3" CornerRadius="8" IsVisible="False"/>
+    <Border Name="Ghost" Background="#1f1d1a" Opacity="0.85" CornerRadius="6" Padding="8,4" IsVisible="False">
+      <TextBlock Name="GhostText" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
+    </Border>
+  </Canvas>
+  </Grid>
 </UserControl>
