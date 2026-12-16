@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.9.1
+COURSE DESIGNER STUDIO - release 6.0.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,29 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 6.0.0
+Hole design simulator: Drone playthrough, a new tab under Hole (after
+Strategy). It films the Strategy tab's best plan for the bar's hole,
+tee, pin, player and wind in 3D, as a clip of about half a minute.
+- The plan is played once with no spread: the best tee line's middle
+  drive, the next shot at its best aim (a par 5 goes for the green or
+  lays up as the second-shot plan says), a chip if it misses the green,
+  and two putts rolled over the green's slopes. A middle approach that
+  stops beside the hole is one tap-in.
+- A drone chases each shot along its tracer, watches it land and roll,
+  then drops to the green. The hole is built sharper than the 3D view,
+  with 1 ft contours and the greens book's green.
+- Recorded sounds for the driver, irons, putts and the cup, on from
+  the start; Mute on the clip's bar turns them off. The cup recording
+  is credited on the end card.
+- Save MP4 saves the clip as a 1920 x 1080 video with sound (about
+  40 MB and 40 seconds for a par 5), one hole at a time, in a Drone
+  playthroughs folder in the course's products folder. It uses
+  Microsoft Edge, already on Windows 10 and 11, hidden; Cancel stops it.
+- Open in browser plays the clip full-window; Play again restarts it.
+How high and how long shots fly is only a picture, and the club names
+for the second shot and approach come from the carry.
 
 NEW IN 5.9.1
 Routing Lab fix: the buttons and tick boxes on the page (routing
