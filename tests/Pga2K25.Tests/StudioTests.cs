@@ -330,6 +330,20 @@ public class StudioTests
         Directory.Delete(root, recursive: true);
     }
 
+    /// <summary>
+    /// Deletes a test's products folder once nothing has its files open. The product viewer decodes thumbnails and
+    /// pages on a background thread, which on a busy machine can still be reading when the test ends, and Windows
+    /// refuses to delete an open file; so try for up to five seconds rather than fail the test in its clean-up.
+    /// </summary>
+    static void DeleteWhenFree(string root)
+    {
+        for (int i = 0; ; i++)
+        {
+            try { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); return; }
+            catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && i < 50) { Thread.Sleep(100); }
+        }
+    }
+
     /// <summary>A products folder with three hole illustration styles built at different times (Watercolour oldest, Charcoal newest, Engraved without its PDF).</summary>
     static (string Root, ProductPlace Place, ProductDefinition Product) IllustrationStyles()
     {
@@ -366,7 +380,7 @@ public class StudioTests
             Assert.All(Products.All, p => Assert.True(p.StyleNames.Count == 0 || (p.StyleNames.Count == p.Pages.Count && p.Pages.Count == p.Pdfs.Count), p.Name));
             Assert.Empty(Products.StylesOf(Products.All.Single(p => p.Name == "Greens book"), place));
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { DeleteWhenFree(root); }
     }
 
     [Fact]
@@ -407,7 +421,7 @@ public class StudioTests
             Assert.True(vm.ShowGallery);
             Assert.Empty(vm.Pages);
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { DeleteWhenFree(root); }
     }
 
     [Fact]
@@ -431,7 +445,7 @@ public class StudioTests
             Assert.Equal(["Greens Book", "Hole 1"], greens.Pages.Select(p => p.Title));
             Assert.Equal("Greens Book", greens.Heading);
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { DeleteWhenFree(root); }
     }
 
     [Fact]

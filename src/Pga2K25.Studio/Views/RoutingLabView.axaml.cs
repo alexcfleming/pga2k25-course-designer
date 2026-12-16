@@ -113,10 +113,17 @@ public partial class RoutingLabView : UserControl
     {
         var drag = _drag;
         bool moved = _moved;
-        var target = drag is not null && moved ? TargetAt(e.GetPosition(this)) : null;
+        if (drag is null || !moved)
+        {
+            // Not a drag: leave the release alone, so a button or tick box under the pointer still gets its click.
+            // (A button clicks only while it holds the pointer; releasing the capture here would cancel the click.)
+            _drag = null;
+            return;
+        }
+        var target = TargetAt(e.GetPosition(this));
         End();
         e.Pointer.Capture(null);
-        if (drag is null || !moved || Lab is not { } lab) return;
+        if (Lab is not { } lab) return;
         e.Handled = true;
         if (target is null) return;
         Apply(lab, drag, target);
