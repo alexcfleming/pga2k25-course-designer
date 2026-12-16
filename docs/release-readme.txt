@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 5.8.0
+COURSE DESIGNER STUDIO - release 5.9.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,19 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 5.9.0
+Routing Lab: drag and drop reworked so it works where you look.
+- The sequence is now a list down the left. Press a hole and drag it
+  up or down: a dark tag follows the pointer and a gold line shows
+  where it will land. Let go and it plays there; the holes between
+  shift one, and the map redraws straight away.
+- Holes out of play are listed under the sequence. Drag one onto a
+  hole in the sequence to play it in that slot instead.
+- On the map, drag a hole's number onto another to swap the two.
+  Drag a grey (out-of-play) number onto a hole to play it there.
+- The routings and their checks moved to the right-hand side. The
+  strip of cards at the bottom of the page is gone.
 
 NEW IN 5.8.0
 Artisan Plan: a new scorecard map style, an inked renovation master
