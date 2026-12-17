@@ -6,7 +6,7 @@ A plain-text course book for the whole course, and the hole facts it's built fro
 pga2k25 coursebook <file.course> [-o <dir>] [--credit "NAME"] [--tee N]
 ```
 
-Output: `<course> - Course Book.md` and `<course> - Hole Facts.json`. Studio builds both from **Products → Course book**, with the designer credit from Settings and the notes written out for the back tee; the viewer shows the book's text, with **Open course book** and **Show in folder**. `--tee N` writes the notes out for tee set N (1 is the shortest).
+Output: `<course> - Course Book.md` and `<course> - Hole Facts.json`. Studio builds both from **Products → Course book**, with the designer credit from Settings and the notes written out for the tee picked in **Notes for** at the top of the page (7.0; the back tee to start with, saved per course, and "Build again" applies it); the viewer shows the book's text, with **Open course book** and **Show in folder**. `--tee N` writes the notes out for tee set N (1 is the shortest).
 
 ## What's in the book
 
@@ -38,4 +38,4 @@ The Holes card has a **Notes** box under each hole. Write distances from the bac
 
 ## Tests
 
-`CourseBookTests`: notes round to 5, drop and list sentences under 10 yds, read "from the tee to", keep decimals and paragraphs and list unreadable tokens; the hole frame puts the player's right on the right and round-trips on a dogleg; Cassimbo hole 3's facts are consistent (offsets, climbs against the yardage book's tee heights, the profile, widths at the stations, hazards in order with matching sides, the green); the book and JSON are written with notes for the back tee and a dropped sentence listed; the two readiness checks; the Studio viewer shows the book as text; the Holes card keeps the notes.
+`CourseBookTests`: notes round to 5, drop and list sentences under 10 yds, read "from the tee to", keep decimals and paragraphs and list unreadable tokens; the hole frame puts the player's right on the right and round-trips on a dogleg; Cassimbo hole 3's facts are consistent (offsets, climbs against the yardage book's tee heights, the profile, widths at the stations, hazards in order with matching sides, the green); the book and JSON are written with notes for the back tee and a dropped sentence listed, and again for the White tee; the tee choices and Studio's "Notes for" pick (back tee saved as null, a missing tee falls back to the back tee); the two readiness checks; the Studio viewer shows the book as text; the Holes card keeps the notes.

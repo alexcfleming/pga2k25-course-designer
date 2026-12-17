@@ -56,8 +56,8 @@
           <TextBlock Text="Suggest sequences" FontSize="16" FontWeight="SemiBold"/>
           <TextBlock Text="Searches orders of the holes you have, shortest walking first, keeping every constraint you set. It only runs when you press Search; nothing is saved until you save a result." Classes="muted small" TextWrapping="Wrap"/>
           <WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="8">
-            <StackPanel Spacing="2"><TextBlock Text="Must play (clubs)" Classes="muted small"/><TextBox Text="{Binding SMustPlay}" Width="120" Watermark="e.g. 19"/></StackPanel>
-            <StackPanel Spacing="2"><TextBlock Text="Must rest" Classes="muted small"/><TextBox Text="{Binding SMustRest}" Width="100" Watermark="e.g. 10"/></StackPanel>
+            <StackPanel Spacing="2"><TextBlock Text="Must play (clubs)" Classes="muted small"/><TextBox Text="{Binding SMustPlay}" Width="120" PlaceholderText="e.g. 19"/></StackPanel>
+            <StackPanel Spacing="2"><TextBlock Text="Must rest" Classes="muted small"/><TextBox Text="{Binding SMustRest}" Width="100" PlaceholderText="e.g. 10"/></StackPanel>
             <StackPanel Spacing="2"><TextBlock Text="Par out / in" Classes="muted small"/>
               <StackPanel Orientation="Horizontal" Spacing="4"><TextBox Text="{Binding SParOut}" Width="50"/><TextBox Text="{Binding SParIn}" Width="50"/></StackPanel></StackPanel>
             <StackPanel Spacing="2"><TextBlock Text="First / last hole" Classes="muted small"/>
@@ -70,7 +70,7 @@
           <StackPanel Orientation="Horizontal" Spacing="10">
             <Button Classes="primary" Content="Search" Command="{Binding RunSuggestCommand}" IsEnabled="{Binding !Searching}" MinWidth="110"/>
             <TextBlock Text="Save a result as" VerticalAlignment="Center" Classes="muted small"/>
-            <TextBox Text="{Binding SSaveName}" Width="180" Watermark="name (optional)"/>
+            <TextBox Text="{Binding SSaveName}" Width="180" PlaceholderText="name (optional)"/>
           </StackPanel>
           <TextBlock Text="{Binding SuggestStatus}" TextWrapping="Wrap" IsVisible="{Binding SuggestStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <ItemsControl ItemsSource="{Binding Suggestions}">
@@ -202,8 +202,8 @@
             <Border Classes="card" Padding="12">
               <StackPanel Spacing="6">
                 <TextBlock Text="Selected routing" FontWeight="SemiBold"/>
-                <TextBox Text="{Binding RoutingNameText}" IsEnabled="{Binding CanEditName}" Watermark="name"/>
-                <TextBox Text="{Binding RoutingTagText}" IsEnabled="{Binding CanEditName}" Watermark="tag, e.g. Event"/>
+                <TextBox Text="{Binding RoutingNameText}" IsEnabled="{Binding CanEditName}" PlaceholderText="name"/>
+                <TextBox Text="{Binding RoutingTagText}" IsEnabled="{Binding CanEditName}" PlaceholderText="tag, e.g. Event"/>
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <Button Content="Rename" Command="{Binding RenameCommand}" IsEnabled="{Binding CanEditName}"/>
                   <Button Content="Delete" Command="{Binding DeleteRoutingCommand}" IsEnabled="{Binding CanEditName}"/>

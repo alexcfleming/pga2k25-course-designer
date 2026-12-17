@@ -229,6 +229,16 @@ public static class CourseBookBuilder
     static string Words(string flag) => string.Concat(flag.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + char.ToLowerInvariant(c) : c.ToString()));
 
     /// <summary>The Holes card's tee names, else the course file's.</summary>
+    /// <summary>
+    /// The tee sets the notes can be written out for, shortest first, named as the book names them (Holes.json's names,
+    /// else T1, T2…), without measuring the holes: the last is the back tee.
+    /// </summary>
+    public static IReadOnlyList<string> TeeChoices(CourseModel course, CourseHoles holes)
+    {
+        int count = Math.Max(1, course.Holes.Count == 0 ? 1 : course.Holes.Max(h => h.Tees.Count));
+        return Enumerable.Range(0, count).Select(i => holes.Tees.ElementAtOrDefault(i) is { Length: > 0 } n ? n : $"T{i + 1}").ToList();
+    }
+
     static List<string> TeeNames(CourseHoles holes, List<HoleAnalysis> analyses)
     {
         int count = analyses.Count == 0 ? 0 : analyses.Max(a => a.TeeSets.Count);

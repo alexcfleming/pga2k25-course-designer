@@ -55,6 +55,8 @@ public static class Products
     /// <summary>The Course Difficulty Estimate's product name.</summary>
     public const string DifficultyProduct = "Course difficulty";
 
+    public const string CourseBookProduct = "Course book";
+
     /// <summary>The build log's line for products "Build all" leaves out.</summary>
     public const string LeftOutOfBuildAll = "{0} takes a minute or more, so Build all leaves it out. Build it from its own page.";
 
@@ -148,9 +150,11 @@ public static class Products
             Pdfs = ["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf"],
             StyleNames = ["Watercolour", "Coore & Crenshaw", "Fried Egg", "Charcoal", "Engraved", "Raynor", "Field Guide"],
         },
-        // A plain-text course book (Markdown) and the hole facts as JSON; notes from Holes.json, written out for the back tee.
-        new("Course book", " - Course Book.md", c =>
-            Pga2K25.CourseCard.CourseBookBuilder.Build(c.CoursePath, c.OutputDir, new Pga2K25.CourseCard.CourseBookOptions { Credit = c.Settings.Credit }, c.Log).MarkdownPath)
+        // A plain-text course book (Markdown) and the hole facts as JSON; notes from Holes.json, written out for the tee
+        // picked on the Course book page (the back tee to start with).
+        new(CourseBookProduct, " - Course Book.md", c =>
+            Pga2K25.CourseCard.CourseBookBuilder.Build(c.CoursePath, c.OutputDir,
+                new Pga2K25.CourseCard.CourseBookOptions { Credit = c.Settings.Credit, NotesTee = c.Extras.CourseBookTee }, c.Log).MarkdownPath)
         {
             Pdfs = ["{0} - Course Book.md"], DocumentLabel = "course book",
         },

@@ -91,6 +91,7 @@ public partial class WorkspaceViewModel
         GreensBookProduct => new(product, _place, () => BuildAsync([product]),
             green3D: new Green3DChoicesViewModel(Settings.ExtrasFor(Entry.Path), _place, Settings.Save)),
         YardageProduct => new(product, _place, () => BuildAsync([product]), YardageChoices(), stylesLabel: "Add:"),
+        Products.CourseBookProduct => new(product, _place, () => BuildAsync([product]), tee: CourseBookTee()),
         _ => new(product, _place, () => BuildAsync([product])),
     };
 
@@ -105,6 +106,18 @@ public partial class WorkspaceViewModel
             new StyleChoiceViewModel("3D green card", extras.YardageGreen3D, on => { extras.YardageGreen3D = on; Settings.Save(); return true; }),
             new StyleChoiceViewModel("Distance arcs from the pin", extras.YardagePinArcs, on => { extras.YardagePinArcs = on; Settings.Save(); return true; }),
         ];
+    }
+
+    /// <summary>The course book's "Notes for" tee, saved for this course; the back tee to start with. Null when the course can't be read.</summary>
+    TeeChoiceViewModel? CourseBookTee()
+    {
+        var extras = Settings.ExtrasFor(Entry.Path);
+        try
+        {
+            var tees = Pga2K25.CourseCard.CourseBookBuilder.TeeChoices(_placeCourse ??= Pga2K25.CourseFormat.CourseFile.Load(Entry.Path).ReadModel(), Pga2K25.CourseFormat.CourseHolesFile.Load(OutputFolder));
+            return new TeeChoiceViewModel("Notes for", tees, extras.CourseBookTee, i => { extras.CourseBookTee = i; Settings.Save(); });
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>A tick per hole illustration style, saved for this course, none ticked to start with, like the scorecard maps'.</summary>

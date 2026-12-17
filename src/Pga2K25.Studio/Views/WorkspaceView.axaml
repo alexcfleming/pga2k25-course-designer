@@ -1057,6 +1057,14 @@
               </ItemsControl>
             </WrapPanel>
           </Border>
+          <!-- Course book: the tee the notes are written out for (7.0) -->
+          <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasTee}">
+            <StackPanel Orientation="Horizontal" Spacing="8" DataContext="{Binding Tee}">
+              <TextBlock Text="{Binding Label}" Classes="muted small" VerticalAlignment="Center"/>
+              <ComboBox ItemsSource="{Binding Tees}" SelectedItem="{Binding Selected}" MinWidth="120" AutomationProperties.Name="Notes for tee"/>
+              <TextBlock Text="Build again to write the notes out for this tee." Classes="muted small" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
           <!-- Greens book: the 3D green, its magnification and colours, and the interactive viewer -->
           <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasGreen3D}">
             <WrapPanel Orientation="Horizontal" ItemSpacing="16" LineSpacing="4" DataContext="{Binding Green3D}">
@@ -2117,7 +2125,7 @@
                   <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding StartFromFile}"/>
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Text="Your fairway start (yds)" VerticalAlignment="Center" Classes="small"/>
-                    <TextBox Width="64" Text="{Binding OverrideText}" Watermark="from file">
+                    <TextBox Width="64" Text="{Binding OverrideText}" PlaceholderText="from file">
                       <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ApplyOverrideCommand}"/></TextBox.KeyBindings>
                     </TextBox>
                     <Button Content="Apply and re-check" Command="{Binding ApplyOverrideCommand}"/>
@@ -2132,7 +2140,7 @@
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <CheckBox Content="Shared fairway" IsChecked="{Binding Shared}"/>
                     <TextBlock Text="with holes" VerticalAlignment="Center" Classes="small"/>
-                    <TextBox Width="90" Text="{Binding SharedWith}" Watermark="e.g. 6, 9"/>
+                    <TextBox Width="90" Text="{Binding SharedWith}" PlaceholderText="e.g. 6, 9"/>
                   </StackPanel>
                   <TextBlock Classes="muted small" TextWrapping="Wrap" Text="A shared fairway still counts in the width checks; it's left out of the fairway-start median."/>
                 </StackPanel>
@@ -2149,7 +2157,7 @@
                         <DataTemplate x:DataType="vm:NoteBoxViewModel">
                           <StackPanel Spacing="3" Margin="0,0,0,6">
                             <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding Label}"/>
-                            <TextBox Text="{Binding Text}" Watermark="{Binding Hint}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44"/>
+                            <TextBox Text="{Binding Text}" PlaceholderText="{Binding Hint}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44"/>
                           </StackPanel>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>

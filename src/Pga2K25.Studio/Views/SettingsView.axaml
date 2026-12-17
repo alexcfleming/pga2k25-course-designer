@@ -44,7 +44,7 @@
             <StackPanel Spacing="4">
               <TextBlock Classes="h2" Text="Designer credit"/>
               <TextBlock Classes="muted" TextWrapping="Wrap" Text="Your name as the course designer, printed on the terrain map, hole sheets, greens book, yardage book and scorecard maps. Leave it blank for no credit."/>
-              <TextBox Text="{Binding Credit}" Watermark="Your name" Margin="0,6,0,0" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320"/>
+              <TextBox Text="{Binding Credit}" PlaceholderText="Your name" Margin="0,6,0,0" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320"/>
             </StackPanel>
             <StackPanel Spacing="4">
               <TextBlock Classes="h2" Text="Online wind data"/>

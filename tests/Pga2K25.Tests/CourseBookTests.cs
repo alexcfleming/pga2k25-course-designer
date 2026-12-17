@@ -177,12 +177,41 @@ public class CourseBookTests
                 Assert.Contains(result.Quality, q => q.StartsWith("Hole 3 notes, Red tee: left out \"A ditch crosses at {t:20}.\""));
                 Assert.Contains("**Strategy:** not analysed on this save.", md);
 
+                // 7.0: Studio's "Notes for" pick reaches the book: the White tee (index 1) writes them out from there.
+                string white = File.ReadAllText(CourseBookBuilder.Build(CassimboPath, dir, new CourseBookOptions { NotesTee = 1 }).MarkdownPath);
+                Assert.Contains("Notes are written out for the White tee.", white);
+                Assert.Contains("**Notes (White tee):** Lay up short of", white);
+
                 using var json = JsonDocument.Parse(File.ReadAllText(result.JsonPath));
                 Assert.Equal(Course.Value.Holes.Count, json.RootElement.GetProperty("holes").GetArrayLength());
                 Assert.Equal("Long Walk", json.RootElement.GetProperty("holes")[2].GetProperty("name").GetString());
             }
             finally { Directory.Delete(dir, true); }
         }
+    }
+
+    // ───────── The tee the notes are for (7.0) ─────────
+
+    [Fact]
+    public void TeeChoices_AreTheBooksTeeNames_ShortestFirst()
+    {
+        Assert.Equal(["Red", "White", "Blue", "Black"],
+            CourseBookBuilder.TeeChoices(Course.Value, new CourseHoles { TeeNames = ["Red", "White", "Blue", "Black"] }));
+        Assert.Equal(["T1", "T2", "T3", "T4"], CourseBookBuilder.TeeChoices(Course.Value, new CourseHoles()));
+    }
+
+    [Fact]
+    public void TeeChoice_StartsOnTheBackTee_AndSavesItAsNull()
+    {
+        int? saved = -1;
+        var pick = new Pga2K25.Studio.ViewModels.TeeChoiceViewModel("Notes for", ["Red", "White", "Blue", "Black"], null, i => saved = i);
+        Assert.Equal("Black", pick.Selected);
+        pick.Selected = "White";
+        Assert.Equal(1, saved);
+        pick.Selected = "Black";
+        Assert.Null(saved);                    // the back tee follows a tee set added later
+        // A saved index past the tee sets (one was taken away) falls back to the back tee.
+        Assert.Equal("Black", new Pga2K25.Studio.ViewModels.TeeChoiceViewModel("Notes for", ["Red", "White", "Blue", "Black"], 7, _ => { }).Selected);
     }
 
     // ───────── Readiness ─────────
