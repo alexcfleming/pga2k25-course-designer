@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 6.0.0
+COURSE DESIGNER STUDIO - release 6.1.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,31 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 6.1.0
+Hole profiles: a graph of the ground from tee to green along the line
+of play, from the same heights as the course book's hole facts.
+- Yardage book: a band under each hole's map, in feet against the
+  green, yards from the back tee, with gold dots and heights at the
+  250, 300, 400 and 500 yard marks.
+- Fried Egg plates: a pencil strip under the art on the art's own yard
+  scale, marking the green, the low point and the high point. The
+  caption says how much the heights are stretched.
+- Field Guide plates: a small "Profile - tee to green" panel beside
+  the hole name, marking the low point.
+A flat hole stays flat: the graph always spans at least 20 ft.
+Routing Lab:
+- Click a hole in the sequence and press Alt+Up or Alt+Down to move
+  it one place; the gold ring follows it. Up and Down alone move the
+  ring.
+- Hold a drag near the top or bottom of the page and the page scrolls;
+  the mouse wheel scrolls during a drag too.
+- Undo (and Ctrl+Z) steps back through the last 50 changes: moves,
+  swaps, the two-tee start, new, duplicate, delete, rename and saved
+  suggestions. Each undo saves at once.
+Course book: "Notes for" at the top of its page picks the tee the
+notes are written out for, saved for each course (the back tee to
+start with). Build again to apply it.
 
 NEW IN 6.0.0
 Hole design simulator: Drone playthrough, a new tab under Hole (after
