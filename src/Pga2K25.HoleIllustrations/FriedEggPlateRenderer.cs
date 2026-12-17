@@ -23,10 +23,13 @@ public sealed class FriedEggPlateRenderer : IPlateRenderer
     public const float PageWidth = 1500, PageHeight = 1000;
 
     /// <summary>Where the art goes; it feathers into the paper at these edges.</summary>
-    public static readonly SKRect ArtZone = new(40, 250, 1460, 880);
+    public static readonly SKRect ArtZone = new(40, 245, 1460, 775);
+
+    /// <summary>7.0: the profile graph under the art, on the art's own yard scale.</summary>
+    public static readonly SKRect ProfileBox = new(40, 790, 1460, 866);
 
     /// <summary>Horizontal room the hole is fitted into (units), and its height (the lateral spread plus a margin).</summary>
-    const float FitWidth = 1320, FitHeight = 520;
+    const float FitWidth = 1320, FitHeight = 450;
 
     public SKSize PageSize => new(PageWidth, PageHeight);
 
@@ -586,6 +589,8 @@ static readonly SKColor Graphite = SKColor.Parse("#3b3a33");
             }
         }
 
+        DrawProfile(canvas, a, proj);
+
         void Text(string text, float x, float y, SKTypeface face, float size, SKTextAlign align, SKPaint paint, float maxWidth = 640)
         {
             using var font = new SKFont(face, size) { Subpixel = true };
@@ -608,5 +613,61 @@ static readonly SKColor Graphite = SKColor.Parse("#3b3a33");
             CourseLogoArt.Draw(canvas, seal, new SKRect(PageWidth - 150, 868, PageWidth - 90, 928));
         Text(StyleCredit, PageWidth - 90, 948, _serif, 11, SKTextAlign.Right, muted);
         Text(Attribution.Text, PageWidth - 90, 964, _serif, 9, SKTextAlign.Right, muted);
+    }
+
+    /// <summary>
+    /// 7.0: the hole's height along its line of play, a pencil line over a fairway wash under the art. Each height sits
+    /// below its place on the hole: yards run on the same scale as the yardages along the top, stretched evenly so the
+    /// line of play's length ends under the green. Heights are feet against the back tee, drawn taller than true; the
+    /// caption says how much.
+    /// </summary>
+    void DrawProfile(SKCanvas canvas, HoleAnalysis a, LandscapeProjection proj)
+    {
+        var profile = HoleProfile.Of(a);
+        if (profile.Count < 2) return;
+        var box = ProfileBox;
+        double straight = Vec2.Distance(a.BackTee, a.Green), route = Math.Max(1, profile[^1].Yards * HoleAnalysis.Yard);
+        float X(double yards) => proj.Page(a.BackTee + a.Forward * (yards * HoleAnalysis.Yard * straight / route)).X;
+        var span = HoleProfile.Span(profile);
+        var pts = HoleProfile.Points(profile, box, span, X);
+        float Y(double f) => (float)(box.Bottom - box.Height * (f - span.Low) / (span.High - span.Low));
+        float x0 = pts[0].X, x1 = pts[^1].X;
+
+        using (var tick = new SKPaint { IsAntialias = true, Color = Ink.WithAlpha(60), Style = SKPaintStyle.Stroke, StrokeWidth = 0.6f })
+        {
+            int step = a.LengthYards > 260 ? 100 : 50;
+            for (int y = step; y < a.LengthYards; y += step)
+            {
+                float x = proj.Page(a.BackTee + a.Forward * (y * HoleAnalysis.Yard)).X;
+                if (x > x0 && x < x1) canvas.DrawLine(x, box.Top - 6, x, box.Bottom, tick);
+            }
+            tick.Color = Ink.WithAlpha(150); tick.StrokeWidth = 0.9f;
+            canvas.DrawLine(x0, box.Bottom, x1, box.Bottom, tick);
+        }
+        var (line, area) = HoleProfile.Paths(pts, box.Bottom);
+        using (line) using (area)
+        {
+            using (var wash = new SKPaint { IsAntialias = true, Color = FairwayWash.WithAlpha(90) }) canvas.DrawPath(area, wash);
+            using var pencil = new SKPaint { IsAntialias = true, Color = Ink.WithAlpha(225), Style = SKPaintStyle.Stroke, StrokeWidth = 1.8f, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
+            canvas.DrawPath(line, pencil);
+        }
+
+        using var hand = new SKFont(_hand, 15) { Subpixel = true };
+        using var ink = new SKPaint { IsAntialias = true, Color = Ink };
+        static string Ft(double f) { int r = (int)Math.Round(f); return r > 0 ? $"+{r} ft" : $"{r} ft"; }
+        canvas.DrawText("tee  0 ft", x0, Y(0) - 7, SKTextAlign.Left, hand, ink);
+        canvas.DrawText($"green {Ft(profile[^1].Feet)}", x1 + 8, pts[^1].Y + 4, SKTextAlign.Left, hand, ink);
+        // The lowest and highest points past the tee, where they stand apart from the ends.
+        var low = profile.MinBy(p => p.Feet)!; var high = profile.Skip(1).MaxBy(p => p.Feet)!;
+        if (low.Feet < Math.Min(0, profile[^1].Feet) - 2 && low.Yards < profile[^1].Yards - 15)
+            canvas.DrawText($"low point {Ft(low.Feet)} · {low.Yards} yds", X(low.Yards), box.Bottom + 17, SKTextAlign.Center, hand, ink);
+        if (high.Feet > Math.Max(0, profile[^1].Feet) + 2 && high.Yards > 15 && high.Yards < profile[^1].Yards - 15)
+            canvas.DrawText($"high point {Ft(high.Feet)} · {high.Yards} yds", X(high.Yards), Y(high.Feet) - 7, SKTextAlign.Center, hand, ink);
+
+        double stretch = box.Height / (span.High - span.Low) / (proj.UnitsPerMetre * HoleAnalysis.Foot);
+        using var cap = new SKFont(_serif, 11) { Subpixel = true };
+        using var muted = new SKPaint { IsAntialias = true, Color = Ink.WithAlpha(170) };
+        canvas.DrawText($"Elevation along the line of play  ·  feet from the back tee  ·  height drawn ×{Math.Max(1, Math.Round(stretch))}",
+            x0, box.Bottom + 34, SKTextAlign.Left, cap, muted);
     }
 }

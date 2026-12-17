@@ -76,17 +76,9 @@ public sealed record HoleFacts
         if (a.Route.Count <= 2) quality.Add("Line of play runs straight from the back tee to the green: the hole has no aim points.");
 
         // Heights, against the back tee.
-        var profile = new List<ProfilePoint>();
-        ProfilePoint? low = null, high = null;
-        if (a.Field is { } field)
-        {
-            double teeH = field.Sample(a.BackTee);
-            for (int y = 0; y <= lineYards; y += ProfileStepYards)
-                profile.Add(new ProfilePoint(y, Math.Round((field.Sample(frame.PointAt(y * Yd)) - teeH) / Ft, 1)));
-            low = profile.MinBy(p => p.Feet);
-            high = profile.MaxBy(p => p.Feet);
-        }
-        else quality.Add("No terrain model, so no heights.");
+        var profile = HoleProfile.Of(a);
+        ProfilePoint? low = profile.MinBy(p => p.Feet), high = profile.MaxBy(p => p.Feet);
+        if (a.Field is null) quality.Add("No terrain model, so no heights.");
 
         // Hazards near the line, joined into chains.
         var pieces = new List<(string Kind, List<Vec2> Outline)>();

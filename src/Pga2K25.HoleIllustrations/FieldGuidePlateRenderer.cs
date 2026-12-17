@@ -24,6 +24,9 @@ public sealed class FieldGuidePlateRenderer : IPlateRenderer
     /// <summary>The map's foot (page units); the title panel fills the page below it.</summary>
     public const float MapBottom = 880;
 
+    /// <summary>7.0: the profile graph, in the panel right of the hole's name.</summary>
+    public static readonly SKRect ProfileBox = new(470, MapBottom + 46, W - 44, MapBottom + 108);
+
     /// <summary>Yards of ground drawn below the back tee (tee squares and the disc) and past the green.</summary>
     const double BelowTeeYards = 45, BeyondGreenYards = 28, SideYards = 45;
 
@@ -321,10 +324,12 @@ public sealed class FieldGuidePlateRenderer : IPlateRenderer
         string name = string.IsNullOrWhiteSpace(plate.HoleName) ? courseName : plate.HoleName.Trim();
         using (var nameFont = new SKFont(_serif, 36) { Subpixel = true })
         {
-            while (nameFont.MeasureText(name) > W - x - 50 && nameFont.Size > 14) nameFont.Size *= 0.95f;
+            while (nameFont.MeasureText(name) > ProfileBox.Left - x - 24 && nameFont.Size > 14) nameFont.Size *= 0.95f;
             canvas.DrawText(name, x, baseline - 44, SKTextAlign.Left, nameFont, ink);
         }
         Spaced(canvas, $"PAR {a.Hole.Par}  ·  {a.LengthYards} YARDS", x, baseline - 8, 14, Ink, 0.22f);
+
+        DrawProfile(canvas, a);
 
         // The tee sets, spaced capitals, under a hairline.
         using (var hair = new SKPaint { IsAntialias = true, Color = Muted.WithAlpha(150), Style = SKPaintStyle.Stroke, StrokeWidth = 0.7f })
@@ -341,6 +346,53 @@ public sealed class FieldGuidePlateRenderer : IPlateRenderer
             canvas.DrawText(StyleCredit, W / 2, H - 22, SKTextAlign.Center, it, muted);
         }
         Spaced(canvas, Attribution.Text.ToUpperInvariant(), W / 2, H - 8, 5.5f, Muted, 0.16f, SKTextAlign.Center);
+    }
+
+    /// <summary>
+    /// 7.0: the hole's height from the back tee to the green, a purple line over a faint purple wash with yards under it
+    /// every 100. The tee is 0 ft; the low point (or the high point, when the hole climbs) is dotted and labelled.
+    /// </summary>
+    void DrawProfile(SKCanvas canvas, HoleAnalysis a)
+    {
+        var profile = HoleProfile.Of(a);
+        if (profile.Count < 2) return;
+        var box = ProfileBox;
+        var span = HoleProfile.Span(profile);
+        var pts = HoleProfile.Points(profile, box, span);
+        double last = profile[^1].Yards;
+        Spaced(canvas, "PROFILE  ·  TEE TO GREEN", box.Left, box.Top - 16, 9, Ink, 0.16f);
+        var (line, area) = HoleProfile.Paths(pts, box.Bottom);
+        using (line) using (area)
+        {
+            using (var wash = new SKPaint { IsAntialias = true, Color = Purple.WithAlpha(26) }) canvas.DrawPath(area, wash);
+            using var pen = new SKPaint { IsAntialias = true, Color = Purple, Style = SKPaintStyle.Stroke, StrokeWidth = 1.6f, StrokeJoin = SKStrokeJoin.Round };
+            canvas.DrawPath(line, pen);
+        }
+        using var axis = new SKPaint { IsAntialias = true, Color = Muted, Style = SKPaintStyle.Stroke, StrokeWidth = 0.7f };
+        canvas.DrawLine(box.Left, box.Bottom, box.Right, box.Bottom, axis);
+        using var small = new SKFont(_serif, 10) { Subpixel = true };
+        using var muted = new SKPaint { IsAntialias = true, Color = Muted };
+        for (int y = 0; y <= last; y += 100)
+        {
+            float x = (float)(box.Left + box.Width * y / last);
+            canvas.DrawLine(x, box.Bottom, x, box.Bottom + 4, axis);
+            canvas.DrawText(y.ToString(), x, box.Bottom + 15, SKTextAlign.Center, small, muted);
+        }
+        using var it = new SKFont(_italic, 12) { Subpixel = true };
+        using var purple = new SKPaint { IsAntialias = true, Color = Purple };
+        static string Ft(double f) { int r = (int)Math.Round(f); return r > 0 ? $"+{r} ft" : $"{r} ft"; }
+        canvas.DrawText("0 ft", box.Left - 5, pts[0].Y + 4, SKTextAlign.Right, it, purple);   // left of the tee, clear of the heading
+        // The point furthest from the tee's height: the low point on a hole that falls, the high point on one that climbs.
+        var low = profile.MinBy(p => p.Feet)!; var high = profile.MaxBy(p => p.Feet)!;
+        var mark = -low.Feet >= high.Feet ? low : high;
+        if (Math.Abs(mark.Feet) >= 3 && mark.Yards > 20)
+        {
+            var at = pts[profile.ToList().IndexOf(mark)];
+            canvas.DrawCircle(at, 3, purple);
+            string text = $"{(mark == low ? "low" : "high")} {Ft(mark.Feet)}";
+            float tx = Math.Min(at.X, box.Right - it.MeasureText(text) / 2);
+            canvas.DrawText(text, tx, Math.Max(box.Top + 2, at.Y - 22), SKTextAlign.Center, it, purple);   // above the dot, clear of the line
+        }
     }
 
     void DrawCompassAndScale(SKCanvas canvas, UpProjection proj)

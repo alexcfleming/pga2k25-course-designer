@@ -15,7 +15,11 @@ namespace Pga2K25.YardageBook;
 public sealed class YardagePageRenderer : IDisposable
 {
     public const float PageWidth = 425, PageHeight = 1100;   // 4.25 × 11 in at 100 units/in
-    public static readonly SKRect MapRect = new(14, 56, PageWidth - 14, PageHeight - 104);
+    /// <summary>7.0: the profile band's height, between the map and the footer.</summary>
+    public const float ProfileBandHeight = 78;
+    public static readonly SKRect MapRect = new(14, 56, PageWidth - 14, PageHeight - 104 - ProfileBandHeight);
+    /// <summary>The profile graph's own box (its labels sit around it, inside the band).</summary>
+    public static readonly SKRect ProfileRect = new(46, MapRect.Bottom + 24, PageWidth - 18, MapRect.Bottom + ProfileBandHeight - 14);
     const double Yard = HoleAnalysis.Yard;
 
     // Clubhouse palette: soft fills, green only for turf, gold for yards to the green and the page's accents.
@@ -74,6 +78,7 @@ public sealed class YardagePageRenderer : IDisposable
         using (var frame = Stroke(SKColor.Parse("#e6e2d8"), 0.6f)) canvas.DrawRect(MapRect, frame);
         if (a.Green3D is { } green) DrawGreenCard(canvas, green, GreenCardRect(proj, a));
         DrawHeader(canvas, courseName, a, proj);
+        DrawProfile(canvas, a);
         DrawFooter(canvas, a);
     }
 
@@ -636,7 +641,7 @@ public sealed class YardagePageRenderer : IDisposable
 
     void DrawFooter(SKCanvas canvas, HoleAnalysis a)
     {
-        float top = MapRect.Bottom + 12;
+        float top = MapRect.Bottom + ProfileBandHeight + 12;
         // Par / length badge.
         var badge = new SKPoint(40, top + 32);
         using (var f = Fill(DeepGreen)) canvas.DrawCircle(badge, 24, f);
@@ -669,6 +674,59 @@ public sealed class YardagePageRenderer : IDisposable
         using (var f = Fill(SKColors.White)) canvas.DrawCircle(hn, 20, f);
         using (var s = Stroke(Gold, 1.6f)) canvas.DrawCircle(hn, 20, s);
         Label(canvas, a.Hole.Number.ToString(), hn.X, hn.Y + 7, 20, _bold, Gold, SKTextAlign.Center);
+    }
+
+    // ───────────────────────────── profile (7.0) ─────────────────────────────
+
+    /// <summary>Yards along the profile where it is labelled: the landing distances a yardage book reads off.</summary>
+    static readonly int[] ProfileMarks = [250, 300, 400, 500];
+
+    /// <summary>
+    /// The hole's height along the line of play under the map, in feet against the green like the page's spot heights,
+    /// yards from the back tee across. Gold dots label the height at the tee and at 250, 300, 400 and 500 yds where the
+    /// hole reaches them, short of the green.
+    /// </summary>
+    void DrawProfile(SKCanvas canvas, HoleAnalysis a)
+    {
+        var box = ProfileRect;
+        var fromTee = HoleProfile.Of(a);
+        Label(canvas, "Profile  ·  ft vs green along the line of play  ·  yds from back tee", box.Left - 32, box.Top - 10, 7.5f, _bold, DeepGreen);
+        if (fromTee.Count < 2) { Label(canvas, "No heights: the course has no terrain model.", box.Left, box.MidY, 7.5f, _regular, Muted); return; }
+        // Against the green: the page's spot heights read from the same 0 ft.
+        double shift = (a.Field!.Sample(a.BackTee) - a.GreenHeightMetres) / HoleAnalysis.Foot;
+        var profile = fromTee.Select(p => p with { Feet = Math.Round(p.Feet + shift, 1) }).ToList();
+        var span = HoleProfile.Span(profile);
+        var pts = HoleProfile.Points(profile, box, span);
+        double last = profile[^1].Yards;
+        float X(double y) => (float)(box.Left + box.Width * y / last);
+        float Y(double f) => (float)(box.Bottom - box.Height * (f - span.Low) / (span.High - span.Low));
+
+        using (var grid = Stroke(SKColors.Black.WithAlpha(22), 0.4f))
+            for (int y = 50; y < last; y += 50) canvas.DrawLine(X(y), box.Top, X(y), box.Bottom, grid);
+        var (line, area) = HoleProfile.Paths(pts, box.Bottom);
+        using (line) using (area)
+        {
+            using (var f = Fill(FairwayFill.WithAlpha(200))) canvas.DrawPath(area, f);
+            using (var s = Stroke(DeepGreen, 1.3f)) { s.StrokeJoin = SKStrokeJoin.Round; canvas.DrawPath(line, s); }
+        }
+        using (var axis = Stroke(SKColors.Black.WithAlpha(110), 0.6f)) canvas.DrawLine(box.Left, box.Bottom, box.Right, box.Bottom, axis);
+        for (int y = 0; y <= last; y += 100) Label(canvas, y.ToString(), X(y), box.Bottom + 9, 6.5f, _regular, Muted, SKTextAlign.Center);
+        // Two heights up the left: the bottom and top of the span, rounded in.
+        int lo = (int)Math.Ceiling(span.Low / 5) * 5, hi = (int)Math.Floor(span.High / 5) * 5;
+        foreach (int f in lo == hi ? [lo] : new[] { lo, hi })
+            Label(canvas, f > 0 ? $"+{f}" : f.ToString(), box.Left - 4, Y(f) + 2.5f, 6.5f, _regular, Muted, SKTextAlign.Right);
+
+        using var dot = Fill(Gold);
+        foreach (int y in ProfileMarks.Prepend(0).Where(y => y < last - 30))
+        {
+            var p = profile.MinBy(q => Math.Abs(q.Yards - y))!;
+            float px = X(p.Yards), py = Y(p.Feet);
+            canvas.DrawCircle(px, py, 2.2f, dot);
+            int ft = (int)Math.Round(p.Feet);
+            // Above the dot, or beside it where the line runs along the top of the box (clear of the heading).
+            if (py - 4.5f - 7 < box.Top - 3) Label(canvas, ft > 0 ? $"+{ft}" : ft.ToString(), px + 4.5f, py + 7.5f, 7.5f, _bold, DeepGreen);
+            else Label(canvas, ft > 0 ? $"+{ft}" : ft.ToString(), px, py - 4.5f, 7.5f, _bold, DeepGreen, SKTextAlign.Center);
+        }
     }
 
     // ───────────────────────────── 3D green card (4.5) ─────────────────────────────
