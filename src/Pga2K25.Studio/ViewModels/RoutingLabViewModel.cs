@@ -28,15 +28,70 @@ public partial class RoutingLabViewModel : ObservableObject
     CourseLayers? _layers;
     HolePool? _pool;
     RoutingFile _file = new();
+
+    // ───────── Undo (7.0) ─────────
+
+    /// <summary>How many changes Undo can step back through.</summary>
+    public const int UndoDepth = 50;
+    readonly List<(List<CourseRouting> Routings, int Selected, string What)> _undo = [];
+    [ObservableProperty] private bool _canUndo;
+    [ObservableProperty] private string _undoTip = "Nothing to undo";
+
+    /// <summary>Everything a change can touch, as text: two equal signatures are the same routings.</summary>
+    static string Signature(IEnumerable<CourseRouting> routings) => string.Join("|", routings.Select(r =>
+        $"{r.Name}/{r.Tag}/{string.Join(',', r.Order)}/{string.Join(',', r.OutOfPlay.Select(o => $"{o.Id}{o.Kind}"))}/{r.TwoTeeStart}/{r.Notes}"));
+
+    /// <summary>
+    /// Runs a change to the routings and keeps what they were before it, for Undo. A change that leaves them as they
+    /// were (a drop back where it started, a rename to the same name) keeps nothing.
+    /// </summary>
+    void Remembered(string what, Action edit)
+    {
+        var before = (_file.Routings.ToList(), _selected, what);
+        string sig = Signature(_file.Routings);
+        edit();
+        if (Signature(_file.Routings) == sig) return;
+        _undo.Add(before);
+        if (_undo.Count > UndoDepth) _undo.RemoveAt(0);
+        UndoChanged();
+    }
+
+    void UndoChanged()
+    {
+        CanUndo = _undo.Count > 0;
+        UndoTip = CanUndo ? $"Undo {_undo[^1].What} (Ctrl+Z)" : "Nothing to undo";
+    }
+
+    /// <summary>Puts the routings back as they were before the last change, selects what was selected then, and saves.</summary>
+    [RelayCommand] private void Undo()
+    {
+        if (_undo.Count == 0 || _pool is null) return;
+        var (routings, selected, what) = _undo[^1];
+        _undo.RemoveAt(_undo.Count - 1);
+        Guarded("undoing", () =>
+        {
+            _preview = null;
+            _file.Routings.Clear();
+            _file.Routings.AddRange(routings);
+            _selected = Math.Clamp(selected, 0, _file.Routings.Count - 1);
+            _compare = Math.Clamp(_compare, 0, _file.Routings.Count - 1);
+            Save(); Refresh();
+            Show($"Undone: {what} · saved {DateTime.Now:HH:mm}");
+        });
+        UndoChanged();
+    }
     IReadOnlyList<string> _teeNames = [];
     ExposureInputs _exposure = ExposureInputs.None;
     RoutingReport? _shown;
     int _selected, _compare, _teeSet;
     CourseRouting? _preview;
 
-    public RoutingLabViewModel(string coursePath, string courseName, string outputDir, string credit)
+    /// <summary>Where routings are saved: Studio's own folder, or another for tests (<paramref name="routingsFolder"/>).</summary>
+    readonly string? _routingsFolder;
+
+    public RoutingLabViewModel(string coursePath, string courseName, string outputDir, string credit, string? routingsFolder = null)
     {
-        _coursePath = coursePath; _outputDir = outputDir; _credit = credit;
+        _coursePath = coursePath; _outputDir = outputDir; _credit = credit; _routingsFolder = routingsFolder;
         CourseName = courseName;
         Load();
     }
@@ -92,10 +147,11 @@ public partial class RoutingLabViewModel : ObservableObject
             _pool = HolePool.From(_course);
             _teeNames = CourseHolesFile.Load(_outputDir).Tees;
             _exposure = ExposureInputs.For(_course, _outputDir);
-            _file = RoutingStore.Load(CourseName, _coursePath, _pool, out bool stale);
+            _file = RoutingStore.Load(CourseName, _coursePath, _pool, out bool stale, _routingsFolder);
+            _undo.Clear(); UndoChanged();
             StaleText = stale ? "The course file has changed since these routings were saved. Every figure is from the file as it is now; a routing naming a hole that's gone is marked invalid." : "";
             _teeSet = Math.Max(0, _pool.TeeSets - 1);
-            FileText = $"{Path.GetFileName(_coursePath)} · {_pool.Holes.Count} holes in the file · read only · routings saved in {Path.GetDirectoryName(RoutingStore.PathFor(CourseName))}";
+            FileText = $"{Path.GetFileName(_coursePath)} · {_pool.Holes.Count} holes in the file · read only · routings saved in {Path.GetDirectoryName(RoutingStore.PathFor(CourseName, _routingsFolder))}";
             BuildTeePills();
             Refresh();
         }
@@ -259,7 +315,7 @@ public partial class RoutingLabViewModel : ObservableObject
         if (_pool is null || _preview is not null) return;
         var r = _file.Routings[Math.Clamp(_selected, 0, _file.Routings.Count - 1)];
         if (r.TwoTeeStart == value) return;
-        Guarded("changing the start", () => Replace(Editable() with { TwoTeeStart = value }));
+        Guarded("changing the start", () => Remembered("the two-tee start", () => Replace(Editable() with { TwoTeeStart = value })));
     }
 
     partial void OnCompareNameChanged(string value)
@@ -271,7 +327,7 @@ public partial class RoutingLabViewModel : ObservableObject
     /// <summary>Saves when every routing is valid; otherwise says what's wrong and keeps the edit unsaved.</summary>
     void Save()
     {
-        try { RoutingStore.Save(_file, _coursePath, _pool!); Show($"Saved · {DateTime.Now:HH:mm}"); }
+        try { RoutingStore.Save(_file, _coursePath, _pool!, _routingsFolder); Show($"Saved · {DateTime.Now:HH:mm}"); }
         catch (Exception ex) { Show(ex.Message, true); }
     }
 
@@ -292,13 +348,13 @@ public partial class RoutingLabViewModel : ObservableObject
     string NextName(string stem) { int n = 1; while (_file.Routings.Any(r => r.Name == $"{stem} {n}")) n++; return $"{stem} {n}"; }
 
     /// <summary>Moves the hole in slot <paramref name="from"/> to slot <paramref name="to"/> (1-based); the others shift.</summary>
-    public void MoveSlot(int from, int to) => Guarded("moving that hole", () => MoveSlotCore(from, to));
+    public void MoveSlot(int from, int to) => Guarded("moving that hole", () => Remembered($"moving slot {from} to {to}", () => MoveSlotCore(from, to)));
 
     /// <summary>Puts pool hole <paramref name="id"/> into slot <paramref name="slot"/>; the hole there goes out of play.</summary>
-    public void SwapIn(int id, int slot) => Guarded("swapping that hole in", () => SwapInCore(id, slot));
+    public void SwapIn(int id, int slot) => Guarded("swapping that hole in", () => Remembered($"playing club {id} in slot {slot}", () => SwapInCore(id, slot)));
 
     /// <summary>The holes in slots <paramref name="a"/> and <paramref name="b"/> change places (a drop of one map badge on another).</summary>
-    public void SwapSlots(int a, int b) => Guarded("swapping those holes", () =>
+    public void SwapSlots(int a, int b) => Guarded("swapping those holes", () => Remembered($"swapping slots {a} and {b}", () =>
     {
         if (a == b || a < 1 || b < 1) return;
         var r = Editable();
@@ -306,7 +362,7 @@ public partial class RoutingLabViewModel : ObservableObject
         if (a > order.Count || b > order.Count) return;
         (order[a - 1], order[b - 1]) = (order[b - 1], order[a - 1]);
         Replace(r with { Order = order });
-    });
+    }));
 
     /// <summary>
     /// The slot a hole dragged from <paramref name="from"/> lands in when dropped on the line above row
@@ -344,37 +400,49 @@ public partial class RoutingLabViewModel : ObservableObject
 
     [RelayCommand] private void Duplicate()
     {
-        _preview = null;
-        var cur = _file.Routings[_selected];
-        _file.Routings.Add(cur with { Name = NextName(cur.IsCourseOrder ? "Routing" : cur.Name + " copy"), OutOfPlay = [.. cur.OutOfPlay] });
-        _selected = _file.Routings.Count - 1;
-        Save(); Refresh();
+        Remembered("duplicating the routing", () =>
+        {
+            _preview = null;
+            var cur = _file.Routings[_selected];
+            _file.Routings.Add(cur with { Name = NextName(cur.IsCourseOrder ? "Routing" : cur.Name + " copy"), OutOfPlay = [.. cur.OutOfPlay] });
+            _selected = _file.Routings.Count - 1;
+            Save(); Refresh();
+        });
     }
 
     [RelayCommand] private void NewRouting()
     {
-        _preview = null;
-        _file.Routings.Add(CourseRouting.CourseOrder(_pool!) with { Name = NextName("Routing"), Tag = "" });
-        _selected = _file.Routings.Count - 1;
-        Save(); Refresh();
+        Remembered("the new routing", () =>
+        {
+            _preview = null;
+            _file.Routings.Add(CourseRouting.CourseOrder(_pool!) with { Name = NextName("Routing"), Tag = "" });
+            _selected = _file.Routings.Count - 1;
+            Save(); Refresh();
+        });
     }
 
     [RelayCommand] private void DeleteRouting()
     {
-        if (_preview is not null || _file.Routings[_selected].IsCourseOrder) return;
-        _file.Routings.RemoveAt(_selected);
-        _selected = Math.Max(0, _selected - 1); _compare = 0;
-        Save(); Refresh();
+        Remembered("deleting the routing", () =>
+        {
+            if (_preview is not null || _file.Routings[_selected].IsCourseOrder) return;
+            _file.Routings.RemoveAt(_selected);
+            _selected = Math.Max(0, _selected - 1); _compare = 0;
+            Save(); Refresh();
+        });
     }
 
     [RelayCommand] private void Rename()
     {
-        if (!CanEditName) return;
-        string name = RoutingNameText.Trim();
-        if (name.Length == 0 || name == CourseRouting.CourseOrderName || _file.Routings.Where((_, i) => i != _selected).Any(r => r.Name == name))
-        { Show("Choose a name no other routing has.", true); return; }
-        _file.Routings[_selected] = _file.Routings[_selected] with { Name = name, Tag = RoutingTagText.Trim() };
-        Save(); Refresh();
+        Remembered("the rename", () =>
+        {
+            if (!CanEditName) return;
+            string name = RoutingNameText.Trim();
+            if (name.Length == 0 || name == CourseRouting.CourseOrderName || _file.Routings.Where((_, i) => i != _selected).Any(r => r.Name == name))
+            { Show("Choose a name no other routing has.", true); return; }
+            _file.Routings[_selected] = _file.Routings[_selected] with { Name = name, Tag = RoutingTagText.Trim() };
+            Save(); Refresh();
+        });
     }
 
     [RelayCommand] private void ExportCard()
@@ -464,7 +532,7 @@ public partial class RoutingLabViewModel : ObservableObject
 
     public void Preview(Suggestion s) => Guarded("previewing that suggestion", () => PreviewCore(s));
 
-    public void SaveSuggestion(Suggestion s) => Guarded("saving that suggestion", () => SaveSuggestionCore(s));
+    public void SaveSuggestion(Suggestion s) => Guarded("saving that suggestion", () => Remembered("saving the suggestion", () => SaveSuggestionCore(s)));
 
     void PreviewCore(Suggestion s)
     {

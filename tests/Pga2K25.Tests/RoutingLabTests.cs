@@ -199,4 +199,51 @@ public class RoutingLabTests
             Assert.True(white > all / 3, $"no badge at slot {b.Slot} (club {b.HoleId}): {white} of {all} white");
         }
     }
+
+    [Theory]
+    // A drag held near the page's top or bottom edge scrolls it, faster nearer the edge; nothing in between.
+    [InlineData(0, -24)]
+    [InlineData(28, -12)]
+    [InlineData(56, 0)]
+    [InlineData(400, 0)]
+    [InlineData(744, 0)]
+    [InlineData(772, 12)]
+    [InlineData(800, 24)]
+    [InlineData(-30, -24)]   // past the edge: full speed, no faster
+    public void A_drag_near_the_page_edge_scrolls_it(double y, double step) =>
+        Assert.Equal(step, Pga2K25.Studio.Views.RoutingLabView.EdgeScrollStep(y, 800), 6);
+
+    [Trait("Area", "Core")]
+    public class Undo
+    {
+        [Fact]
+        public void Undo_steps_back_through_moves_and_the_routing_a_move_started()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), $"routings-undo-{Guid.NewGuid():N}");
+            try
+            {
+                var lab = new Pga2K25.Studio.ViewModels.RoutingLabViewModel(CassimboPath, "Cassimbo", folder, "", folder);
+                Assert.False(lab.CanUndo);
+                int[] Order() => [.. lab.Sequence.Select(s => int.Parse(s.From.Split(' ')[^1]))];
+
+                lab.MoveSlot(5, 2);                    // course order is fixed: this starts Routing 1
+                Assert.Equal([1, 5, 2, 3, 4], Order()[..5]);
+                lab.SwapSlots(1, 2);
+                Assert.Equal([5, 1, 2, 3, 4], Order()[..5]);
+                lab.MoveSlot(3, 3);                    // no change: nothing to undo for it
+                Assert.True(lab.CanUndo);
+                Assert.Equal("Undo swapping slots 1 and 2 (Ctrl+Z)", lab.UndoTip);
+
+                lab.UndoCommand.Execute(null);         // back to the move
+                Assert.Equal([1, 5, 2, 3, 4], Order()[..5]);
+                lab.UndoCommand.Execute(null);         // back to the course order, Routing 1 gone
+                Assert.Equal(Enumerable.Range(1, 18), Order());
+                Assert.False(lab.CanUndo);
+                Assert.Single(lab.Routings);
+                // Saved each time: a fresh lab on the same folder sees only the course order.
+                Assert.Single(new Pga2K25.Studio.ViewModels.RoutingLabViewModel(CassimboPath, "Cassimbo", folder, "", folder).Routings);
+            }
+            finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+        }
+    }
 }

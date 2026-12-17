@@ -8,9 +8,18 @@
       <Button Classes="pill" Classes.selected="{Binding IsSelected}" Content="{Binding Label}" Command="{Binding SelectCommand}" MinHeight="30"/>
     </DataTemplate>
   </UserControl.Resources>
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}"/>
+  </UserControl.KeyBindings>
+  <UserControl.Styles>
+    <!-- 7.0: a focused sequence row (Tab or the arrow keys) gets a gold ring; Alt+Up / Alt+Down move it. -->
+    <Style Selector="Border.slot:focus">
+      <Setter Property="BoxShadow" Value="0 0 0 2 #B07D2B"/>
+    </Style>
+  </UserControl.Styles>
 
   <Grid>
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" Name="Page">
     <StackPanel Spacing="12" Margin="0,0,12,24">
 
       <!-- Header -->
@@ -18,6 +27,8 @@
         <StackPanel Spacing="8">
           <DockPanel>
             <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top">
+              <Button Content="↶ Undo" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" ToolTip.Tip="{Binding UndoTip}"
+                      AutomationProperties.Name="Undo" MinHeight="32"/>
               <Button Content="Duplicate routing" Command="{Binding DuplicateCommand}" MinHeight="32"/>
               <Button Content="Export routing card (PDF)" Command="{Binding ExportCardCommand}" MinHeight="32"/>
               <Button Content="Suggest sequences…" Command="{Binding OpenSuggestCommand}" MinHeight="32"/>
@@ -86,12 +97,12 @@
         <Border Classes="card" Padding="10" VerticalAlignment="Top">
           <StackPanel Spacing="6">
             <TextBlock Text="Sequence" FontWeight="SemiBold"/>
-            <TextBlock Text="Drag a hole up or down; a gold line shows where it lands and the holes between shift one. The map redraws when you let go." Classes="muted small" TextWrapping="Wrap"/>
+            <TextBlock Text="Drag a hole up or down; a gold line shows where it lands and the holes between shift one. The map redraws when you let go. Or click a hole and press Alt+↑ or Alt+↓. Ctrl+Z undoes." Classes="muted small" TextWrapping="Wrap"/>
             <ItemsControl ItemsSource="{Binding Sequence}" Name="SequenceList">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:SequenceCardViewModel">
-                  <Border Margin="{Binding Gap}" Background="White" BorderBrush="{Binding Edge}" BorderThickness="{Binding EdgeWidth}" CornerRadius="6" Padding="4,3" Cursor="SizeAll" Classes="slot"
+                  <Border Margin="{Binding Gap}" Background="White" BorderBrush="{Binding Edge}" BorderThickness="{Binding EdgeWidth}" CornerRadius="6" Padding="4,3" Cursor="SizeAll" Classes="slot" Focusable="True"
                           AutomationProperties.Name="{Binding SlotName}">
                     <Grid ColumnDefinitions="14,26,5,*,Auto" ColumnSpacing="4">
                       <TextBlock Text="⋮⋮" Foreground="#b5b0a6" VerticalAlignment="Center" FontSize="11"/>
