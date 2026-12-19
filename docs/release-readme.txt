@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 6.2.0
+COURSE DESIGNER STUDIO - release 6.3.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,28 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 6.3.0
+Artisan Plan: the sea. Coastal courses now show their sea as a soft
+blue-grey wash, a shade deeper away from the shore, with a thin ink
+shoreline and bare sand along the coast, fading into the page with
+the rest of the plan. Ponds and streams keep their slate colour, so
+the two read apart. A course on raised ground ringed by sea prints as
+an island.
+Raynor plates: the hole's name from the Holes card now sits under
+"No. N" in a smaller hand. A hole with no name is lettered as before.
+The scattered rough marks land in slightly different places than in
+6.2.0; the look is the same.
+Hole design simulator:
+- Drone playthrough: a more realistic ball flight. Full shots climb
+  to about 28 m, peak a little past halfway and drop in steeply, with
+  5.5 to 6.2 seconds in the air; pitches and chips fly lower, shorter
+  and rounder. The heights and times are still placeholders until
+  read off the game.
+- Strategy: a drive that finishes in scrub, native ground or heavy
+  rough is now priced by playing on from it, so the aim sweep and a
+  line's full play-out agree. On some holes a line that looked good
+  only on the sweep drops out.
 
 NEW IN 6.2.0
 Course Details Card: fairway and green totals across the foot.
