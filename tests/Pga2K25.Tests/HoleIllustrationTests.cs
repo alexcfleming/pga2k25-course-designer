@@ -688,6 +688,43 @@ public class HoleIllustrationTests
         finally { foreach (var p in plates) p.Dispose(); }
     }
 
+    /// <summary>
+    /// 7.0: the Holes card's name goes under "No. N" on a Raynor plate. A blank name prints nothing and leaves the page
+    /// as a plate with no name; a name changes only the lettering round the number, above the green.
+    /// </summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void Raynor_HoleNameSitsUnderTheNumber_BlankPrintsNothing()
+    {
+        using var r = new RaynorPlateRenderer(Options with { Look = IllustrationLook.Raynor, LongestHoleYards = 600 });
+        SKBitmap Page(string? name)
+        {
+            using var plate = r.Render(Analyses[5].Value, name);
+            var bmp = new SKBitmap((int)PlateLayout.PageWidth, (int)PlateLayout.PageHeight);
+            using var canvas = new SKCanvas(bmp);
+            r.DrawPage(canvas, "Cassimbo", plate);
+            return bmp;
+        }
+        using var none = Page(null);
+        using var blank = Page("   ");
+        using var named = Page("Long Ridge");
+        using (var a = SKImage.FromBitmap(none)) using (var b = SKImage.FromBitmap(blank))
+            Assert.True(SamePixels(a, b), "a blank hole name changed the Raynor plate");
+
+        // Every changed pixel lies round the number: above the pin, within the name's width of the line.
+        using var probe = r.Render(Analyses[5].Value);
+        var pin = probe.Projection.Page(probe.Analysis.Hole.Pins.Count > 0 ? probe.Analysis.Hole.Pins[0] : probe.Analysis.Green);
+        int changed = 0;
+        for (int y = 0; y < none.Height; y++)
+            for (int x = 0; x < none.Width; x++)
+            {
+                if (none.GetPixel(x, y) == named.GetPixel(x, y)) continue;
+                changed++;
+                Assert.True(y < pin.Y + 4 && Math.Abs(x - pin.X) < 140, $"the hole name changed the page at ({x}, {y}), pin at ({pin.X:0}, {pin.Y:0})");
+            }
+        Assert.True(changed > 50, "the hole name wasn't drawn");
+    }
+
     [Fact]
     public void Raynor_ScaleFitsTheLongestHole_AndTemplatesComeFromTheHolesCard()
     {

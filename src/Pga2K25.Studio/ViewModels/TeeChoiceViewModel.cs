@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Pga2K25.Studio.ViewModels;
 
 /// <summary>
-/// One pick from a product's tee sets (the course book's "Notes for", 7.0): the names shortest first, the last the back
+/// One pick from a product's tee sets (the course book's "Notes for", 6.1.0): the names shortest first, the last the back
 /// tee. Picking the back tee saves null, so a tee set added later becomes the new back tee.
 /// </summary>
 public partial class TeeChoiceViewModel : ObservableObject

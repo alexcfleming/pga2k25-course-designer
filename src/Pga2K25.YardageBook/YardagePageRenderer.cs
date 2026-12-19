@@ -15,7 +15,7 @@ namespace Pga2K25.YardageBook;
 public sealed class YardagePageRenderer : IDisposable
 {
     public const float PageWidth = 425, PageHeight = 1100;   // 4.25 × 11 in at 100 units/in
-    /// <summary>7.0: the profile band's height, between the map and the footer.</summary>
+    /// <summary>6.1.0: the profile band's height, between the map and the footer.</summary>
     public const float ProfileBandHeight = 78;
     public static readonly SKRect MapRect = new(14, 56, PageWidth - 14, PageHeight - 104 - ProfileBandHeight);
     /// <summary>The profile graph's own box (its labels sit around it, inside the band).</summary>
@@ -676,7 +676,7 @@ public sealed class YardagePageRenderer : IDisposable
         Label(canvas, a.Hole.Number.ToString(), hn.X, hn.Y + 7, 20, _bold, Gold, SKTextAlign.Center);
     }
 
-    // ───────────────────────────── profile (7.0) ─────────────────────────────
+    // ───────────────────────────── profile (6.1.0) ─────────────────────────────
 
     /// <summary>Yards along the profile where it is labelled: the landing distances a yardage book reads off.</summary>
     static readonly int[] ProfileMarks = [250, 300, 400, 500];

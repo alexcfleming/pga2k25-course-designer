@@ -4,7 +4,7 @@ using SkiaSharp;
 namespace Pga2K25.YardageBook;
 
 /// <summary>
-/// 7.0: the hole's height along its line of play, for the profile graphs on yardage book pages, Fried Egg and Field
+/// 6.1.0: the hole's height along its line of play, for the profile graphs on yardage book pages, Fried Egg and Field
 /// Guide plates. The same heights as the hole facts file: every <see cref="HoleFacts.ProfileStepYards"/> yds from the
 /// back tee, feet above (+) or below (−) the back tee.
 /// </summary>

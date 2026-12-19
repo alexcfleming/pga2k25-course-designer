@@ -42,6 +42,29 @@ public class ArtisanPlanMapTests
         Assert.InRange(view.Foreshortening, 0.59, 0.87);
     }
 
+    /// <summary>
+    /// 7.0: the Artisan Plan draws the sea, from the same test as the other styles (replayed ground below the sea level).
+    /// Sagan-Khushun runs down to the sea; Murray Estate is inland and gets none.
+    /// </summary>
+    [Fact, Trait("Speed", "Slow")]
+    public void The_sea_is_drawn_on_a_coastal_course_and_not_inland()
+    {
+        ArtisanPlanRenderer Plan(string file)
+        {
+            var course = Samples.Course(file);
+            return new ArtisanPlanRenderer(course, CourseLayers.From(course), new ScorecardMapOptions());
+        }
+        using (var coast = Plan("sagan-khushun.course"))
+        {
+            Assert.NotEmpty(coast.Sea);
+            double area = coast.Sea.Sum(r => Math.Abs(Enumerable.Range(0, r.Count).Sum(i => r[i].X * r[(i + 1) % r.Count].Z - r[(i + 1) % r.Count].X * r[i].Z)) / 2);
+            Assert.True(area > 20_000, $"Sagan-Khushun's sea is only {area:0} sq m");
+            // The sea stays on the plot.
+            Assert.All(coast.Sea.SelectMany(r => r), p => Assert.True(Math.Abs(p.X) <= 1010 && Math.Abs(p.Z) <= 1010));
+        }
+        using (var inland = Plan("murray-estate.course")) Assert.Empty(inland.Sea);
+    }
+
     [Fact, Trait("Speed", "Slow")]
     public void Cassimbo_renders_a_wide_poster_with_scrub_totals_that_add_up_and_the_same_twice()
     {

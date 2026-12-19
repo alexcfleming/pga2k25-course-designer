@@ -25,7 +25,7 @@ public sealed class FriedEggPlateRenderer : IPlateRenderer
     /// <summary>Where the art goes; it feathers into the paper at these edges.</summary>
     public static readonly SKRect ArtZone = new(40, 245, 1460, 775);
 
-    /// <summary>7.0: the profile graph under the art, on the art's own yard scale.</summary>
+    /// <summary>6.1.0: the profile graph under the art, on the art's own yard scale.</summary>
     public static readonly SKRect ProfileBox = new(40, 790, 1460, 866);
 
     /// <summary>Horizontal room the hole is fitted into (units), and its height (the lateral spread plus a margin).</summary>
@@ -616,7 +616,7 @@ static readonly SKColor Graphite = SKColor.Parse("#3b3a33");
     }
 
     /// <summary>
-    /// 7.0: the hole's height along its line of play, a pencil line over a fairway wash under the art. Each height sits
+    /// 6.1.0: the hole's height along its line of play, a pencil line over a fairway wash under the art. Each height sits
     /// below its place on the hole: yards run on the same scale as the yardages along the top, stretched evenly so the
     /// line of play's length ends under the green. Heights are feet against the back tee, drawn taller than true; the
     /// caption says how much.

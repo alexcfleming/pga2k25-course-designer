@@ -6,7 +6,7 @@ A plain-text course book for the whole course, and the hole facts it's built fro
 pga2k25 coursebook <file.course> [-o <dir>] [--credit "NAME"] [--tee N]
 ```
 
-Output: `<course> - Course Book.md` and `<course> - Hole Facts.json`. Studio builds both from **Products → Course book**, with the designer credit from Settings and the notes written out for the tee picked in **Notes for** at the top of the page (7.0; the back tee to start with, saved per course, and "Build again" applies it); the viewer shows the book's text, with **Open course book** and **Show in folder**. `--tee N` writes the notes out for tee set N (1 is the shortest).
+Output: `<course> - Course Book.md` and `<course> - Hole Facts.json`. Studio builds both from **Products → Course book**, with the designer credit from Settings and the notes written out for the tee picked in **Notes for** at the top of the page (6.1.0; the back tee to start with, saved per course, and "Build again" applies it); the viewer shows the book's text, with **Open course book** and **Show in folder**. `--tee N` writes the notes out for tee set N (1 is the shortest).
 
 ## What's in the book
 
@@ -23,7 +23,7 @@ Worked out from the same per-hole reading as the yardage book (`HoleFacts.From`,
 |---|---|
 | Tees | Each tee set's card yards and how far forward of the back tee it sits along the line |
 | Elevation | Each tee's climb or fall to the green centre: "climbs 20 feet", "falls 14 feet", "level" under 4 ft. The low and high point along the line, against the back tee |
-| Profile | Height every 2 yds along the line against the back tee (`profile` in the JSON). Since 7.0 the same heights draw the profile graphs on yardage book pages and Fried Egg and Field Guide plates (`HoleProfile`) |
+| Profile | Height every 2 yds along the line against the back tee (`profile` in the JSON). Since 6.1.0 the same heights draw the profile graphs on yardage book pages and Fried Egg and Field Guide plates (`HoleProfile`) |
 | Fairway | Where the hole's own fairway starts on the line; widths at 150, 200, 250, 300 and 350 yds with each edge's side of the line (measured as the yardage book measures them, to the game's edge about 1 m past the spline); the narrowest and widest point, every 5 yds from 100 (or the start) to 60 short of the green |
 | Hazards | Every bunker or water body within 40 yds of the line: its side (left, right or crossing the line), where it starts and ends along the line, and how near the line it comes. Pieces of one kind closer than 10 yds join into a chain |
 | Carries | From each tee, the yards to clear every hazard that crosses the line ahead of it (not within 10 yds of the green's end of the line) |

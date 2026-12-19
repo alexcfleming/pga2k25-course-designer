@@ -107,7 +107,7 @@ public sealed class CourseExtras
     /// </summary>
     public List<string>? IllustrationLooks { get; set; }
 
-    /// <summary>The tee set the course book's notes are written out for, as an index (shortest first); null is the back tee (7.0).</summary>
+    /// <summary>The tee set the course book's notes are written out for, as an index (shortest first); null is the back tee (6.1.0).</summary>
     public int? CourseBookTee { get; set; }
 
     /// <summary>The greens book adds the 3D green: side-by-side study pages, the 3D sheet and the interactive viewer.</summary>

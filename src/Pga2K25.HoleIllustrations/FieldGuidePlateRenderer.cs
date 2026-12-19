@@ -24,7 +24,7 @@ public sealed class FieldGuidePlateRenderer : IPlateRenderer
     /// <summary>The map's foot (page units); the title panel fills the page below it.</summary>
     public const float MapBottom = 880;
 
-    /// <summary>7.0: the profile graph, in the panel right of the hole's name.</summary>
+    /// <summary>6.1.0: the profile graph, in the panel right of the hole's name.</summary>
     public static readonly SKRect ProfileBox = new(470, MapBottom + 46, W - 44, MapBottom + 108);
 
     /// <summary>Yards of ground drawn below the back tee (tee squares and the disc) and past the green.</summary>
@@ -349,7 +349,7 @@ public sealed class FieldGuidePlateRenderer : IPlateRenderer
     }
 
     /// <summary>
-    /// 7.0: the hole's height from the back tee to the green, a purple line over a faint purple wash with yards under it
+    /// 6.1.0: the hole's height from the back tee to the green, a purple line over a faint purple wash with yards under it
     /// every 100. The tee is 0 ft; the low point (or the high point, when the hole climbs) is dotted and labelled.
     /// </summary>
     void DrawProfile(SKCanvas canvas, HoleAnalysis a)

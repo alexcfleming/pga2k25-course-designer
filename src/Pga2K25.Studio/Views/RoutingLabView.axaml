@@ -12,7 +12,7 @@
     <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}"/>
   </UserControl.KeyBindings>
   <UserControl.Styles>
-    <!-- 7.0: a focused sequence row (Tab or the arrow keys) gets a gold ring; Alt+Up / Alt+Down move it. -->
+    <!-- 6.1.0: a focused sequence row (Tab or the arrow keys) gets a gold ring; Alt+Up / Alt+Down move it. -->
     <Style Selector="Border.slot:focus">
       <Setter Property="BoxShadow" Value="0 0 0 2 #B07D2B"/>
     </Style>

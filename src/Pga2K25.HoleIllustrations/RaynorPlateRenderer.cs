@@ -213,6 +213,13 @@ public sealed class RaynorPlateRenderer : IPlateRenderer
         return (number, (textBottom + Math.Min(textBottom - 40, textTop)) / 2);
     }
 
+    /// <summary>The hole name's lettering size, and how far "No. N" moves up to make room for it.</summary>
+    const float NameSize = 15, NameLift = 19;
+
+    static string? NameOf(string? holeName) => holeName?.Trim() is { Length: > 0 } n ? n : null;
+
+    float NameWidth(string name) { using var f = new SKFont(_hand, NameSize); return f.MeasureText(name); }
+
     // ───────────────────────── art ─────────────────────────
 
     public Plate Render(HoleAnalysis a, string? holeName = null, WasteShapes? waste = null)
@@ -253,9 +260,13 @@ public sealed class RaynorPlateRenderer : IPlateRenderer
 
         // Paper kept clear for the lettering (raster pixels).
         var (numberAt, textMid) = Labels(a, proj, upy);
+        // With a hole name the number moves up a line and the name sits under it, so the clear paper grows upward.
+        string? name = NameOf(holeName);
+        float nameLift = name is null ? 0 : NameLift;
+        float halfWidth = name is null ? 50 : Math.Max(50, NameWidth(name) / 2 + 8);
         var clear = new[]
         {
-            new SKRect((numberAt.X - 50) * R, (numberAt.Y - 30) * R, (numberAt.X + 50) * R, (numberAt.Y + 8) * R),
+            new SKRect((numberAt.X - halfWidth) * R, (numberAt.Y - 30 - nameLift) * R, (numberAt.X + halfWidth) * R, (numberAt.Y + 8) * R),
             new SKRect((tee.X / R - 22) * R, (textMid - 60) * R, (tee.X / R + 30) * R, (textMid + 60) * R),
         };
         bool Clear(float x, float y) => clear.Any(r => r.Contains(x, y));
@@ -279,7 +290,10 @@ public sealed class RaynorPlateRenderer : IPlateRenderer
                 for (float x = bb.Left; x < bb.Right; x += step)
                 {
                     float px = x + ((float)rnd.NextDouble() - 0.5f) * step, py = y + ((float)rnd.NextDouble() - 0.5f) * step;
-                    if (!mask.Band(px, py) || mask.Core(px, py) || Clear(px, py)) continue;
+                    if (!mask.Band(px, py) || mask.Core(px, py)) continue;
+                    // The lettering's clear paper skips the drawing only, not the random draws, so a hole name changes
+                    // nothing outside it.
+                    bool ink = !Clear(px, py);
                     // Clusters: a slow ripple across the band keeps some patches bare, as the pencil skips.
                     double patch = Math.Sin(px / 70 + a.Hole.Number) * Math.Cos(py / 60 - a.Hole.Number);
                     if (patch < -0.2 || rnd.NextDouble() < 0.45) continue;
@@ -290,13 +304,13 @@ public sealed class RaynorPlateRenderer : IPlateRenderer
                         for (int k = 0; k < 4; k++)
                         {
                             float ang = k * MathF.PI / 4 + (float)rnd.NextDouble() * 0.3f;
-                            c.DrawLine(px - MathF.Cos(ang) * r, py - MathF.Sin(ang) * r, px + MathF.Cos(ang) * r, py + MathF.Sin(ang) * r, tick);
+                            if (ink) c.DrawLine(px - MathF.Cos(ang) * r, py - MathF.Sin(ang) * r, px + MathF.Cos(ang) * r, py + MathF.Sin(ang) * r, tick);
                         }
                         continue;
                     }
                     float lean = ((float)rnd.NextDouble() - 0.5f) * len * 0.35f;
-                    c.DrawLine(px, py, px + lean, py - len, tick);
-                    if (rnd.NextDouble() < 0.5) c.DrawLine(px + len * 0.35f, py + len * 0.1f, px + len * 0.35f + lean, py - len * 0.8f, tick);
+                    if (ink) c.DrawLine(px, py, px + lean, py - len, tick);
+                    if (rnd.NextDouble() < 0.5 && ink) c.DrawLine(px + len * 0.35f, py + len * 0.1f, px + len * 0.35f + lean, py - len * 0.8f, tick);
                 }
         }
 
@@ -421,10 +435,17 @@ public sealed class RaynorPlateRenderer : IPlateRenderer
         var pinWorld = a.Hole.Pins.Count > 0 ? a.Hole.Pins[0] : a.Green;
         var pin = proj.Page(pinWorld);
 
-        // "No. 3" just above the green.
+        // "No. 3" just above the green, with the hole's name from the Holes card under it when it has one.
         var (numberAt, mid) = Labels(a, proj, upy);
+        string? name = NameOf(plate.HoleName);
+        float lift = name is null ? 0 : NameLift;
         using (var big = new SKFont(_hand, 24))
-            canvas.DrawText($"No. {a.Hole.Number}", numberAt.X, numberAt.Y, SKTextAlign.Center, big, ink);
+            canvas.DrawText($"No. {a.Hole.Number}", numberAt.X, numberAt.Y - lift, SKTextAlign.Center, big, ink);
+        if (name is not null)
+        {
+            using var nameFont = new SKFont(_hand, NameSize);
+            canvas.DrawText(name, numberAt.X, numberAt.Y, SKTextAlign.Center, nameFont, ink);
+        }
 
         // The yardage on the left of the line and the template name on its right, reading bottom to top, between the
         // tee and the start of the fairway.

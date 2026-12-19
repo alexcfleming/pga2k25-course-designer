@@ -73,7 +73,7 @@ With a course logo (`Logos.json`, see [Course logo](course-logo.md)), the header
   - Green depth, front and back.
 - **Footer:** par disc, then a row for each tee set with name, yards and elevation change to the green, then the hole number. The designer credit and the Studio note are at the bottom right.
 
-## Profile (7.0)
+## Profile (6.1.0)
 
 A band between the map and the footer (`ProfileBandHeight`, 78 units; the map is that much shorter): the hole's height along its line of play, yards from the back tee across, every 2 yds. Heights are feet against the green, the same 0 ft as the map's spot heights, so the tee reads as the map's back tee label does (T3 +31 on Nodens Estate's 3rd). A deep green line over a fairway wash, faint lines every 50 yds, yards every 100 under it, two heights up the left, and gold dots with their heights at the tee and at 250, 300, 400 and 500 yds where the hole reaches them short of the green. A hole with less than 20 ft of rise and fall is drawn on a 20 ft range (`HoleProfile.MinSpanFeet`), so small ripples stay small. A course with no terrain model gets a line saying so instead. The heights are the hole facts file's (`HoleProfile.Of`), shifted to the green.
 
