@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 6.1.0
+COURSE DESIGNER STUDIO - release 6.2.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,17 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 6.2.0
+Course Details Card: fairway and green totals across the foot.
+- Total fairway and total green in square feet, square yards and
+  acres, each one's percentage of the two together, a bar split the
+  same way, and the green for every 100 sq ft of fairway.
+- Fairway is the ground that shows as fairway: overlapping outlines
+  count once, and greens, bunkers and waste inside a fairway are
+  taken off. Fairway painted with the brush isn't counted.
+- Greens match the Green Size Card. On a course still being built the
+  card says how many greens are drawn so far.
 
 NEW IN 6.1.0
 Hole profiles: a graph of the ground from tee to green along the line
