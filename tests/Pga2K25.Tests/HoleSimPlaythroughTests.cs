@@ -57,8 +57,8 @@ public class HoleSimPlaythroughTests
         var root = doc.RootElement;
         Assert.Equal("Fixture", root.GetProperty("course").GetString());
         Assert.Equal(plan.Strokes, root.GetProperty("strokes").GetInt32());
-        Assert.Equal(FlightShape.PeakAt, root.GetProperty("peakAt").GetDouble());
         var shots = root.GetProperty("shots");
+        Assert.Equal(FlightShape.FullCurve.Length * 2, shots[0].GetProperty("curve").GetArrayLength());
         Assert.Equal(plan.Shots.Count, shots.GetArrayLength());
         foreach (var name in new[] { "from", "land", "finish" }) Assert.Equal(2, shots[0].GetProperty(name).GetArrayLength());
         Assert.Equal("Fairway", shots[0].GetProperty("landsOn").GetString());
@@ -109,13 +109,41 @@ public class HoleSimPlaythroughTests
     public void Flight_shape_is_full_for_full_shots_and_lower_and_shorter_for_short_ones()
     {
         Assert.Equal(FlightShape.FullApexMetres, FlightShape.ApexMetres(300));
-        Assert.Equal(FlightShape.FullApexMetres, FlightShape.ApexMetres(FlightShape.FullShotYards));
+        Assert.Equal(FlightShape.FullApexMetres, FlightShape.ApexMetres(172));
         Assert.True(FlightShape.ApexMetres(40) < FlightShape.ApexMetres(90));
+        Assert.InRange(FlightShape.ApexMetres(60), 9, 10.5);
         Assert.Equal(FlightShape.DriverHangSeconds, FlightShape.HangSeconds(320));
+        Assert.InRange(FlightShape.HangSeconds(150), 5.5, 6.1);
         Assert.True(FlightShape.HangSeconds(60) < FlightShape.HangSeconds(150));
         Assert.Equal(0, FlightShape.HangSeconds(0));
         Assert.Equal("Driver", Playthrough.ClubFor(300));
         Assert.Equal("7-iron", Playthrough.ClubFor(160));
         Assert.Equal("Lob wedge", Playthrough.ClubFor(30));
+    }
+
+    [Theory]
+    [InlineData(20)]
+    [InlineData(100)]
+    [InlineData(250)]
+    public void Flight_curve_runs_from_the_ball_to_the_landing_and_peaks_past_half_way(double carry)
+    {
+        var c = FlightShape.Curve(carry);
+        Assert.Equal([0.0, 0.0], c[0]);
+        Assert.Equal([1.0, 0.0], c[^1]);
+        for (int i = 1; i < c.Length; i++) Assert.True(c[i][0] > c[i - 1][0]);
+        var peak = c.MaxBy(p => p[1])!;
+        Assert.InRange(peak[1], 0.99, 1.0);
+        Assert.InRange(peak[0], 0.5, 0.65);
+        // The ball covers more ground in the first half of its time than the second.
+        Assert.True(c[c.Length / 2][0] > 0.5);
+    }
+
+    [Fact]
+    public void Flight_curve_is_the_pitch_curve_for_short_shots_and_the_full_curve_for_full_ones()
+    {
+        Assert.Equal(FlightShape.PitchCurve, FlightShape.Curve(40));
+        Assert.Equal(FlightShape.FullCurve, FlightShape.Curve(200));
+        var mid = FlightShape.Curve(98);
+        Assert.InRange(mid[10][0], FlightShape.PitchCurve[10][0], FlightShape.FullCurve[10][0]);
     }
 }

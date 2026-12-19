@@ -426,7 +426,7 @@ On Cassimbo hole 1 in Studio, the grid (4 pins × 2 calm columns) took about 3 m
   - 1 ft contours on;
   - the hole's greens book green in its elevation colours.
 - **PLACEHOLDERs.**
-  - The sim is flat (2D), so how high and how long a shot flies is only a picture: apex 27 m for a full shot of 120 yds or more, lower for shorter ones; driver hang time 6.4 s; peak at 57% of the carry.
+  - The sim is flat (2D), so how high and how long a shot flies is only a picture, from a drag-and-lift flight model fitted to tour launch-monitor averages: every full shot (136 yds or more) peaks about 28 m up, about 63% of the way to its landing and half way through its time in the air, and drops in steeply; it flies 5.5 s (136 yds) to 6.2 s (a full driver or long iron). Shorter shots fly lower, shorter and rounder: a 60-yd pitch peaks about 10 m up after 55% of its carry and flies 3 s, a 20-yd chip about 3 m and 1.6 s.
   - The club names for the second shot, approach and chips come from the carry (the approach model has no clubs).
 - **Kept per bar state** for the session: changing the hole, tee, pin, player or wind builds a new clip, and changing back shows the old one at once. The strategy cell comes from the Strategy tab when it has graded the same bar state. Pages are written to `%TEMP%\CourseDesignerStudio\3D view`. **Open in browser** plays the clip full-window, and **Play again** restarts it.
 - **Save MP4** saves the shown clip as a 1920 × 1080 video at 30 frames a second with its sound (H.264 and AAC, about 40 MB and 40 seconds for a par 5), in the products folder's `Drone playthroughs` folder, named for the hole, tee, pin, player and wind (saving the same again replaces it). One hole at a time:

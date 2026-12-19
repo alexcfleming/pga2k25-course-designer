@@ -5,28 +5,64 @@ using Pga2K25.CourseFormat;
 namespace Pga2K25.HoleSim;
 
 /// <summary>
-/// How a full shot climbs and falls, for the drone playthrough's picture only: the simulator works with where shots
-/// land and finish, never with how high they fly, so nothing it prices depends on these. PLACEHOLDER until checked
-/// against the game's shot tracer.
+/// How a shot climbs and falls, for the drone playthrough's picture only: the simulator works with where shots land and
+/// finish, never with how high they fly, so nothing it prices depends on these. The heights, times in the air and the
+/// two flight curves come from a small drag-and-lift flight model fitted to tour launch-monitor averages (TrackMan PGA
+/// Tour: every full club peaks within 3 yds of 30 yds). PLACEHOLDER until checked against the game's shot tracer.
 /// </summary>
 public static class FlightShape
 {
     /// <summary>Peak height of a full shot, metres: about 30 yds for every full club (PLACEHOLDER).</summary>
-    public const double FullApexMetres = 27;
+    public const double FullApexMetres = 28;
 
-    /// <summary>Shots shorter than this (carry, yds) peak lower, in proportion (PLACEHOLDER).</summary>
-    public const double FullShotYards = 120;
+    /// <summary>Longest time in the air, seconds: a full driver or long iron (PLACEHOLDER).</summary>
+    public const double DriverHangSeconds = 6.2;
 
-    /// <summary>Time in the air of a full driver, seconds (PLACEHOLDER).</summary>
-    public const double DriverHangSeconds = 6.4;
+    /// <summary>Carry (yds) from which a shot flies the full-shot curve; at or below <see cref="PitchYards"/> it flies the pitch curve.</summary>
+    public const double FullShotYards = 136, PitchYards = 60;
 
-    /// <summary>Share of the carry at which the ball peaks: it climbs for longer than it falls (PLACEHOLDER).</summary>
-    public const double PeakAt = 0.57;
+    // Carry (yds) against peak height (m) and time in the air (s), from the fitted model (PLACEHOLDER).
+    static readonly double[] TableYards = [0, 20, 40, 60, 80, 100, 136, 172, 194];
+    static readonly double[] TableApex = [1, 2.8, 6.0, 9.6, 13.8, 18.7, 27, FullApexMetres, FullApexMetres];
+    static readonly double[] TableHang = [1, 1.6, 2.3, 3.0, 3.6, 4.3, 5.5, 6.1, DriverHangSeconds];
 
-    public static double ApexMetres(double carryYards) => FullApexMetres * Math.Clamp(carryYards / FullShotYards, 0.12, 1);
+    /// <summary>
+    /// A full shot's path at equal steps of time (21 points, start to landing): share of the carry, share of the peak
+    /// height. It covers most of the ground early, peaks at about 63% of the carry half way through its time, and drops in
+    /// steeply. Fitted to a tour 7-iron; the driver and wedge curves are within a couple of percent of it (PLACEHOLDER).
+    /// </summary>
+    public static readonly double[][] FullCurve =
+    [
+        [0, 0], [.095, .163], [.179, .323], [.255, .473], [.322, .608], [.383, .725], [.439, .822], [.491, .899], [.54, .955], [.586, .988],
+        [.63, 1], [.672, .99], [.712, .958], [.751, .904], [.789, .83], [.825, .736], [.861, .623], [.897, .492], [.932, .343], [.966, .178], [1, 0],
+    ];
 
-    public static double HangSeconds(double carryYards) =>
-        carryYards <= 0 ? 0 : Math.Clamp(1.2 + (DriverHangSeconds - 1.2) * Math.Sqrt(Math.Min(1, carryYards / 300)), 1.2, DriverHangSeconds);
+    /// <summary>A 60-yd pitch's path, the same way: it peaks nearer half way, at about 55% of the carry (PLACEHOLDER).</summary>
+    public static readonly double[][] PitchCurve =
+    [
+        [0, 0], [.063, .2], [.123, .375], [.182, .529], [.238, .659], [.294, .769], [.348, .858], [.4, .924], [.452, .97], [.502, .994],
+        [.551, .999], [.6, .984], [.647, .949], [.693, .894], [.739, .822], [.784, .729], [.829, .617], [.872, .49], [.916, .342], [.958, .18], [1, 0],
+    ];
+
+    static double Lookup(double[] ys, double carryYards)
+    {
+        if (carryYards <= TableYards[0]) return ys[0];
+        for (int i = 1; i < TableYards.Length; i++)
+            if (carryYards <= TableYards[i])
+                return ys[i - 1] + (ys[i] - ys[i - 1]) * (carryYards - TableYards[i - 1]) / (TableYards[i] - TableYards[i - 1]);
+        return ys[^1];
+    }
+
+    public static double ApexMetres(double carryYards) => Lookup(TableApex, Math.Max(0, carryYards));
+
+    public static double HangSeconds(double carryYards) => carryYards <= 0 ? 0 : Lookup(TableHang, carryYards);
+
+    /// <summary>The path for a carry: the pitch curve up to 60 yds, the full curve from 136, blended between.</summary>
+    public static double[][] Curve(double carryYards)
+    {
+        double w = Math.Clamp((carryYards - PitchYards) / (FullShotYards - PitchYards), 0, 1);
+        return FullCurve.Select((f, i) => new[] { PitchCurve[i][0] + (f[0] - PitchCurve[i][0]) * w, PitchCurve[i][1] + (f[1] - PitchCurve[i][1]) * w }).ToArray();
+    }
 }
 
 /// <summary>One full shot of the playthrough, in world metres (game X and Z).</summary>
@@ -204,16 +240,17 @@ public static class Playthrough
         var data = new
         {
             course, hole = p.Hole, par = p.Par, tee = p.Tee, yards = p.TeeYards, pin = p.Pin, player = p.Player, condition = p.Condition,
-            expected = R(p.Expected), strokes = p.Strokes, score = p.ScoreName, peakAt = FlightShape.PeakAt,
+            expected = R(p.Expected), strokes = p.Strokes, score = p.ScoreName,
             shots = p.Shots.Select(s => new
             {
                 kind = s.Kind, club = s.Club, from = P(s.From), land = P(s.Land), finish = P(s.Finish),
                 landsOn = Grounds.Name(s.LandsOn), finishesOn = Grounds.Name(s.FinishesOn),
                 carry = R(s.CarryYards), total = R(s.TotalYards), apex = R(s.ApexMetres), hang = R(s.HangSeconds), hop = R(s.HopMetres), note = s.Note,
+                curve = FlightShape.Curve(s.CarryYards).SelectMany(q => q).Select(v => Math.Round(v, 3)),
             }),
             putts = p.Putts.Select(t => new { path = t.Path.SelectMany(P), step = t.Step, holed = t.Holed, feet = R(t.Feet) }),
             notes = p.Notes,
-            placeholders = "Flight height and time in the air are PLACEHOLDER shapes; carry, bounce, roll and putts are the simulator's.",
+            placeholders = "Flight height, time in the air and flight curve are PLACEHOLDER, from tour averages until read off the game's tracer; carry, bounce, roll and putts are the simulator's.",
         };
         return JsonSerializer.Serialize(data, new JsonSerializerOptions { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict });
     }
