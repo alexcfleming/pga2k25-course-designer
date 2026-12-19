@@ -108,6 +108,15 @@ public static class StrategyFixtures
         Disc(lat, along, 0, 400, 16) ? Ground.Green : Math.Abs(lat) <= 60 && along is >= 0 and <= 384 ? Ground.Fairway : null,
         Pin400, pins: [new(-6, 394), new(-6, 406), new(6, 394), new(6, 406)]);
 
+    /// <summary>
+    /// Scrub left (6.3, after Cassimbo 3): a 50-yd wide fairway with deep scrub left of it from 150 yds to past the
+    /// green, so a drive into it has to chop out through more of the same.
+    /// </summary>
+    public static ShotContext ScrubLeft() => Hole((lat, along) =>
+        Disc(lat, along, 0, 400, 13) ? Ground.Green
+        : lat < -25 && along is >= 150 and <= 440 ? Ground.Scrub
+        : Math.Abs(lat) <= 25 && along is >= 0 and <= 387 ? Ground.Fairway : null, Pin400);
+
     /// <summary>Lay-up: water right across at driver distance, 270–320 yds out.</summary>
     public static ShotContext LayUp() => Hole((lat, along) =>
         Disc(lat, along, 0, 400, 13) ? Ground.Green

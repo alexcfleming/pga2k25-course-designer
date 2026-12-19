@@ -28,7 +28,7 @@ The yardage book's page is unchanged pixel for pixel (`StrategyMapTests`).
 
 ## Open
 
-- **Aim sweep against play-out.** On Cassimbo hole 3, pin 1, line B (3-wood over the scrub) is priced 5.05 by the aim sweep and 6.34 by its full play-out. The tab shows the note. The likely cause is how a scrub finish is valued per drive compared with playing on from it. Worth a look before the thresholds are tuned.
+- **Aim sweep against play-out.** Settled in 6.3: on Cassimbo hole 3, pin 1, the 3-wood over the scrub was priced 5.05 by the aim sweep and 6.34 by its full play-out. The sweep valued a scrub finish at the baseline's recovery value (about 4.0 to go from 230 yds), while the play-out's golfer, chopping out through the same scrub, took about 5.5. Native ground had the same gap, about 1.0 a drive: valued as rough, played with the heavier native spread. Finishes none of the maps value are now played on from (`PlayOnMap` in `PlayOn.cs`), and the line drops out. A smaller gap remains, 0.10 to 0.19 on Cassimbo 3 and Nodens Estate 3, the same for every line: the heat map values a fairway spot by one shot and the baseline after it, while the play-out plays every chip. Test: `Cassimbo_3_aim_sweep_and_play_out_agree`.
 - **Thresholds.** The seven Strategy rows are PLACEHOLDER. Don't tune them to taste; they need playtest verdicts on the findings.
 
 ## Stage 2: the strategy sheet

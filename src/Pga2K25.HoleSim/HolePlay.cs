@@ -76,7 +76,7 @@ public static class HolePlay
 
         var results = new (double Strokes, double Tee, double App, double Short, double Putt, bool Fairway, bool Gir, bool Penalty)[samples];
         Parallel.For(0, samples, new ParallelOptions { CancellationToken = cancel }, i =>
-            results[i] = One(c, shot, plan, pin, heat, sm, putts, teeAim, layup, new Random(unchecked(seed * 1_000_003 + i))));
+            results[i] = One(c, shot, plan, pin, heat, sm, putts, teeAim, layup, new FramePoint(0, 0), Ground.Fairway, true, new Random(unchecked(seed * 1_000_003 + i))));
 
         var strokes = results.Select(r => r.Strokes).ToArray();
         double mean = strokes.Average(), sd = Math.Sqrt(strokes.Sum(s => (s - mean) * (s - mean)) / Math.Max(1, samples - 1));
@@ -92,8 +92,22 @@ public static class HolePlay
             Share(s => s < m.Par - 0.5), Share(s => s < m.Par + 0.5), Share(s => s >= m.Par + 0.5), plan.DriveAim, planText) { Scores = strokes };
     }
 
+    /// <summary>
+    /// The play-out's golfer from a spot off the tee, to the hole: strokes still to play, penalties included. The same
+    /// shots as <see cref="Play"/> after its drive (heat-map aims, the short game inside its map, putts by the putting
+    /// map, water as a penalty then rough), with no par 5 lay-up plan. A start in water plays from rough at the spot (its penalty is the caller's). <paramref name="shot"/> is the context with the
+    /// golfer's reach (see <see cref="PlayOnMap"/>); <paramref name="c"/> the hole's own.
+    /// </summary>
+    internal static double PlayOn(ShotContext c, ShotContext shot, int pin, ApproachHeatMap heat, ShortGameMap sm, PuttingMap putts,
+        FramePoint from, Ground lie, Random r)
+    {
+        // The drive fields of the plan are never read off the tee.
+        var plan = new HolePlan { Context = c, Player = new PlayerProfile("", "", 0, 0, 0), Reach = shot.Golfer.MaxCarry };
+        return One(c, shot, plan, pin, heat, sm, putts, null, null, from, lie, false, r).Item1;
+    }
+
     static (double, double, double, double, double, bool, bool, bool) One(ShotContext c, ShotContext shot, HolePlan plan, int pin, ApproachHeatMap heat,
-        ShortGameMap sm, PuttingMap putts, FramePoint? teeAim, FramePoint? layup, Random r)
+        ShortGameMap sm, PuttingMap putts, FramePoint? teeAim, FramePoint? layup, FramePoint start, Ground startLie, bool startOnTee, Random r)
     {
         var m = c.Hole; var pinAt = m.Pins[pin - 1].Frame;
         double teeSg = 0, appSg = 0, shortSg = 0, puttSg = 0, strokes = 0;
@@ -107,7 +121,7 @@ public static class HolePlay
             return c.Baseline.ExpectedStrokes(lie == Lie.Green ? Lie.Fairway : lie, p.DistanceTo(pinAt)).Value;
         }
 
-        var pos = new FramePoint(0, 0); Ground lie = Ground.Fairway; bool onTee = true;
+        var pos = start; Ground lie = startLie == Ground.Water ? Ground.Rough : startLie; bool onTee = startOnTee;
         for (int k = 0; k < 12; k++)
         {
             if (!onTee && lie == Ground.Green && c.Green.OnGreen(pos))
