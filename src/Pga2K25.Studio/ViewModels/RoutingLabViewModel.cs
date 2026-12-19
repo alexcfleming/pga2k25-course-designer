@@ -29,7 +29,7 @@ public partial class RoutingLabViewModel : ObservableObject
     HolePool? _pool;
     RoutingFile _file = new();
 
-    // ───────── Undo (7.0) ─────────
+    // ───────── Undo (6.1.0) ─────────
 
     /// <summary>How many changes Undo can step back through.</summary>
     public const int UndoDepth = 50;

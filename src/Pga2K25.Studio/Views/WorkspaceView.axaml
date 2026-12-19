@@ -1057,7 +1057,7 @@
               </ItemsControl>
             </WrapPanel>
           </Border>
-          <!-- Course book: the tee the notes are written out for (7.0) -->
+          <!-- Course book: the tee the notes are written out for (6.1.0) -->
           <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasTee}">
             <StackPanel Orientation="Horizontal" Spacing="8" DataContext="{Binding Tee}">
               <TextBlock Text="{Binding Label}" Classes="muted small" VerticalAlignment="Center"/>

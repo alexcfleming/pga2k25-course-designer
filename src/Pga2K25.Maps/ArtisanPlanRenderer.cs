@@ -31,6 +31,8 @@ public sealed class ArtisanPlanRenderer : IDisposable
     /// <summary>Scrub reaches this far from the holes; plantings further out are left off so the edge can fade.</summary>
     const double ScrubReachMetres = 90;
     const double Relief = 1.0;   // true height
+    /// <summary>How far the sea is drawn past the drawn ground before it fades out.</summary>
+    const double SeaReachMetres = 120;
 
     readonly ScorecardMapOptions _o;
     readonly CourseModel _course;
@@ -49,6 +51,10 @@ public sealed class ArtisanPlanRenderer : IDisposable
     /// <summary>The scrub masses in the world, merged from the course's plantings near the holes.</summary>
     public IReadOnlyList<List<Vec2>> ScrubMasses { get; }
     readonly List<List<Vec2>> _fairways, _teePads, _ground;
+    readonly double _seaLevel;
+
+    /// <summary>The sea in the world: replayed ground below the sea level, merged into smooth shores.</summary>
+    public IReadOnlyList<List<Vec2>> Sea { get; }
     readonly SKPath _fairwayWorld, _greenWorld;
 
     public ArtisanPlanRenderer(CourseModel course, CourseLayers layers, ScorecardMapOptions options)
@@ -70,6 +76,9 @@ public sealed class ArtisanPlanRenderer : IDisposable
         var heights = fit.Where((_, i) => i % Math.Max(1, fit.Count / 2000) == 0).Select(_field.Sample).OrderBy(h => h).ToList();
         _base = heights.Count > 0 ? heights[heights.Count / 2] : 0;
         View = ObliqueView.Fit(land, w => (_field.Sample(w) - _base) * Relief, MapBox, padding: 1.08);
+
+        _seaLevel = TerrainReplay.DetectSeaLevel(course);
+        Sea = SeaRings(min, max);
 
         _fairwayWorld = WorldPath(_fairways);
         _greenWorld = WorldPath(layers.Greens);
@@ -222,6 +231,55 @@ public sealed class ArtisanPlanRenderer : IDisposable
         return ShapeMerger.Merge(polys, ribbons, [], closeRadius: 25, smooth: 6, cell: 3);
     }
 
+    /// <summary>
+    /// The sea: every 4 m cell of the replayed ground that lies below the sea level (the ocean props' height, else the
+    /// game's 0 m sea plane), the same test as the other styles, fused into smooth shores. Shallow puddles under 2,000
+    /// sq m are left off. Nothing below the sea level, nothing drawn.
+    /// </summary>
+    List<List<Vec2>> SeaRings(Vec2 min, Vec2 max)
+    {
+        const double step = 4;
+        // Its own coarser replay, wide enough for the sea's reach past the ground, with 40 m spare: a replay's outermost
+        // cells sink toward 0 m with no brushes beyond them, so they are left out.
+        const double edge = 40;
+        var pad = new Vec2(SeaReachMetres + edge, SeaReachMetres + edge);
+        var field = TerrainReplay.Build(_course, min - pad, max + pad, new TerrainModelOptions { CellMetres = 4, LargeBrushHardness = 0.3 });
+        double level = _seaLevel + 0.05;
+        var discs = new List<Disc>();
+        for (double z = field.Origin.Z + edge; z < field.Origin.Z + field.Height * field.Cell - edge; z += step)
+            for (double x = field.Origin.X + edge; x < field.Origin.X + field.Width * field.Cell - edge; x += step)
+            {
+                var w = new Vec2(x, z);
+                // Only on the plot (±1000 m).
+                if (Math.Abs(x) > 1000 || Math.Abs(z) > 1000) continue;
+                if (field.Sample(w) <= level) discs.Add(new Disc(w, step * 0.75));
+            }
+        if (discs.Count == 0) return [];
+        return ShapeMerger.Merge([], [], discs, closeRadius: 4, smooth: 4, cell: 2)
+            .Where(r => Math.Abs(Area(r)) >= 2000).ToList();
+    }
+
+    static double Area(List<Vec2> r)
+    {
+        double a = 0;
+        for (int i = 0; i < r.Count; i++) { var p = r[i]; var q = r[(i + 1) % r.Count]; a += p.X * q.Z - q.X * p.Z; }
+        return a / 2;
+    }
+
+    /// <summary>The sea drawn flat at the sea level, not on the sea bed, so the shore sits where the water meets the land.</summary>
+    SKPath SeaPath()
+    {
+        using var b = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
+        double h = (_seaLevel - _base) * Relief;
+        foreach (var r in Sea.Where(r => r.Count >= 3))
+        {
+            b.MoveTo(View.Map(r[0], h));
+            for (int i = 1; i < r.Count; i++) b.LineTo(View.Map(r[i], h));
+            b.Close();
+        }
+        return b.Detach();
+    }
+
     // ---- drawing -------------------------------------------------------------------------------------------------
 
     static SKPaint Fill(SKColor c) => new() { Color = c, IsAntialias = true, Style = SKPaintStyle.Fill };
@@ -260,6 +318,7 @@ public sealed class ArtisanPlanRenderer : IDisposable
             canvas.DrawPath(ground, g);
         }
 
+        DrawSea(canvas, ground, k);
         DrawScrub(canvas, scrub, rnd);
 
         // A margin of bare sand between the scrub and play.
@@ -297,6 +356,59 @@ public sealed class ArtisanPlanRenderer : IDisposable
         DrawScorecard(canvas);
         DrawLogo(canvas);
         DrawCredits(canvas);
+    }
+
+    public static readonly SKColor SeaWash = SKColor.Parse("#9FB3BC"), SeaDeep = SKColor.Parse("#7D939D");
+
+    /// <summary>
+    /// The sea: a soft blue-grey wash, a shade deeper away from the shore, fading into the white page with the ground,
+    /// and a single ink shoreline, set apart from the slate ponds and streams.
+    /// </summary>
+    void DrawSea(SKCanvas canvas, SKPath ground, float k)
+    {
+        if (Sea.Count == 0) return;
+        using var sea = SeaPath();
+        canvas.SaveLayer();
+        // The shore: bare sand from the drawn ground out to the sea, so the coast doesn't float on the white page.
+        using (var shore = Fill(Ground))
+        {
+            shore.Style = SKPaintStyle.StrokeAndFill; shore.StrokeWidth = (float)(2 * SeaReachMetres * k); shore.StrokeJoin = SKStrokeJoin.Round;
+            shore.PathEffect = SKPathEffect.CreateDiscrete(60, 16, (uint)_seed + 7);
+            shore.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 16);
+            canvas.DrawPath(sea, shore);
+        }
+        using (var f = Fill(SeaWash)) canvas.DrawPath(sea, f);
+        // Deeper away from the shore: the same shape, pulled in and blurred.
+        using (var d = Fill(SeaDeep.WithAlpha(150)))
+        {
+            canvas.Save(); canvas.ClipPath(sea, antialias: true);
+            using var inner = Stroke(SeaWash, (float)(60 * k)); inner.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, (float)(18 * k));
+            d.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 4);
+            canvas.DrawPath(sea, d); canvas.DrawPath(sea, inner);
+            canvas.Restore();
+        }
+        // The sea reaches SeaReachMetres past the drawn ground, then fades softly into the white page.
+        using var reach = new SKPaint { IsAntialias = true, Color = SKColors.Black, Style = SKPaintStyle.StrokeAndFill,
+            StrokeWidth = (float)(2 * SeaReachMetres * k), StrokeJoin = SKStrokeJoin.Round };
+        using (var mask = new SKPaint { BlendMode = SKBlendMode.DstIn })
+        {
+            canvas.SaveLayer(mask);
+            reach.PathEffect = SKPathEffect.CreateDiscrete(60, 16, (uint)_seed);
+            reach.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, (float)(25 * k));
+            canvas.DrawPath(ground, reach);
+            canvas.Restore();
+        }
+        canvas.Restore();
+        // The shoreline, fading out with the sea.
+        canvas.SaveLayer();
+        using (var e = Stroke(Ink, 2f)) canvas.DrawPath(sea, e);
+        using (var mask = new SKPaint { BlendMode = SKBlendMode.DstIn })
+        {
+            canvas.SaveLayer(mask);
+            canvas.DrawPath(ground, reach);
+            canvas.Restore();
+        }
+        canvas.Restore();
     }
 
     /// <summary>Soft mottled watercolour: a see-through wash, darker and paler blots inside, and a sketchy darker edge.</summary>
