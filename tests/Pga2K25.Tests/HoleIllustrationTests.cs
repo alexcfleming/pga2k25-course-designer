@@ -689,7 +689,7 @@ public class HoleIllustrationTests
     }
 
     /// <summary>
-    /// 7.0: the Holes card's name goes under "No. N" on a Raynor plate. A blank name prints nothing and leaves the page
+    /// 6.3.0: the Holes card's name goes under "No. N" on a Raynor plate. A blank name prints nothing and leaves the page
     /// as a plate with no name; a name changes only the lettering round the number, above the green.
     /// </summary>
     [Trait("Speed", "Slow")]
