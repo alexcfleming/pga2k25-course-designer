@@ -243,4 +243,44 @@ public class CourseCardTests
         plain.DrawTablePage(surface.Canvas);                                   // both layouts draw
         wide.DrawTablePage(surface.Canvas);
     }
+
+    // ───────── Fairway and green totals (details card) ─────────
+
+    static List<Vec2> Box(double x0, double z0, double x1, double z1) => [new(x0, z0), new(x1, z0), new(x1, z1), new(x0, z1)];
+
+    [Fact]
+    public void TurfMeasure_CountsOverlapsOnce_AndTakesCutsOffOnce()
+    {
+        Assert.Equal(1000, TurfAreas.Measure([Box(0, 0, 100, 10)], []), 6);
+        Assert.Equal(1500, TurfAreas.Measure([Box(0, 0, 100, 10), Box(50, 0, 150, 10)], []), 6);       // 500 shared
+        // Two overlapping cuts, one hanging over the edge: 20 × 10 comes off.
+        Assert.Equal(800, TurfAreas.Measure([Box(0, 0, 100, 10)], [Box(-10, 0, 10, 10), Box(0, 0, 20, 10)]), 6);
+        Assert.Equal(1000, TurfAreas.Measure([Box(0, 0, 100, 10)], [Box(200, 0, 300, 10)]), 6);
+        var circle = Geometry.Ellipse(new Vec2(3, 7), new Vec2(0, 1), 20, 20, 360);
+        Assert.Equal(Geometry.Area(circle), TurfAreas.Measure([circle], []), 0);
+    }
+
+    [Fact]
+    public void TurfAreas_MatchTheGreenSizeCard_AndCountFairwayOnce()
+    {
+        var course = CourseFile.Load(CassimboPath).ReadModel();
+        var t = TurfAreas.From(course);
+        Assert.Equal((18, 18), (t.DrawnGreens, t.Holes));
+        double greenCard = GreenSizes.From(course).Built.Sum(g => g.SquareFeet);
+        Assert.InRange(t.GreenSquareFeet / greenCard, 0.999, 1.001);
+        // Cassimbo's fairways overlap and hold sand: the total is under the outlines added up.
+        double added = FairwayArea.From(course).Outlines.Sum(o => Geometry.Area(o));
+        Assert.InRange(t.FairwaySquareMetres / added, 0.80, 0.97);
+        Assert.Equal(t.FairwaySquareMetres / (t.FairwaySquareMetres + t.GreenSquareMetres), t.FairwayShare!.Value, 9);
+    }
+
+    [Fact]
+    public void TurfNote_SaysWhatIsMissing()
+    {
+        Assert.Contains("10.0 sq ft of green for every 100 of fairway", CourseCardRenderer.TurfNote(new(1000, 100, 18, 18)));
+        Assert.DoesNotContain("drawn so far", CourseCardRenderer.TurfNote(new(1000, 100, 18, 18)));
+        Assert.Contains("Greens drawn so far: 2 of 18.", CourseCardRenderer.TurfNote(new(1000, 100, 2, 18)));
+        Assert.DoesNotContain("Percentages", CourseCardRenderer.TurfNote(new(1000, 0, 0, 18)));          // nothing to compare
+        Assert.Null(new TurfAreas(0, 0, 0, 18).FairwayShare);
+    }
 }

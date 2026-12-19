@@ -121,6 +121,7 @@ public static class CourseCardBuilder
             WidthLimits = widthLimits,
             FairwayWidths = Readiness.ReadinessChecker.FairwayWidths(course, widthLimits).ToDictionary(w => w.Number),
             Details = CourseDetails.For(course, data, config.WindFromDegrees),
+            Turf = TurfAreas.From(course),
         };
         var pages = new List<(string Name, SKSize Size, Action<SKCanvas> Draw)>
         {

@@ -7,7 +7,7 @@ Print pages that describe a course's orientation, lengths, green sizes, wind and
 | Compass rose | `<course> - Compass Rose.png/.pdf` (13 × 14 in) | Every hole as a path from a common origin, by bearing, scaled to the longest tee set, with each hole's tee and approach bearing beside its marker |
 | Hole data card | `<course> - Hole Data Card` (17 × 11.6 in; 16 in before 3.4) | Every hole × every tee set (with a Name column when the Holes card names any hole), tee and approach bearings, fairway width at 3-wood and driver distance, hazards, green contours and hole positions, OUT / IN / TOTAL |
 | Course data card | `<course> - Course Data Card` (17 × 11.6 in) | Rose + bar chart in hole order + bar chart sorted by length (with each par's shortest-to-longest spread and the largest gap between neighbours), with live header totals |
-| Course details card | `<course> - Course Details Card` (17 × 11.6 in) | What players see before a round, on the left: par, holes, length by tee set, difficulty, green speed (Stimp), pins, prevailing wind, time of day and weather, theme. The settings behind it on the right: firmness and speed sliders, playoff holes, tee colours, tee markers, flyover cameras, placed objects other than planting (buildings, signs, furniture and so on) and pars set by hand. All from the course file; the game's Fairways and Greens ratings, Slope and Handicap aren't stored before a course is played, so they're left out (new in 3.8) |
+| Course details card | `<course> - Course Details Card` (17 × 11.6 in) | What players see before a round, on the left: par, holes, length by tee set, difficulty, green speed (Stimp), pins, prevailing wind, time of day and weather, theme. The settings behind it on the right: firmness and speed sliders, playoff holes, tee colours, tee markers, flyover cameras, placed objects other than planting (buildings, signs, furniture and so on) and pars set by hand. All from the course file; the game's Fairways and Greens ratings, Slope and Handicap aren't stored before a course is played, so they're left out (new in 3.8). The fairway and green totals run across the foot (below) |
 | Green size card | `<course> - Green Size Card` (17 × 11.6 in) | Green area by hole against the mean, median and ±1 SD; difference from the mean; spread and average by par. Only when the course has drawn greens |
 | Wind card | `<course> - Wind Card` (17 × 11.6 in) | The wind rose (16 directions × mph bands, calm in the middle) and a table of how each hole plays in it: share of breezy hours (8 mph and up) into, across from the left or right, and down the line of play, back tee to green, with a summary (holes into the wind, downwind, par 3s into the wind, par 5s downwind). Hole names follow the number when the Holes card has any. Only when the Place card has a wind rose |
 | Shot variety card | `<course> - Shot Variety Card` (17 × 11.6 in) | The club each hole asks for into the green, for a Power Drive golfer from the back tees and a Normal golfer one tee forward: a grid of holes against clubs, the club families those shots fall in, the yards into each green on one line, each hole's tee-shot type from the hole simulator (5.3), and nine variety checks. Drawn for every course with holes (new in 3.3) |
@@ -44,6 +44,17 @@ dotnet run --project src/Pga2K25.Cli -- cards "<file.course>" -o out --config sa
 [Course Designer Studio](studio.md) builds them from the course's card settings file, set on its Course settings page, and the Place and Holes cards on the same page.
 
 Options: `--formats png,pdf,svg`, `--dpi 300`, `--wind 225`, `--ocean WEST|none`, `--no-auto-notes` and `--force`. Tee names, hole names and hand-written hazards and green notes come from `Holes.json` in the output folder (`-o`), which the Studio's Holes card writes.
+
+## Fairway and green totals (details card)
+
+Across the foot of the Course Details Card (`TurfAreas`): the course's total fairway and total green in square feet, square yards and acres, each one's percentage of the two together, a bar split the same way, and the green for every 100 sq ft of fairway. Square feet are rounded to 100 and square yards to 10.
+
+- **Fairway** is the ground that shows as fairway: every closed fairway spline, 1 m past the drawn line each side as the width figures have it (`FairwayArea.GameEdgeMetres`), overlaps counted once, less the greens, bunkers, waste and walled water lying on it.
+- **Not counted:** painted (brushed) fairway and open fairway lines, which no width or map measures either. On Nodens Estate the painted dabs come to about 47,800 sq ft beside 1,170,500 of fairway. Rough drawn over a fairway, water planes and paths aren't taken off.
+- **Greens** are the Green Size Card's outlines; a green two holes share counts once. Greens not drawn yet are left out, and the line under the bar says how many are drawn.
+- With only fairways or only greens drawn there are no percentages and no bar; with neither, the strip is left off.
+
+On Nodens Estate: 1,170,500 sq ft of fairway (90.8%) and 118,400 of green (9.2%).
 
 ## Shot variety card
 
