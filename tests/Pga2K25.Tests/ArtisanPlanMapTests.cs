@@ -43,7 +43,7 @@ public class ArtisanPlanMapTests
     }
 
     /// <summary>
-    /// 7.0: the Artisan Plan draws the sea, from the same test as the other styles (replayed ground below the sea level).
+    /// 6.3.0: the Artisan Plan draws the sea, from the same test as the other styles (replayed ground below the sea level).
     /// Sagan-Khushun runs down to the sea; Murray Estate is inland and gets none.
     /// </summary>
     [Fact, Trait("Speed", "Slow")]
