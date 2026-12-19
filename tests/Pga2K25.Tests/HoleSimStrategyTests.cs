@@ -374,4 +374,54 @@ public class HoleSimStrategyTests
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }
     }
+
+    /// <summary>
+    /// 6.3, the Dec 9 open item: on Cassimbo hole 3 from the back tee, pin 1, Power Drive, calm, the aim sweep priced the
+    /// 3-wood over the scrub (most of its drives finish in the scrub) at 5.05 and its full play-out at 6.34. The sweep
+    /// took the baseline's recovery value for a scrub finish; the play-out chops out through the same scrub. With
+    /// scrub and other uncovered finishes played on from, every line's two prices agree to within 0.30 (the rest is
+    /// the heat map's own one-shot view of fairway finishes, common to every line), and no line is mostly scrub.
+    /// </summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void Cassimbo_3_aim_sweep_and_play_out_agree()
+    {
+        var file = CourseFile.Load(Path.Combine(TestPaths.SamplesDir, "cassimbo.course"));
+        var course = Samples.Cassimbo; var sheet = Sheet.Value;
+        var baseline = TableBaseline.LoadShipped(sheet.BaselineId);
+        var m = HoleModelBuilder.Build(course, file.Description, 3, new HoleModelOptions());
+        Assert.Equal("T4", m.Tee.Name);
+        var green = GreenSurface.Build(m, ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number));
+        var c = ApproachSetup.Build(m, green, null, sheet, baseline, AssumptionSheet.Stimp(course.GreenSpeed) ?? 10).Context;
+        var h = new StrategyHole { Model = m, Context = c, Sheet = sheet, Ground = c.Ground };
+        var bar = new StrategyCondition("bar", "Power · T4 · calm", "power", m.TeeIndex, WindSetting.Calm);
+        var cell = StrategyAnalysis.Grade(h, 1, bar, new RunSettings { SamplesPerAim = 1500 });
+        var grade = cell.TeeGrade(LinePricing.ThroughHole);
+        var plan = new HolePlan { Context = h.In(bar), Player = sheet.Profile("power"), Reach = sheet.Reach("power"), DriveAim = 0 };
+        var played = StrategyPlayouts.Run(plan, grade, sheet.TeeClubs("power").ToDictionary(x => x.Club, x => x.Profile), sheet.Strategy().BlowupOver);
+
+        Assert.NotEmpty(played);
+        foreach (var p in played)
+        {
+            double gap = Math.Abs(p.Aim.Expected - p.Expected);
+            Assert.True(gap <= 0.30, $"line {p.Letter} ({p.Club}, aim {p.Aim.Offset.Lat:0}): sweep {p.Aim.Expected:0.00}, play-out {p.Expected:0.00}");
+            Assert.True(p.Aim.Share(HoleSim.Ground.Scrub) < 0.5, $"line {p.Letter} finishes {p.Aim.Share(HoleSim.Ground.Scrub):0%} in scrub");
+        }
+    }
+
+    /// <summary>6.3: every finish in one cell reads one value, and two maps of the same hole give the same values.</summary>
+    [Fact]
+    public void Played_on_values_are_fixed_per_cell()
+    {
+        var c = StrategyFixtures.ScrubLeft();
+        var a = new PlayOnMap(c, 1, 300); var b = new PlayOnMap(c, 1, 300);
+        var p = new FramePoint(-58, 251); var q = new FramePoint(-56.5, 254);   // the same 5-yd cell
+        Assert.Equal(HoleSim.Ground.Scrub, c.Grid.At(p));
+        Assert.Equal(a.At(p, HoleSim.Ground.Scrub), a.At(q, HoleSim.Ground.Scrub));
+        Assert.Equal(a.At(p, HoleSim.Ground.Scrub), b.At(p, HoleSim.Ground.Scrub));
+        Assert.Equal(1, a.CellsPlayed);
+        Assert.False(PlayOnMap.MapValued(ValuedBy.Hazard));
+        Assert.True(PlayOnMap.MapValued(ValuedBy.HeatMap));
+        Assert.True(ShotValue.Covered(ValuedBy.PlayedOn));
+    }
 }

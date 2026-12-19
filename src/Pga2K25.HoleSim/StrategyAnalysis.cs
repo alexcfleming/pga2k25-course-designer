@@ -108,7 +108,8 @@ public static class StrategyAnalysis
         var clubs = h.Sheet.TeeClubs(cond.PlayerId); var wind = cond.Wind.IsCalm ? null : ctx.Wind;
         var driveOnly = LineGrading.TeeShots(m, clubs, pin, h.Ground, h.Sheet.Lies(), ctx.Baseline, settings, h.Terrain, wind, condText);
         cancel.ThrowIfCancellationRequested();
-        var through = LineGrading.TeeShots(m, clubs, pin, h.Ground, h.Sheet.Lies(), ctx.Baseline, settings, h.Terrain, wind, condText, LinePricing.ThroughHole, ctx, cancel);
+        var through = LineGrading.TeeShots(m, clubs, pin, h.Ground, h.Sheet.Lies(), ctx.Baseline, settings, h.Terrain, wind, condText, LinePricing.ThroughHole, ctx, cancel,
+            reach: h.Sheet.Reach(cond.PlayerId));
         var teeType = ShotTypes.Classify(through, m.Grid, tee, t);
         // The next shot from the middle of the best tee line's finishes (the same point the map's stick ends at).
         var best = through.Lines.Count > 0 ? through.Lines[0].Best : through.Candidates.MinBy(c => c.Expected)!;

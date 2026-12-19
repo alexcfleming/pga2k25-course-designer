@@ -114,12 +114,14 @@ public static class LineGrading
     /// <summary>Tee shots: each club across the aim sweep. Lines are runs of neighbouring viable aims with one club.</summary>
     /// <param name="pricing">Drive only (the default, Lines before 5.3) or through the hole.</param>
     /// <param name="shots">Through the hole only: the shot context the finishes are valued with. Its wind and terrain should match <paramref name="wind"/> and <paramref name="terrain"/>.</param>
+    /// <param name="reach">Through the hole only: the player's longest shot (yds), for finishes played on from (<see cref="PlayOnMap"/>); null uses the context golfer's.</param>
     public static LineGrade TeeShots(HoleModel hole, IReadOnlyList<(string Club, PlayerProfile Profile)> clubs, int pin, GroundTable ground, LieMap lies,
         IBaseline baseline, RunSettings settings, TerrainUse? terrain, ShotWind? wind, string condition,
-        LinePricing pricing = LinePricing.DriveOnly, ShotContext? shots = null, CancellationToken cancel = default)
+        LinePricing pricing = LinePricing.DriveOnly, ShotContext? shots = null, CancellationToken cancel = default, double? reach = null)
     {
         if (pricing == LinePricing.ThroughHole && shots is null) throw new ArgumentException("Through-the-hole pricing needs a shot context.", nameof(shots));
         var heat = pricing == LinePricing.ThroughHole ? shots!.HeatMap(pin, cancel) : null;
+        var playOn = heat is not null ? new PlayOnMap(shots!, pin, reach ?? shots!.Golfer.MaxCarry, cancel) : null;
         var all = new List<LineCandidate>();
         var byClub = new List<List<LineCandidate>>();
         foreach (var (club, profile) in clubs)
@@ -130,7 +132,7 @@ public static class LineGrading
             var list = run.Aims.Select(a => new LineCandidate(club, new FramePoint(a.Aim, 0), dir * profile.Carry + right * a.Aim, a.ExpectedStrokes, a.SgCi95,
                 a.ShareByGround, a.Samples.Select(s => s.Finish).ToList())).ToList();
             if (heat is not null)
-                list = ThroughHole(hole, shots!, heat, profile, pin, ground, settings, terrain, wind, list, cancel);
+                list = ThroughHole(hole, shots!, heat, playOn!, profile, pin, ground, settings, terrain, wind, list, cancel);
             byClub.Add(list); all.AddRange(list);
         }
         var shell = new LineGrade("Tee shot", condition, pin, all, []);
@@ -212,8 +214,10 @@ public static class LineGrading
     /// Reprices each aim's drives through the hole: the same drives as the drive-only run (same generator per drive),
     /// each worth 1 + <see cref="ShotValue.After"/> for its finish. That value is the finish's whole cost, penalties
     /// included, so no penalty is added on top (unlike the drive-only formula, where the lie table carries it).
+    /// A finish the putting, short-game and heat maps don't value, other than water, is played on from instead (<see cref="PlayOnMap"/>, 6.3),
+    /// so the sweep prices it as the line's full play-out does.
     /// </summary>
-    static List<LineCandidate> ThroughHole(HoleModel hole, ShotContext shots, ApproachHeatMap heat, PlayerProfile profile, int pin, GroundTable ground,
+    static List<LineCandidate> ThroughHole(HoleModel hole, ShotContext shots, ApproachHeatMap heat, PlayOnMap playOn, PlayerProfile profile, int pin, GroundTable ground,
         RunSettings settings, TerrainUse? terrain, ShotWind? wind, List<LineCandidate> driveOnly, CancellationToken cancel)
     {
         if (wind is { IsCalm: true }) wind = null;
@@ -226,7 +230,9 @@ public static class LineGrading
             for (int i = 0; i < n; i++)
             {
                 var (_, finish) = GeometryRun.Drive(hole, hole.Grid, ground, profile, d.Offset.Lat, GeometryRun.SampleRandom(settings, i), terrain, wind);
-                var v = ShotValue.ThroughHole(shots, heat, finish, hole.Grid.At(finish), pin);
+                var lie = hole.Grid.At(finish);
+                var v = ShotValue.ThroughHole(shots, heat, finish, lie, pin);
+                if (PlayOnMap.PlaysOn(v.By, lie)) v = new FinishValue(playOn.At(finish, lie), ValuedBy.PlayedOn);
                 values[i] = 1 + v.Strokes; by[(int)v.By] += 1.0 / n;
             }
             double mean = values.Average(), sd = Math.Sqrt(values.Sum(x => (x - mean) * (x - mean)) / Math.Max(1, n - 1));

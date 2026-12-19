@@ -39,7 +39,6 @@
 
     // ---- the clip's timeline ----
     const shots = D.shots, putts = D.putts || [];
-    const peakPow = Math.log(0.5) / Math.log(D.peakAt || 0.57);
     const CLIP = []; let clock = 0;
     const seg = (name, dur, data) => { CLIP.push({ name, t0: clock, t1: clock + dur, ...data }); clock += dur; };
     shots.forEach((s, i) => {
@@ -63,11 +62,13 @@
     const cup = putts.length ? putts[putts.length - 1].pts.at(-1) : shots.at(-1).finish;
 
     // ---- the ball's path ----
-    const shape = u => { const w = Math.pow(u, peakPow); return 4 * w * (1 - w); };
-    const along = s => (1 - Math.exp(-0.9 * s)) / (1 - Math.exp(-0.9));   // it slows as it flies
-    function flightPt(s, u) {
+    // Each shot carries its flight curve: share of the carry and share of the peak at equal steps of time, so the ball
+    // rushes out, peaks past half way and drops in steeply. flightPt takes the share of the shot's time in the air.
+    function flightPt(s, e) {
+      const c = s.curve, n = c.length / 2 - 1, k = clamp(e, 0, 1) * n, i = Math.min(n - 1, Math.floor(k)), f = k - i;
+      const u = c[2 * i] + (c[2 * i + 2] - c[2 * i]) * f, h = c[2 * i + 1] + (c[2 * i + 3] - c[2 * i + 1]) * f;
       const a = on(s.from, 0.03), b = on(s.land, 0.03);
-      const p = new T.Vector3().lerpVectors(a, b, u); p.y += s.apex * shape(u); return p;
+      const p = new T.Vector3().lerpVectors(a, b, u); p.y += s.apex * h; return p;
     }
     function rollPt(s, e) {   // a hop, a smaller one, then a roll that slows to a stop
       const h1 = Math.min(0.55, s.roll > 0 ? s.hop / Math.max(s.roll, 0.01) : 0), h2 = h1 * 0.35;
@@ -86,7 +87,7 @@
     function ballAt(t) {
       const s = segAt(t), e = clamp((t - s.t0) / (s.t1 - s.t0), 0, 1);
       if (s.name === 'address') return on(shots[0].from, 0.03);
-      if (s.name === 'flight') return flightPt(shots[s.s], along(e));
+      if (s.name === 'flight') return flightPt(shots[s.s], e);
       if (s.name === 'roll') return rollPt(shots[s.s], e);
       if (s.name === 'move') return on(shots[s.s].finish, 0.03);
       if (s.name === 'wait') return on(putts[s.p - 1].pts.at(-1), 0.03);
@@ -126,8 +127,8 @@
       return { p: on(s.from, up).addScaledVector(flat(d), -back).addScaledVector(flat(right(d)), 1 + 2 * s.k), l: on(add(s.from, d, 40 + 120 * s.k), 4 * s.k) };
     }
     function chaseCam(s, t0, t) {
-      const hang = Math.max(1.2, s.hang), u = along(clamp((t - t0) / hang, 0, 1));
-      const lag = flightPt(s, along(clamp((t - 0.5 - t0) / hang, 0, 1)));
+      const hang = Math.max(1.2, s.hang), u = clamp((t - t0) / hang, 0, 1);
+      const lag = flightPt(s, clamp((t - 0.5 - t0) / hang, 0, 1));
       const p = lag.clone().addScaledVector(flat(s.dir), -(8 + 18 * s.k)).addScaledVector(UP, 2 + 3.5 * s.k).addScaledVector(flat(right(s.dir)), 1 + 2 * s.k);
       const floor = surface(p.x, -p.z) + 2; if (p.y < floor) p.y = floor;
       return { p, l: flightPt(s, u).addScaledVector(flat(s.dir), 10 + 20 * s.k) };
@@ -275,7 +276,7 @@
       const dist = c.p.distanceTo(b), r = Math.max(0.0214, dist * 0.0042);
       ball.scale.setScalar(r); ball.position.copy(b).setY(b.y + r); ball.visible = s.name !== 'end';
       shots.forEach((sh, i) => {
-        const fl = flightOf(i), u = t < fl.t0 ? 0 : along(clamp((t - fl.t0) / (fl.t1 - fl.t0), 0, 1));
+        const fl = flightOf(i), u = t < fl.t0 ? 0 : clamp((t - fl.t0) / (fl.t1 - fl.t0), 0, 1);
         const pts = []; if (u > 0.002) for (let k = 0; k <= 60; k++) pts.push(flightPt(sh, (k / 60) * u));
         const radius = clamp(0.06 + 0.1 * sh.k, 0.06, 0.16);
         tube(tracer[i].core, pts, radius); tube(tracer[i].glow, pts, radius * 3);

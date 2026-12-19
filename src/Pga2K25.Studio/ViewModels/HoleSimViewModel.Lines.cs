@@ -133,7 +133,7 @@ public partial class HoleSimViewModel
                     {
                         if (pricing == LinePricing.DriveOnly) return LineGrading.TeeShots(m, clubs, pin, ground, sheet.Lies(), ctx?.Baseline ?? TableBaseline.LoadShipped(sheet.BaselineId), settings, terrain, w, condition);
                         var tc = ReferenceEquals(w, wind) ? ctx! : ctx!.WithWind(w);
-                        return LineGrading.TeeShots(m, clubs, pin, tc.Ground, sheet.Lies(), tc.Baseline, settings, terrain, w, condition, LinePricing.ThroughHole, tc, cancel.Token);
+                        return LineGrading.TeeShots(m, clubs, pin, tc.Ground, sheet.Lies(), tc.Baseline, settings, terrain, w, condition, LinePricing.ThroughHole, tc, cancel.Token, reach: sheet.Reach(playerId));
                     }
                     var s = LinesSpot(m, pin)!.Value;
                     var wc = ReferenceEquals(w, wind) ? ctx! : ctx!.WithWind(w);
