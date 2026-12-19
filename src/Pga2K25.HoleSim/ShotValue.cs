@@ -5,9 +5,10 @@ namespace Pga2K25.HoleSim;
 /// or a hazard (water or scrub, valued through the engine with its penalty). Through-the-hole tee pricing adds two:
 /// <see cref="Nearby"/>, the baseline plus the heat map's difference from it at spots within
 /// <see cref="ShotValue.NearbyYards"/>, and <see cref="Estimated"/>, the same from spots further away (beyond the
-/// golfer's reach, or well off the line of play).
+/// golfer's reach, or well off the line of play). <see cref="PlayedOn"/> (6.3) is a finish none of the maps value,
+/// priced by the play-out's own golfer playing on from it (<see cref="PlayOnMap"/>).
 /// </summary>
-public enum ValuedBy { Putting, ShortGame, HeatMap, Baseline, Hazard, Nearby, Estimated }
+public enum ValuedBy { Putting, ShortGame, HeatMap, Baseline, Hazard, Nearby, Estimated, PlayedOn }
 
 /// <summary>A finish's value: expected strokes still to play from it, penalties included, and how it was valued.</summary>
 public readonly record struct FinishValue(double Strokes, ValuedBy By);
