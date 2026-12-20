@@ -215,7 +215,10 @@ public static class ShotEngine
         double release = c.Rules.Release(plays);
         double reach = c.Golfer.MaxFrom(lie, fromTee);
         double carryGround = Math.Min(d - release, reach - release);   // can't carry further than the club allows
-        var (sdD, sdS) = c.Golfer.Spread(plays, c.Golfer.Mult(lie, fromTee));
+        // The spread is the swing's: a shot to a target out of reach is the longest the lie allows, not a longer one.
+        // (Spread by the target's distance grew with each shot of a play-out stranded off the heat map until the ball
+        // left the course and its value was NaN: Strategy's "Grade every condition" crash in 6.3.2.)
+        var (sdD, sdS) = c.Golfer.Spread(Math.Min(plays, reach), c.Golfer.Mult(lie, fromTee));
         double slopeCarry = 0, slopeSide = 0;
         if (!fromTee && lie != Ground.Green)
         {

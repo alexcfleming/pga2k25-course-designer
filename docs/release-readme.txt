@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 6.3.2
+COURSE DESIGNER STUDIO - release 6.3.3
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,16 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 6.3.3
+Strategy: Grade every condition works again.
+- On the hole design simulator's Strategy step, Grade every condition
+  could stop with "The strategy failed: Object reference not set to
+  an instance of an object." It happened with the terrain on, in the
+  game's H wind, when a drive finished in scrub or native out of
+  reach of the green. A shot at a target out of reach now spreads
+  like the longest shot the lie allows, so those play-outs finish the
+  hole and every condition is graded.
 
 NEW IN 6.3.2
 3D greens print in colour.
