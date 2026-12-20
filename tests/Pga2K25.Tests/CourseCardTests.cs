@@ -1,3 +1,4 @@
+using Pga2K25.Maps;
 using Pga2K25.CourseCard;
 using Pga2K25.CourseFormat;
 
@@ -271,7 +272,32 @@ public class CourseCardTests
         // Cassimbo's fairways overlap and hold sand: the total is under the outlines added up.
         double added = FairwayArea.From(course).Outlines.Sum(o => Geometry.Area(o));
         Assert.InRange(t.FairwaySquareMetres / added, 0.80, 0.97);
-        Assert.Equal(t.FairwaySquareMetres / (t.FairwaySquareMetres + t.GreenSquareMetres), t.FairwayShare!.Value, 9);
+        double all = t.FairwaySquareMetres + t.GreenSquareMetres + t.BunkerSquareMetres;
+        Assert.Equal(t.FairwaySquareMetres / all, t.FairwayShare!.Value, 9);
+        Assert.Equal(1, t.FairwayShare!.Value + t.GreenShare!.Value + t.BunkerShare!.Value, 9);
+    }
+
+    [Fact]
+    public void TurfAreas_CountAllTheSand_PaintedAndLinesIncluded()
+    {
+        // Cassimbo has bunker outlines, open bunker lines and painted bunker: all of it is sand.
+        var course = CourseFile.Load(CassimboPath).ReadModel();
+        var layers = CourseLayers.From(course);
+        var t = TurfAreas.From(course);
+        Assert.True(layers.BunkerRibbons.Count > 0 && layers.BunkerBrushes.Count > 0);
+        double outlines = TurfAreas.Measure(layers.BunkerAreas, []);
+        Assert.True(t.BunkerSquareMetres > outlines * 1.5);                  // lines and dabs add to the outlines
+        Assert.InRange(t.PaintedSandSquareMetres, 1, t.BunkerSquareMetres);
+        Assert.Equal(0, t.PotBunkers);
+    }
+
+    [Fact]
+    public void TurfAreas_WalledWaterIsNotSand()
+    {
+        // Berwick Coast's only bunker outline holds water planes: a walled stream, so no sand at all.
+        var course = CourseFile.Load(Path.Combine(TestPaths.SamplesDir, "berwick-coast.course")).ReadModel();
+        Assert.NotEmpty(CourseLayers.From(course).WaterWalls);
+        Assert.Equal(0, TurfAreas.From(course).BunkerSquareMetres);
     }
 
     [Fact]
@@ -282,5 +308,21 @@ public class CourseCardTests
         Assert.Contains("Greens drawn so far: 2 of 18.", CourseCardRenderer.TurfNote(new(1000, 100, 2, 18)));
         Assert.DoesNotContain("Percentages", CourseCardRenderer.TurfNote(new(1000, 0, 0, 18)));          // nothing to compare
         Assert.Null(new TurfAreas(0, 0, 0, 18).FairwayShare);
+
+        var sand = new TurfAreas(1000, 100, 18, 18, BunkerSquareMetres: 150, PaintedSandSquareMetres: 50);
+        Assert.Contains("10.0 sq ft of green and 15.0 of sand for every 100 of fairway", CourseCardRenderer.TurfNote(sand));
+        Assert.Contains("Sand includes painted bunker", CourseCardRenderer.TurfNote(sand));
+        Assert.Contains("Percentages", CourseCardRenderer.TurfNote(new(1000, 0, 0, 18, BunkerSquareMetres: 100)));   // fairway and sand compare
+        Assert.Equal(2, new TurfAreas(1000, 0, 0, 18, BunkerSquareMetres: 100).Kinds);
+        Assert.Equal(150.0 / 1250, sand.BunkerShare!.Value, 9);
+    }
+
+    [Fact]
+    public void DetailsCard_DrawsTheBunkerStrip()
+    {
+        var data = CourseCardData.From(CourseFile.Load(CassimboPath).ReadModel(), null, null, []);
+        using var r = new CourseCardRenderer(data, new CourseCardConfig(), null) { Turf = new TurfAreas(1000, 100, 18, 18, 150, PotBunkers: 2) };
+        using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(1224, 835));
+        r.DrawDetailsPage(surface.Canvas);
     }
 }

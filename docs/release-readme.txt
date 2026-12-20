@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 6.3.0
+COURSE DESIGNER STUDIO - release 6.3.1
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,20 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 6.3.1
+Course Details Card: bunkers join the fairway and green totals.
+- A third total, Bunkers, in square feet, square yards and acres,
+  with the one bar now split three ways so fairways, greens and
+  bunkers sit on the same scale. Percentages are of all three
+  together, and the line under the bar adds the sand for every
+  100 sq ft of fairway.
+- Bunkers are all the sand: bunker outlines, bunker lines at their
+  width, painted bunker and pot bunkers, with overlaps counted once.
+- A bunker outline filled with water is a walled stream or pond, so
+  it counts as water, not sand. Waste areas aren't counted.
+- Pot bunker size is an estimate, so a course with any carries
+  "PLACEHOLDER pot bunker size" under the figure.
 
 NEW IN 6.3.0
 Artisan Plan: the sea. Coastal courses now show their sea as a soft
