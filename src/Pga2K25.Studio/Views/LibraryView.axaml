@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Pga2K25.Studio.ViewModels"
+             xmlns:svc="using:Pga2K25.Studio.Services"
              x:Class="Pga2K25.Studio.Views.LibraryView"
              x:DataType="vm:LibraryViewModel">
   <DockPanel>
@@ -13,6 +14,11 @@
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
           <TextBlock Text="Course Designer" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <!-- The running build's version, read from the program itself so it never goes stale. -->
+          <Border Background="{StaticResource AccentTint}" BorderBrush="#C6DCCB" BorderThickness="1" CornerRadius="10" Padding="9,2" VerticalAlignment="Center"
+                  ToolTip.Tip="The version of Course Designer Studio you are running">
+            <TextBlock Text="{x:Static svc:AppVersion.Chip}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentInk}"/>
+          </Border>
           <TextBlock Text="Library" Classes="muted" VerticalAlignment="Center"/>
         </StackPanel>
       </DockPanel>
