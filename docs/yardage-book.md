@@ -81,7 +81,7 @@ A band between the map and the footer (`ProfileBandHeight`, 78 units; the map is
 
 With **3D green card** ticked on the Yardage book page (Studio: the **Add:** row, saved per course in `CourseExtras.YardageGreen3D`, off to start with; CLI `--green-3d`), each page gets a small card with the green as a 3D slab:
 
-- **The slab** is the greens book's 3D view: seen from the approach, heights stretched ×5, with contours, slope arrows (about 18, at half the greens book's line weight) and a flag at each pin. It is drawn as vectors in the PDF.
+- **The slab** is the greens book's 3D view: seen from the approach, heights stretched ×5, with contours, slope arrows (about 18, at half the greens book's line weight) and a flag at each pin. In the PDF the coloured surface is a 300 dpi picture and the rest is vectors (before 6.3.2 the surface printed white in the PDF; see the greens book's **3D Green**).
 - **Colours** run from deep green at the green's lowest point, through sage and straw, to the page's gold at its highest (`ElevationPalette.Clubhouse`). That keeps the card with the Clubhouse look; the greens book keeps its blue-to-red.
 - **Under the slab** are a low-to-high bar and the green's fall in inches. The greens book's cautions ("est. outline", "implausibly steep") follow in small type.
 - **Where it goes**: the map corner that covers least of the hole (`YardagePageRenderer.GreenCardRect`). Each corner is scored on this hole's fairways, greens, bunkers and line of play, and far more heavily on its numbers: carries, widths, aim points, spot heights, the tee labels and the green marker. Ties go to the top right, then the top left. The card stays inside the arc label columns at the sides, so no yardage on the arcs is hidden.

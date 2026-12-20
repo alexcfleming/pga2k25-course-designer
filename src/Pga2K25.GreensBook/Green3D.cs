@@ -269,12 +269,7 @@ public static class Green3DRenderer
         }
         canvas.Save();
         canvas.ClipPath(drape, antialias: true);
-        if (tp.Length > 0)
-        {
-            using var vertices = SKVertices.CreateCopy(SKVertexMode.Triangles, tp, null, tc);
-            using var paint = new SKPaint { IsAntialias = true, Color = SKColors.White };
-            canvas.DrawVertices(vertices, SKBlendMode.Modulate, paint);
-        }
+        if (tp.Length > 0) DrawSurface(canvas, tp, tc, drape);
 
         // 3. Contours on true heights, drawn on the stretched surface: white on colour, ink in mono.
         var contourInk = o.InColour ? SKColors.White : Ink;
@@ -359,6 +354,68 @@ public static class Green3DRenderer
         ink.Style = SKPaintStyle.Fill;
         canvas.DrawPath(head, ink);
         _ = k;
+    }
+
+    /// <summary>
+    /// Pixels per device pixel for the coloured surface. A PDF page's canvas already carries the book's 300 dpi raster
+    /// setting in its matrix, and a picture's canvas its own scale, so 1 paints the surface at the page's own resolution.
+    /// </summary>
+    internal const float SurfaceOversample = 1f;
+    const int SurfaceMaxPixels = 16_000_000;
+    const int SurfaceJpegQuality = 90;
+
+    /// <summary>
+    /// The coloured surface, painted into a picture first and then placed on the page. A PDF page drops per-vertex colours
+    /// (SkiaSharp's PDF writer fills the triangles with the paint's plain white), so drawing the vertices straight onto a PDF
+    /// left the greens book's and yardage book's 3D greens white. Painting them into a picture keeps the colour everywhere.
+    /// </summary>
+    internal static void DrawSurface(SKCanvas canvas, SKPoint[] tp, SKColor[] tc, SKPath edge)
+    {
+        var bounds = edge.Bounds;
+        bounds.Inflate(1, 1);
+        if (bounds.Width <= 0 || bounds.Height <= 0) return;
+        var m = canvas.TotalMatrix;
+        float device = (float)Math.Sqrt(Math.Abs(m.ScaleX * m.ScaleY - m.SkewX * m.SkewY));
+        float s = Math.Max(1f, device) * SurfaceOversample;
+        float px = bounds.Width * s, py = bounds.Height * s;
+        if (px * py > SurfaceMaxPixels) s *= (float)Math.Sqrt(SurfaceMaxPixels / (px * py));
+        int w = Math.Max(1, (int)Math.Ceiling(bounds.Width * s)), h = Math.Max(1, (int)Math.Ceiling(bounds.Height * s));
+        using var surface = SKSurface.Create(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Premul));
+        if (surface is null) return;
+        var c = surface.Canvas;
+        c.Clear(SKColors.Transparent);
+        c.Scale(s);
+        c.Translate(-bounds.Left, -bounds.Top);
+        using (var vertices = SKVertices.CreateCopy(SKVertexMode.Triangles, tp, null, tc))
+        using (var paint = new SKPaint { IsAntialias = true, Color = SKColors.White })
+            c.DrawVertices(vertices, SKBlendMode.Modulate, paint);
+        // Opaque and JPEG-encoded, so a PDF stores it compactly (lossless pictures made the greens book several times larger).
+        // The thin strip the triangles leave inside the outline takes the surface's average colour, not the page's white.
+        using var layer = surface.Snapshot();
+        using var flat = SKSurface.Create(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Premul));
+        if (flat is null) return;
+        flat.Canvas.Clear(SKColors.White);
+        flat.Canvas.Save();
+        flat.Canvas.Scale(s);
+        flat.Canvas.Translate(-bounds.Left, -bounds.Top);
+        using (var under = new SKPaint { IsAntialias = true, Color = Mean(tc) })
+            flat.Canvas.DrawPath(edge, under);
+        flat.Canvas.Restore();
+        flat.Canvas.DrawImage(layer, 0, 0);
+        using var opaque = flat.Snapshot();
+        using var jpeg = opaque.Encode(SKEncodedImageFormat.Jpeg, SurfaceJpegQuality);
+        using var image = SKImage.FromEncodedData(jpeg);
+        if (image is null) return;
+        using var place = new SKPaint { IsAntialias = true };
+        canvas.DrawImage(image, SKRect.Create(bounds.Left, bounds.Top, w / s, h / s), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), place);
+    }
+
+    static SKColor Mean(SKColor[] c)
+    {
+        long r = 0, g = 0, b = 0;
+        foreach (var x in c) { r += x.Red; g += x.Green; b += x.Blue; }
+        int n = Math.Max(1, c.Length);
+        return new SKColor((byte)(r / n), (byte)(g / n), (byte)(b / n));
     }
 
     static void Label(SKCanvas canvas, string text, float x, float y, float size, SKTypeface face, SKColor colour, SKTextAlign align)
