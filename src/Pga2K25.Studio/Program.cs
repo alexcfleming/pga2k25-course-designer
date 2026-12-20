@@ -30,7 +30,7 @@ static class Program
         {
             Directory.CreateDirectory(Path.GetDirectoryName(CrashLogPath)!);
             File.AppendAllText(CrashLogPath,
-                $"==== {DateTime.Now:yyyy-MM-dd HH:mm:ss} · version {typeof(Program).Assembly.GetName().Version}{Environment.NewLine}{ex}{Environment.NewLine}");
+                $"==== {DateTime.Now:yyyy-MM-dd HH:mm:ss} · version {Services.AppVersion.Number}{Environment.NewLine}{ex}{Environment.NewLine}");
         }
         catch { /* never let logging hide the original error */ }
     }
