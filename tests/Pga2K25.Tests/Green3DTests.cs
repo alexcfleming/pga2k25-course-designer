@@ -87,6 +87,68 @@ public class Green3DTests
         Assert.True(Render().AsSpan().SequenceEqual(Render()));
     }
 
+    /// <summary>
+    /// On a PDF page the slab keeps its colour. SkiaSharp's PDF writer fills vertex-coloured triangles with the
+    /// paint's plain white, so the greens book's and yardage book's 3D greens printed white in every PDF since 4.4 while
+    /// the pictures were coloured. The surface is now painted into a picture and placed on the page: the PDF carries one
+    /// compact colour image (JPEG, so the book stays its old size), and that image shows the ramp's blues low and reds high.
+    /// </summary>
+    [Fact]
+    public void Pdf_KeepsTheSurfaceColour()
+    {
+        var a = Shinnecock1.Value.Green;
+        using var face = SKTypeface.FromFamilyName("Georgia");
+        using var ms = new MemoryStream();
+        using (var doc = SKDocument.CreatePdf(ms, new SKDocumentPdfMetadata { RasterDpi = 300 }))   // as the books write it
+        {
+            Green3DRenderer.Draw(doc.BeginPage(600, 500), a, new SKRect(100, 100, 500, 400), new Green3DOptions { Exaggeration = 5 }, face, labels: false);
+            doc.EndPage();
+            doc.Close();
+        }
+        var pdf = ms.ToArray();
+        Assert.Contains("/DCTDecode", System.Text.Encoding.Latin1.GetString(pdf));
+        Assert.True(pdf.Length < 400_000, $"PDF {pdf.Length:N0} bytes");
+        var (w, h, rgb) = Assert.Single(PdfRgbImages(pdf));
+        Assert.True(w >= 1000, $"surface printed at about 300 dpi, not {w} px wide");
+        int blue = 0, red = 0;
+        for (int i = 0; i + 2 < rgb.Length; i += 3)
+        {
+            int r = rgb[i], g = rgb[i + 1], b = rgb[i + 2];
+            if (b > r + 60 && b > 120) blue++;
+            if (r > b + 80 && r > 150) red++;
+        }
+        Assert.True(blue > w * h / 100, $"blue low ground in the PDF ({blue} px)");
+        Assert.True(red > w * h / 100, $"red high ground in the PDF ({red} px)");
+    }
+
+    /// <summary>The colour images in a PDF that SkiaSharp wrote (JPEG or deflated RGB): width, height and RGB bytes.</summary>
+    static List<(int W, int H, byte[] Rgb)> PdfRgbImages(byte[] pdf)
+    {
+        var text = System.Text.Encoding.Latin1.GetString(pdf);
+        var found = new List<(int, int, byte[])>();
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text,
+                     @"<<(?<d>[^<>]*?/Subtype /Image[^<>]*?)>>\s*stream\r?\n"))
+        {
+            string d = m.Groups["d"].Value;
+            if (d.Contains("/DeviceGray")) continue;   // the alpha mask
+            int Num(string key) => int.Parse(System.Text.RegularExpressions.Regex.Match(d, key + @"\s+(\d+)").Groups[1].Value);
+            var raw = pdf.AsSpan(m.Index + m.Length, Num("/Length")).ToArray();
+            if (d.Contains("/DCTDecode"))
+            {
+                using var bmp = SKBitmap.Decode(raw);
+                found.Add((bmp.Width, bmp.Height, bmp.Pixels.SelectMany(p => new[] { p.Red, p.Green, p.Blue }).ToArray()));
+            }
+            else if (d.Contains("/FlateDecode"))
+            {
+                using var z = new System.IO.Compression.ZLibStream(new MemoryStream(raw), System.IO.Compression.CompressionMode.Decompress);
+                using var outp = new MemoryStream();
+                z.CopyTo(outp);
+                found.Add((Num("/Width"), Num("/Height"), outp.ToArray()));
+            }
+        }
+        return found;
+    }
+
     [Trait("Speed", "Slow")]
     [Fact]
     public void Build_With3D_WritesSideBySideStudiesThe3DSheetAndAPdf()
