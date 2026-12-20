@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 6.3.1
+COURSE DESIGNER STUDIO - release 6.3.2
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,16 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 6.3.2
+3D greens print in colour.
+- The 3D greens in the greens book and yardage book PDFs now print
+  in colour. They had printed white since 4.4, while the pictures
+  were coloured. PDFs are a little larger for it.
+Version on screen.
+- The Library page shows the version you are running in a green chip
+  next to "Course Designer", and the window title reads "Course
+  Designer Studio" with the version.
 
 NEW IN 6.3.1
 Course Details Card: bunkers join the fairway and green totals.
