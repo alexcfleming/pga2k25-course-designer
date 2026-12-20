@@ -13,16 +13,29 @@ namespace Pga2K25.CourseCard;
 /// <param name="GreenSquareMetres">Drawn greens.</param>
 /// <param name="DrawnGreens">Holes with a drawn green.</param>
 /// <param name="Holes">Holes on the course.</param>
-public sealed record TurfAreas(double FairwaySquareMetres, double GreenSquareMetres, int DrawnGreens, int Holes)
+/// <param name="BunkerSquareMetres">Sand: drawn bunker outlines and lines, painted bunker dabs and pot bunkers, overlaps
+/// counted once, less walled water (a bunker outline holding water planes is a stream or pond, not sand).</param>
+/// <param name="PotBunkers">Pot bunkers placed as objects; their size is an estimate (<see cref="ObjectInventory.PotBunkerRadiusMetres"/>).</param>
+/// <param name="PaintedSandSquareMetres">The part of the sand that only painted dabs make.</param>
+public sealed record TurfAreas(double FairwaySquareMetres, double GreenSquareMetres, int DrawnGreens, int Holes,
+    double BunkerSquareMetres = 0, int PotBunkers = 0, double PaintedSandSquareMetres = 0)
 {
     /// <summary>Distance between the rows the areas are measured along (m); along each row the edges are exact.</summary>
     public const double RowMetres = 0.25;
 
     public double FairwaySquareFeet => FairwaySquareMetres * GreenSizes.SquareFeetPerSquareMetre;
     public double GreenSquareFeet => GreenSquareMetres * GreenSizes.SquareFeetPerSquareMetre;
+    public double BunkerSquareFeet => BunkerSquareMetres * GreenSizes.SquareFeetPerSquareMetre;
 
-    /// <summary>The fairways' share of the two together, 0–1; null when neither is drawn.</summary>
-    public double? FairwayShare => FairwaySquareMetres + GreenSquareMetres is var t and > 0 ? FairwaySquareMetres / t : null;
+    double Total => FairwaySquareMetres + GreenSquareMetres + BunkerSquareMetres;
+
+    /// <summary>The fairways' share of all three together, 0–1; null when none is drawn.</summary>
+    public double? FairwayShare => Total > 0 ? FairwaySquareMetres / Total : null;
+    public double? GreenShare => Total > 0 ? GreenSquareMetres / Total : null;
+    public double? BunkerShare => Total > 0 ? BunkerSquareMetres / Total : null;
+
+    /// <summary>How many of the three have any area; shares and the bar need two.</summary>
+    public int Kinds => (FairwaySquareMetres > 0 ? 1 : 0) + (GreenSquareMetres > 0 ? 1 : 0) + (BunkerSquareMetres > 0 ? 1 : 0);
 
     /// <summary>Greens as a share of the fairways; null without both.</summary>
     public double? GreensPerFairway => FairwaySquareMetres > 0 && GreenSquareMetres > 0 ? GreenSquareMetres / FairwaySquareMetres : null;
@@ -38,7 +51,14 @@ public sealed record TurfAreas(double FairwaySquareMetres, double GreenSquareMet
         cuts.AddRange(layers.WaterWalls);
         foreach (var r in layers.BunkerRibbons.Concat(layers.WasteRibbons)) cuts.AddRange(Pieces(r.Points, r.Width / 2));
         foreach (var d in layers.BunkerBrushes.Concat(layers.WasteBrushes)) cuts.Add(Circle(d.Centre, d.Radius));
-        return new(Measure(FairwayArea.From(course).Outlines, cuts), Measure(greens, []), greens.Count, course.Holes.Count);
+
+        var drawnSand = new List<IReadOnlyList<Vec2>>(layers.BunkerAreas);
+        foreach (var r in layers.BunkerRibbons) drawnSand.AddRange(Pieces(r.Points, r.Width / 2));
+        var sand = new List<IReadOnlyList<Vec2>>(drawnSand);
+        foreach (var d in layers.BunkerBrushes) sand.Add(Circle(d.Centre, d.Radius));   // painted dabs and pot bunkers
+        double bunker = Measure(sand, layers.WaterWalls), drawn = Measure(drawnSand, layers.WaterWalls);
+        return new(Measure(FairwayArea.From(course).Outlines, cuts), Measure(greens, []), greens.Count, course.Holes.Count,
+            bunker, ObjectInventory.PotBunkers(course).Count(), bunker - drawn);
     }
 
     /// <summary>The area (m²) inside any of <paramref name="shapes"/> and none of <paramref name="cuts"/>.</summary>
