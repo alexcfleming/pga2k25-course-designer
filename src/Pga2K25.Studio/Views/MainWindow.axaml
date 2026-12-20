@@ -2,10 +2,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Pga2K25.Studio.ViewModels"
         xmlns:views="using:Pga2K25.Studio.Views"
+        xmlns:svc="using:Pga2K25.Studio.Services"
         x:Class="Pga2K25.Studio.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="avares://CourseDesignerStudio/Assets/app.ico"
-        Title="Course Designer" Width="1440" Height="920" MinWidth="960" MinHeight="640"
+        Title="{x:Static svc:AppVersion.WindowTitle}" Width="1440" Height="920" MinWidth="960" MinHeight="640"
         Background="{StaticResource Ground}">
   <Window.DataTemplates>
     <DataTemplate DataType="vm:LibraryViewModel">
