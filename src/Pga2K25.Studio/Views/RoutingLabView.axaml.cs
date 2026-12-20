@@ -75,7 +75,7 @@ public partial class RoutingLabView : UserControl
     }
 
     RoutingLabViewModel? Lab => DataContext as RoutingLabViewModel;
-    Image? MapImage => this.FindControl<Image>("MapImage");
+    Image? MapImageControl => this.FindControl<Image>("MapImage");
 
     /// <summary>The sequence row or out-of-play row under <paramref name="v"/>, with its control (buttons inside a row don't drag).</summary>
     static (object? Item, Control? Row) RowAt(Visual? v)
@@ -92,7 +92,7 @@ public partial class RoutingLabView : UserControl
     /// <summary>The map badge under a point on the page, and its circle on the page.</summary>
     (Pga2K25.Routing.RoutingMap.BadgeSpot Spot, Rect Mark)? BadgeAt(Point onPage)
     {
-        if (MapImage is not { } img || Lab is not { } lab || img.Bounds.Width < 1) return null;
+        if (MapImageControl is not { } img || Lab is not { } lab || img.Bounds.Width < 1) return null;
         if (this.TranslatePoint(onPage, img) is not { } p) return null;
         double s = Math.Min(img.Bounds.Width / RoutingLabViewModel.MapWidth, img.Bounds.Height / RoutingLabViewModel.MapHeight);
         double ox = (img.Bounds.Width - RoutingLabViewModel.MapWidth * s) / 2, oy = (img.Bounds.Height - RoutingLabViewModel.MapHeight * s) / 2;
@@ -117,7 +117,7 @@ public partial class RoutingLabView : UserControl
         var (item, row) = RowAt(e.Source as Visual);
         if (item is SequenceCardViewModel card) { _drag = new Drag(card.Slot, null, $"Slot {card.Slot} · {card.From}"); row!.Focus(NavigationMethod.Pointer); }
         else if (item is PoolRowViewModel hole) _drag = new Drag(null, hole.Id, $"Club {hole.Id} (out of play)");
-        else if (e.Source is Visual v && MapImage is { } img && (v == img || v.GetVisualAncestors().Contains(img)) && BadgeAt(_start) is { } b)
+        else if (e.Source is Visual v && MapImageControl is { } img && (v == img || v.GetVisualAncestors().Contains(img)) && BadgeAt(_start) is { } b)
             _drag = b.Spot.Slot is { } slot ? new Drag(slot, null, $"Slot {slot} · club {b.Spot.HoleId}") : new Drag(null, b.Spot.HoleId, $"Club {b.Spot.HoleId} (out of play)");
     }
 

@@ -409,6 +409,33 @@ public class HoleSimStrategyTests
         }
     }
 
+    /// <summary>
+    /// 6.3.3: a shot at a target out of reach (a play-out off the heat map aims at the pin) spreads like the longest
+    /// shot the lie allows. Spread by the target's distance, a play-out from scrub 300 yds out went backwards, aimed
+    /// further each shot and left the course, its value NaN: Strategy's "Grade every condition" crash on terrain-on
+    /// holes in the game's H wind.
+    /// </summary>
+    [Fact]
+    public void An_out_of_reach_shot_spreads_like_the_longest_it_can_hit()
+    {
+        var c = StrategyFixtures.ScrubLeft();
+        var from = new FramePoint(-60, 200);
+        Assert.Equal(HoleSim.Ground.Scrub, c.Grid.At(from));
+        double reach = c.Golfer.MaxFrom(HoleSim.Ground.Scrub, false);
+        var far = new FramePoint(0, 1500);
+        foreach (var (dd, sd) in ShotDraws.For(5, 300))
+        {
+            var a = ShotEngine.Shoot(c, from, far, 1, dd, sd, value: false);
+            Assert.True(a.Landing.DistanceTo(from) < reach * 2, $"landed {a.Landing.DistanceTo(from):0} yds from a {reach:0}-yd lie");
+            Assert.True(a.Landing.Along > from.Along - reach, $"landed {from.Along - a.Landing.Along:0} yds behind the ball");
+        }
+        // Out of reach, the spread no longer depends on how far past reach the target is.
+        var (dd0, sd0) = ShotDraws.For(5, 1)[0];
+        var x = ShotEngine.Shoot(c, from, far, 1, dd0, sd0, value: false);
+        var y = ShotEngine.Shoot(c, from, new FramePoint(0, 900), 1, dd0, sd0, value: false);
+        Assert.Equal(x.Landing.DistanceTo(from), y.Landing.DistanceTo(from), 6);
+    }
+
     /// <summary>6.3: every finish in one cell reads one value, and two maps of the same hole give the same values.</summary>
     [Fact]
     public void Played_on_values_are_fixed_per_cell()

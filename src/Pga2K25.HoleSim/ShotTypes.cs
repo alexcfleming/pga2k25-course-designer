@@ -106,8 +106,8 @@ public static class ShotTypes
     static (ShotType, double, List<string>) Open(LineGrade g, StrategySettings t)
     {
         int notViable = g.Candidates.Count(c => !g.Viable(c));
-        var worst = g.Candidates.Where(g.Viable).MaxBy(HazardShare)!;
-        double share = HazardShare(worst);
+        var worst = g.Candidates.Where(g.Viable).MaxBy(HazardShare);
+        double share = worst is null ? 0 : HazardShare(worst);
         var ev = new List<string> { $"{g.Candidates.Count - notViable} of {g.Candidates.Count} plays viable.", $"Highest hazard share on a viable play {P(share)} (allowed {P(t.OpenHazardMax)})." };
         if (notViable > 0) return (ShotType.Open, -(double)notViable / g.Candidates.Count, ev);
         return (ShotType.Open, (t.OpenHazardMax - share) / Math.Max(1e-9, t.OpenHazardMax), ev);
