@@ -293,7 +293,7 @@ public static class FriedEggSheetRenderer
     }
 
     /// <summary>Greedy word wrap at a width in page units.</summary>
-    internal static List<string> Wrap(string text, SKFont font, float width)
+    public static List<string> Wrap(string text, SKFont font, float width)
     {
         var lines = new List<string>();
         var line = "";

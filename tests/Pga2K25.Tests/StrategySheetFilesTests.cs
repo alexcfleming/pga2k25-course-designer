@@ -41,4 +41,33 @@ public class StrategySheetFilesTests
     [Fact]
     public void A_course_with_no_hole_sim_folder_has_no_sheets()
         => Assert.Empty(StrategySheetFiles.List(Path.Combine(Path.GetTempPath(), "no-such-" + Guid.NewGuid().ToString("N"))));
+
+    [Fact]
+    public void The_Fried_Egg_sheet_sits_beside_the_strategy_sheet_and_is_not_listed_as_one()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "sheetfiles-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(StrategySheetFiles.Folder(root));
+            File.WriteAllText(StrategySheetFiles.PathFor(root, 4, WindSetting.Calm), "pdf");
+            string fe = StrategySheetFiles.FriedEggPathFor(root, 4, WindSetting.Calm);
+            File.WriteAllText(fe, "pdf");
+            Assert.EndsWith("H04 strategy sheet - Fried Egg.pdf", fe);
+            Assert.Equal(StrategySheetFiles.Folder(root), Path.GetDirectoryName(fe));
+            Assert.Single(StrategySheetFiles.List(root));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void Fried_Egg_sheet_notes_wrap_inside_their_column_and_keep_every_word()
+    {
+        using var face = SkiaSharp.SKTypeface.FromFile(Path.Combine(AppContext.BaseDirectory, "fonts", "lora", "Lora[wght].ttf"));
+        using var font = new SkiaSharp.SKFont(face, 14.5f);
+        const string text = "3 · The left side of the fairway, 61–159 yds out, is the place to be for pins 1·2·3·4. It plays 0.21 easier than the rest of the fairway at the same distance. Worth 0.21 strokes.";
+        var lines = FriedEggSheetRenderer.Wrap(text, font, 300);
+        Assert.True(lines.Count > 1);
+        Assert.All(lines, l => Assert.True(font.MeasureText(l) <= 300 || !l.Contains(' '), l));
+        Assert.Equal(text, string.Join(" ", lines));
+    }
 }

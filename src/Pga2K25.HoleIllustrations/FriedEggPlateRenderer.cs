@@ -315,7 +315,7 @@ public sealed class FriedEggPlateRenderer : IPlateRenderer
     /// along the line of play from the tees to the fairway, so cascading tees read as a chain of pads, the way a hand
     /// sketch draws them. Past that point the rough is as before.
     /// </summary>
-    internal static SKPath TeeZoneRough(SKPath rough, HoleAnalysis a, LandscapeProjection proj, IReadOnlyList<SKPoint> route, float ppy,
+    public static SKPath TeeZoneRough(SKPath rough, HoleAnalysis a, LandscapeProjection proj, IReadOnlyList<SKPoint> route, float ppy,
         Func<List<Vec2>, bool> own, Func<List<Vec2>, SKPath> path)
     {
         var tees = a.TeeSets.Select(t => proj.Pixel(t.Tee)).Distinct().ToList();

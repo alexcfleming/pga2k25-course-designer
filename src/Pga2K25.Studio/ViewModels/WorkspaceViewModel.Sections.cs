@@ -62,7 +62,7 @@ public partial class WorkspaceViewModel
         if (!Busy) Status = "";   // the last page's status line doesn't carry over
         if (value == HoleSimSection && HoleSim is null)
         {
-            HoleSim = new HoleSimViewModel(Entry.Path, Entry.Name, OutputFolder);
+            HoleSim = new HoleSimViewModel(Entry.Path, Entry.Name, OutputFolder) { Credit = Settings.Credit };
             HoleSim.ShowIn3D = ShowShotsIn3D;
         }
         HoleSim?.SetActive(value == HoleSimSection);

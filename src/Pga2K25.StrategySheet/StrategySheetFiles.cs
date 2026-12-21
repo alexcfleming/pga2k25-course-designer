@@ -20,6 +20,10 @@ public static partial class StrategySheetFiles
     public static string PathFor(string outputDir, int hole, WindSetting wind) =>
         Path.Combine(Folder(outputDir), wind.IsCalm ? $"H{hole:00} strategy sheet.pdf" : $"H{hole:00} strategy sheet ({wind.Label}).pdf");
 
+    /// <summary>6.4.0: the Fried Egg strategy sheet beside it (<c>HNN strategy sheet - Fried Egg.pdf</c>); <see cref="List"/> skips it.</summary>
+    public static string FriedEggPathFor(string outputDir, int hole, WindSetting wind) =>
+        Path.Combine(Folder(outputDir), wind.IsCalm ? $"H{hole:00} strategy sheet - Fried Egg.pdf" : $"H{hole:00} strategy sheet - Fried Egg ({wind.Label}).pdf");
+
     [GeneratedRegex(@"^H(\d{2}) strategy sheet(?: \((.+)\))?\.pdf$", RegexOptions.IgnoreCase)]
     private static partial Regex SheetName();
 

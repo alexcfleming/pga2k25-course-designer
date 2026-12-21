@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 6.3.3
+COURSE DESIGNER STUDIO - release 6.4.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,29 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 6.4.0
+Fried Egg strategy sheet.
+- A quieter, one-page version of the strategy sheet, built beside it
+  when "Also the Fried Egg sheet" is ticked on the Strategy step
+  (ticked by default). Saved as "HNN strategy sheet - Fried Egg.pdf"
+  in the Hole Sim folder.
+- The Fried Egg plate on a 10-yd grid fitted to the hole, with 50-yd
+  lines and yards along the top from the back tee, spot heights in
+  feet from the back tee, and the scratch player's line.
+- A ruled header (course, hole name, designer; hole, par, yards for
+  each tee set), four or five numbered notes keyed to numbered discs
+  on the drawing, and a ruled Notes area to write on.
+- One player only: Power Drive from the back tee, called Scratch.
+  Every figure in a note comes from the strategy sheet's run or the
+  hole's measurements: the tee spread and height, the scratch landing,
+  the biggest decisions in strokes, the pin where the angle in matters
+  most, and the green's depth and costliest wrong side.
+Fried Egg plates: tees float, and ridges show on the fairway.
+- The tees no longer sit in a blob of rough. They float as pads with a
+  thin edge, joined to the fairway by a narrow mown strip.
+- Ridges and hollows inside the fairway are combed in deep olive at
+  full strength (from an 8% bank), where they were half strength.
 
 NEW IN 6.3.3
 Strategy: Grade every condition works again.
