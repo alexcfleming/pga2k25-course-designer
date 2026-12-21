@@ -409,6 +409,11 @@ public sealed class FriedEggPlateRenderer : IPlateRenderer
     /// than 12 %, the way a sketch shows a bank: the contours themselves aren't drawn. Fainter on the turf, fading out
     /// 35–55 yds from play.
     /// </summary>
+    /// <summary>On the turf: the gentlest bank that gets a comb, and how strong the comb is against the rough's.</summary>
+    const double TurfHachureSlope = 0.08, TurfHachureStrength = 1.0;
+    /// <summary>The turf's combs are a deep olive, the way a sketch darkens a ridge in green, so they read on the fairway wash.</summary>
+    static readonly SKColor TurfLead = SKColor.Parse("#2f3514");
+
     static void Hachures(SKCanvas c, Heightfield field, LandscapeProjection proj, SKRect bounds, SKPath green, SKPath turf, Func<SKPoint, float> fromPlay, Random rnd)
     {
         // Pencil, not pen: grainy edges (a fine wobble) softened a touch, in graphite rather than black ink.
@@ -460,20 +465,22 @@ public sealed class FriedEggPlateRenderer : IPlateRenderer
                     var wpt = proj.Unpixel(mid);
                     var g = field.Gradient(wpt);
                     double slope = g.Length;
-                    if (slope < 0.12) continue;
+                    // 6.4.0: ridges and hollows inside the fairway are the point of the sketch, so turf shows gentler
+                    // banks (8 %) at nearly full strength rather than half.
+                    bool onTurf = turf.Contains(mid.X, mid.Y);
+                    if (slope < (onTurf ? TurfHachureSlope : 0.12)) continue;
                     var down = proj.Pixel(wpt - g * (1 / slope)) - mid;
                     float dl = MathF.Max(0.001f, down.Length);
                     var dir = new SKPoint(down.X / dl, down.Y / dl);
                     float len = (float)Math.Clamp(5 + 48 * slope, 6, 18) * Q, seg = SKPoint.Distance(a0, a1);
                     float fade = Math.Clamp((55 - fromPlay(mid)) / 20, 0, 1);
-                    bool onTurf = turf.Contains(mid.X, mid.Y);
                     float width = (float)Math.Clamp(0.9 + 1.2 * slope, 1.0, 1.6) * Q;
-                    byte alpha = (byte)(Math.Clamp(100 + 500 * slope, 115, 200) * fade * (onTurf ? 0.5 : 1));
+                    byte alpha = (byte)(Math.Clamp(100 + 500 * slope, 115, 200) * fade * (onTurf ? TurfHachureStrength : 1));
                     for (float u = carry; u < seg; u += spacing)
                     {
                         var at = new SKPoint(a0.X + (a1.X - a0.X) * u / seg, a0.Y + (a1.Y - a0.Y) * u / seg);
                         float l = len * (0.75f + 0.5f * (float)rnd.NextDouble());
-                        PencilStroke(c, at, new SKPoint(at.X + dir.X * l, at.Y + dir.Y * l), width, alpha, stroke, rnd);
+                        PencilStroke(c, at, new SKPoint(at.X + dir.X * l, at.Y + dir.Y * l), onTurf ? width * 1.15f : width, alpha, stroke, rnd, onTurf ? TurfLead : null);
                         carry = spacing - (seg - u);
                     }
                     carry = Math.Clamp(carry, 0, spacing);
@@ -488,8 +495,9 @@ static readonly SKColor Graphite = SKColor.Parse("#3b3a33");
     /// thinner pass beside it that lifts off early, so the stroke is heavier where the pencil lands and grainy along its
     /// length. Same place and length as a pen line; only the mark changes.
     /// </summary>
-    static void PencilStroke(SKCanvas c, SKPoint a, SKPoint b, float width, byte alpha, SKPaint paint, Random rnd)
+    static void PencilStroke(SKCanvas c, SKPoint a, SKPoint b, float width, byte alpha, SKPaint paint, Random rnd, SKColor? lead = null)
     {
+        var colour = lead ?? Graphite;
         float dx = b.X - a.X, dy = b.Y - a.Y, len = MathF.Sqrt(dx * dx + dy * dy);
         if (len < 0.5f || alpha == 0) return;
         float nx = -dy / len, ny = dx / len;
@@ -499,7 +507,7 @@ static readonly SKColor Graphite = SKColor.Parse("#3b3a33");
             main.MoveTo(a);
             main.QuadTo(a.X + dx / 2 + nx * bow, a.Y + dy / 2 + ny * bow, b.X, b.Y);
             paint.StrokeWidth = width;
-            paint.Color = Graphite.WithAlpha((byte)(alpha * 0.8f));
+            paint.Color = colour.WithAlpha((byte)(alpha * 0.8f));
             c.DrawPath(main, paint);
         }
         float side = (rnd.NextDouble() < 0.5 ? -1 : 1) * width * 0.45f, reach = 0.55f + 0.3f * (float)rnd.NextDouble();
@@ -509,7 +517,7 @@ static readonly SKColor Graphite = SKColor.Parse("#3b3a33");
             second.QuadTo(a.X + dx * reach / 2 + nx * (side + bow * reach), a.Y + dy * reach / 2 + ny * (side + bow * reach),
                 a.X + dx * reach + nx * side, a.Y + dy * reach + ny * side);
             paint.StrokeWidth = width * 0.6f;
-            paint.Color = Graphite.WithAlpha((byte)(alpha * 0.5f));
+            paint.Color = colour.WithAlpha((byte)(alpha * 0.5f));
             c.DrawPath(second, paint);
         }
     }
