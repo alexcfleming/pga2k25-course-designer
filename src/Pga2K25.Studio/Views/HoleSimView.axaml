@@ -1146,6 +1146,8 @@
               <Button Content="Build strategy sheet" Command="{Binding BuildStrategySheetCommand}" IsEnabled="{Binding !SheetBusy}"/>
               <Button Content="{Binding SheetWindText}" Command="{Binding BuildStrategySheetWindCommand}" IsEnabled="{Binding CanBuildSheetWind}"/>
               <Button Content="{Binding BuiltSheetsButtonText}" Command="{Binding ToggleBuiltSheetsCommand}"/>
+              <CheckBox Content="Also the Fried Egg sheet" IsChecked="{Binding SheetFriedEgg}" VerticalAlignment="Center"
+                        ToolTip.Tip="A quieter one-page version: the Fried Egg plate on a yard grid, the scratch player's line, numbered notes and a Notes area. Saved beside the strategy sheet."/>
               <ProgressBar IsIndeterminate="True" Width="160" IsVisible="{Binding SheetBusy}" VerticalAlignment="Center"/>
             </StackPanel>
             <TextBlock Text="{Binding SheetStatus}" Classes="small" TextWrapping="Wrap" IsVisible="{Binding SheetStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>

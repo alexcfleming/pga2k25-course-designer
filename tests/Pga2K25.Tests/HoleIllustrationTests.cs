@@ -322,6 +322,29 @@ public class HoleIllustrationTests
 
     /// <summary>The Fried Egg look turns the hole a quarter turn: play runs left to right, the back tee left of the green.</summary>
     [Trait("Speed", "Slow")]
+    /// <summary>6.4.0: off to the side between the tees and the landing fairway the paper shows, not a blob of rough.</summary>
+    [Fact]
+    public void FriedEgg_TeesFloat_WithNoRoughBesideTheWalkToTheFairway()
+    {
+        var a = Analyses[1].Value;
+        using var r = new FriedEggPlateRenderer(Options with { Look = IllustrationLook.FriedEgg });
+        using var plate = r.Render(a);
+        var proj = (FriedEggPlateRenderer.LandscapeProjection)plate.Projection;
+        using var bmp = SKBitmap.FromImage(plate.Art);
+        var side = new Vec2(a.Forward.Z, -a.Forward.X);
+        var paper = SKColor.Parse("#f8e9b3");
+        foreach (int along in new[] { 60, 90 })
+            foreach (int lat in new[] { -25, 25 })
+            {
+                var px = proj.Pixel(a.BackTee + a.Forward * (along * HoleAnalysis.Yard) + side * (lat * HoleAnalysis.Yard));
+                // The median over a small patch, so a fescue tuft drawn on the paper doesn't count as rough.
+                var reds = new List<int>();
+                for (int dx = -6; dx <= 6; dx += 2) for (int dy = -6; dy <= 6; dy += 2) reds.Add(bmp.GetPixel((int)px.X + dx, (int)px.Y + dy).Red);
+                reds.Sort();
+                Assert.True(Math.Abs(reds[reds.Count / 2] - paper.Red) < 20, $"{along} yds out, {lat} yds aside: red {reds[reds.Count / 2]}, paper {paper.Red}");
+            }
+    }
+
     [Theory]
     [InlineData(5)]
     [InlineData(7)]

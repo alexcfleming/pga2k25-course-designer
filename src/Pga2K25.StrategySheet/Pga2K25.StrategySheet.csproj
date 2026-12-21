@@ -5,6 +5,7 @@
     <ProjectReference Include="..\Pga2K25.Maps\Pga2K25.Maps.csproj" />
     <ProjectReference Include="..\Pga2K25.YardageBook\Pga2K25.YardageBook.csproj" />
     <ProjectReference Include="..\Pga2K25.HoleSim\Pga2K25.HoleSim.csproj" />
+    <ProjectReference Include="..\Pga2K25.HoleIllustrations\Pga2K25.HoleIllustrations.csproj" />
   </ItemGroup>
 
   <ItemGroup>

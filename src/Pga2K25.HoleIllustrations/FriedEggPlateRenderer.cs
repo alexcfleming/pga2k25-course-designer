@@ -152,9 +152,10 @@ public sealed class FriedEggPlateRenderer : IPlateRenderer
             stroke.GetFillPath(line, corridor);
         }
         using var roughAll = InkLines.Union(a.Rough.Where(Own).Select(r => Path(r)));
-        using var rough = roughAll.Op(corridor, SKPathOp.Intersect) ?? new SKPath();
+        using var roughWide = roughAll.Op(corridor, SKPathOp.Intersect) ?? new SKPath();
         using var fairway = InkLines.Union(a.Fairways.Where(Own).Select(f => Path(f)));
         using var green = InkLines.Union(a.Greens.Where(Own).Select(g => Path(g)));
+        using var rough = TeeZoneRough(roughWide, a, proj, route, ppy, Own, s => Path(s));
         using var turf = rough.Op(fairway, SKPathOp.Union) ?? new SKPath();
 
         var info = new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Premul);
@@ -305,6 +306,77 @@ public sealed class FriedEggPlateRenderer : IPlateRenderer
         }
     }
 
+    /// <summary>Rough kept round a tee pad or beside the mown ribbon from the tees (yds).</summary>
+    const double TeeHugYards = 6, RibbonYards = 14;
+
+    /// <summary>
+    /// 6.4.0: the tees no longer sit in a blob of rough. Behind the landing fairway (the first fairway shape clear of the
+    /// tees), rough only stays as a thin hug round the tee pads, round any fairway there, and as a narrow mown ribbon
+    /// along the line of play from the tees to the fairway, so cascading tees read as a chain of pads, the way a hand
+    /// sketch draws them. Past that point the rough is as before.
+    /// </summary>
+    public static SKPath TeeZoneRough(SKPath rough, HoleAnalysis a, LandscapeProjection proj, IReadOnlyList<SKPoint> route, float ppy,
+        Func<List<Vec2>, bool> own, Func<List<Vec2>, SKPath> path)
+    {
+        var tees = a.TeeSets.Select(t => proj.Pixel(t.Tee)).Distinct().ToList();
+        if (tees.Count == 0 || rough.IsEmpty) return new SKPath(rough);
+        float teeFront = tees.Max(t => t.X);
+
+        // The landing fairway starts at the left edge of the first fairway shape (or the green) that holds no tee.
+        float start = float.MaxValue;
+        var nearTee = new List<SKPath>();
+        foreach (var f in a.Fairways.Where(own).Concat(a.Greens.Where(own)))
+        {
+            var p = path(f);
+            var reach = SKRect.Inflate(p.Bounds, 15 * ppy, 15 * ppy);
+            if (tees.Any(t => reach.Contains(t))) { nearTee.Add(p); continue; }
+            if (p.Bounds.Right > teeFront) start = Math.Min(start, p.Bounds.Left);
+            p.Dispose();
+        }
+        if (start == float.MaxValue || start - teeFront < 20 * ppy) { nearTee.ForEach(p => p.Dispose()); return new SKPath(rough); }
+        // The zone: round the chain of tees, out to just short of the landing fairway, so its edge is an arc, not a cut.
+        using var zone = new SKPath();
+        using (var reachPen = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 * (start - teeFront - 4 * ppy), StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round })
+        using (var chain = new SKPath())
+        {
+            var ordered = tees.OrderBy(t => t.X).ToList();
+            chain.MoveTo(ordered[0]);
+            foreach (var t in ordered.Skip(1)) chain.LineTo(t);
+            if (ordered.Count == 1) chain.LineTo(ordered[0].X + 0.5f, ordered[0].Y);
+            reachPen.GetFillPath(chain, zone);
+        }
+        // Short of the landing fairway the rough only hugs it, so no wedge of rough is left between the ribbon and it.
+        var rb = rough.Bounds;
+        zone.AddRect(new SKRect(rb.Left - 10, rb.Top - 10, start, rb.Bottom + 10));
+        zone.FillType = SKPathFillType.Winding;
+
+        // What survives in the zone: hugs round the tee pads and any fairway there, and the ribbon from the tees.
+        var keep = new List<SKPath>();
+        foreach (var t in tees) { var d = new SKPath(); d.AddCircle(t.X, t.Y, (float)(TeeHugYards + 4) * ppy); keep.Add(d); }
+        using (var hug = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = (float)(2 * TeeHugYards) * ppy, StrokeJoin = SKStrokeJoin.Round })
+            foreach (var p in nearTee) { var o = new SKPath(); hug.GetFillPath(p, o); keep.Add(o.Op(p, SKPathOp.Union) ?? o); p.Dispose(); }
+        using (var ribbon = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = (float)RibbonYards * ppy, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round })
+        using (var line = new SKPath())
+        {
+            var first = tees.OrderBy(t => t.X).First();
+            line.MoveTo(first);
+            foreach (var t in tees.OrderBy(t => t.X).Skip(1)) line.LineTo(t);
+            foreach (var q in route.Where(q => q.X > teeFront)) line.LineTo(q);
+            var r = new SKPath(); ribbon.GetFillPath(line, r); keep.Add(r);
+        }
+        foreach (var f in a.Fairways.Where(own))
+        {
+            using var p = path(f);
+            if (p.Bounds.Left < start - 1 || p.Bounds.Right <= start) continue;
+            using var hugPen = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = (float)(4 * TeeHugYards) * ppy, StrokeJoin = SKStrokeJoin.Round };
+            var o = new SKPath(); hugPen.GetFillPath(p, o); keep.Add(o);
+        }
+        using var keepAll = InkLines.Union(keep);
+        keep.ForEach(p => p.Dispose());
+        using var drop = zone.Op(keepAll, SKPathOp.Difference) ?? new SKPath();
+        return rough.Op(drop, SKPathOp.Difference) ?? new SKPath(rough);
+    }
+
     /// <summary>Slopes facing away from a light at the top left go darker, inside the turf only.</summary>
     static void Hillshade(SKCanvas c, Heightfield field, LandscapeProjection proj, SKPath turf, int w, int h)
     {
@@ -337,6 +409,11 @@ public sealed class FriedEggPlateRenderer : IPlateRenderer
     /// than 12 %, the way a sketch shows a bank: the contours themselves aren't drawn. Fainter on the turf, fading out
     /// 35–55 yds from play.
     /// </summary>
+    /// <summary>On the turf: the gentlest bank that gets a comb, and how strong the comb is against the rough's.</summary>
+    const double TurfHachureSlope = 0.08, TurfHachureStrength = 1.0;
+    /// <summary>The turf's combs are a deep olive, the way a sketch darkens a ridge in green, so they read on the fairway wash.</summary>
+    static readonly SKColor TurfLead = SKColor.Parse("#2f3514");
+
     static void Hachures(SKCanvas c, Heightfield field, LandscapeProjection proj, SKRect bounds, SKPath green, SKPath turf, Func<SKPoint, float> fromPlay, Random rnd)
     {
         // Pencil, not pen: grainy edges (a fine wobble) softened a touch, in graphite rather than black ink.
@@ -388,20 +465,22 @@ public sealed class FriedEggPlateRenderer : IPlateRenderer
                     var wpt = proj.Unpixel(mid);
                     var g = field.Gradient(wpt);
                     double slope = g.Length;
-                    if (slope < 0.12) continue;
+                    // 6.4.0: ridges and hollows inside the fairway are the point of the sketch, so turf shows gentler
+                    // banks (8 %) at nearly full strength rather than half.
+                    bool onTurf = turf.Contains(mid.X, mid.Y);
+                    if (slope < (onTurf ? TurfHachureSlope : 0.12)) continue;
                     var down = proj.Pixel(wpt - g * (1 / slope)) - mid;
                     float dl = MathF.Max(0.001f, down.Length);
                     var dir = new SKPoint(down.X / dl, down.Y / dl);
                     float len = (float)Math.Clamp(5 + 48 * slope, 6, 18) * Q, seg = SKPoint.Distance(a0, a1);
                     float fade = Math.Clamp((55 - fromPlay(mid)) / 20, 0, 1);
-                    bool onTurf = turf.Contains(mid.X, mid.Y);
                     float width = (float)Math.Clamp(0.9 + 1.2 * slope, 1.0, 1.6) * Q;
-                    byte alpha = (byte)(Math.Clamp(100 + 500 * slope, 115, 200) * fade * (onTurf ? 0.5 : 1));
+                    byte alpha = (byte)(Math.Clamp(100 + 500 * slope, 115, 200) * fade * (onTurf ? TurfHachureStrength : 1));
                     for (float u = carry; u < seg; u += spacing)
                     {
                         var at = new SKPoint(a0.X + (a1.X - a0.X) * u / seg, a0.Y + (a1.Y - a0.Y) * u / seg);
                         float l = len * (0.75f + 0.5f * (float)rnd.NextDouble());
-                        PencilStroke(c, at, new SKPoint(at.X + dir.X * l, at.Y + dir.Y * l), width, alpha, stroke, rnd);
+                        PencilStroke(c, at, new SKPoint(at.X + dir.X * l, at.Y + dir.Y * l), onTurf ? width * 1.15f : width, alpha, stroke, rnd, onTurf ? TurfLead : null);
                         carry = spacing - (seg - u);
                     }
                     carry = Math.Clamp(carry, 0, spacing);
@@ -416,8 +495,9 @@ static readonly SKColor Graphite = SKColor.Parse("#3b3a33");
     /// thinner pass beside it that lifts off early, so the stroke is heavier where the pencil lands and grainy along its
     /// length. Same place and length as a pen line; only the mark changes.
     /// </summary>
-    static void PencilStroke(SKCanvas c, SKPoint a, SKPoint b, float width, byte alpha, SKPaint paint, Random rnd)
+    static void PencilStroke(SKCanvas c, SKPoint a, SKPoint b, float width, byte alpha, SKPaint paint, Random rnd, SKColor? lead = null)
     {
+        var colour = lead ?? Graphite;
         float dx = b.X - a.X, dy = b.Y - a.Y, len = MathF.Sqrt(dx * dx + dy * dy);
         if (len < 0.5f || alpha == 0) return;
         float nx = -dy / len, ny = dx / len;
@@ -427,7 +507,7 @@ static readonly SKColor Graphite = SKColor.Parse("#3b3a33");
             main.MoveTo(a);
             main.QuadTo(a.X + dx / 2 + nx * bow, a.Y + dy / 2 + ny * bow, b.X, b.Y);
             paint.StrokeWidth = width;
-            paint.Color = Graphite.WithAlpha((byte)(alpha * 0.8f));
+            paint.Color = colour.WithAlpha((byte)(alpha * 0.8f));
             c.DrawPath(main, paint);
         }
         float side = (rnd.NextDouble() < 0.5 ? -1 : 1) * width * 0.45f, reach = 0.55f + 0.3f * (float)rnd.NextDouble();
@@ -437,7 +517,7 @@ static readonly SKColor Graphite = SKColor.Parse("#3b3a33");
             second.QuadTo(a.X + dx * reach / 2 + nx * (side + bow * reach), a.Y + dy * reach / 2 + ny * (side + bow * reach),
                 a.X + dx * reach + nx * side, a.Y + dy * reach + ny * side);
             paint.StrokeWidth = width * 0.6f;
-            paint.Color = Graphite.WithAlpha((byte)(alpha * 0.5f));
+            paint.Color = colour.WithAlpha((byte)(alpha * 0.5f));
             c.DrawPath(second, paint);
         }
     }

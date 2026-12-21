@@ -19,6 +19,10 @@ public partial class HoleSimViewModel
 {
     [ObservableProperty] private bool _sheetBusy;
     [ObservableProperty] private string _sheetStatus = "";
+    /// <summary>6.4.0: also write the Fried Egg strategy sheet (scratch only, numbered notes) beside the strategy sheet.</summary>
+    [ObservableProperty] private bool _sheetFriedEgg = true;
+    /// <summary>The designer credit for the Fried Egg sheet's header (the workspace's credit).</summary>
+    public string Credit { get; set; } = "";
 
     /// <summary>The wind version's wind: the bar's wind when one is set, else the course's prevailing wind; none on a calm bar with no rose.</summary>
     WindSetting? SheetWind() => !WindNow().IsCalm && WindNow().Mode != WindMode.Year ? WindNow() : _rose is { } r ? WindSetting.Prevailing(r) : null;
@@ -78,6 +82,7 @@ public partial class HoleSimViewModel
         var settings = RunSettingsNow with { SamplesPerAim = Math.Min(RunSettingsNow.SamplesPerAim, 1500) };
         var yardage = new YardageOptions { Holes = CourseHolesFile.Load(_outputDir) };
         var cache = _strategyCache;
+        bool friedEgg = SheetFriedEgg; string credit = Credit;
 
         // The sheet's warnings: the tab's badges, and which of its two tees' setup isn't confirmed.
         var warnings = StrategyBadgeTexts().Where(b => !b.StartsWith("Shot-type", StringComparison.Ordinal) && !b.StartsWith("600 play-outs", StringComparison.Ordinal)).ToList();
@@ -117,6 +122,20 @@ public partial class HoleSimViewModel
                 var analysis = HoleAnalysis.Analyze(course, layers, course.Holes.First(x => x.Number == m.Number), yardage, StrategySheetRenderer.MapAspect, water);
                 string path = StrategySheetFiles.PathFor(outputDir, m.Number, sheetWind);
                 StrategySheetRenderer.WritePdf(path, data, analysis, yardage, DateTime.Now);
+                string? fePath = null;
+                if (friedEgg)
+                {
+                    report.Report("Drawing the Fried Egg sheet…");
+                    fePath = StrategySheetFiles.FriedEggPathFor(outputDir, m.Number, sheetWind);
+                    using var logos = Pga2K25.GreensBook.CourseLogoArt.Load(outputDir);
+                    var feOptions = new Pga2K25.HoleIllustrations.IllustrationOptions
+                    {
+                        Look = Pga2K25.HoleIllustrations.IllustrationLook.FriedEgg, Credit = credit, Holes = yardage.Holes,
+                        PlaceLines = CoursePlaces.Load(outputDir).PlaceLines, Logos = logos,
+                    };
+                    var feA = FriedEggSheetRenderer.Analyze(course, course.Holes.First(x => x.Number == m.Number), feOptions);
+                    FriedEggSheetRenderer.WritePdf(fePath, data, feA, feOptions, course.Name);
+                }
                 // The calm sheet's cells are the Shot variety card's two golfers: they analyse the hole for it (D6).
                 if (sheetWind.IsCalm)
                     StrategyTypesFile.Write(StrategyTypesFile.PathIn(outputDir), m.Number, m.Par, stamp.Sha256, DateTime.Now, data.Power.Cells.Concat(data.Normal.Cells));
@@ -124,7 +143,7 @@ public partial class HoleSimViewModel
                 {
                     SheetBusy = false;
                     if (ShowBuiltSheets) RefreshBuiltSheets();
-                    SheetStatus = $"Saved {path}" + (data.Decisions.Count > 0 ? $" · {data.Decisions.Count} decision{(data.Decisions.Count == 1 ? "" : "s")}" : " · no decision worth more than " + data.Settings.DecisionMin.ToString("0.00"));
+                    SheetStatus = $"Saved {path}" + (fePath is null ? "" : $" and {Path.GetFileName(fePath)}") + (data.Decisions.Count > 0 ? $" · {data.Decisions.Count} decision{(data.Decisions.Count == 1 ? "" : "s")}" : " · no decision worth more than " + data.Settings.DecisionMin.ToString("0.00"));
                 });
             }
             catch (Exception ex) { Dispatcher.UIThread.Post(() => { SheetBusy = false; SheetStatus = $"The sheet failed: {ex.Message}"; }); }

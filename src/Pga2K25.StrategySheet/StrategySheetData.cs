@@ -142,7 +142,8 @@ public enum DecisionKind { Carry, CantCarry, SideZone, GreenGuard }
 
 /// <summary>A numbered decision highlight (6d, D13): its kind, the strokes at stake, the callout text and where its disc goes.</summary>
 /// <param name="Callout">The number the decision turns on, printed by its disc (a carry's far edge, yds from that player's tee).</param>
-public sealed record SheetDecision(DecisionKind Kind, double Stake, string Text, Vec2 Anchor, string? Callout = null);
+/// <param name="Player">The player it is about (<see cref="SheetPlayer.Id"/>), or null when it is about the hole for both.</param>
+public sealed record SheetDecision(DecisionKind Kind, double Stake, string Text, Vec2 Anchor, string? Callout = null, string? Player = null);
 
 /// <summary>Everything the strategy sheet prints, built once (section 8). The renderer only reads it.</summary>
 public sealed class StrategySheetData
@@ -505,7 +506,7 @@ public static class StrategySheetBuilder
                 var zonePins = zones.Where(z => z.Contains(landPower)).SelectMany(z => z.Pins).Distinct().ToList();
                 string text = $"{p.Name} carries the {Noun(run.Ground)}’s far edge ({run.Far.Length:0}) aiming {AimText(p.Best.Offset.Lat)}."
                     + (zonePins.Count > 0 ? $" That buys the angle for pin{(zonePins.Count == 1 ? "" : "s")} {PinList(zonePins)}." : "");
-                list.Add(new SheetDecision(DecisionKind.Carry, stake, text, farWorld, $"{run.Far.Length:0}"));
+                list.Add(new SheetDecision(DecisionKind.Carry, stake, text, farWorld, $"{run.Far.Length:0}", p.Id));
 
                 // The other player: can it take the same carry?
                 if (SameCarry(q, q.Best)) continue;
@@ -519,7 +520,7 @@ public static class StrategySheetBuilder
                     var qLayUps = qall.Where(x => QShort(x.Candidate)).ToList();
                     if (qLayUps.Count == 0) continue;
                     list.Add(new SheetDecision(DecisionKind.CantCarry, qLayUps.Min(x => x.Mean) - qBest,
-                        $"{q.Name} takes the short end, carrying its far edge ({qRun.Far.Length:0}) aiming {AimText(q.Best.Offset.Lat)}.", q.World(qRun.Far), $"{qRun.Far.Length:0}"));
+                        $"{q.Name} takes the short end, carrying its far edge ({qRun.Far.Length:0}) aiming {AimText(q.Best.Offset.Lat)}.", q.World(qRun.Far), $"{qRun.Far.Length:0}", q.Id));
                     continue;
                 }
                 var tries = qall.Where(x => SameCarry(q, x.Candidate)).ToList();
@@ -531,7 +532,7 @@ public static class StrategySheetBuilder
                 double back = (q.World(q.Landing) - m.Tees[^1].World).Length / HoleFrame.Yard;
                 var width = m.Widths.Where(w => Math.Abs(w.Station - back) <= 40).MaxBy(w => w.Yards);
                 string where = width is null ? "" : $", into the widest fairway ({width.Yards} at {width.Station})";
-                list.Add(new SheetDecision(DecisionKind.CantCarry, qStake, $"{q.Name} can’t carry it. Its best aim is {AimText(q.Best.Offset.Lat)}{where}.", q.World(q.Landing)));
+                list.Add(new SheetDecision(DecisionKind.CantCarry, qStake, $"{q.Name} can’t carry it. Its best aim is {AimText(q.Best.Offset.Lat)}{where}.", q.World(q.Landing), null, q.Id));
             }
         foreach (var z in zones)
             list.Add(new SheetDecision(DecisionKind.SideZone, z.Gain,

@@ -105,7 +105,7 @@ const string Usage = """
                     [--wind calm|prevailing|year|NW:16|to:SE:H] [--place <products folder>] [--lines] [--lines-wind] [--lines-png prefix]
                     [--sightlines] [--sightlines-png file.png]
                     [--strategy] [--strategy-sweep] [--strategy-png prefix] [--strategy-json file.json]
-                    [--strategy-sheet file.pdf] [--sheet-png] [--sheet-json file.json]
+                    [--strategy-sheet file.pdf] [--sheet-png] [--sheet-json file.json] [--fe-sheet file.pdf] [--credit "NAME"]
                     [--playthrough file.html] [--playthrough-json file.json] [--playthrough-mp4 file.mp4]
       hole design simulator, one hole: the read-back (par, yards, aim marker, widths, green,
       pins, hazards near the line, unknown surfaces) and a geometry-only tee-shot sweep over
@@ -395,6 +395,7 @@ static int HoleSimCommand(string path, string[] rest)
     string windArg = "calm"; string? placeDir = null; bool lines = false, linesWind = false; string? linesPng = null;
     bool strategy = false, strategySweep = false; string? strategyPng = null, strategyJson = null, playHtml = null, playJson = null, playMp4 = null;
     string? sheetPdf = null, sheetJson = null; bool sheetPng = false;
+    string? feSheet = null, feCredit = null;
     var settings = new Pga2K25.HoleSim.RunSettings();
     var treat = new Dictionary<int, Pga2K25.HoleSim.Ground?>();
     for (int i = 0; i < rest.Length; i++)
@@ -445,6 +446,8 @@ static int HoleSimCommand(string path, string[] rest)
             case "--strategy-png": strategy = true; strategyPng = Next(); break;
             case "--strategy-sheet": sheetPdf = Next(); break;
             case "--sheet-png": sheetPng = true; break;
+            case "--fe-sheet": feSheet = Next(); break;
+            case "--credit": feCredit = Next(); break;
             case "--sheet-json": sheetJson = Next(); break;
             case "--strategy-json": strategy = true; strategyJson = Next(); break;
             case "--playthrough": strategy = true; playHtml = Next(); break;
@@ -815,7 +818,7 @@ static int HoleSimCommand(string path, string[] rest)
         }
         Console.WriteLine($"  ({sw.Elapsed.TotalSeconds:0.0} s)");
     }
-    if (sheetPdf is not null)
+    if (sheetPdf is not null || feSheet is not null)
     {
         // The strategy sheet (5.3, stage 2): Power from the back tee, Normal one forward, every pin, calm or --wind.
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -842,11 +845,36 @@ static int HoleSimCommand(string path, string[] rest)
         }, new Progress<string>(msg => Console.Error.WriteLine(msg)));
         var analysis = Pga2K25.YardageBook.HoleAnalysis.Analyze(course, Pga2K25.Maps.CourseLayers.From(course), course.Holes.First(x => x.Number == hole),
             new Pga2K25.YardageBook.YardageOptions(), Pga2K25.StrategySheet.StrategySheetRenderer.MapAspect);
-        Pga2K25.StrategySheet.StrategySheetRenderer.WritePdf(sheetPdf, data, analysis, new Pga2K25.YardageBook.YardageOptions(), DateTime.Now);
-        Console.WriteLine($"Wrote {sheetPdf}");
-        if (sheetPng)
+        if (sheetPdf is not null)
         {
-            var pngPath = Path.ChangeExtension(sheetPdf, ".png");
+            Pga2K25.StrategySheet.StrategySheetRenderer.WritePdf(sheetPdf, data, analysis, new Pga2K25.YardageBook.YardageOptions(), DateTime.Now);
+            Console.WriteLine($"Wrote {sheetPdf}");
+        }
+        if (feSheet is not null)
+        {
+            // 6.4.0: the Fried Egg strategy sheet, from the same data: scratch only, numbered notes, a yard grid.
+            string feDir = Path.GetDirectoryName(Path.GetFullPath(feSheet))!;
+            var feOptions = new Pga2K25.HoleIllustrations.IllustrationOptions
+            {
+                Look = Pga2K25.HoleIllustrations.IllustrationLook.FriedEgg, Credit = feCredit ?? "",
+                Holes = Pga2K25.CourseFormat.CourseHolesFile.Load(placeDir ?? feDir), PlaceLines = CoursePlaces.Load(placeDir ?? feDir).PlaceLines,
+            };
+            using var feLogos = Pga2K25.GreensBook.CourseLogoArt.Load(placeDir ?? feDir);
+            if (feLogos is not null) feOptions = feOptions with { Logos = feLogos };
+            var feA = Pga2K25.StrategySheet.FriedEggSheetRenderer.Analyze(course, course.Holes.First(x => x.Number == hole), feOptions);
+            Pga2K25.StrategySheet.FriedEggSheetRenderer.WritePdf(feSheet, data, feA, feOptions, course.Name);
+            Console.WriteLine($"Wrote {feSheet}");
+            if (sheetPng)
+            {
+                var fePng = Path.ChangeExtension(feSheet, ".png");
+                File.WriteAllBytes(fePng, Pga2K25.StrategySheet.FriedEggSheetRenderer.RenderPng(data, feA, feOptions, course.Name));
+                Console.WriteLine($"Wrote {fePng}");
+            }
+            foreach (var fen in Pga2K25.StrategySheet.FriedEggSheetRenderer.Notes(data, feA)) Console.WriteLine($"  [{fen.Number}] {fen.Text}");
+        }
+        if (sheetPdf is not null && sheetPng)
+        {
+            var pngPath = Path.ChangeExtension(sheetPdf!, ".png");
             File.WriteAllBytes(pngPath, Pga2K25.StrategySheet.StrategySheetRenderer.RenderPng(data, analysis, new Pga2K25.YardageBook.YardageOptions()));
             Console.WriteLine($"Wrote {pngPath}");
         }
