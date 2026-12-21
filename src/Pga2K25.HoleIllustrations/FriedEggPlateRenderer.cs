@@ -152,9 +152,10 @@ public sealed class FriedEggPlateRenderer : IPlateRenderer
             stroke.GetFillPath(line, corridor);
         }
         using var roughAll = InkLines.Union(a.Rough.Where(Own).Select(r => Path(r)));
-        using var rough = roughAll.Op(corridor, SKPathOp.Intersect) ?? new SKPath();
+        using var roughWide = roughAll.Op(corridor, SKPathOp.Intersect) ?? new SKPath();
         using var fairway = InkLines.Union(a.Fairways.Where(Own).Select(f => Path(f)));
         using var green = InkLines.Union(a.Greens.Where(Own).Select(g => Path(g)));
+        using var rough = TeeZoneRough(roughWide, a, proj, route, ppy, Own, s => Path(s));
         using var turf = rough.Op(fairway, SKPathOp.Union) ?? new SKPath();
 
         var info = new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Premul);
@@ -303,6 +304,77 @@ public sealed class FriedEggPlateRenderer : IPlateRenderer
                 c.DrawLine(p.X + t * 3 * Q, p.Y, p.X + t * 3 * Q + MathF.Cos(angle) * size, p.Y + MathF.Sin(angle) * size, blade);
             }
         }
+    }
+
+    /// <summary>Rough kept round a tee pad or beside the mown ribbon from the tees (yds).</summary>
+    const double TeeHugYards = 6, RibbonYards = 14;
+
+    /// <summary>
+    /// 6.4.0: the tees no longer sit in a blob of rough. Behind the landing fairway (the first fairway shape clear of the
+    /// tees), rough only stays as a thin hug round the tee pads, round any fairway there, and as a narrow mown ribbon
+    /// along the line of play from the tees to the fairway, so cascading tees read as a chain of pads, the way a hand
+    /// sketch draws them. Past that point the rough is as before.
+    /// </summary>
+    internal static SKPath TeeZoneRough(SKPath rough, HoleAnalysis a, LandscapeProjection proj, IReadOnlyList<SKPoint> route, float ppy,
+        Func<List<Vec2>, bool> own, Func<List<Vec2>, SKPath> path)
+    {
+        var tees = a.TeeSets.Select(t => proj.Pixel(t.Tee)).Distinct().ToList();
+        if (tees.Count == 0 || rough.IsEmpty) return new SKPath(rough);
+        float teeFront = tees.Max(t => t.X);
+
+        // The landing fairway starts at the left edge of the first fairway shape (or the green) that holds no tee.
+        float start = float.MaxValue;
+        var nearTee = new List<SKPath>();
+        foreach (var f in a.Fairways.Where(own).Concat(a.Greens.Where(own)))
+        {
+            var p = path(f);
+            var reach = SKRect.Inflate(p.Bounds, 15 * ppy, 15 * ppy);
+            if (tees.Any(t => reach.Contains(t))) { nearTee.Add(p); continue; }
+            if (p.Bounds.Right > teeFront) start = Math.Min(start, p.Bounds.Left);
+            p.Dispose();
+        }
+        if (start == float.MaxValue || start - teeFront < 20 * ppy) { nearTee.ForEach(p => p.Dispose()); return new SKPath(rough); }
+        // The zone: round the chain of tees, out to just short of the landing fairway, so its edge is an arc, not a cut.
+        using var zone = new SKPath();
+        using (var reachPen = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 * (start - teeFront - 4 * ppy), StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round })
+        using (var chain = new SKPath())
+        {
+            var ordered = tees.OrderBy(t => t.X).ToList();
+            chain.MoveTo(ordered[0]);
+            foreach (var t in ordered.Skip(1)) chain.LineTo(t);
+            if (ordered.Count == 1) chain.LineTo(ordered[0].X + 0.5f, ordered[0].Y);
+            reachPen.GetFillPath(chain, zone);
+        }
+        // Short of the landing fairway the rough only hugs it, so no wedge of rough is left between the ribbon and it.
+        var rb = rough.Bounds;
+        zone.AddRect(new SKRect(rb.Left - 10, rb.Top - 10, start, rb.Bottom + 10));
+        zone.FillType = SKPathFillType.Winding;
+
+        // What survives in the zone: hugs round the tee pads and any fairway there, and the ribbon from the tees.
+        var keep = new List<SKPath>();
+        foreach (var t in tees) { var d = new SKPath(); d.AddCircle(t.X, t.Y, (float)(TeeHugYards + 4) * ppy); keep.Add(d); }
+        using (var hug = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = (float)(2 * TeeHugYards) * ppy, StrokeJoin = SKStrokeJoin.Round })
+            foreach (var p in nearTee) { var o = new SKPath(); hug.GetFillPath(p, o); keep.Add(o.Op(p, SKPathOp.Union) ?? o); p.Dispose(); }
+        using (var ribbon = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = (float)RibbonYards * ppy, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round })
+        using (var line = new SKPath())
+        {
+            var first = tees.OrderBy(t => t.X).First();
+            line.MoveTo(first);
+            foreach (var t in tees.OrderBy(t => t.X).Skip(1)) line.LineTo(t);
+            foreach (var q in route.Where(q => q.X > teeFront)) line.LineTo(q);
+            var r = new SKPath(); ribbon.GetFillPath(line, r); keep.Add(r);
+        }
+        foreach (var f in a.Fairways.Where(own))
+        {
+            using var p = path(f);
+            if (p.Bounds.Left < start - 1 || p.Bounds.Right <= start) continue;
+            using var hugPen = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = (float)(4 * TeeHugYards) * ppy, StrokeJoin = SKStrokeJoin.Round };
+            var o = new SKPath(); hugPen.GetFillPath(p, o); keep.Add(o);
+        }
+        using var keepAll = InkLines.Union(keep);
+        keep.ForEach(p => p.Dispose());
+        using var drop = zone.Op(keepAll, SKPathOp.Difference) ?? new SKPath();
+        return rough.Op(drop, SKPathOp.Difference) ?? new SKPath(rough);
     }
 
     /// <summary>Slopes facing away from a light at the top left go darker, inside the turf only.</summary>
