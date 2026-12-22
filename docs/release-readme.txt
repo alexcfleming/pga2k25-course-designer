@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 6.5.0
+COURSE DESIGNER STUDIO - release 6.6.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -238,6 +238,18 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 6.6.0
+Better sea water in the 3D view.
+- The sea has a low swell running in towards the land, and broken white
+  foam along beaches and round rocks. Creeks, narrow inlets and ponds
+  stay calm.
+- The sun's reflection no longer turns into a big white patch on the
+  water when you look from high up.
+- "Moving waves" in the panel at the top right sets the swell and foam
+  moving. It is off to start with, because the view then draws all the
+  time and uses more power. It shows only when the course has a sea.
+Build the 3D view again to get the new water in a page saved earlier.
 
 NEW IN 6.5.0
 OCM Style: a new scorecard map style, a flat-colour course plan inspired

@@ -178,6 +178,22 @@ try {
     check("unticking the box hides it", off.n === 0 && off.k === "none");
   }
 
+  // Moving waves (courses with a sea): off to start with, runs while ticked, and stops the page drawing when unticked.
+  const waves = await js(`(() => {
+    const b = document.getElementById('tWaves'), v = view3d; if (document.getElementById('wavesRow').style.display === 'none') return { none: true };
+    const settle = () => { let n = 0; while (v.state().moving && n < 900) { __step(1); n++; } };
+    const tick = on => { b.checked = on; b.onchange(); };
+    const before = b.checked; settle(); const idle = !v.state().moving, t0 = v.state().waves;
+    tick(true); __step(61); const ran = v.state().waves - t0, on = v.state().moving;
+    tick(false); settle(); const t1 = v.state().waves; __step(30);
+    return { none: false, before, idle, ran, on, off: !v.state().moving && v.state().waves === t1 };
+  })()`);
+  if (!waves.none) {
+    check("waves are still to start with", !waves.before && waves.idle);
+    check("Moving waves runs the sea", waves.on && waves.ran > 0.9 && waves.ran < 1.1, `${waves.ran.toFixed(2)} s in 1 s`);
+    check("unticking it stops the drawing", waves.off);
+  }
+
   check("no console errors during the checks", errors.length === 0, errors.slice(0, 2).join(" | "));
   writeFileSync(join(out, "results.json"), JSON.stringify({ page: basename(page), failures, results }, null, 2));
   console.log(`\n${results.length - failures} of ${results.length} checks passed. Screenshots in ${out}`);
