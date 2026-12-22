@@ -68,6 +68,7 @@
   <label><input type="checkbox" id="tLabels" checked> Hole numbers</label>
   <label><input type="checkbox" id="tShadows" checked> Shadows</label>
   <label title="Within about 80 m of a green, show the greens book's own green there: its surface colours, contours, slope arrows and pins."><input type="checkbox" id="tGreens" checked> Greens book greens up close</label>
+  <label id="wavesRow" style="display:none" title="The sea's swell and foam move. The page then draws all the time, so it uses more power. Ponds stay still."><input type="checkbox" id="tWaves"> Moving waves</label>
   <div class="sun"><div><span>Sun</span><span id="clock"></span></div><input type="range" id="sun" min="5.5" max="20.5" step="0.25"></div>
 </div>
 <div id="holes" class="glass"></div>
@@ -223,30 +224,57 @@
   }
 
   // ---- water ----
-  // One material for the sea and every pond. Its shader reads the ground under each pixel from a height texture,
+  // One shader for the sea and every pond. It reads the ground under each pixel from a height texture,
   // so the water knows how deep it is: clear and pale over the shallows, dark over deep water, and fading to
   // nothing where it meets the shore instead of ending on a hard cut. Seen low, it reflects the sky (Fresnel),
-  // and fine fixed ripples break up the sun's highlight. Nothing moves, so the page still draws only on demand.
+  // and fine ripples break up the sun's highlight. The sea alone also has a low swell running in towards the land
+  // and broken foam along the shore; ponds stay calm. It all stands still, and the page draws only on demand,
+  // unless Moving waves is ticked.
+  //
+  // How open the sea is round each grid point: the share of sea within about 60 m (summed-area table), so a creek
+  // or a harbour at sea level gets no swell. The swell runs from the middle of the sea to the middle of the land.
+  const openSea = new Uint8Array(NX * NZ), swellTo = new THREE.Vector2(-0.8, 0.6);
+  if (S.sea != null) {
+    const W = NX + 1, sum = new Float64Array(W * (NZ + 1)), r = Math.max(1, Math.round(60 / CELL));
+    let sx = 0, sz = 0, n = 0;
+    for (let iz = 0, k = 0; iz < NZ; iz++) for (let ix = 0, row = 0; ix < NX; ix++, k++) {
+      if (H[k] < S.sea) { row++; sx += ix; sz += iz; n++; }
+      sum[(iz + 1) * W + ix + 1] = sum[iz * W + ix + 1] + row;
+    }
+    for (let iz = 0, k = 0; iz < NZ; iz++) for (let ix = 0; ix < NX; ix++, k++) {
+      const x0 = Math.max(0, ix - r), x1 = Math.min(NX, ix + r + 1), z0 = Math.max(0, iz - r), z1 = Math.min(NZ, iz + r + 1);
+      openSea[k] = Math.round((sum[z1 * W + x1] - sum[z0 * W + x1] - sum[z1 * W + x0] + sum[z0 * W + x0]) / ((x1 - x0) * (z1 - z0)) * 255);
+    }
+    const land = NX * NZ - n;
+    if (n && land) {
+      const to = new THREE.Vector2(((NX - 1) / 2 * NX * NZ - sx) / land - sx / n, ((NZ - 1) / 2 * NX * NZ - sz) / land - sz / n);
+      if (to.length() * CELL > 20) swellTo.copy(to.normalize());   // an island has no side the sea comes from
+    }
+  }
   const groundTex = (() => {
     const range = (G.hi - G.lo) || 1, data = new Uint8Array(NX * NZ * 4);
     for (let i = 0; i < H.length; i++) {
       const q = Math.round(clamp((H[i] - G.lo) / range, 0, 1) * 65535);
-      data[i * 4] = q >> 8; data[i * 4 + 1] = q & 255; data[i * 4 + 3] = 255;
+      data[i * 4] = q >> 8; data[i * 4 + 1] = q & 255; data[i * 4 + 2] = openSea[i]; data[i * 4 + 3] = 255;
     }
     const t = new THREE.DataTexture(data, NX, NZ, THREE.RGBAFormat, THREE.UnsignedByteType);
     t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
     return t;
   })();
-  const waterMat = new THREE.MeshPhongMaterial({ color: 0x2f6f7c, transparent: true, shininess: 240, specular: 0x9fb3b8, side: THREE.DoubleSide, dithering: true });
-  waterMat.onBeforeCompile = shader => {
+  const waveClock = { value: 0 };   // seconds; stands still unless Moving waves is ticked
+  const water = isSea => {
+    const waterMat = new THREE.MeshPhongMaterial({ color: 0x2f6f7c, transparent: true, shininess: 240, specular: 0x9fb3b8, side: THREE.DoubleSide, dithering: true });
+    waterMat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {
       wHeights: { value: groundTex }, wGrid: { value: new THREE.Vector3(G.minX, G.minZ, CELL) }, wSize: { value: new THREE.Vector2(NX, NZ) },
       wRange: { value: new THREE.Vector2(G.lo, (G.hi - G.lo) || 1) }, wSkyTop: sky.material.uniforms.top, wSkyHaze: sky.material.uniforms.haze,
+      wSea: { value: isSea ? 1 : 0 }, wTime: waveClock, wTo: { value: swellTo },
     });
     shader.vertexShader = 'varying vec3 wPos;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
       '#include <worldpos_vertex>\n wPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = `varying vec3 wPos;
 uniform sampler2D wHeights; uniform vec3 wGrid; uniform vec2 wSize, wRange; uniform vec3 wSkyTop, wSkyHaze;
+uniform float wSea, wTime; uniform vec2 wTo;
 float wTap(vec2 c) { vec4 t = texture2D(wHeights, (c + 0.5) / wSize); return wRange.x + (t.r * 65280.0 + t.g * 255.0) / 65535.0 * wRange.y; }
 // The ground's height at a world point (game X, game Z), bilinear between grid points like the ground mesh.
 float wGround(vec2 p) {
@@ -257,13 +285,15 @@ float wHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 
 float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 float wRipple(vec2 p) { return wNoise(p * 0.55) * 0.6 + wNoise(p * 1.4 + 7.3) * 0.3 + wNoise(p * 3.1 + 2.1) * 0.1; }
-float wDepth; vec3 wNormal;
+vec2 wTurn(vec2 d, float a) { return vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a)); }
+float wDepth, wFoam = 0.0; vec3 wNormal;
 ` + shader.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
   {
     vec2 g = vec2(wPos.x, -wPos.z);
     vec2 far = max(max(wGrid.xy - g, g - (wGrid.xy + (wSize - 1.0) * wGrid.z)), 0.0);
-    wDepth = mix(wPos.y - wGround(g), 12.0, smoothstep(0.0, 80.0, length(far)));   // off the model: open water
+    float off = smoothstep(0.0, 80.0, length(far));
+    wDepth = mix(wPos.y - wGround(g), 12.0, off);   // off the model: open water
     float deep = 1.0 - exp(-max(wDepth, 0.0) / 2.6);
     diffuseColor.rgb = mix(vec3(0.30, 0.52, 0.47), vec3(0.035, 0.16, 0.21), deep);
     diffuseColor.a = mix(0.42, 0.93, 1.0 - exp(-max(wDepth, 0.0) / 1.1)) * smoothstep(0.0, 0.3, wDepth);
@@ -271,10 +301,32 @@ float wDepth; vec3 wNormal;
     float e = 0.15, h0 = wRipple(g);
     vec2 slope = vec2(wRipple(g + vec2(e, 0.0)) - h0, wRipple(g + vec2(0.0, e)) - h0) / e;
     float fine = 1.0 - smoothstep(0.4, 1.6, length(fwidth(g)));
-    wNormal = normalize(vec3(-slope.x * 0.09 * fine, 1.0, slope.y * 0.09 * fine));
+    slope *= mix(0.09, 0.13, wSea) * fine;
+    if (wSea > 0.5) {
+      float open = mix(texture2D(wHeights, (floor(clamp((g - wGrid.xy) / wGrid.z, vec2(0.0), wSize - 1.0)) + 0.5) / wSize).b, 1.0, off);
+      // Swell: three long waves a little across each other, bent and uneven so they don't read as stripes. Only the
+      // light on them changes; the surface itself stays flat. Longer waves run faster, as in deep water.
+      vec2 a = wTo, b = wTurn(wTo, 0.42), c = wTurn(wTo, -0.47);
+      float bend = wNoise(g * 0.012) * 7.0, main = dot(g, a) * 0.21 + bend - wTime * 1.43;
+      vec2 swell = a * cos(main) * 0.055 + b * cos(dot(g, b) * 0.37 + bend * 1.7 - wTime * 1.9) * 0.040
+                 + c * cos(dot(g, c) * 0.71 + bend * 2.3 - wTime * 2.64) * 0.030;
+      slope += swell * 0.75 * (0.35 + 0.9 * wNoise(g * 0.02 + 3.7)) * smoothstep(0.35, 0.8, open)
+             * smoothstep(0.3, 4.0, wDepth) * (1.0 - smoothstep(500.0, 2500.0, length(cameraPosition - wPos)));
+      // Foam: a broken wash at the water line, and here and there a crest breaking just off it.
+      float n1 = wNoise(g * 0.35 + wTime * 0.12), crest = 0.5 + 0.5 * cos(main);
+      float n = n1 * 0.5 + wNoise(g * 1.3 - wTime * 0.2) * 0.3 + mix(0.5, wNoise(g * 4.7 + wTime * 0.3), fine) * 0.2;
+      float wash = (1.0 - smoothstep(0.15, 1.1, wDepth + (n1 - 0.5) * 0.7)) * smoothstep(0.02, 0.12, wDepth);
+      float breaker = smoothstep(0.75, 0.98, crest) * smoothstep(0.6, 1.4, wDepth) * (1.0 - smoothstep(1.8, 3.6, wDepth));
+      wFoam = (wash * smoothstep(0.40, 0.66, n) * 0.85 * (0.35 + 0.65 * crest)
+             + breaker * smoothstep(0.5, 0.72, n) * smoothstep(0.35, 0.7, wNoise(g * 0.03)) * 0.6) * smoothstep(0.3, 0.55, open);
+      wFoam = clamp(wFoam * mix(1.0, 0.4, smoothstep(0.6, 2.5, length(fwidth(g)))), 0.0, 1.0);   // from far off, a pale edge, not specks
+    }
+    wNormal = normalize(vec3(-slope.x, 1.0, slope.y));
   }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  normal = normalize((viewMatrix * vec4(wNormal, 0.0)).xyz);`)
+  normal = normalize((viewMatrix * vec4(wNormal, 0.0)).xyz);
+  // From far off the ripples are too small to draw, and on a flat mirror the sun would be one big white patch.
+  specularStrength *= mix(1.0, 0.1, smoothstep(150.0, 1100.0, length(cameraPosition - wPos)));`)
       .replace('#include <opaque_fragment>', `
   {
     vec3 v = normalize(cameraPosition - wPos), r = reflect(-v, wNormal);
@@ -284,18 +336,22 @@ float wDepth; vec3 wNormal;
     skyAt = pow(skyAt, vec3(2.2));
     outgoingLight = mix(outgoingLight, skyAt, fresnel * 0.85);
     diffuseColor.a = max(diffuseColor.a, fresnel * smoothstep(0.0, 0.3, wDepth));
+    outgoingLight = mix(outgoingLight, vec3(0.80, 0.85, 0.85), wFoam);
+    diffuseColor.a = max(diffuseColor.a, wFoam);
   }
 #include <opaque_fragment>`);
+    };
+    return waterMat;
   };
   if (S.sea != null) {
     const bed = new THREE.Mesh(new THREE.CircleGeometry(26000, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1f444d }));
     bed.position.set(centre.x, S.sea - 7, -centre.z);
-    const sea = new THREE.Mesh(new THREE.CircleGeometry(26000, 48).rotateX(-Math.PI / 2), waterMat);
+    const sea = new THREE.Mesh(new THREE.CircleGeometry(26000, 48).rotateX(-Math.PI / 2), water(true));
     sea.position.set(centre.x, S.sea, -centre.z);
     sea.receiveShadow = true;
     scene.add(bed, sea);
   }
-  const pondMat = waterMat;
+  const pondMat = water(false);
   for (const w of S.water) {
     const outline = w.shores[0];
     if (!outline || outline.length < 3) continue;
@@ -832,6 +888,7 @@ float wDepth; vec3 wNormal;
   $('shotsBehind').onclick = () => shotsView();
   $('shotsClear').onclick = () => clearShots();
 
+  let waves = false, waveDue = 0;
   function frame(now) {
     raf = 0;
     const dt = last ? clamp((now - last) / 1000, 0, 1 / 30) : 1 / 60;
@@ -846,7 +903,10 @@ float wDepth; vec3 wNormal;
     if (calm.matches) { P.copy(TP); L.copy(TL); VP.set(0, 0, 0); VL.set(0, 0, 0); dirty = true; }
     else moving = step(dt);
     floorOf(P);
+    // Moving waves: about 30 pictures a second is plenty for a slow swell.
+    if (waves) { waveClock.value += dt; waveDue += dt; if (waveDue > 0.03) dirty = true; }
     if (moving || dirty) {
+      waveDue = 0;
       dirty = false;
       camera.position.copy(P); camera.lookAt(L);
       sky.position.copy(P);
@@ -854,7 +914,7 @@ float wDepth; vec3 wNormal;
       shade();
       renderer.render(scene, camera);
     }
-    if (anim || coast || moving || (walk && !walk.paused) || (shots && shots.clock < shots.end)) raf = requestAnimationFrame(frame);
+    if (anim || coast || moving || (walk && !walk.paused) || (shots && shots.clock < shots.end) || waves) raf = requestAnimationFrame(frame);
   }
 
   // ---- sun and shadows ----
@@ -942,7 +1002,7 @@ float wDepth; vec3 wNormal;
   canvas.addEventListener('pointerup', release(true));
   canvas.addEventListener('pointercancel', release(false));
   canvas.addEventListener('pointermove', e => {
-    if (!drag) { hover = [e.clientX, e.clientY]; if (!raf) requestAnimationFrame(readout); return; }
+    if (!drag) { hover = [e.clientX, e.clientY]; if (!raf || waves) requestAnimationFrame(readout); return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     const dt = Math.max(4, e.timeStamp - drag.t) / 1000, blend = 1 - Math.exp(-dt / 0.05);
     drag.x = e.clientX; drag.y = e.clientY; drag.t = e.timeStamp;
@@ -1023,6 +1083,7 @@ float wDepth; vec3 wNormal;
   toggle('tRoutes', on => { routes.visible = on; });
   toggle('tLabels', on => { labels.visible = on; });
   toggle('tShadows', on => { sun.castShadow = on; groundMat.needsUpdate = true; });
+  if (S.sea != null) { $('wavesRow').style.display = ''; toggle('tWaves', on => { waves = on; }); }
   toggle('tGreens', () => { keyShown = undefined; });
   const hour0 = S.timeOfDay != null && S.timeOfDay * 24 >= 6.5 && S.timeOfDay * 24 <= 19.5 ? S.timeOfDay * 24 : 10.5;
   $('sun').value = hour0;
@@ -1044,7 +1105,7 @@ float wDepth; vec3 wNormal;
   // A host (Studio's web view) hides the page's own course heading and picks holes from outside.
   if (new URLSearchParams(location.search).get('host')) document.body.classList.add('hosted');
   const showHole = (n, view) => { const h = S.holes.find(x => x.n === n); if (h) choose(h, view || 'tee'); else choose(null); };
-  window.view3d = { scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, greens: () => greenSets.map(m => ({ hole: m.g.hole, shown: m.group.visible, lift: m.lift })), state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, plants: S.plants.length / 4, tris: renderer.info.render.triangles }) };
+  window.view3d = { scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, greens: () => greenSets.map(m => ({ hole: m.g.hole, shown: m.group.visible, lift: m.lift })), state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, waves: waveClock.value, plants: S.plants.length / 4, tris: renderer.info.render.triangles }) };
 /*{{PLAYTHROUGH}}*/
 })();
 </script>
