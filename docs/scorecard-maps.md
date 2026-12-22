@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -292,6 +292,22 @@ An inked renovation master plan, added in 5.8 (`MapThemeKind.ArtisanPlan`, `Arti
 - **Title block:** upper left, the course name in large bold caps (Montserrat), then small centred lines: the Place card's place lines if any, "GOLF COURSE MASTER PLAN" and the date.
 - **Scorecard strip:** bottom, right of centre, borderless: HOLE, YARDS (the back tee set) and PAR, holes 1–9, OUT, 10–18, IN and TOTAL in bold, totals summed from the holes.
 - **Foot:** the course mark in the bottom right corner, then "Master plan by" the designer credit, the year and the style credit in small tracked caps, and the "Created using" note.
+
+## OCM Style
+
+A flat-colour course plan, added in 6.5 (`MapThemeKind.OcmStyle`, `OcmPlanRenderer.cs`, CLI `--theme ocm`). It follows the course plans of OCM Golf, and every page prints "Inspired by OCM Golf". Everything is drawn from the course file; no reference artwork, logo or lettering is used.
+
+- **Page:** 17 × 11 in landscape inside a double black frame. PNG at 300 dpi (5100 × 3300 px) and a vector PDF.
+- **Placing:** the renderer tries turns up to 90° either way from north-up and every pair of corners for the two boxes, and keeps the largest scale at which no line of play, tee, green, fairway or bunker near play lies under a box. `--north-up` keeps north at the top. If nothing clears at 60% of full size, the course keeps its full size and a box may cover some golf.
+- **Colours:** tan native ground, mid-green fairways and tees, grey-green rough, pale greens, cream sand and pale blue water, each with a thin black outline. Tee sets are small squares turned along the line of play.
+- **Contours:** over the whole page, in feet, at 1, 2, 5, 10, 20 or 40 ft, the finest step that gives no more than 40 lines. Every fifth is heavier and labelled.
+- **Woods:** tree canopies merged into flat dark green masses with a hard black shadow. Bushes count as woods only when the course has fewer than 300 trees (`FewTrees`).
+- **Scrub:** waste areas within 25 m of a line of play, as warm grey patches. Left off when they would cover more than 35% of the land (`ScrubShareLimit`), as on a desert course.
+- **Water:** ponds and creeks as on the other styles, and the sea from the same test (ground below the sea level, patches of 2,000 sq m or more).
+- **Buildings:** plain grey roofs with a ridge line. The course file gives a building's place and turn but not its size, so roof sizes are stand-ins by kind of building.
+- **Lines of play:** solid with a dot at the tee and each turn, an arrow at the green and a numbered disc. Dotted on a course with fewer than 18 holes.
+- **Scorecard panel:** comb-edged, with the course name in Montserrat, the plan line in Berkshire Swash and hole, par and length from the back tees in Gelasio italic; out, in and total are summed from the holes. A course with no holes prints the name only.
+- **Title plate:** the plan line ("Full Course", "Short Course" when the average par is under 3.5, "N-Hole Course", or `--subtitle`), the month, a north arrow, the style credit, the designer credit and the course seal when there is one.
 
 ## Illustrated landscape
 

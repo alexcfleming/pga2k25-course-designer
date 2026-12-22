@@ -15,6 +15,7 @@
     <None Include="..\..\assets\fonts\record\*" Link="fonts\record\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\assets\fonts\clubmap\*" Link="fonts\clubmap\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\assets\fonts\artisan\*" Link="fonts\artisan\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\fonts\ocm\*" Link="fonts\ocm\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>
