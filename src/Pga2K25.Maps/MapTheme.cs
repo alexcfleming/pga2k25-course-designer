@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -155,6 +155,12 @@ public sealed record MapTheme
     /// </summary>
     public static MapTheme ArtisanPlan { get; } = Vintage with { Kind = MapThemeKind.ArtisanPlan, Name = "Artisan Plan" };
 
+    /// <summary>
+    /// OCM Style (6.5): a full-bleed construction plan with the scorecard laid on it, inspired by OCM Golf, drawn by its own
+    /// <see cref="OcmPlanRenderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme OcmStyle { get; } = Vintage with { Kind = MapThemeKind.OcmStyle, Name = "OCM Style" };
+
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
     public static MapTheme Illustrated { get; } = Vintage with { Kind = MapThemeKind.Illustrated, Name = "Illustrated", Landscape = true };
 
@@ -296,6 +302,7 @@ public sealed record MapTheme
         MapThemeKind.Print1974 => Print1974,
         MapThemeKind.FieldGuide => FieldGuide,
         MapThemeKind.ArtisanPlan => ArtisanPlan,
+        MapThemeKind.OcmStyle => OcmStyle,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,

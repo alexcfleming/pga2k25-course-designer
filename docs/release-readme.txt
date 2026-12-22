@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 6.4.0
+COURSE DESIGNER STUDIO - release 6.5.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -8,7 +8,7 @@ Reads your .course files and makes printable products from them:
     (PNG and PDF)
   - Hole sheets: a terrain sketch sheet per hole (PNG and PDF)
   - Greens book: slope and fall of every green, and each green in 3D
-  - Yardage book, scorecard maps (twenty styles) and course cards
+  - Yardage book, scorecard maps (twenty-one styles) and course cards
     (including a Wind Card when the course has a wind rose)
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
@@ -32,8 +32,8 @@ INSTALL
 2. Run CourseDesignerStudio.exe. Nothing else needs installing.
    Keep the "fonts" and "estimate" folders next to the exe; the course
    cards, the yardage book, the hole illustrations, the Plan Sheet, Travis,
-   MacKenzie, Hanse, Course Record, Club Map and Artisan Plan maps and the construction
-   estimate use them.
+   MacKenzie, Hanse, Course Record, Club Map, Artisan Plan and OCM Style maps
+   and the construction estimate use them.
 3. Windows may show "Windows protected your PC" because the app is not
    signed. Click "More info", then "Run anyway".
 Needs 64-bit Windows 10 or 11.
@@ -238,6 +238,24 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 6.5.0
+OCM Style: a new scorecard map style, a flat-colour course plan inspired
+by OCM Golf's plans, on a 17 x 11 in landscape page (PNG and PDF).
+- Clean greens, cream sand and tan native ground with thin black
+  outlines, dark woods with a hard black shadow, and contour lines with
+  heights in feet across the whole page.
+- A comb-edged scorecard panel (hole, par and length from the back tees)
+  and a small title plate with the date, a north arrow, "Inspired by OCM
+  Golf" and your designer credit. The course is turned and sized to
+  keep the holes clear of both boxes.
+- The sea, ponds, roads, paths and buildings come from the course file.
+  Waste painted beside the holes shows as warm grey scrub.
+- A course with fewer than 18 holes gets dotted lines of play and is
+  titled "Short Course" (mostly par 3s) or, say, "9-Hole Course".
+- Bushes are drawn as woods only when the course has fewer than 300
+  trees.
+Tick "OCM Style" under Styles to build on the Scorecard map page.
 
 NEW IN 6.4.0
 Fried Egg strategy sheet.
