@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|strantz|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -308,6 +308,22 @@ A flat-colour course plan, added in 6.5 (`MapThemeKind.OcmStyle`, `OcmPlanRender
 - **Lines of play:** solid with a dot at the tee and each turn, an arrow at the green and a numbered disc. Dotted on a course with fewer than 18 holes.
 - **Scorecard panel:** comb-edged, with the course name in Montserrat, the plan line in Berkshire Swash and hole, par and length from the back tees in Gelasio italic; out, in and total are summed from the holes. A course with no holes prints the name only.
 - **Title plate:** the plan line ("Full Course", "Short Course" when the average par is under 3.5, "N-Hole Course", or `--subtitle`), the month, a north arrow, the style credit, the designer credit and the course seal when there is one.
+
+## Strantz Style
+
+An ink routing plan in a tooled-leather frame (`MapThemeKind.StrantzStyle`, `StrantzPlanRenderer.cs` and `StrantzPlanRenderer.Frame.cs`, CLI `--theme strantz`). It follows the routing plans of Michael Strantz Studios, and every page prints "Inspired by Michael Strantz Studios" round its seal. Everything is drawn from the course file and in code; no reference artwork, logo, seal, figure or lettering is used.
+
+- **Page:** 14 × 11 in landscape, black, white and grey only. PNG at 300 dpi (4200 × 3300 px), and a PDF whose plan, ropes and lettering are vector over a picture of the leather.
+- **Placing:** the renderer tries turns up to 90° either way from north-up and keeps the largest scale at which no line of play, tee, green, fairway or bunker near play lies under the yoke, the title plate, the seal or the lasso (`IsOpen`). `--north-up` keeps north at the top. If nothing clears at 46% of full size, the course is fitted below the yoke and may run under the seal.
+- **Fairways:** two ink lines. The outer line is drawn on its own, at a distance from the fairway's edge that drifts from touching to 0.1 in, so the two are never parallel. The gap is pale grey.
+- **Water:** bare paper inside the heaviest line on the plan. The sea adds two faint lines offshore, each drifting on its own.
+- **Marsh and woods:** the only tone. Trees within 120 m of a line of play, merged into flat grey masses with short dashes and a scalloped edge. Bushes count only when the course has fewer than 300 trees; patches under 170 sq m are left off.
+- **Sand:** white with one thin line. Bunkers over 1,500 sq yd are stippled, because bare they read as ponds.
+- **Greens:** a heavy double ring. **Tees:** small grey pads turned along the line of play.
+- **Numbers:** each slides along its own line of play to the spot that best clears greens, sand, tees, fairway edges, other numbers and other lines.
+- **Property line:** long dash and two dots, the same made-up outline round the holes as on the Course Portrait.
+- **Frame:** the title plate carries the course name (two lines when it is long), the club logo or a flag, and "GOLF COURSE" unless the name already says golf, links or club. The seal holds the designer credit, or the plan's month when there is none. The scorecard is stamped into the bottom rail: hole, yards from the back tees and par; out, in and total are summed from the holes, and up to nine holes print a total only. A course with no holes has a plain rail.
+- **Same every time:** the hand-drawn wander is seeded, so the same course always draws the same page.
 
 ## Illustrated landscape
 
