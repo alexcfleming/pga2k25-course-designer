@@ -71,7 +71,7 @@ public sealed class OcmPlanRenderer : IDisposable
             ? DefaultCourseLine(_holes) : options.Subtitle.Trim();
         (Projection, CardBox, TitleBox) = Place();
 
-        var field = Ground(out var heights);
+        var field = Ground(course, Projection, Page, out var heights);
         double sea = TerrainReplay.DetectSeaLevel(course) + 0.05;
         Sea = SeaRings(field, heights, sea);
         (Contours, IntervalFeet) = TraceContours(field, heights, sea);
@@ -112,7 +112,7 @@ public sealed class OcmPlanRenderer : IDisposable
     }
 
     /// <summary>What must stay clear of the boxes: lines of play, tees, and the greens, fairways and bunkers near play.</summary>
-    List<Vec2> GolfPoints()
+    internal static List<Vec2> GolfPoints(CourseLayers layers)
     {
         const double step = 15;
         var pts = new List<Vec2>();
@@ -121,18 +121,18 @@ public sealed class OcmPlanRenderer : IDisposable
             int n = Math.Max(1, (int)Math.Ceiling(Vec2.Distance(a, b) / step));
             for (int i = 0; i <= n; i++) pts.Add(a + (b - a) * (i / (double)n));
         }
-        foreach (var h in _layers.Holes)
+        foreach (var h in layers.Holes)
         {
             for (int i = 1; i < h.Route.Count; i++) Along(h.Route[i - 1], h.Route[i]);
             pts.AddRange(h.Hole.Tees);
         }
-        foreach (var ring in _layers.Greens.Concat(_layers.Fairways).Concat(_layers.BunkerAreas).Where(r => r.Count >= 3))
+        foreach (var ring in layers.Greens.Concat(layers.Fairways).Concat(layers.BunkerAreas).Where(r => r.Count >= 3))
         {
-            if (_layers.Holes.Count > 0 && !ring.Any(p => _layers.DistanceToPlay(p) <= 40)) continue;
+            if (layers.Holes.Count > 0 && !ring.Any(p => layers.DistanceToPlay(p) <= 40)) continue;
             for (int i = 0; i < ring.Count; i++)
                 if (Vec2.Distance(ring[i], ring[(i + 1) % ring.Count]) > step) Along(ring[i], ring[(i + 1) % ring.Count]); else pts.Add(ring[i]);
         }
-        if (pts.Count == 0) pts.AddRange(_layers.Grass.SelectMany(g => g));
+        if (pts.Count == 0) pts.AddRange(layers.Grass.SelectMany(g => g));
         if (pts.Count == 0) pts.AddRange([new Vec2(-500, -300), new Vec2(500, 300)]);
         // One point per 8 m square is plenty to keep a box clear.
         return pts.GroupBy(p => ((int)Math.Floor(p.X / 8), (int)Math.Floor(p.Z / 8))).Select(g => g.First()).ToList();
@@ -144,7 +144,7 @@ public sealed class OcmPlanRenderer : IDisposable
     /// </summary>
     (MapProjection, SKRect Card, SKRect Title) Place()
     {
-        var pts = GolfPoints();
+        var pts = GolfPoints(_layers);
         var play = SKRect.Inflate(Frame, -40, -40);
         (int Card, int Title)[] corners = [(0, 3), (1, 2), (0, 2), (1, 3), (2, 3), (3, 2), (2, 1), (3, 0)];
         var mid = new SKPoint(PageW / 2, PageH / 2);
@@ -196,12 +196,12 @@ public sealed class OcmPlanRenderer : IDisposable
     // ---- the ground -----------------------------------------------------------------------------------------------
 
     /// <summary>The replayed ground under the whole page, with 40 m to spare, held at the plot's edge height past the plot.</summary>
-    Heightfield Ground(out double[] heights)
+    internal static Heightfield Ground(CourseModel course, MapProjection projection, SKSize page, out double[] heights)
     {
-        var corners = new[] { new SKPoint(0, 0), new SKPoint(PageW, 0), new SKPoint(0, PageH), new SKPoint(PageW, PageH) }.Select(Projection.Unmap).ToList();
+        var corners = new[] { new SKPoint(0, 0), new SKPoint(page.Width, 0), new SKPoint(0, page.Height), new SKPoint(page.Width, page.Height) }.Select(projection.Unmap).ToList();
         var min = new Vec2(corners.Min(c => c.X) - 40, corners.Min(c => c.Z) - 40);
         var max = new Vec2(corners.Max(c => c.X) + 40, corners.Max(c => c.Z) + 40);
-        var field = TerrainReplay.Build(_course, min, max, new TerrainModelOptions { CellMetres = 2, LargeBrushHardness = 0.3 });
+        var field = TerrainReplay.Build(course, min, max, new TerrainModelOptions { CellMetres = 2, LargeBrushHardness = 0.3 });
         var z = new double[field.Width * field.Height];
         Parallel.For(0, field.Height, iz =>
         {
@@ -215,7 +215,7 @@ public sealed class OcmPlanRenderer : IDisposable
         return field;
     }
 
-    static List<List<Vec2>> SeaRings(Heightfield field, double[] heights, double sea)
+    internal static List<List<Vec2>> SeaRings(Heightfield field, double[] heights, double sea)
     {
         if (!heights.Any(h => h <= sea)) return [];
         // The rim (off the page) is raised, so sea that runs off the sheet still closes into a ring.
@@ -457,7 +457,7 @@ public sealed class OcmPlanRenderer : IDisposable
     }
 
     /// <summary>Each outline with its area and whether it is a hole (inside an odd number of larger ones).</summary>
-    static List<(List<Vec2> Ring, double Area, bool IsHole)> Nested(List<List<Vec2>> rings)
+    internal static List<(List<Vec2> Ring, double Area, bool IsHole)> Nested(List<List<Vec2>> rings)
     {
         var all = rings.Where(r => r.Count >= 3).Select(r => (Ring: r, Area: Geometry.Area(r),
             Box: (MinX: r.Min(p => p.X), MaxX: r.Max(p => p.X), MinZ: r.Min(p => p.Z), MaxZ: r.Max(p => p.Z)))).ToList();
@@ -469,7 +469,7 @@ public sealed class OcmPlanRenderer : IDisposable
         }).ToList();
     }
 
-    static List<List<Vec2>> WithoutIslands(List<List<Vec2>> rings, double least) =>
+    internal static List<List<Vec2>> WithoutIslands(List<List<Vec2>> rings, double least) =>
         Nested(rings).Where(m => !m.IsHole || m.Area >= least).Select(m => m.Ring).ToList();
 
     /// <summary>Heights in feet on the heavier contours, well apart and clear of the play and the boxes.</summary>
@@ -548,7 +548,7 @@ public sealed class OcmPlanRenderer : IDisposable
         }
     }
 
-    static SKPoint Along(List<SKPoint> pts, float share)
+    internal static SKPoint Along(List<SKPoint> pts, float share)
     {
         float want = share * pts.Zip(pts.Skip(1), SKPoint.Distance).Sum();
         for (int i = 1; i < pts.Count; i++)
