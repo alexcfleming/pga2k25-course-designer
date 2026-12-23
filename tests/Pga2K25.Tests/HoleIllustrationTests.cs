@@ -34,8 +34,8 @@ public class HoleIllustrationTests
         var names = Products.All.Select(p => p.Name).ToList();
         Assert.Equal(names.IndexOf("Yardage book") + 1, names.IndexOf("Hole illustrations"));
         var p = Products.All.Single(x => x.Name == "Hole illustrations");
-        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png"], p.Pages);
-        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Trent Jones).pdf"], p.Pdfs);
+        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png"], p.Pages);
+        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf", "{0} - Hole Illustrations (Trent Jones).pdf"], p.Pdfs);
     }
 
     [Trait("Speed", "Slow")]
@@ -170,6 +170,8 @@ public class HoleIllustrationTests
         Assert.Equal("Inspired by Seth Raynor drawings", RaynorPlateRenderer.StyleCredit);
         var fg = new IllustrationOptions { Look = IllustrationLook.FieldGuide };
         Assert.Equal(("Hole Illustrations (Field Guide)", "Hole_05 (Field Guide)"), (fg.ProductName, fg.PngName(5)));
+        var ob = new IllustrationOptions { Look = IllustrationLook.Oblique };
+        Assert.Equal(("Hole Illustrations (Oblique)", "Hole_05 (Oblique)"), (ob.ProductName, ob.PngName(5)));
         Assert.Equal("Inspired by GroundWorthKnowing", FieldGuidePlateRenderer.StyleCredit);
         var tj = new IllustrationOptions { Look = IllustrationLook.TrentJones };
         Assert.Equal(("Hole Illustrations (Trent Jones)", "Hole_05 (Trent Jones)"), (tj.ProductName, tj.PngName(5)));
@@ -211,6 +213,7 @@ public class HoleIllustrationTests
         [InlineData(IllustrationLook.Engraved)]
         [InlineData(IllustrationLook.Raynor)]
         [InlineData(IllustrationLook.FieldGuide)]
+        [InlineData(IllustrationLook.Oblique)]
         [InlineData(IllustrationLook.TrentJones)]
         public void Green_CoversTheFairwayOutlineUnderIt(IllustrationLook look)
         {
@@ -223,6 +226,7 @@ public class HoleIllustrationTests
                 IllustrationLook.Engraved => new EngravedPlateRenderer(Options with { Look = look }),
                 IllustrationLook.Raynor => new RaynorPlateRenderer(Options with { Look = look, LongestHoleYards = 600 }),
                 IllustrationLook.FieldGuide => new FieldGuidePlateRenderer(Options with { Look = look }),
+                IllustrationLook.Oblique => new ObliquePlateRenderer(Options with { Look = look }),
                 IllustrationLook.TrentJones => new TrentJonesPlateRenderer(Options with { Look = look }),
                 _ => new HoleIllustrationRenderer(Options),
             };
@@ -872,6 +876,92 @@ public class HoleIllustrationTests
             Assert.True(new FileInfo(result.PdfPath!).Length > 10_000);
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    // ───────── Oblique ─────────
+
+    /// <summary>Its own class so it runs beside the rest (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class ObliqueLook
+    {
+        static readonly IllustrationOptions Oblique = Options with { Look = IllustrationLook.Oblique };
+
+        /// <summary>
+        /// The hole runs up the page from a corner by the tee, on the page, with the player's right on the right; the green
+        /// is painted pale where the projection says it is, off the paper's colour, and a second render has the same pixels.
+        /// </summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Hole_RunsUpThePage_RightWayRound_SameTwice()
+        {
+            var a = Analyses[5].Value;
+            using var r = new ObliquePlateRenderer(Oblique);
+            using var plate = r.Render(a);
+            var tee = plate.BackTee; var green = plate.Green;
+            Assert.True(green.Y < tee.Y - 200, $"green at y {green.Y:0}, tee at y {tee.Y:0}");
+            var page = new SKRect(0, 0, ObliquePlateRenderer.PageWidth, ObliquePlateRenderer.PageHeight);
+            Assert.True(page.Contains(tee) && page.Contains(green), "the hole runs off the page");
+            bool fromLeft = ((ObliquePlateRenderer.ObliqueProjection)plate.Projection).Scene.FromLeft;
+            Assert.Equal(fromLeft, green.X < tee.X);   // looking across the line from the left, the far end leans left
+
+            var mid = a.BackTee + (a.Green - a.BackTee) * 0.5;
+            var right = new Vec2(a.Forward.Z, -a.Forward.X) * 30;
+            Assert.True(plate.Projection.Page(mid + right).X > plate.Projection.Page(mid).X, "the hole is drawn mirrored");
+
+            var px = plate.Projection.Pixel(a.Green);
+            using (var bmp = SKBitmap.FromImage(plate.Art))
+            {
+                var c = bmp.GetPixel((int)px.X + 12, (int)px.Y + 12);
+                Assert.True(c.Green > c.Blue + 25, $"no green at the green: {c}");
+            }
+            using var again = r.Render(a);
+            Assert.True(SamePixels(plate.Art, again.Art), "two oblique renders of hole 5 differ");
+        }
+    }
+
+    [Trait("Area", "Products")]
+    public class ObliqueBuild
+    {
+        /// <summary>The build writes the look's own files; the PDF's words are type, with the hazard carries, tee yards and credits on it.</summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Build_Oblique_WritesItsOwnFiles_WithTheNumbersAsType()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), $"illustrations-oblique-{Guid.NewGuid():N}");
+            try
+            {
+                var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Options with { Look = IllustrationLook.Oblique },
+                    new IllustrationOutputs { Pdf = true, Pngs = true }, [1]);
+                Assert.EndsWith("Hole Illustrations (Oblique).pdf", result.PdfPath);
+                var png = SKBitmap.DecodeBounds(Assert.Single(result.PngPaths));
+                Assert.Equal((4500, 3000), (png.Width, png.Height));
+                Assert.EndsWith("Hole_01 (Oblique).png", result.PngPaths[0]);
+                using var pdf = UglyToad.PdfPig.PdfDocument.Open(result.PdfPath!);
+                string text = string.Concat(pdf.GetPage(1).Text.Where(c => !char.IsWhiteSpace(c)));
+                // The tees, the fairway bunkers' carry from the back tee (272), the green, the designer and the studio's note.
+                foreach (string s in new[] { "374", "365", "361", "360", "272", "front355", "Par4", "DesignedbyTestDesigner", "AlexFleming" })
+                    Assert.Contains(s, text);
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
+
+        /// <summary>A par 3 over a pond: the water lies flat, whatever the ground under it does.</summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Water_LiesFlat_AtItsShore()
+        {
+            var course = CourseFile.Load(Path.Combine(TestPaths.RepoRoot, "samples", "fixtures", "features.course")).ReadModel();
+            var options = Options with { Look = IllustrationLook.Oblique };
+            var a = HoleIllustrationBuilder.Analyze(course, CourseLayers.From(course), course.Holes.Single(h => h.Number == 2), options,
+                HoleIllustrationBuilder.YardageFor(options, new CourseHoles()));
+            var scene = new ObliqueScene(a, null, new SKRect(50, 54, 1450, 946));
+            var heights = new List<float>();
+            for (double v = 0; v < scene.Green.V; v += 1)
+                // Clear of the banks, where the level eases into the ground.
+                if (new[] { -3, 0, 3 }.All(d => scene.SurfaceAt(0, v + d) == Ground.Water)) heights.Add(scene.HeightAt(0, v));
+            Assert.True(heights.Count > 10, "the line of play crosses the pond");
+            Assert.InRange(heights.Max() - heights.Min(), 0, 0.01);
+        }
     }
 
     // ───────── Trent Jones ─────────

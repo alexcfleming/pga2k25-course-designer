@@ -120,6 +120,11 @@ public sealed class HoleAnalysis
     public required IReadOnlyList<Ribbon> Paths { get; init; }
     public required IReadOnlyList<PlacedObject> Scrub { get; init; }
     public required IReadOnlyList<PlacedObject> Trees { get; init; }
+    /// <summary>Scatter groups of trees and bushes reaching the page's view; the game picks each plant's spot itself.</summary>
+    public IReadOnlyList<PlacedCluster> PlantGroups { get; init; } = [];
+
+    /// <summary>Areas planted with trees or bushes reaching the page's view.</summary>
+    public IReadOnlyList<PlacedArea> PlantedAreas { get; init; } = [];
     public required IReadOnlyList<PlacedObject> Rocks { get; init; }
 
     /// <summary>Bushes and trees fused into smooth vegetation masses (world outlines).</summary>
@@ -214,7 +219,8 @@ public sealed class HoleAnalysis
         // the game places those plants itself, so the mass is the honest summary.
         static bool Woody(string path) => PlantSpecies.Of(path)?.Kind is PlantKind.Tree or PlantKind.Bush;
         var groups = course.PlacedClusters.Where(c => Woody(c.AssetPath) && InView(c.Centre, 30 + c.Radius)).ToList();
-        var areas = course.PlacedAreas.Where(a => Woody(a.AssetPath) && AnyInView(a.Outline)).Select(a => (IReadOnlyList<Vec2>)a.Outline).ToList();
+        var plantedAreas = course.PlacedAreas.Where(a => Woody(a.AssetPath) && AnyInView(a.Outline)).ToList();
+        var areas = plantedAreas.Select(a => a.Outline).ToList();
         var canopies = scrub.Select(s => new Disc(s.Position, o.BushRadiusMetres * Math.Max(0.5, s.Scale)))
             .Concat(trees.Select(t => new Disc(t.Position, 2.5 * o.BushRadiusMetres * Math.Max(0.5, t.Scale))))
             .Concat(groups.Select(g => new Disc(g.Centre, Math.Max(g.Radius, o.BushRadiusMetres)))).ToList();
@@ -460,7 +466,7 @@ public sealed class HoleAnalysis
             GreenOutline = greenOutline, Bunkers = bunkers, Water = water, Paths = paths,
             OutOfBounds = layers.OutOfBounds.Where(AnyInView).ToList(),
             WaterBodies = waterBodies.Select(b => b.Shores).ToList(), WaterWalls = walls, WaterWallOver = wallsInView.Select(x => layers.WaterWallOver[x.i]).ToList(),
-            Scrub = scrub, Trees = trees, Rocks = rocks, Vegetation = vegetation, Outcrops = outcrops,
+            Scrub = scrub, Trees = trees, PlantGroups = groups, PlantedAreas = plantedAreas, Rocks = rocks, Vegetation = vegetation, Outcrops = outcrops,
             InPlay = inPlay, Foreign = foreign, AimPoints = aims, BunkerLabels = labels, Diagnostics = diagnostics, Widths = widths, Spots = spots,
             GreenDepthYards = depth, GreenFrontYards = front, GreenBackYards = backYards,
             Conifers = conifers, Woods = woods, Field = field, GreenHeightMetres = greenH,

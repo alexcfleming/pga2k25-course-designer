@@ -52,6 +52,12 @@ public static class HoleIllustrationBuilder
         double spread = lateral.Max() - lateral.Min();
         double windowWidth = zone.Width / upm + spread + 20;
         double aspect = windowWidth / (length + beyond + behind);
+        if (o.Look == IllustrationLook.Oblique)
+        {
+            // The oblique view shows ground on all sides of the hole, up to 75 m behind the tee and 90 m past the green.
+            (behind, beyond) = (75, 90);
+            aspect = Math.Max(300, spread + 220) / (length + beyond + behind);
+        }
         yardage = yardage with { MetresBeyondGreen = beyond, MetresBehindTee = behind };
         return HoleAnalysis.Analyze(course, layers, hole, yardage, aspect, water);
     }
@@ -72,7 +78,9 @@ public static class HoleIllustrationBuilder
             options = options with { LongestHoleYards = course.Holes.Max(h => (int)Math.Round(h.TeeSetLength(Math.Max(0, h.Tees.Count - 1)) / HoleAnalysis.Yard)) };
         var yardage = YardageFor(options, options.Holes);
         var water = course.HasWater ? GreensBook.WaterTracer.Trace(course, yardage.Terrain) : null;
-        var waste = options.Waste ? new WasteShapes(layers.WasteAreas, layers.WasteRibbons, layers.WasteBrushes) : null;
+        var waste = options.Waste ? new WasteShapes(layers.WasteAreas, layers.WasteRibbons, layers.WasteBrushes)
+            : options.Look == IllustrationLook.Oblique ? new WasteShapes(layers.WasteAreas, [], [])   // its sandy ground always shows drawn waste outlines
+            : null;
 
         Directory.CreateDirectory(outputDir);
         string baseName = string.Concat((string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(coursePath) : course.Name)
@@ -88,6 +96,7 @@ public static class HoleIllustrationBuilder
             IllustrationLook.Engraved => new EngravedPlateRenderer(options, log),
             IllustrationLook.Raynor => new RaynorPlateRenderer(options, log),
             IllustrationLook.FieldGuide => new FieldGuidePlateRenderer(options, log),
+            IllustrationLook.Oblique => new ObliquePlateRenderer(options, log),
             IllustrationLook.TrentJones => new TrentJonesPlateRenderer(options, log),
             _ => new HoleIllustrationRenderer(options, log),
         };
