@@ -22,6 +22,8 @@ public enum IllustrationLook
     Raynor,
     /// <summary>A quiet topographic hole map, play up the page, distance arcs from the pin; inspired by GroundWorthKnowing.</summary>
     FieldGuide,
+    /// <summary>The hole from above and to one side of the tee, painted like a printed yardage guide on a 15 × 10 in landscape page.</summary>
+    Oblique,
 }
 
 /// <summary>What the builder needs from a plate style.</summary>

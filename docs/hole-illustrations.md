@@ -1,12 +1,12 @@
 # Hole illustrations
 
-One illustrated plate per hole, in any of seven looks: watercolour and ink (below), Coore & Crenshaw pencil (see **Coore & Crenshaw look**), Fried Egg ink and washes on a landscape page (see **Fried Egg look**), Charcoal mixed media on an 18 × 24 in portrait page (see **Charcoal look**) Engraved flow-hatched pen work on an 11 × 14 in portrait page (see **Engraved look**), Raynor coloured pencil on 30-yard grid paper (see **Raynor look**) and Field Guide topographic hole maps (see **Field Guide look**). The watercolour plate is on US Letter portrait (8.5 × 11 in), after the hole plates posted by Jim Ryan (`jimryangcdesign`), such as the Wakonda Club plates illustrated by Tyler J. Rae, and every plate credits both in its footer, before the designer credit, the same way the Plan Sheet scorecard map credits the RGD Artworks Course Graphics Dept.
+One illustrated plate per hole, in any of eight looks: watercolour and ink (below), Coore & Crenshaw pencil (see **Coore & Crenshaw look**), Fried Egg ink and washes on a landscape page (see **Fried Egg look**), Charcoal mixed media on an 18 × 24 in portrait page (see **Charcoal look**) Engraved flow-hatched pen work on an 11 × 14 in portrait page (see **Engraved look**), Raynor coloured pencil on 30-yard grid paper (see **Raynor look**), Field Guide topographic hole maps (see **Field Guide look**) and Oblique painted views from above and to one side of the tee (see **Oblique look**). The watercolour plate is on US Letter portrait (8.5 × 11 in), after the hole plates posted by Jim Ryan (`jimryangcdesign`), such as the Wakonda Club plates illustrated by Tyler J. Rae, and every plate credits both in its footer, before the designer credit, the same way the Plan Sheet scorecard map credits the RGD Artworks Course Graphics Dept.
 
 Every look draws the hole's own surfaces, decided as on the [yardage book](yardage-book.md) (where other holes' shapes are faded): one green, the one holding the pin, so a practice green by the tee and its apron and bunkers are not the hole's; and a neighbour's fairway that passes near the line but mostly lies by the neighbour's line stays the neighbour's.
 
 ```
 pga2k25 illustrations <file.course> [-o <dir>] [--holes 1,4,11] [--png] [--no-pdf] [--waste]
-                      [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg|charcoal|engraved|raynor|field-guide] [--verbose]
+                      [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg|charcoal|engraved|raynor|field-guide|oblique] [--verbose]
                       [--seed-offset N] [--layers]          (Charcoal)
 ```
 
@@ -127,3 +127,19 @@ Added in 5.5: a quiet topographic hole map, after the hole maps on GroundWorthKn
 - **Title panel:** a big purple hole number, the hole name (the Holes card's, else the course name), "PAR n · YYY YARDS" in spaced capitals, the tee sets' yards, "Laid out by" the designer credit, the course name and the style credit.
 - **Profile (6.1.0):** right of the name, "PROFILE · TEE TO GREEN": the hole's height along its line of play as a purple line over a faint purple wash, yards under it every 100, 0 ft at the tee, and a dot on the low point (or the high point, on a hole that climbs) with its height. Same heights and 20 ft smallest range as the other profiles (`HoleProfile`). The hole name shrinks to fit left of it.
 - **Tests** (`HoleIllustrationTests`): play runs straight up the map inside the map area, contours are drawn, a plate renders the same twice; the player's right stays on the right; the build writes its own files; the green covers the fairway outline under it.
+
+## Oblique look
+
+Mocked up and approved on 22 Dec 2026: the hole from above and to one side of the tee, painted like a printed yardage guide (`ObliquePlateRenderer` for the page, `ObliqueScene` for the ground and camera, `IllustrationLook.Oblique`, CLI `--look oblique`; an **Oblique** tick under **Styles to build**). It writes `<course> - Hole Illustrations (Oblique).pdf` and `<course> - Hole Illustrations (Oblique)/Hole_NN (Oblique).png`.
+
+- **Page:** landscape 15 × 10 in (4500 × 3000 px) on stone-coloured paper. The hole fills the page, so plates don't share a scale; there is no single scale on a plate either, since nearer ground is drawn bigger.
+- **Camera:** 33° off the line from the back tee to the green and 36° down, from the player's left or right. It stands on the side that shows more of the fairway, sand and green (the green counts five times, less what trees hide); a tie goes to the left.
+- **Ground:** the terrain model with heights drawn ×1.5, which the plate says. Bunkers are sunk, outcrops raised and greens and tees lifted a little so they read; those are drawn, not measured. Water lies flat at the middle height of its shore. The land fades into the paper some 20 to 30 yds past the hole's own shapes. The light always comes from the page's upper left.
+- **Drawn:** fairway with mowing bands, rough, collar and green, bunkers, sand over 1,500 sq yd as waste, drawn waste outlines, water, outcrops and paths. `--waste` adds painted and line waste. A hole with no drawn rough gets a 34 m band of it along the line of play. Placed trees and bushes stand where they are; scatter groups and planted areas are filled at made-up spots.
+- **Off the tee:** pale lines across the fairway 200, 250, 300 and 350 yds from the back tee, marked with a square.
+- **To the green:** dots in the middle of the fairway near each 25 yds from 75 (then 300), printed as the straight-line yards measured at the dot.
+- **Hazards:** up to three boxes with the carry from every tee, in the tees' order: the yardage book's carries, nearest the line and farthest first. Par 3s also get their own bunkers and the far bank of water the line crosses. Boxes keep off the hole and off other lettering, so on a crowded plate one can be left out.
+- **Corners:** the hole number and par in a frame over the tee yards, beside a closer, steeper view of the green with its depth, front and back; opposite, the hole's name from the Holes card, how the green sits against the back tee, the narrowest measured fairway width (15 yds or more) and the key. Tee squares are black, brown, grey, blue, red and green from the back; the file has no tee colours.
+- **Type:** Libre Bodoni (SIL OFL 1.1, bundled in `assets/fonts/bodoni/`), Georgia if it's missing. "Designed by" prints when a designer credit is set.
+- **Same every time:** seeded by hole and `--seed-offset`. A plate takes about 15 seconds on four cores.
+- **Tests** (`HoleIllustrationTests`): the hole runs up the page the right way round and renders the same twice; the build writes its own files with the numbers as type; water lies flat; the green covers the fairway outline under it.
