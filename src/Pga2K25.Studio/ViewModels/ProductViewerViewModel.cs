@@ -108,6 +108,14 @@ public partial class ProductViewerViewModel : ObservableObject
         StylesLabel = stylesLabel;
         _build = build;
         Styles = styles ?? [];
+        foreach (var s in Styles)
+            s.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(StyleChoiceViewModel.IsChecked)) return;
+                OnPropertyChanged(nameof(NeedsStyle));
+                OnPropertyChanged(nameof(NeedsStyleToRebuild));
+                BuildCommand.NotifyCanExecuteChanged();
+            };
         Green3D = green3D;
         _pdfs = Products.PdfsOf(product, place);
         if (product.DocumentLabel is not null && _pdfs.Count > 0)
@@ -286,7 +294,12 @@ public partial class ProductViewerViewModel : ObservableObject
         if (path is not null) Message = ShellOpen.Reveal(path) ?? "";
     }
 
-    [RelayCommand] private Task Build() => _build();
+    /// <summary>A product that comes in styles, with none ticked: there is nothing to build until one is.</summary>
+    public bool NeedsStyle => Product.StyleNames.Count > 0 && Styles.Count > 0 && !Styles.Any(s => s.IsChecked);
+    public bool NeedsStyleToRebuild => NeedsStyle && Built;
+    bool CanBuild => !NeedsStyle;
+
+    [RelayCommand(CanExecute = nameof(CanBuild))] private Task Build() => _build();
 }
 
 /// <summary>A gallery card: one built style, its cover (first page), page count and build time.</summary>

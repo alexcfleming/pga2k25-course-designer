@@ -65,7 +65,7 @@ public partial class WorkspaceViewModel
         var greensOptions = new Pga2K25.GreensBook.GreensBookOptions
         {
             Credit = Settings.Credit,
-            ColourMode = string.Equals(Settings.ExtrasFor(Entry.Path).GreenColour, "Slope", StringComparison.OrdinalIgnoreCase)
+            ColourMode = string.Equals(Settings.ExtrasFor(Entry.Path, Entry.Id).GreenColour, "Slope", StringComparison.OrdinalIgnoreCase)
                 ? Pga2K25.GreensBook.GreenColourMode.Slope : null,
         };
         View3DPage = null;

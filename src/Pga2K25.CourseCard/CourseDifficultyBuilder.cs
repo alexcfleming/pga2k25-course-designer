@@ -14,7 +14,7 @@ public static class CourseDifficultyBuilder
 {
     public const string FileName = "Course Difficulty";
 
-    /// <param name="measured">An earlier result for the same save, drawn again without replaying; null plays the course.</param>
+    /// <param name="measured">An earlier result for the same save, drawn again without replaying; null uses the one kept for this save, or plays the course.</param>
     public static CourseDifficultyBuild Build(string coursePath, string outputDir, CourseCardConfig config, IProgress<string>? log = null,
         CancellationToken cancel = default, int samples = CourseDifficulty.DefaultSamples, CourseDifficultyResult? measured = null)
     {
@@ -25,7 +25,7 @@ public static class CourseDifficultyBuilder
                 ? CourseLogosFile.ImagePath(outputDir, seal.File) : null),
         };
         var data = CourseCardData.From(course, CourseHolesFile.Load(outputDir), config.TeeNames, []);
-        var result = measured ?? CourseDifficulty.Measure(coursePath, samples, log, cancel);
+        var result = measured ?? CourseDifficulty.MeasureOrReuse(coursePath, samples, log, cancel);
         if (result.Holes.Count == 0) throw new InvalidDataException("No hole has a tee, a route and a pin to play, so there is no difficulty to estimate.");
         log?.Report($"Played {result.Holes.Count} holes for both players in {result.Seconds:0} s.");
 
@@ -44,7 +44,7 @@ public static class CourseDifficultyBuilder
             surface.Canvas.Scale(scale);
             Draw(surface.Canvas);
             using var image = surface.Snapshot();
-            using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var png = Pga2K25.GreensBook.PngFile.Encode(image);
             using (var f = File.Create(stem + ".png")) png.SaveTo(f);
             files.Add(stem + ".png");
         }

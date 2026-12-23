@@ -66,32 +66,71 @@ public sealed class StudioSettings
     /// <summary>Per course file: course-card settings and terrain map options.</summary>
     public Dictionary<string, CourseExtras> Courses { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public CourseExtras ExtrasFor(string coursePath) =>
-        Courses.TryGetValue(coursePath, out var e) ? e : Courses[coursePath] = new CourseExtras();
+    /// <summary>
+    /// The course's saved choices, made on first use. With the course's <paramref name="id"/> (from the file) they follow a
+    /// course file that has been moved or renamed on disk, and a different course saved at an old path starts afresh.
+    /// </summary>
+    public CourseExtras ExtrasFor(string coursePath, string id = "")
+    {
+        if (Courses.TryGetValue(coursePath, out var here))
+        {
+            if (id.Length == 0 || here.Id == id) return here;
+            if (here.Id.Length == 0) { here.Id = id; return here; }   // saved before 7.0
+            Courses.Remove(coursePath);
+            Courses["id:" + here.Id] = here;   // another course's: kept for when that course turns up again
+        }
+        if (id.Length > 0 && Courses.FirstOrDefault(c => c.Value.Id == id && !File.Exists(c.Key)) is { Value: { } moved } was)
+        {
+            Courses.Remove(was.Key);
+            return Courses[coursePath] = moved;
+        }
+        return Courses[coursePath] = new CourseExtras { Id = id };
+    }
 
     static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "settings.json");
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
-    public static StudioSettings Load()
+    public static StudioSettings Load() => Load(FilePath);
+
+    /// <summary>The settings, or the backup's when the file is damaged or missing, or the defaults when neither can be read.</summary>
+    public static StudioSettings Load(string path)
     {
-        try
+        foreach (var file in new[] { path, SafeFile.BackupOf(path) })
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<StudioSettings>(File.ReadAllText(FilePath), Json) ?? new StudioSettings();
+            try
+            {
+                if (File.Exists(file) && JsonSerializer.Deserialize<StudioSettings>(File.ReadAllText(file), Json) is { } s)
+                {
+                    // JSON brings the dictionary back case-sensitive; Windows paths aren't.
+                    var courses = new Dictionary<string, CourseExtras>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var (key, extras) in s.Courses) courses[key] = extras;
+                    s.Courses = courses;
+                    s._readable = file == path;
+                    return s;
+                }
+            }
+            catch (Exception) { /* damaged: try the backup, then the defaults */ }
         }
-        catch (Exception) { /* a damaged settings file falls back to defaults */ }
-        return new StudioSettings();
+        return new StudioSettings { _readable = false };
     }
 
-    public void Save()
+    /// <summary>False when the settings file couldn't be read, so the next save doesn't copy it over the good backup.</summary>
+    bool _readable = true;
+
+    public void Save() => Save(FilePath);
+
+    public void Save(string path)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+        SafeFile.Write(path, JsonSerializer.Serialize(this, Json), backup: _readable);
+        _readable = true;
     }
 }
 
 public sealed class CourseExtras
 {
+    /// <summary>The course's id from its file, so its choices follow the file when it moves; blank until it is next opened (7.0).</summary>
+    public string Id { get; set; } = "";
+
     public string? CardConfig { get; set; }
     public TerrainSettings Terrain { get; set; } = new();
 

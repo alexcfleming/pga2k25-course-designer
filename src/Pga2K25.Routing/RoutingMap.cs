@@ -235,7 +235,7 @@ public static class RoutingMap
         float k = Math.Max(1, width / 900f);
         Draw(surface.Canvas, new SKRect(0, 0, width, height), layers, pool, report, k, show);
         using var img = surface.Snapshot();
-        using var data = img.Encode(SKEncodedImageFormat.Png, 100);
+        using var data = Pga2K25.GreensBook.PngFile.Encode(img);
         return data.ToArray();
     }
 }

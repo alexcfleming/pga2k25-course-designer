@@ -93,7 +93,14 @@ public partial class WorkspaceViewModel : ObservableObject
         LoadNotWater();
         LoadRoutingTest();
         LoadSketches();
-        Task.Run(LoadSurvey);
+        Task.Run(() => { WatchSave(); LoadSurvey(); });
+    }
+
+    /// <summary>Opens on a page and hole (after a refresh, the ones it was on).</summary>
+    public void OpenAt(string section, int hole)
+    {
+        _selectedHole = hole;
+        if (section != Section) Section = section;
     }
 
     /// <summary>The course's saved terrain options at the viewer's resolution.</summary>
@@ -288,38 +295,6 @@ public partial class WorkspaceViewModel : ObservableObject
         TerrainPdf = Products.PdfsOf(TerrainProduct, _place).FirstOrDefault();
         string image = Products.FileFor(TerrainProduct, _place);
         TerrainImage = File.Exists(image) ? image : null;
-    }
-
-    [RelayCommand] private async Task BuildAll()
-    {
-        await BuildAsync(Products.All.Where(p => p.InBuildAll).ToList());
-        foreach (var p in Products.All.Where(p => !p.InBuildAll)) Log.Add(string.Format(Products.LeftOutOfBuildAll, p.Name));
-    }
-
-    async Task BuildAsync(IReadOnlyList<ProductDefinition> products)
-    {
-        if (Busy) return;
-        if (RenamePending)
-        {
-            Status = "Rename the products to the course's new name first (see the notice at the top)";
-            HasRenameNotice = true;
-            return;
-        }
-        Busy = true;
-        string outDir = OutputFolder;
-        var progress = new Progress<string>(line => { Log.Add(line); Status = line; });
-        foreach (var p in products)
-        {
-            Log.Add($"— {p.Name} —");
-            var ctx = new BuildContext(Entry.Path, outDir, Settings, Settings.ExtrasFor(Entry.Path), progress);
-            try { await Task.Run(() => p.Build(ctx)); }
-            catch (Exception ex) { Log.Add($"{p.Name} failed: {ex.Message}"); Status = $"{p.Name} failed: {ex.Message}"; }
-        }
-        Busy = false;
-        try { CourseFolders.Stamp(Settings, Entry); } catch (Exception) { /* unstamped still works */ }
-        RefreshProducts();
-        RefreshProductSections();
-        Status = "Done";
     }
 
     [RelayCommand] private void OpenOutputFolder()

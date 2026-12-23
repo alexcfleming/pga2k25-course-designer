@@ -175,7 +175,7 @@ public static class CourseFolders
                 { } s => !File.Exists(s.Path) && !library.Any(c => Claims(s, c)),
             };
             if (!free || placed.Contains(f.Dir)) continue;
-            var files = Directory.EnumerateFiles(f.Dir, "*", SearchOption.AllDirectories).Where(x => Path.GetFileName(x) != StampFile).ToList();
+            var files = Directory.EnumerateFiles(f.Dir, "*", SearchOption.AllDirectories).Where(x => !IsBookkeeping(x)).ToList();
             if (files.Count == 0) continue;
             list.Add(new EarlierFolder(f.Dir, f.Stamp?.Name ?? name, files.Count, files.Max(File.GetLastWriteTime)));
         }
@@ -201,9 +201,12 @@ public static class CourseFolders
         return result;
     }
 
-    /// <summary>A folder holding anything besides its stamp.</summary>
+    /// <summary>A folder holding anything besides its stamp and build record.</summary>
     static bool HasContent(string dir) =>
-        Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any(x => Path.GetFileName(x) != StampFile);
+        Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any(x => !IsBookkeeping(x));
+
+    /// <summary>Studio's own notes on the folder (its stamp and build record), not products.</summary>
+    static bool IsBookkeeping(string path) => Path.GetFileName(path) is StampFile or BuildRecords.FileName;
 
     /// <summary>"Murray Estate (2)", "(3)"… the first folder name not in use.</summary>
     public static string FreeFolderName(string outputRoot, string stem)

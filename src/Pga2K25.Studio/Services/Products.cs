@@ -17,6 +17,9 @@ public sealed record ProductDefinition(string Name, string FileSuffix, Func<Buil
     public IReadOnlyList<string> Pages { get; init; } = [];
     public IReadOnlyList<string> Pdfs { get; init; } = [];
 
+    /// <summary>Why the product can't be built with this course's choices (no style ticked), or null when it can.</summary>
+    public Func<CourseExtras, string?>? CantBuild { get; init; }
+
     /// <summary>False for a product too slow for "Build all products": it is built from its own page.</summary>
     public bool InBuildAll { get; init; } = true;
 
@@ -33,10 +36,17 @@ public sealed record ProductDefinition(string Name, string FileSuffix, Func<Buil
     public string? DocumentLabel { get; init; }
 }
 
-public sealed record BuildContext(string CoursePath, string OutputDir, StudioSettings Settings, CourseExtras Extras, IProgress<string> Log);
+public sealed record BuildContext(string CoursePath, string OutputDir, StudioSettings Settings, CourseExtras Extras, IProgress<string> Log)
+{
+    /// <summary>Set when the build is cancelled. Products stop at their next log line; the long ones watch this as well.</summary>
+    public CancellationToken Cancel { get; init; }
+}
 
-/// <summary>Whether a product's files are there, and whether the course file has been saved since they were built.</summary>
-public enum ProductState { NotBuilt, Built, OlderThanSave }
+/// <summary>
+/// Whether a product's files are there, whether the course file has been saved since they were built, and whether its
+/// last build stopped part way (<see cref="Unfinished"/>: its pages may be from two builds).
+/// </summary>
+public enum ProductState { NotBuilt, Built, OlderThanSave, Unfinished }
 
 /// <summary>A page image of a built product.</summary>
 public sealed record ProductPage(string Title, string Path);
@@ -47,10 +57,10 @@ public sealed record ProductStyle(string Name, IReadOnlyList<ProductPage> Pages,
 public static class Products
 {
     /// <summary>The build log's line when a course has no scorecard map style ticked.</summary>
-    public const string NoScorecardStyles = "No scorecard map styles are ticked, so none were built. Tick the styles you want on the Scorecard map page.";
+    public const string NoScorecardStyles = "No style is ticked. Tick the styles you want on the Scorecard map page, then build.";
 
     /// <summary>The build log's line when a course has no hole illustration style ticked.</summary>
-    public const string NoIllustrationStyles = "No hole illustration styles are ticked, so none were built. Tick the styles you want on the Hole illustrations page.";
+    public const string NoIllustrationStyles = "No style is ticked. Tick the styles you want on the Hole illustrations page, then build.";
 
     /// <summary>The Course Difficulty Estimate's product name.</summary>
     public const string DifficultyProduct = "Course difficulty";
@@ -95,7 +105,7 @@ public static class Products
         new(DifficultyProduct, " - Course Difficulty.png", c =>
         {
             var config = c.Extras.CardConfig is { } cfg && File.Exists(cfg) ? CourseCardConfig.Load(cfg) : new CourseCardConfig();
-            return CourseDifficultyBuilder.Build(c.CoursePath, c.OutputDir, config, c.Log).Files
+            return CourseDifficultyBuilder.Build(c.CoursePath, c.OutputDir, config, c.Log, c.Cancel).Files
                 .FirstOrDefault(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase));
         })
         {
@@ -148,6 +158,7 @@ public static class Products
         {
             Pages = ["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png"],
             Pdfs = ["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf", "{0} - Hole Illustrations (Trent Jones).pdf"],
+            CantBuild = x => x.IllustrationLookKinds().Count == 0 ? NoIllustrationStyles : null,
             StyleNames = ["Watercolour", "Coore & Crenshaw", "Fried Egg", "Charcoal", "Engraved", "Raynor", "Field Guide", "Oblique", "Trent Jones"],
         },
         // A plain-text course book (Markdown) and the hole facts as JSON; notes from Holes.json, written out for the tee
@@ -175,7 +186,7 @@ public static class Products
             }
             // The Club Map prints a hole handicap column, ranked by the Course difficulty play-out.
             if (styles.Contains(MapThemeKind.ClubMap))
-                options = options with { StrokeIndex = Pga2K25.HoleSim.CourseDifficulty.TryStrokeIndex(c.CoursePath, c.Log) };
+                options = options with { StrokeIndex = Pga2K25.HoleSim.CourseDifficulty.TryStrokeIndex(c.CoursePath, c.Log, c.Cancel) };
             return ScorecardMapBuilder.Build(c.CoursePath, c.OutputDir, options, styles, pdf: true, log: c.Log)
                 .Files.FirstOrDefault();
         })
@@ -183,6 +194,7 @@ public static class Products
             // Every style, in menu order, from the style list itself, so a new style is never left off the page.
             Pages = ScorecardFiles(".png"),
             Pdfs = ScorecardFiles(".pdf"),
+            CantBuild = x => x.ScorecardThemeKinds().Count == 0 ? NoScorecardStyles : null,
             StyleNames = Enum.GetValues<MapThemeKind>().Select(k => MapTheme.For(k).Name).ToList(),
         },
     ];
@@ -210,7 +222,14 @@ public static class Products
         var files = PagesOf(p, place).Select(x => x.Path).Concat(PdfsOf(p, place)).ToList();
         if (BuiltFile(p, place) is { } main) files.Add(main);
         if (files.Count == 0) return ProductState.NotBuilt;
-        return files.Max(File.GetLastWriteTime) < courseSaved ? ProductState.OlderThanSave : ProductState.Built;
+        var newest = files.Max(File.GetLastWriteTime);
+        if (BuildRecords.Load(place.Dir).GetValueOrDefault(p.Name) is { } record)
+        {
+            if (record.Finished is not { } finished) return ProductState.Unfinished;
+            // Saved while it was building: its files are newer than the save but were drawn from the one before.
+            if (record.Started < courseSaved.ToUniversalTime() && newest.ToUniversalTime() <= finished.AddSeconds(2)) return ProductState.OlderThanSave;
+        }
+        return newest < courseSaved ? ProductState.OlderThanSave : ProductState.Built;
     }
 
     /// <summary>

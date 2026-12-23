@@ -31,7 +31,7 @@ public static class LineChartRenderer
         canvas.Clear(SKColors.White);
         if (tee) DrawTee(canvas, g, w, h); else DrawGrid(canvas, g, w, h);
         using var img = surface.Snapshot();
-        using var data = img.Encode(SKEncodedImageFormat.Png, 100);
+        using var data = Pga2K25.GreensBook.PngFile.Encode(img);
         return data.ToArray();
     }
 

@@ -107,7 +107,7 @@ public static class ScorecardMapBuilder
                 surface.Canvas.Scale(scale);
                 renderer.Draw(surface.Canvas, course.Name, course, layers);
                 using var image = surface.Snapshot();
-                using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+                using var data = Pga2K25.GreensBook.PngFile.Encode(image);
                 using var f = File.Create(png);
                 data.SaveTo(f);
             }
@@ -145,7 +145,7 @@ public static class ScorecardMapBuilder
             surface.Canvas.Scale(scale);
             renderer.Draw(surface.Canvas, scale);
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var data = Pga2K25.GreensBook.PngFile.Encode(image);
             using var f = File.Create(png);
             data.SaveTo(f);
         }
@@ -180,7 +180,7 @@ public static class ScorecardMapBuilder
             surface.Canvas.Scale(scale);
             renderer.Draw(surface.Canvas);
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var data = Pga2K25.GreensBook.PngFile.Encode(image);
             using var f = File.Create(png);
             data.SaveTo(f);
         }
@@ -215,7 +215,7 @@ public static class ScorecardMapBuilder
             surface.Canvas.Scale(scale);
             renderer.Draw(surface.Canvas);
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var data = Pga2K25.GreensBook.PngFile.Encode(image);
             using var f = File.Create(png);
             data.SaveTo(f);
         }
@@ -249,7 +249,7 @@ public static class ScorecardMapBuilder
             surface.Canvas.Scale(scale);
             renderer.Draw(surface.Canvas);
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var data = Pga2K25.GreensBook.PngFile.Encode(image);
             using var f = File.Create(png);
             data.SaveTo(f);
         }
@@ -284,7 +284,7 @@ public static class ScorecardMapBuilder
             surface.Canvas.Scale(s);
             renderer.Draw(surface.Canvas);
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var data = Pga2K25.GreensBook.PngFile.Encode(image);
             using var f = File.Create(png);
             data.SaveTo(f);
         }
@@ -319,7 +319,7 @@ public static class ScorecardMapBuilder
             surface.Canvas.Scale(scale);
             renderer.Draw(surface.Canvas);
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var data = Pga2K25.GreensBook.PngFile.Encode(image);
             using var f = File.Create(png);
             data.SaveTo(f);
         }
@@ -353,7 +353,7 @@ public static class ScorecardMapBuilder
             surface.Canvas.Scale(scale);
             renderer.Draw(surface.Canvas);
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var data = Pga2K25.GreensBook.PngFile.Encode(image);
             using var f = File.Create(png);
             data.SaveTo(f);
         }
@@ -387,7 +387,7 @@ public static class ScorecardMapBuilder
             surface.Canvas.Scale(scale);
             renderer.Draw(surface.Canvas, scale);
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var data = Pga2K25.GreensBook.PngFile.Encode(image);
             using var f = File.Create(png);
             data.SaveTo(f);
         }
@@ -422,7 +422,7 @@ public static class ScorecardMapBuilder
             surface.Canvas.Scale(scale);
             renderer.Draw(surface.Canvas, scale);
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var data = Pga2K25.GreensBook.PngFile.Encode(image);
             using var f = File.Create(png);
             data.SaveTo(f);
         }
@@ -456,7 +456,7 @@ public static class ScorecardMapBuilder
             surface.Canvas.Scale(scale);
             renderer.Draw(surface.Canvas, scale);
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var data = Pga2K25.GreensBook.PngFile.Encode(image);
             using var f = File.Create(png);
             data.SaveTo(f);
         }

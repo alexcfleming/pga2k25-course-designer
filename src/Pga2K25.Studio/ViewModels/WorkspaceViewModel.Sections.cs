@@ -61,6 +61,7 @@ public partial class WorkspaceViewModel
         OnPropertyChanged(nameof(IsEstimateInputs));
         OnPropertyChanged(nameof(IsReadiness));
         OnPropertyChanged(nameof(IsHoleSim));
+        OnPropertyChanged(nameof(ShowNewSave));
         OnPropertyChanged(nameof(IsRoutingLab));
         OnPropertyChanged(nameof(IsOverhead));
         OnPropertyChanged(nameof(ShowsHeightStrip));
@@ -97,7 +98,7 @@ public partial class WorkspaceViewModel
         ScorecardProduct => new(product, _place, () => BuildAsync([product]), ScorecardStyles()),
         IllustrationsProduct => new(product, _place, () => BuildAsync([product]), IllustrationStyles()),
         GreensBookProduct => new(product, _place, () => BuildAsync([product]),
-            green3D: new Green3DChoicesViewModel(Settings.ExtrasFor(Entry.Path), _place, Settings.Save)),
+            green3D: new Green3DChoicesViewModel(Settings.ExtrasFor(Entry.Path, Entry.Id), _place, Settings.Save)),
         YardageProduct => new(product, _place, () => BuildAsync([product]), YardageChoices(), stylesLabel: "Add:"),
         Products.CourseBookProduct => new(product, _place, () => BuildAsync([product]), tee: CourseBookTee()),
         _ => new(product, _place, () => BuildAsync([product])),
@@ -108,7 +109,7 @@ public partial class WorkspaceViewModel
     /// <summary>The yardage book's choices: a 3D green card on each page, and distance arcs from the pin (both off to start with).</summary>
     List<StyleChoiceViewModel> YardageChoices()
     {
-        var extras = Settings.ExtrasFor(Entry.Path);
+        var extras = Settings.ExtrasFor(Entry.Path, Entry.Id);
         return
         [
             new StyleChoiceViewModel("3D green card", extras.YardageGreen3D, on => { extras.YardageGreen3D = on; Settings.Save(); return true; }),
@@ -119,7 +120,7 @@ public partial class WorkspaceViewModel
     /// <summary>The course book's "Notes for" tee, saved for this course; the back tee to start with. Null when the course can't be read.</summary>
     TeeChoiceViewModel? CourseBookTee()
     {
-        var extras = Settings.ExtrasFor(Entry.Path);
+        var extras = Settings.ExtrasFor(Entry.Path, Entry.Id);
         try
         {
             var tees = Pga2K25.CourseCard.CourseBookBuilder.TeeChoices(_placeCourse ??= Pga2K25.CourseFormat.CourseFile.Load(Entry.Path).ReadModel(), Pga2K25.CourseFormat.CourseHolesFile.Load(OutputFolder));
@@ -131,11 +132,11 @@ public partial class WorkspaceViewModel
     /// <summary>A tick per hole illustration style, saved for this course, none ticked to start with, like the scorecard maps'.</summary>
     List<StyleChoiceViewModel> IllustrationStyles()
     {
-        var picked = Settings.ExtrasFor(Entry.Path).IllustrationLookKinds();
+        var picked = Settings.ExtrasFor(Entry.Path, Entry.Id).IllustrationLookKinds();
         var looks = new[] { (Pga2K25.HoleIllustrations.IllustrationLook.Watercolour, "Watercolour"), (Pga2K25.HoleIllustrations.IllustrationLook.CooreCrenshaw, "Coore & Crenshaw"), (Pga2K25.HoleIllustrations.IllustrationLook.FriedEgg, "Fried Egg"), (Pga2K25.HoleIllustrations.IllustrationLook.Charcoal, "Charcoal"), (Pga2K25.HoleIllustrations.IllustrationLook.Engraved, "Engraved"), (Pga2K25.HoleIllustrations.IllustrationLook.Raynor, "Raynor"), (Pga2K25.HoleIllustrations.IllustrationLook.FieldGuide, "Field Guide"), (Pga2K25.HoleIllustrations.IllustrationLook.Oblique, "Oblique"), (Pga2K25.HoleIllustrations.IllustrationLook.TrentJones, "Trent Jones") };
         return looks.Select(l => new StyleChoiceViewModel(l.Item2, picked.Contains(l.Item1), on =>
         {
-            Settings.ExtrasFor(Entry.Path).SetIllustrationLook(l.Item1, on);
+            Settings.ExtrasFor(Entry.Path, Entry.Id).SetIllustrationLook(l.Item1, on);
             Settings.Save();
             return true;
         })).ToList();
@@ -147,10 +148,10 @@ public partial class WorkspaceViewModel
     /// </summary>
     List<StyleChoiceViewModel> ScorecardStyles()
     {
-        var picked = Settings.ExtrasFor(Entry.Path).ScorecardThemeKinds();
+        var picked = Settings.ExtrasFor(Entry.Path, Entry.Id).ScorecardThemeKinds();
         return Enum.GetValues<MapThemeKind>().Select(kind => new StyleChoiceViewModel(MapTheme.For(kind).Name, picked.Contains(kind), on =>
         {
-            Settings.ExtrasFor(Entry.Path).SetScorecardTheme(kind, on);
+            Settings.ExtrasFor(Entry.Path, Entry.Id).SetScorecardTheme(kind, on);
             Settings.Save();
             return true;
         })).ToList();
@@ -165,7 +166,7 @@ public partial class WorkspaceViewModel
         InitMenu();
         InitPanel();
         InitSettingsCards();
-        var extras = Settings.ExtrasFor(Entry.Path);
+        var extras = Settings.ExtrasFor(Entry.Path, Entry.Id);
         CardConfigPath = extras.CardConfig ?? "";
         _bunkerMerge = BunkerMergeLabel(extras.BunkerMergeMetres);
         InitPlace();
@@ -274,7 +275,7 @@ public partial class WorkspaceViewModel
 
     public void SetCardConfig(string? path)
     {
-        Settings.ExtrasFor(Entry.Path).CardConfig = string.IsNullOrWhiteSpace(path) ? null : path;
+        Settings.ExtrasFor(Entry.Path, Entry.Id).CardConfig = string.IsNullOrWhiteSpace(path) ? null : path;
         Settings.Save();
         CardConfigPath = path ?? "";
     }
@@ -310,7 +311,7 @@ public partial class WorkspaceViewModel
     partial void OnBunkerMergeChanged(string value)
     {
         double metres = CourseExtras.BunkerMergeChoices.FirstOrDefault(m => BunkerMergeLabel(m) == value, CourseExtras.DefaultBunkerMerge);
-        var extras = Settings.ExtrasFor(Entry.Path);
+        var extras = Settings.ExtrasFor(Entry.Path, Entry.Id);
         if (extras.BunkerMergeMetres == metres) return;
         extras.BunkerMergeMetres = metres;
         Settings.Save();
