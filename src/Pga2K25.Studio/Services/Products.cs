@@ -61,10 +61,10 @@ public sealed record ProductStyle(string Name, IReadOnlyList<ProductPage> Pages,
 public static class Products
 {
     /// <summary>The build log's line when a course has no scorecard map style ticked.</summary>
-    public const string NoScorecardStyles = "No style is ticked. Tick the styles you want on the Scorecard map page, then build.";
+    public const string NoScorecardStyles = "No style is ticked. Tick the styles you want on the Artwork page, then build.";
 
     /// <summary>The build log's line when a course has no hole illustration style ticked.</summary>
-    public const string NoIllustrationStyles = "No style is ticked. Tick the styles you want on the Hole illustrations page, then build.";
+    public const string NoIllustrationStyles = "No style is ticked. Tick the styles you want on the Artwork page, then build.";
 
     /// <summary>The Course Difficulty Estimate's product name.</summary>
     public const string DifficultyProduct = "Course difficulty";
@@ -76,6 +76,9 @@ public static class Products
 
     /// <summary>The hole illustration looks by name, in the order of <see cref="IllustrationLook"/>.</summary>
     public static readonly IReadOnlyList<string> IllustrationNames = ["Watercolour", "Coore & Crenshaw", "Fried Egg", "Charcoal", "Engraved", "Raynor", "Field Guide", "Oblique", "Trent Jones"];
+
+    /// <summary>The scorecard map styles by name, in menu order.</summary>
+    public static readonly IReadOnlyList<string> ScorecardNames = Enum.GetValues<MapThemeKind>().Select(k => MapTheme.For(k).Name).ToList();
 
     /// <summary>Every product, in menu and "Build all" order (Alex's order, 4 Nov 2026).</summary>
     public static readonly IReadOnlyList<ProductDefinition> All =
@@ -202,7 +205,7 @@ public static class Products
             Pages = ScorecardFiles(".png"),
             Pdfs = ScorecardFiles(".pdf"),
             CantBuild = x => x.ScorecardThemeKinds().Count == 0 ? NoScorecardStyles : null,
-            StyleNames = Enum.GetValues<MapThemeKind>().Select(k => MapTheme.For(k).Name).ToList(),
+            StyleNames = ScorecardNames,
         },
     ];
 

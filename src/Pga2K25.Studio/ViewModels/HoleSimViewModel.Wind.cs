@@ -73,14 +73,14 @@ public partial class HoleSimViewModel
     string WindNoteText()
     {
         string push = $"Push per mph: {_sheet["wind.head"].Value}% of carry into it, {_sheet["wind.tail"].Value}% with it, {_sheet["wind.cross"].Value}% drift across"
-            + (_sheet.Rows.Where(r => r.Group == "Wind").Any(r => r.IsPlaceholder) ? " (PLACEHOLDER: the Wind assumption rows)." : ".");
+            + (_sheet.Rows.Where(r => r.Group == "Wind").Any(r => r.IsPlaceholder) ? " (estimated: the Wind assumption rows)." : ".");
         string rose = _rose is null ? "No wind rose for this course: set one on the Place card to play its prevailing wind or across the year."
             : $"Wind rose from the Place card ({(_rose.IsData ? _rose.Source : "climate model")}).";
         return _windMode switch
         {
             "calm" => rose,
             "year" => $"Every shot draws its own wind, as often as each direction and speed blows. {push} {rose}",
-            "set" => $"Set the game's way: the wind blows toward {WindDirection} at {WindStrength} ({_sheet.GameWindMph(WindStrength):0} mph{(_sheet["wind.game"].IsPlaceholder ? ", PLACEHOLDER" : "")}). {push} Drives take the wind in full; other shots allow for it and misjudge it by {_sheet["wind.judge"].Value}%.",
+            "set" => $"Set the game's way: the wind blows toward {WindDirection} at {WindStrength} ({_sheet.GameWindMph(WindStrength):0} mph{(_sheet["wind.game"].IsPlaceholder ? ", estimated" : "")}). {push} Drives take the wind in full; other shots allow for it and misjudge it by {_sheet["wind.judge"].Value}%.",
             _ => $"{push} Drives take the wind in full; other shots allow for it and misjudge it by {_sheet["wind.judge"].Value}%. {rose}",
         };
     }

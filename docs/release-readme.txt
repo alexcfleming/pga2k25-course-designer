@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 6.7.0
+COURSE DESIGNER STUDIO - release 7.0.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -55,15 +55,16 @@ blank credit prints nothing. "Allow online wind data" (off to start with)
 lets a course fetch real wind records; see Wind rose below.
 
 USING IT
-- Open a course from the library to see its live terrain map. Hover for
-  ground height and slope; pick a hole to centre on it.
-- Map options (right-hand panel): area (routing, whole plot or buildable
+- Open a course from the library to see its home page: what's waiting,
+  and every product with its state.
+- Map: hover for ground height and slope; pick a hole to centre on it.
+- Map options (in the map's Tools menu): area (routing, whole plot or buildable
   ground), contour interval, grid and printed resolution. Lower printed
   resolution means smaller terrain map files.
-- Build all products, or build each one from its page under Products.
+- Build all products from Course home, or build each one from its page.
 - Hole sketches: draw on the printed hole sheets, scan them (a phone
-  scanner PDF or photos) and click "Import scans..." in the terrain map
-  panel. Each page is matched to its hole and your pencil is laid on the
+  scanner PDF or photos) and click "Import..." on the map's Hole sketches
+  card (Tools menu). Each page is matched to its hole and your pencil is laid on the
   map where you drew it. Show one hole or all holes (a colour per hole)
   to spot overlaps between holes.
   Your sketch is traced into clean lines (tee, fairway, hazard and green
@@ -71,26 +72,26 @@ USING IT
   tick "Shot lines and aim points" to show them dashed. Scans imported
   with an earlier version show the old pencil image until imported again.
 - Hole view: turns and zooms the map to the selected hole's sheet, tee
-  at the bottom. "Whole map" backs out. Mouse wheel zooms, right-drag
+  at the bottom. "Course" backs out. Mouse wheel zooms, right-drag
   turns the map.
-- 3D view (new in 3.5.0): "3D view" above the terrain map shows the
+- 3D view (new in 3.5.0): "3D" above the map shows the
   same ground as a 3D model. Drag to orbit, right-drag to move, scroll
   to zoom. Pick a hole to stand behind its tee. See NEW IN 3.5.0.
-- Notes: "+ Add note", then click the map to pin a build, planting or
+- Notes: Tools > Add a note, then click the map to pin a build, planting or
   concept note. Notes are saved in Notes.json beside the products.
-- Construction estimate: build it from its page under Products. The
+- Construction estimate: build it from Cards and estimate. The
   report covers the summary and range, a table per hole, scenarios,
   every assumption and price source, and a cut/fill map per hole. Ground
   inside the play splines counts as built; everything else is natural.
   Many prices are placeholders and are marked as such.
-- Estimate inputs (left menu): set a zone class per hole (how much of
+- Estimate inputs (a tab of Cards and estimate): set a zone class per hole (how much of
   the ground is natural), the fidelity offset, regional factor,
   contingency and fees, and which course-wide items the course needs
   (0 for no practice range, for example). These are saved for that
   course in Estimate.json beside its products. Unit prices can be
   replaced with quotes (with source and year); those apply to every
   course and are kept in %APPDATA%\CourseDesignerStudio\estimate.
-  "Save and rebuild estimate" rebuilds the report and opens it.
+  Everything saves as you type; rebuild the estimate to see it.
 - Green sizes (new in 1.4.0): the greens book sheet draws every green
   at one scale, so their sizes compare at a glance, with the square
   footage under each. Each green study page shows how the green differs
@@ -118,8 +119,8 @@ USING IT
   test (enter your test drive in Limits), green size and landing width
   against the course median, elevation, green relief, lines of play near
   other greens, green speed (as Stimp), fringe and lighting. Mark a flag
-  "deliberate" with your reason, or fix it and press "Re-read course
-  file". Tick the judgement calls by hole and by stage, set pin
+  "deliberate" with your reason, or fix it, save in the designer and press
+  "Refresh". Tick the judgement calls by hole and by stage, set pin
   difficulty, and track playtest winds, tees and pins. Progress saves as
   you go in Readiness.json beside the products. "Import checklist
   backup..." brings in the HTML checklist's Export backup. "Sign off this
@@ -127,14 +128,14 @@ USING IT
   writes a dated, printable record of the whole checklist when the course
   is done. Every limit can be changed per course.
 - Not water in game (new in 1.6.0): if the map shows water somewhere
-  that is dry in the game, click "Not water..." on the map toolbar, then
+  that is dry in the game, pick Tools > Mark dry water, then
   click that piece. It's marked with a cross, saved in NotWater.json
   beside the products, and left out of every product you build after
   that. Remove marks under Map options.
 - Green-site circles (new in 1.6.0): untick "Green-site circles on drawn
   greens" in Map options to hide the 15-yd circle and fall arrow once a
   hole's green is drawn.
-- Routing test (new in 1.7.0): turn on "Routing test" on the map toolbar
+- Quick routing (Routing test before 7.0): pick it from the Tools menu
   to try out a routing quickly. Pick Par 3, Par 4 or Par 5, press on the
   map where the tee goes and drag toward the green. The arrows are fixed
   placeholder lengths (185, 420 and 545 yd) drawn to scale, with a faint
@@ -142,9 +143,9 @@ USING IT
   the dashed circle at its head to aim it. The panel adds up total par,
   approximate yards, the walks from each green to the next tee and the
   rise of each hole. Holes number in the order you drop them; the arrow
-  buttons in the table renumber them. There is one routing test per
-  course, saved in RoutingTest.json beside the products. "Clear routing
-  test" deletes it. It stays in the Studio and is never printed.
+  buttons in the table renumber them. There is one quick routing per
+  course, saved in RoutingTest.json beside the products. "Clear quick
+  routing" deletes it. It stays in the Studio and is never printed.
   (1.7.1 fixes walks of 100 yd or more being cut off in the table.)
 - Terrain map PDF (new in 1.7.0): building the terrain map now also makes
   a PDF. Contours, routing and labels stay sharp at any zoom or print
@@ -166,7 +167,7 @@ USING IT
   Back-to-back holes may sit close at the green and the next tee.
   "Landing zones" and "Corridors" switch on the map toolbar; "Ranges" now
   starts off. Routing tests saved by 1.7 open with straight holes.
-- Planting (new in 1.8.0): turn on "Planting" on the map toolbar to see
+- Planting (new in 1.8.0): pick "Planting" from the map's Tools menu to see
   the trees, bushes, grass, flowers, walls and fences you placed. Trees
   are drawn at their canopy size, conifers darker ("Trees by type" off
   draws one green). Scatter groups show as dashed circles with their
@@ -201,7 +202,7 @@ USING IT
 - Terrain (improved in 1.9.0): small flatten brushes are read as the
   game's own ground height where they were dabbed. This removes false
   crowns on some greens and fits in-game measurements more closely.
-- Place (new in 2.0.0): the Place card at the top of Course settings
+- Place (new in 2.0.0): the Place card at the top of Course setup
   says where the course is, real or invented: up to three place lines
   (for example "Olkhon Island", "Lake Baikal"), a one-line description,
   the sea side (detected from the surf props unless you choose) and the
@@ -241,8 +242,47 @@ USING IT
   shape and size, which way it falls, any tier, spine, crown or bowl, and
   where the pins sit. Anything written by hand on the Holes card wins.
   Building the course cards takes about a minute longer for it.
-- Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
-  top open the built terrain map, so you no longer need the folder.
+- Printed terrain map: build it, open its PDF or its image from Tools >
+  Map options.
+
+NEW IN 7.0.0
+A simpler Studio. Every product and tool is still here, and what the
+products say has not changed. Your course files are still only read.
+- Course home: each course opens on a page that says what is waiting
+  (products older than your last save, checks to look at, styles to
+  pick), with the button that does it, and every product with its state.
+  Mark a course In progress, Finished or Published there.
+- Twelve menu entries in place of eighteen. Books holds the hole sheets,
+  greens book, yardage book and course book. Artwork holds the scorecard
+  maps and hole illustrations. Cards and estimate holds the course cards,
+  the construction estimate and its inputs.
+- One row of controls above the map: Tools, shading, Course / Hole / 3D
+  and the layers. The hole's card takes that hole straight to the
+  simulator, its yardage page or its readiness checks.
+- Names that changed: Terrain map is now Map, Course settings is Course
+  setup, Overhead playthrough is Playthrough video, and Routing test is
+  Quick routing.
+- Artwork is picked from pictures. Tick the styles you want; "Build 2 new
+  styles" makes only those that are missing or older than your last save.
+- Publish readiness shows what needs a look first, with the checks that
+  passed folded away.
+- Everything saves as you type; there are no Save buttons to remember.
+- It fits a small window (960 x 640), and values not yet measured in the
+  game are marked "estimated".
+The map:
+- Lines and lettering stay sharp at any zoom, and read the right way up
+  however the map is turned.
+Building:
+- Products build faster, with several pages drawn at once. PNG files are
+  about a tenth larger.
+- Build all products leaves alone what nothing has changed for. To build
+  one again anyway, use Rebuild on its page.
+- A build can be cancelled, and afterwards says what was and wasn't
+  built, and why.
+- When you save the course again in the designer, Studio notices and
+  offers to refresh.
+Studio now runs on .NET 10 (included; there is nothing to install).
+Not checked yet: 7.0.0 has not been run on Windows.
 
 NEW IN 6.7.0
 Overhead playthrough: play one hole, or a run of holes, from straight

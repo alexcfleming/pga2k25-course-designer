@@ -57,6 +57,17 @@ public partial class RoutingLabView : UserControl
         _ghost = this.FindControl<Border>("Ghost")!;
         _ghostText = this.FindControl<TextBlock>("GhostText")!;
         _page = this.FindControl<ScrollViewer>("Page")!;
+        // A small window has no room for three columns: the routings and checks go under the map.
+        var columns = this.FindControl<Grid>("Columns")!;
+        var checks = this.FindControl<StackPanel>("Checks")!;
+        SizeChanged += (_, e) =>
+        {
+            bool narrow = e.NewSize.Width < 980;
+            columns.ColumnDefinitions = new ColumnDefinitions(narrow ? "310,*" : "310,*,330");
+            Grid.SetColumn(checks, narrow ? 1 : 2);
+            Grid.SetRow(checks, narrow ? 1 : 0);
+            Grid.SetRowSpan(columns.Children[0], narrow ? 2 : 1);
+        };
         _edgeScroll.Tick += (_, _) => ScrollWhileDragging();
         AddHandler(KeyDownEvent, OnKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);   // before the page's ScrollViewer takes the arrow keys
         // While a drag holds the pointer, the wheel still scrolls the page.

@@ -61,8 +61,8 @@ public partial class WorkspaceViewModel
 /// <summary>One slot of the Logo card: its thumbnail on a swatch of the ground it is meant for.</summary>
 public partial class LogoSlotViewModel : ObservableObject
 {
-    static readonly IBrush White = new SolidColorBrush(Color.Parse("#ffffff")), Paper = new SolidColorBrush(Color.Parse("#ebe0c2")),
-        Dark = new SolidColorBrush(Color.Parse("#1f1d1a")), DarkText = new SolidColorBrush(Color.Parse("#6b6f68")), LightText = new SolidColorBrush(Color.Parse("#b8b2a6"));
+    static readonly IBrush White = new SolidColorBrush(Color.Parse("#FFFFFF")), Paper = new SolidColorBrush(Color.Parse("#ebe0c2")),
+        Dark = new SolidColorBrush(Color.Parse("#18211C")), DarkText = new SolidColorBrush(Color.Parse("#6b6f68")), LightText = new SolidColorBrush(Color.Parse("#b8b2a6"));
 
     readonly Action<LogoSlotViewModel> _remove;
 

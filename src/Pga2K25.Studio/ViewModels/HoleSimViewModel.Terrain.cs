@@ -177,7 +177,7 @@ public partial class HoleSimViewModel
     void RenderSpotMap()
     {
         if (_model is null) return;
-        var labels = SpotRows.Select(r => (r.Spot.Where, r.Spot.Name, r.HasReading ? SKColor.Parse("#2D6A42") : SKColor.Parse("#B09766"))).ToList();
+        var labels = SpotRows.Select(r => (r.Spot.Where, r.Spot.Name, r.HasReading ? SKColor.Parse("#2D6A42") : SKColor.Parse("#D9A033"))).ToList();
         var png = HoleMapRenderer.RenderPng(_model, new MapView { PixelsPerYard = 1.3, SelectedPin = _zeroPin <= 0 ? 1 : _zeroPin, ShowWidths = false, Overlay = new MapOverlay([], [], labels) });
         SpotMap = new Bitmap(new MemoryStream(png));
     }
@@ -233,7 +233,7 @@ public partial class HoleSimViewModel
         var carries = DriveRows.Where(d => d.Carry is not null).Select(d => d.Carry!.Value).ToList();
         var assumed = _sheet.Profile(_player).Carry;
         DriveSummary = carries.Count == 0 ? "Playtest shows carry and total; pick the finish side by eye."
-            : $"{carries.Count} drive{(carries.Count == 1 ? "" : "s")}: mean carry {carries.Average():0} yds against the assumed {assumed:0} ({AssumptionRow.Tag(_sheet[_player == "power" ? "player.power.carry" : "player.normal.carry"].Source)})."
+            : $"{carries.Count} drive{(carries.Count == 1 ? "" : "s")}: mean carry {carries.Average():0} yds against the assumed {assumed:0} ({TagBrushes.Label(_sheet[_player == "power" ? "player.power.carry" : "player.normal.carry"].Source)})."
               + (carries.Count >= 3 ? $" Spread (SD) {Sd(carries):0} yds." : " Three or more give a spread too.");
     }
 
@@ -276,7 +276,7 @@ public partial class HoleSimViewModel
     public ObservableCollection<TabViewModel> ModeButtons { get; } = [];
     [ObservableProperty] private string _gateTitle = "";
     [ObservableProperty] private string _gateDetail = "";
-    [ObservableProperty] private IBrush _gateBrush = Brush.Parse("#B4471F");
+    [ObservableProperty] private IBrush _gateBrush = Brush.Parse("#A32D2D");
     [ObservableProperty] private string _terrainStatus = "Terrain: not checked, so runs use flat ground.";
     [ObservableProperty] private TerrainMode _mode = TerrainMode.GeometryOnly;
     [ObservableProperty] private string _modeNote = "";
@@ -348,7 +348,7 @@ public partial class HoleSimViewModel
         foreach (var c in _chosenGate.Checks) GateChecks.Add(new GateCheckRowViewModel(c));
         GateTitle = $"{_chosenGate.BandText}: {_chosenTerrain.Name}";
         GateDetail = _chosenGate.Reason + (_chosenGate.HeldOutRmsInches is { } h && !_chosenTerrain.Id.EndsWith("+fit") ? $" Held-back readings alone: RMS {h:0.#} in." : "");
-        GateBrush = Brush.Parse(_chosenGate.Band switch { GateBand.Trustworthy => "#2D6A42", GateBand.Indicative => "#B08A2E", _ => "#B4471F" });
+        GateBrush = Brush.Parse(_chosenGate.Band switch { GateBand.Trustworthy => "#2D6A42", GateBand.Indicative => "#D9A033", _ => "#A32D2D" });
 
         ModeButtons.Clear();
         bool pass = _chosenGate.Band != GateBand.Check;
@@ -439,7 +439,7 @@ public sealed partial class SpotRowViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(Label)) { Feet = null; Parsed = ""; Model = ""; return; }
         if (HeightLabel.TryParse(Label, out var ft)) { Feet = ft; Parsed = "reads as " + HeightLabel.Describe(ft); ParsedInk = Brush.Parse("#1F4D30"); }
-        else { Feet = null; Parsed = "Can't read this. Try ▲1'4\", ▼0'7 or -5.3"; ParsedInk = Brush.Parse("#B4471F"); }
+        else { Feet = null; Parsed = "Can't read this. Try ▲1'4\", ▼0'7 or -5.3"; ParsedInk = Brush.Parse("#A32D2D"); }
         double rel = Spot.ModelFt - ZeroModelFt;
         Model = Feet is null || double.IsNaN(rel) ? "" : $"smoothed model {HeightLabel.Describe(rel)}";
     }
@@ -473,7 +473,7 @@ public sealed partial class GateCandidateViewModel(string name, GateResult gate,
     public string Band { get; } = gate.BandText;
     public string Error { get; } = double.IsNaN(gate.RmsInches) ? "—" : $"RMS {gate.RmsInches:0.#} in · {gate.Percent:0}%";
     public string Reason { get; } = gate.Reason;
-    public IBrush BandInk { get; } = Brush.Parse(gate.Band switch { GateBand.Trustworthy => "#2D6A42", GateBand.Indicative => "#8A6A1E", _ => "#B4471F" });
+    public IBrush BandInk { get; } = Brush.Parse(gate.Band switch { GateBand.Trustworthy => "#2D6A42", GateBand.Indicative => "#7A4A0E", _ => "#A32D2D" });
     public bool IsChosen { get; } = chosen;
     [RelayCommand] private void Choose() => choose();
 }
@@ -485,5 +485,5 @@ public sealed class GateCheckRowViewModel(ReadingCheck c)
     public string Reading { get; } = $"{c.Reading.Inches:+0;-0;0} in";
     public string Error { get; } = $"{c.ErrorInches:+0;-0;0} in";
     public string Use { get; } = c.Reading.HeldOut ? "held back" : "fit";
-    public IBrush ErrorInk { get; } = Math.Abs(c.ErrorInches) > 12 ? Brush.Parse("#B4471F") : Brush.Parse("#18211C");
+    public IBrush ErrorInk { get; } = Math.Abs(c.ErrorInches) > 12 ? Brush.Parse("#A32D2D") : Brush.Parse("#18211C");
 }

@@ -7,7 +7,7 @@
     <Border Classes="card" Padding="16">
       <StackPanel Spacing="10">
         <TextBlock Classes="muted small" TextWrapping="Wrap"
-                   Text="Play one hole, or a run of holes, from straight above on a topographic map. The shots are the hole design simulator's typical ones along the lines it grades from the tee, in calm air. How high and how long a shot flies is only a picture (PLACEHOLDER)."/>
+                   Text="Play one hole, or a run of holes, from straight above on a topographic map. The shots are the hole design simulator's typical ones along the lines it grades from the tee, in calm air. How high and how long a shot flies is estimated, for the picture only."/>
         <WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="8">
           <StackPanel Spacing="2"><TextBlock Text="From hole" Classes="muted small"/>
             <ComboBox ItemsSource="{Binding Holes}" SelectedItem="{Binding FirstHole}" MinWidth="72" AutomationProperties.Name="From hole"/></StackPanel>
@@ -43,7 +43,7 @@
       </StackPanel>
     </Border>
     <Border Grid.Row="1" Classes="card" Padding="0" ClipToBounds="True">
-      <Panel x:Name="PageHost" Background="#F3EBDA" MinHeight="320">
+      <Panel x:Name="PageHost" Background="{StaticResource WarnTint}" MinHeight="320">
         <TextBlock Text="Pick the holes and press Build playthrough. It takes about 5 to 15 seconds a hole." IsVisible="{Binding !HasPage}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"/>
       </Panel>
     </Border>

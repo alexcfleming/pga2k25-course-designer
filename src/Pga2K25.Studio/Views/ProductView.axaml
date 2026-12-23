@@ -25,7 +25,7 @@
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
             <TextBlock Text="{Binding Heading}" FontWeight="SemiBold"/>
             <TextBlock Text="{Binding Summary}" Classes="muted small" VerticalAlignment="Center"/>
-            <TextBlock Text="{Binding Message}" Foreground="#A32D2D" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+            <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           </StackPanel>
         </DockPanel>
@@ -160,8 +160,8 @@
           </ItemsControl>
         </ScrollViewer>
         <views:ZoomImage Source="{Binding Image}" FitWidth="False" IsVisible="{Binding ShowPage}"/>
-        <ScrollViewer IsVisible="{Binding HasDocument}" Background="#FBFBF8" Padding="24,16">
-          <SelectableTextBlock Text="{Binding DocumentText}" TextWrapping="Wrap" FontFamily="Consolas, Cascadia Mono, monospace" FontSize="12.5" MaxWidth="980" HorizontalAlignment="Left"/>
+        <ScrollViewer IsVisible="{Binding HasDocument}" Background="{StaticResource Ground}" Padding="24,16">
+          <SelectableTextBlock Text="{Binding DocumentText}" TextWrapping="Wrap" FontFamily="Consolas, Cascadia Mono, monospace" FontSize="12" MaxWidth="980" HorizontalAlignment="Left"/>
         </ScrollViewer>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" IsVisible="{Binding NotBuilt}">
           <TextBlock HorizontalAlignment="Center" Classes="h2">
@@ -169,10 +169,7 @@
           </TextBlock>
           <TextBlock HorizontalAlignment="Center" Classes="muted" Text="Build it from the course file; it's saved to the course's output folder."/>
           <Button Classes="primary" HorizontalAlignment="Center" Command="{Binding BuildCommand}">
-            <TextBlock>
-              <Run Text="Build "/>
-              <Run Text="{Binding Name}"/>
-            </TextBlock>
+            <TextBlock><Run Text="Build "/><Run Text="{Binding Name}"/></TextBlock>
           </Button>
         </StackPanel>
         <Border Background="#CCF3F4F0" IsVisible="{Binding LoadingPage}" IsHitTestVisible="False">

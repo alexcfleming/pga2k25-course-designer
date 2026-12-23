@@ -14,7 +14,7 @@
   <UserControl.Styles>
     <!-- 6.1.0: a focused sequence row (Tab or the arrow keys) gets a gold ring; Alt+Up / Alt+Down move it. -->
     <Style Selector="Border.slot:focus">
-      <Setter Property="BoxShadow" Value="0 0 0 2 #B07D2B"/>
+      <Setter Property="BoxShadow" Value="0 0 0 2 #D9A033"/>
     </Style>
   </UserControl.Styles>
 
@@ -25,23 +25,16 @@
       <!-- Header -->
       <Border Classes="card" Padding="16">
         <StackPanel Spacing="8">
-          <DockPanel>
-            <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top">
-              <Button Content="↶ Undo" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" ToolTip.Tip="{Binding UndoTip}"
-                      AutomationProperties.Name="Undo" MinHeight="32"/>
-              <Button Content="Duplicate routing" Command="{Binding DuplicateCommand}" MinHeight="32"/>
-              <Button Content="Export routing card (PDF)" Command="{Binding ExportCardCommand}" MinHeight="32"/>
-              <Button Content="Suggest sequences…" Command="{Binding OpenSuggestCommand}" MinHeight="32"/>
-              <Button Classes="primary" Content="+ New routing from pool" Command="{Binding NewRoutingCommand}" MinHeight="32"/>
-            </WrapPanel>
-            <StackPanel Spacing="2">
-              <TextBlock FontSize="20" FontWeight="SemiBold">
-                <Run Text="Routing Lab"/><Run Text="  ·  " Foreground="#8a867e"/><Run Text="{Binding CourseName}"/>
-              </TextBlock>
-              <TextBlock Text="{Binding FileText}" Classes="muted small" TextWrapping="Wrap"/>
-            </StackPanel>
-          </DockPanel>
-          <Border Background="#FDF1EA" BorderBrush="#E8B79E" BorderThickness="1" CornerRadius="6" Padding="10,6"
+          <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
+            <Button Content="↶ Undo" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" ToolTip.Tip="{Binding UndoTip}"
+                    AutomationProperties.Name="Undo" MinHeight="32"/>
+            <Button Content="Duplicate routing" Command="{Binding DuplicateCommand}" MinHeight="32"/>
+            <Button Content="Export routing card (PDF)" Command="{Binding ExportCardCommand}" MinHeight="32"/>
+            <Button Content="Suggest sequences…" Command="{Binding OpenSuggestCommand}" MinHeight="32"/>
+            <Button Classes="primary" Content="+ New routing from pool" Command="{Binding NewRoutingCommand}" MinHeight="32"/>
+          </WrapPanel>
+          <TextBlock Text="{Binding FileText}" Classes="muted small" TextWrapping="Wrap"/>
+          <Border Background="{StaticResource BadTint}" BorderBrush="{StaticResource BadTint}" BorderThickness="1" CornerRadius="6" Padding="10,6"
                   IsVisible="{Binding StaleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <TextBlock Text="{Binding StaleText}" TextWrapping="Wrap" Classes="small"/>
           </Border>
@@ -53,7 +46,7 @@
       <!-- Suggester, only when asked -->
       <Border Classes="card" Padding="16" IsVisible="{Binding SuggestOpen}">
         <StackPanel Spacing="10">
-          <TextBlock Text="Suggest sequences" FontSize="16" FontWeight="SemiBold"/>
+          <TextBlock Text="Suggest sequences" FontSize="17" FontWeight="SemiBold"/>
           <TextBlock Text="Searches orders of the holes you have, shortest walking first, keeping every constraint you set. It only runs when you press Search; nothing is saved until you save a result." Classes="muted small" TextWrapping="Wrap"/>
           <WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="8">
             <StackPanel Spacing="2"><TextBlock Text="Must play (clubs)" Classes="muted small"/><TextBox Text="{Binding SMustPlay}" Width="120" PlaceholderText="e.g. 19"/></StackPanel>
@@ -92,7 +85,7 @@
         </StackPanel>
       </Border>
 
-      <Grid ColumnDefinitions="310,*,330" ColumnSpacing="12">
+      <Grid Name="Columns" ColumnDefinitions="310,*,330" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
         <!-- Left: the sequence and the holes out of play -->
         <Border Classes="card" Padding="10" VerticalAlignment="Top">
           <StackPanel Spacing="6">
@@ -105,16 +98,16 @@
                   <Border Margin="{Binding Gap}" Background="White" BorderBrush="{Binding Edge}" BorderThickness="{Binding EdgeWidth}" CornerRadius="6" Padding="4,3" Cursor="SizeAll" Classes="slot" Focusable="True"
                           AutomationProperties.Name="{Binding SlotName}">
                     <Grid ColumnDefinitions="14,26,5,*,Auto" ColumnSpacing="4">
-                      <TextBlock Text="⋮⋮" Foreground="#b5b0a6" VerticalAlignment="Center" FontSize="11"/>
-                      <TextBlock Grid.Column="1" Text="{Binding SlotText}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                      <TextBlock Text="⋮⋮" Foreground="{StaticResource Control}" VerticalAlignment="Center" FontSize="11"/>
+                      <TextBlock Grid.Column="1" Text="{Binding SlotText}" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                       <Border Grid.Column="2" Background="{Binding ParBar}" CornerRadius="2" Height="24"/>
                       <StackPanel Grid.Column="3" Spacing="0" VerticalAlignment="Center">
                         <TextBlock Classes="small"><Run Text="{Binding From}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding Line}"/></TextBlock>
                         <TextBlock Classes="muted small" TextTrimming="CharacterEllipsis"><Run Text="{Binding TeeShot}"/><Run Text="  "/><Run Text="{Binding Walk}"/></TextBlock>
                       </StackPanel>
                       <StackPanel Grid.Column="4" Spacing="1" VerticalAlignment="Center">
-                        <Button Content="▲" Command="{Binding LeftCommand}" Padding="5,0" FontSize="9" MinHeight="0" AutomationProperties.Name="Move up"/>
-                        <Button Content="▼" Command="{Binding RightCommand}" Padding="5,0" FontSize="9" MinHeight="0" AutomationProperties.Name="Move down"/>
+                        <Button Content="▲" Command="{Binding LeftCommand}" Padding="5,0" FontSize="11" MinHeight="0" AutomationProperties.Name="Move up"/>
+                        <Button Content="▼" Command="{Binding RightCommand}" Padding="5,0" FontSize="11" MinHeight="0" AutomationProperties.Name="Move down"/>
                       </StackPanel>
                     </Grid>
                   </Border>
@@ -128,11 +121,11 @@
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:PoolRowViewModel">
-                    <Border Background="#F4F1EA" BorderBrush="#D6D3CB" BorderThickness="1" CornerRadius="6" Padding="4,3" Cursor="SizeAll" Classes="pool"
+                    <Border Background="{StaticResource WarnTint}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="6" Padding="4,3" Cursor="SizeAll" Classes="pool"
                             AutomationProperties.Name="{Binding Name}">
                       <Grid ColumnDefinitions="14,26,5,*,Auto" ColumnSpacing="4">
-                        <TextBlock Text="⋮⋮" Foreground="#b5b0a6" VerticalAlignment="Center" FontSize="11"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Club}" FontSize="14" FontWeight="SemiBold" Foreground="#6f6b63" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                        <TextBlock Text="⋮⋮" Foreground="{StaticResource Control}" VerticalAlignment="Center" FontSize="11"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Club}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                         <Border Grid.Column="2" Background="{Binding ParBar}" CornerRadius="2" Height="20"/>
                         <TextBlock Grid.Column="3" Text="{Binding Line}" Classes="small" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                         <Border Grid.Column="4" Background="{Binding ChipInk}" CornerRadius="9" Padding="7,1" VerticalAlignment="Center">
@@ -177,7 +170,7 @@
         </Border>
 
         <!-- Right: the routings and their checks -->
-        <StackPanel Grid.Column="2" Spacing="10">
+        <StackPanel Name="Checks" Grid.Column="2" Spacing="10">
             <ItemsControl ItemsSource="{Binding Routings}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
@@ -191,7 +184,7 @@
                         </DockPanel>
                         <TextBlock Text="{Binding Line}" Classes="small"/>
                         <TextBlock Text="{Binding OutOfPlay}" Classes="muted small" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding Problem}" Foreground="#B4471F" Classes="small" TextWrapping="Wrap" IsVisible="{Binding HasProblem}"/>
+                        <TextBlock Text="{Binding Problem}" Foreground="{StaticResource Bad}" Classes="small" TextWrapping="Wrap" IsVisible="{Binding HasProblem}"/>
                       </StackPanel>
                     </Border>
                   </Button>
@@ -255,9 +248,9 @@
   </ScrollViewer>
   <!-- What a drag shows: the hole under the pointer, and where it will land. Never hit by the pointer. -->
   <Canvas Name="DragLayer" IsHitTestVisible="False">
-    <Border Name="DropLine" Background="#B09766" Height="4" CornerRadius="2" IsVisible="False"/>
-    <Border Name="DropBox" BorderBrush="#B09766" BorderThickness="3" CornerRadius="8" IsVisible="False"/>
-    <Border Name="Ghost" Background="#1f1d1a" Opacity="0.85" CornerRadius="6" Padding="8,4" IsVisible="False">
+    <Border Name="DropLine" Background="{StaticResource Warn}" Height="4" CornerRadius="2" IsVisible="False"/>
+    <Border Name="DropBox" BorderBrush="{StaticResource Warn}" BorderThickness="3" CornerRadius="8" IsVisible="False"/>
+    <Border Name="Ghost" Background="{StaticResource Ink}" Opacity="0.85" CornerRadius="6" Padding="8,4" IsVisible="False">
       <TextBlock Name="GhostText" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
     </Border>
   </Canvas>

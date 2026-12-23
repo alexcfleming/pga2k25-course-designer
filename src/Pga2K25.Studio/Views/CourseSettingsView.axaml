@@ -83,7 +83,7 @@
               </StackPanel>
             </Grid>
             <CheckBox IsChecked="{Binding PlaceWatermark}" Content="Watermark the region behind the Plan Sheet scorecard map"/>
-            <Border BorderBrush="#d6cfc2" BorderThickness="1" HorizontalAlignment="Left">
+            <Border BorderBrush="{StaticResource Control}" BorderThickness="1" HorizontalAlignment="Left">
               <Image Source="{Binding RegionPreview}" Width="480" Height="300" Stretch="Uniform" AutomationProperties.Name="Region preview"/>
             </Border>
             <TextBlock Classes="muted small" TextWrapping="Wrap" Text="The same seed always draws the same coast. Place line 1 names the land."/>
@@ -130,7 +130,7 @@
             <TextBlock Text="{Binding WindStatus}" Classes="muted small" TextWrapping="Wrap"/>
           </StackPanel>
           <StackPanel Spacing="6" IsVisible="{Binding HasWind}">
-            <Border BorderBrush="#d6cfc2" BorderThickness="1" HorizontalAlignment="Left">
+            <Border BorderBrush="{StaticResource Control}" BorderThickness="1" HorizontalAlignment="Left">
               <Image Source="{Binding WindPreview}" Width="315" Height="330" Stretch="Uniform" AutomationProperties.Name="Wind rose preview"/>
             </Border>
             <TextBlock Text="{Binding WindSummary}" Classes="muted small" TextWrapping="Wrap"/>
@@ -225,7 +225,7 @@
               </ItemsControl>
             </StackPanel>
           </Grid>
-          <TextBlock Classes="muted small" Foreground="#8E2F1E" Text="{Binding LogoError}" IsVisible="{Binding LogoError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"/>
+          <TextBlock Classes="muted small" Foreground="{StaticResource Bad}" Text="{Binding LogoError}" IsVisible="{Binding LogoError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"/>
           <TextBlock Classes="muted small" TextWrapping="Wrap">
             <Run Text="Copied into the Logos folder in "/>
             <Run Text="{Binding OutputFolder}"/>

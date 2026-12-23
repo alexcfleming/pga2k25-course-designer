@@ -4,7 +4,7 @@ Sketch on the printed [hole sheets](terrain-map.md#hole-sheets), scan them, and 
 
 ## Importing scans
 
-**Import scans…** in the terrain map's *Hole sketches* panel takes PDFs (a phone-scanner PDF with a page per sheet, such as TurboScan's) or JPG/PNG photos. From the command line:
+**Import…** in the map's *Hole sketches* panel (Tools menu) takes PDFs (a phone-scanner PDF with a page per sheet, such as TurboScan's) or JPG/PNG photos. From the command line:
 
 ```bash
 dotnet run --project src/Pga2K25.Cli -- sketches <file.course> "Murray Full sketches.pdf" [-o <output dir>] [--sheets <Hole Sheets folder>]
@@ -73,7 +73,7 @@ Because the sketch is tied to the ground, it stays put if the map's area or the 
 
 ## On the map
 
-- **Sketches** (toolbar or panel): *Off*, *This hole* (the selected one) or *All holes*.
+- **Sketches** (on the Hole sketches card): *Off*, *This hole* (the selected one) or *All holes*.
   - *All holes* overlays every sheet to show overlaps and conflicts.
   - With **Colour each hole**, each hole's pencil has its own colour (the swatches in *Imported sheets*); the selected hole is drawn on top.
   - **Opacity** sets how strongly the sketches show.
@@ -82,9 +82,9 @@ Because the sketch is tied to the ground, it stays put if the map's area or the 
   - **Raw pencil instead of traced lines** shows the pencil image as scanned.
   - Sketches imported before tracing existed show their pencil image until re-imported.
 - **Whole scan for the selected hole:** shows the straightened scan itself instead of its pencil, for checking the fit.
-- **Hole view:** turns and zooms the map to the selected hole's sheet frame, tee at the bottom and green at the top, as on paper.
+- **Hole:** turns and zooms the map to the selected hole's sheet frame, tee at the bottom and green at the top, as on paper.
   - Picking another hole while in hole view moves to that hole's sheet.
-  - **Whole map** (or **Fit**) backs out, north up.
+  - **Fit** backs out, north up.
 - **Moving the map:**
   - mouse wheel zooms about the pointer, and drag pans
   - right-drag or Shift + drag turns the map

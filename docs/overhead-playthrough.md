@@ -4,7 +4,7 @@ One hole, or a run of holes, played from straight above on a topographic map. Th
 
 | Where | Files |
 |---|---|
-| Studio, **Overhead playthrough** (Design group) | `OverheadViewModel`, `Views/OverheadView.axaml` |
+| Studio, **Playthrough video** | `OverheadViewModel`, `Views/OverheadView.axaml` |
 | The plays, the map and the page | `src/Pga2K25.Overhead` (`OverheadPlans`, `OverheadMap`, `OverheadBuilder`, `Web/overhead.html`, `Web/overhead.js`) |
 | The MP4 | `PlaythroughVideo` in `src/Pga2K25.View3D`, shared with the drone playthrough |
 

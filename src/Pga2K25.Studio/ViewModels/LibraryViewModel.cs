@@ -74,11 +74,17 @@ public partial class LibraryViewModel : ObservableObject
         var live = _all.Where(c => !c.IsArchived).ToList();
         int archived = _all.Count - live.Count;
         if (archived == 0 && _filter == ArchivedFilter) _filter = "All";
+        if (_filter == CourseStage.Labels[1] || _filter == CourseStage.Labels[2])
+            if (live.All(c => c.KindLabel != _filter)) _filter = "All";
         foreach (var (label, kind) in new (string, CourseKind?)[] { ("All", null), ("Routed", CourseKind.Routed), ("In progress", CourseKind.InProgress), ("Blank", CourseKind.Blank) })
         {
-            int count = kind is null ? live.Count : live.Count(c => c.Entry.Kind == kind);
+            int count = kind is null ? live.Count : live.Count(c => c.KindLabel == label);
             Filters.Add(new FilterViewModel($"{label} · {count}", label == _filter, () => { _filter = label; BuildFilters(); Apply(); }));
         }
+        // Courses the designer has marked finished or published, once there are any.
+        foreach (var label in CourseStage.Labels.Skip(1))
+            if (live.Count(c => c.KindLabel == label) is > 0 and var n)
+                Filters.Add(new FilterViewModel($"{label} · {n}", label == _filter, () => { _filter = label; BuildFilters(); Apply(); }));
         // Archived courses have a view of their own, shown once there are any.
         if (archived > 0)
             Filters.Add(new FilterViewModel($"{ArchivedFilter} · {archived}", _filter == ArchivedFilter, () => { _filter = ArchivedFilter; BuildFilters(); Apply(); }, archive: true));
@@ -161,14 +167,16 @@ public partial class CourseCardViewModel : ObservableObject
     public bool HasThumbnail => Thumbnail is not null;
     public bool NoThumbnail => Thumbnail is null;
 
-    public string KindLabel => Entry.Kind switch { CourseKind.InProgress => "In progress", CourseKind.Blank => "Blank", _ => "Routed" };
-    public IBrush ChipBackground => Entry.Kind switch
+    /// <summary>Finished or published when the designer has marked it so on the course's home page, else what the file shows.</summary>
+    public string KindLabel => Stage.Length > 0 ? CourseStage.Label(Stage) : Entry.Kind switch { CourseKind.InProgress => "In progress", CourseKind.Blank => "Blank", _ => "Routed" };
+    string Stage => _main.Settings.StageOf(Entry.Path, Entry.Id);
+    public IBrush ChipBackground => Stage.Length > 0 ? Brush.Parse("#2D6A42") : Entry.Kind switch
     {
         CourseKind.InProgress => Brush.Parse("#E3EDF5"), CourseKind.Blank => Brush.Parse("#EEF0EA"), _ => Brush.Parse("#E4EFE6"),
     };
-    public IBrush ChipForeground => Entry.Kind switch
+    public IBrush ChipForeground => Stage.Length > 0 ? Brushes.White : Entry.Kind switch
     {
-        CourseKind.InProgress => Brush.Parse("#1E4A70"), CourseKind.Blank => Brush.Parse("#3F4A43"), _ => Brush.Parse("#1F4D30"),
+        CourseKind.InProgress => Brush.Parse("#1E4A70"), CourseKind.Blank => Brush.Parse("#56605A"), _ => Brush.Parse("#1F4D30"),
     };
     public string Meta => Entry.Error is not null ? "Could not read this file"
         : Entry.Holes == 0 ? "Blank plot · no holes yet"

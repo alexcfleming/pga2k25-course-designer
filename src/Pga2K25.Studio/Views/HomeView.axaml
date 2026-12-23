@@ -44,11 +44,14 @@
             </ItemsControl>
           </StackPanel>
         </Border>
-        <Button Grid.Column="1" Classes="coursecard" Command="{Binding OpenMapCommand}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinHeight="196" AutomationProperties.Name="Open the map">
+        <Button Grid.Column="1" Classes="coursecard" Command="{Binding OpenMapCommand}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinHeight="260" AutomationProperties.Name="Open the map">
           <DockPanel>
             <TextBlock DockPanel.Dock="Bottom" Text="Open the map" FontWeight="SemiBold" Margin="14,9"/>
-            <Border Background="{StaticResource Tint}" ClipToBounds="True">
-              <Image Source="{Binding MapImage}" Stretch="UniformToFill"/>
+            <!-- A brush takes the card's size; an image would stretch the row to a tall course's shape. -->
+            <Border Background="{StaticResource Tint}">
+              <Border>
+                <Border.Background><ImageBrush Source="{Binding HomeMap}" Stretch="UniformToFill"/></Border.Background>
+              </Border>
             </Border>
           </DockPanel>
         </Button>

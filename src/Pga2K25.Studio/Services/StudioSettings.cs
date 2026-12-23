@@ -63,6 +63,10 @@ public sealed class StudioSettings
     /// <summary>Per course file: course-card settings and terrain map options.</summary>
     public Dictionary<string, CourseExtras> Courses { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The designer's own mark for a course, without making it an entry (the library asks for every course).</summary>
+    public string StageOf(string coursePath, string id) =>
+        Courses.TryGetValue(coursePath, out var x) && (x.Id == id || x.Id.Length == 0 || id.Length == 0) ? x.Stage : "";
+
     /// <summary>
     /// The course's saved choices, made on first use. With the course's <paramref name="id"/> (from the file) they follow a
     /// course file that has been moved or renamed on disk, and a different course saved at an old path starts afresh.

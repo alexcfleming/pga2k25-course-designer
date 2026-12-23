@@ -47,14 +47,38 @@ public sealed class TerrainMapRenderer : TerrainInk
 
     public void Draw(SKCanvas canvas, TerrainSurvey s)
     {
+        DrawGround(canvas, s);
+        DrawOverlay(canvas, s);
+    }
+
+    /// <summary>
+    /// The sheet's ground picture: shading, surfaces and shoreline on the map, and the title and side panel round it.
+    /// With <see cref="DrawOverlay"/> on top it is exactly <see cref="Draw"/>.
+    /// </summary>
+    public void DrawGround(SKCanvas canvas, TerrainSurvey s)
+    {
         var l = Plan(s);
         canvas.Clear(Paper);
-
         canvas.Save();
         canvas.ClipRect(l.Map);
         if (_o.Shading != ReliefShading.None || s.SeaLevelMetres is not null) DrawShading(canvas, s, l.Projection);
         if (_o.ShowFeatures) DrawFeatures(canvas, s, l.Projection);
         DrawShoreline(canvas, s, l.Projection);
+        canvas.Restore();
+        DrawTitle(canvas, s, l);
+        DrawPanel(canvas, s, l);
+    }
+
+    /// <summary>
+    /// The lines and lettering over the ground: contours, water, planting, hilltops, grid, routing and landmarks. For a
+    /// sheet about to be turned by <paramref name="turnDegrees"/> on screen, the lettering is written to read upright.
+    /// </summary>
+    public void DrawOverlay(SKCanvas canvas, TerrainSurvey s, float turnDegrees = 0)
+    {
+        _turn = turnDegrees;
+        var l = Plan(s);
+        canvas.Save();
+        canvas.ClipRect(l.Map);
         var routes = s.Holes.Select(h => h.Route.Select(l.Projection.Map).ToArray()).ToList();
         var obstacles = new List<SKRect>();
         var summitLabels = _o.ShowSummits ? PlaceSummits(s, l.Projection, l.Map, obstacles) : [];
@@ -69,9 +93,18 @@ public sealed class TerrainMapRenderer : TerrainInk
 
         using (var frame = Stroke(Ink, 0.9f * _u)) canvas.DrawRect(l.Map, frame);
         if (_o.GridYards > 0) DrawGridLabels(canvas, l);
-        DrawTitle(canvas, s, l);
-        DrawPanel(canvas, s, l);
+        _turn = 0;
     }
+
+    /// <summary>The overlay recorded once, to be drawn sharp at any zoom.</summary>
+    public SKPicture RecordOverlay(TerrainSurvey s, float turnDegrees = 0)
+    {
+        var size = PageSize(s);
+        using var recorder = new SKPictureRecorder();
+        DrawOverlay(recorder.BeginRecording(SKRect.Create(size.Width, size.Height)), s, turnDegrees);
+        return recorder.EndRecording();
+    }
+
     // ───────────────────────────── grid ─────────────────────────────
 
     float GridStep => (float)(_o.GridYards / TerrainSurvey.YardsPerMetre * _o.PixelsPerMetre);

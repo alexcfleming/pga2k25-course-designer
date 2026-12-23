@@ -35,6 +35,13 @@ public partial class MainViewModel : ObservableObject
         (newValue as WorkspaceViewModel)?.Enter();
     }
 
+    /// <summary>The window is closing: anything typed in the last second is saved first.</summary>
+    public void Close()
+    {
+        (Current as WorkspaceViewModel)?.Leave();
+        (Current as SettingsViewModel)?.Flush();
+    }
+
     /// <summary>A short note that something went wrong and was logged; empty when there is nothing to say.</summary>
     [ObservableProperty] private string _errorNotice = "";
 

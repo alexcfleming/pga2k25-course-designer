@@ -153,7 +153,7 @@ public partial class WorkspaceViewModel
                 surface.Canvas.Clear(paper);
                 using var face = SKTypeface.FromFamilyName("Georgia");
                 RegionLocator.DrawLocator(surface.Canvas, new SKRect(2, 2, w - 2, h - 2), region, place.PlaceLines.FirstOrDefault(), face,
-                    SKColor.Parse("#1f1d1a"), paper, SKColor.Parse("#c0392b"), 2.2f, site, SKColor.Parse("#3f7fae").WithAlpha(170));
+                    SKColor.Parse("#18211C"), paper, SKColor.Parse("#c0392b"), 2.2f, site, SKColor.Parse("#3f7fae").WithAlpha(170));
                 using var image = surface.Snapshot();
                 using var data = Pga2K25.GreensBook.PngFile.Encode(image);
                 var bitmap = new Bitmap(new MemoryStream(data.ToArray()));

@@ -185,6 +185,7 @@ public sealed class MapSurface : Control
     {
         ClipToBounds = true;
         Focusable = true;
+        ViewChanged += OverlayMoved;
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
     }
 
@@ -202,6 +203,78 @@ public sealed class MapSurface : Control
             if (newSize) { _fitPending = true; Dispatcher.UIThread.Post(() => { if (_fitPending) Fit(animate: false); }, DispatcherPriority.Loaded); }
             InvalidateVisual();
         }
+    }
+
+    // ───────────────────────────── lines and lettering ─────────────────────────────
+
+    Services.MapOverlay? _overlay;
+    Bitmap? _overlayImage;
+    /// <summary>The view (map pixels to screen) the overlay image was drawn for, and where it starts on that screen.</summary>
+    Matrix _overlayView;
+    Point _overlayAt;
+    double _overlayScaling = 1;
+    int _overlayTurn;
+    bool _overlayBusy, _overlayStale;
+    DispatcherTimer? _overlaySettle;
+
+    /// <summary>
+    /// The lines and lettering over the ground, drawn for the view on screen. While the map moves the last picture moves
+    /// with it and a new one follows as fast as they can be made; the letters turn upright once the map stops turning.
+    /// </summary>
+    public Services.MapOverlay? Overlay
+    {
+        get => _overlay;
+        set { _overlay = value; RefreshOverlay(settled: true); }
+    }
+
+    int Turn => (int)Math.Round(Math.IEEERemainder(_angle * 180 / Math.PI, 360));
+
+    void OverlayMoved()
+    {
+        RefreshOverlay(settled: false);
+        _overlaySettle ??= new DispatcherTimer(TimeSpan.FromMilliseconds(160), DispatcherPriority.Background, (_, _) => { _overlaySettle!.Stop(); RefreshOverlay(settled: true); });
+        _overlaySettle.Stop();
+        _overlaySettle.Start();
+    }
+
+    void RefreshOverlay(bool settled)
+    {
+        if (_overlay is not { } overlay || Bounds.Width < 1 || Bounds.Height < 1) return;
+        if (settled) _overlayTurn = Turn;
+        if (_overlayBusy) { _overlayStale = true; return; }
+        _overlayBusy = true;
+        _overlayStale = false;
+        // A band beyond the edges, so a drag has lines to bring into view.
+        double scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1, band = Math.Min(200, Bounds.Width / 5);
+        var view = View;
+        int turn = _overlayTurn;
+        var size = new PixelSize((int)Math.Ceiling((Bounds.Width + 2 * band) * scaling), (int)Math.Ceiling((Bounds.Height + 2 * band) * scaling));
+        var toBitmap = view * Matrix.CreateTranslation(band, band) * Matrix.CreateScale(scaling, scaling);
+        Task.Run(() =>
+        {
+            Bitmap? image = null;
+            try { image = overlay.Draw(size, toBitmap, turn); }
+            catch (Exception ex) { Program.LogCrash(ex); }
+            Dispatcher.UIThread.Post(() =>
+            {
+                _overlayBusy = false;
+                if (image is not null)
+                {
+                    // The one before may still be in a frame being drawn, so it is left for the garbage collector.
+                    (_overlayImage, _overlayView, _overlayAt, _overlayScaling) = (image, view, new Point(-band, -band), scaling);
+                    InvalidateVisual();
+                }
+                if (_overlayStale) RefreshOverlay(settled: false);
+            });
+        });
+    }
+
+    void DrawOverlay(DrawingContext ctx, Matrix view)
+    {
+        if (_overlayImage is not { } image || !_overlayView.TryInvert(out var back)) return;
+        var place = new Rect(_overlayAt, new Size(image.PixelSize.Width / _overlayScaling, image.PixelSize.Height / _overlayScaling));
+        using (ctx.PushTransform(back * view))
+            ctx.DrawImage(image, new Rect(image.Size), place);
     }
 
     public IReadOnlyList<SketchLayer> Sketches { get => _sketches; set { _sketches = value; InvalidateVisual(); } }
@@ -254,6 +327,7 @@ public sealed class MapSurface : Control
         // Each layer pushes its whole matrix from the top level, so it doesn't matter whether pushes compose.
         using (ctx.PushTransform(view))
             ctx.DrawImage(_source, new Rect(_source.Size), new Rect(ImageSize));
+        DrawOverlay(ctx, view);
         foreach (var layer in _sketches)
         {
             using (ctx.PushTransform(layer.ToMap * view))
@@ -460,9 +534,12 @@ public sealed class MapSurface : Control
         if (_source is null) return;
         if (Bounds.Width <= 0) { _whenSized = () => Fit(animate: false, baseDegrees); return; }
         var s = ImageSize;
-        double scale = Math.Clamp(Math.Min((Bounds.Width - 16) / s.Width, (Bounds.Height - 16) / s.Height), MinScale, MaxScale);
+        double scale = FitScale(Bounds.Size);
         MoveTo(new Point(s.Width / 2, s.Height / 2), scale, baseDegrees * Math.PI / 180, animate);
     }
+
+    double FitScale(Size view) =>
+        Math.Clamp(Math.Min((view.Width - 16) / ImageSize.Width, (view.Height - 16) / ImageSize.Height), MinScale, MaxScale);
 
     /// <summary>Centre on a map pixel, zooming in a little if the whole map is showing; keeps the turn.</summary>
     public void CentreOn(Point map)
@@ -474,9 +551,13 @@ public sealed class MapSurface : Control
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        if (_whenSized is not { } move || Bounds.Width <= 0) return;
-        _whenSized = null;
-        move();
+        OverlayMoved();
+        if (Bounds.Width <= 0) return;
+        if (_whenSized is { } move) { _whenSized = null; move(); return; }
+        // A map showing whole stays whole when the window changes size; one zoomed or moved by hand stays put.
+        if (_source is not null && e.PreviousSize.Width > 0 && Math.Abs(_scale - FitScale(e.PreviousSize)) < 1e-6
+            && Math.Abs(_centre.X - ImageSize.Width / 2) < 0.5 && Math.Abs(_centre.Y - ImageSize.Height / 2) < 0.5)
+            Fit(animate: false, _angle * 180 / Math.PI);
     }
 
     /// <summary>

@@ -30,9 +30,9 @@
       <Setter Property="CornerRadius" Value="999"/>
       <Setter Property="Padding" Value="14,4"/>
       <Setter Property="MinHeight" Value="32"/>
-      <Setter Property="Background" Value="#FBE6DC"/>
-      <Setter Property="BorderBrush" Value="#FBE6DC"/>
-      <Setter Property="Foreground" Value="#B4471F"/>
+      <Setter Property="Background" Value="{StaticResource BadTint}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource BadTint}"/>
+      <Setter Property="Foreground" Value="{StaticResource Bad}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="Button.rail">
@@ -43,7 +43,7 @@
       <Setter Property="Padding" Value="10,5"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="FontSize" Value="14"/>
-      <Setter Property="Foreground" Value="#23302A"/>
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
     </Style>
     <Style Selector="Button.rail.open">
       <Setter Property="Foreground" Value="{StaticResource Accent}"/>
@@ -77,8 +77,8 @@
                 <Button Classes="rail" Classes.selected="{Binding IsSelected}" Classes.open="{Binding IsOpenGroup}" IsVisible="{Binding IsStep}"
                         Margin="{Binding Indent}" Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding Label}">
                   <DockPanel>
-                    <Border DockPanel.Dock="Right" IsVisible="{Binding HasBadge}" Background="#FBE6DC" CornerRadius="999" Padding="8,0" VerticalAlignment="Center">
-                      <TextBlock Text="{Binding Badge}" FontSize="12" FontWeight="SemiBold" Foreground="#B4471F"/>
+                    <Border DockPanel.Dock="Right" IsVisible="{Binding HasBadge}" Background="{StaticResource BadTint}" CornerRadius="999" Padding="8,0" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Badge}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Bad}"/>
                     </Border>
                     <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
                   </DockPanel>
@@ -161,7 +161,7 @@
       </Border>
 
       <!-- New save -->
-      <Border Classes="card" Padding="16" Background="#FDF1EA" BorderBrush="#E8B79E" IsVisible="{Binding HasNewSave}">
+      <Border Classes="card" Padding="16" Background="{StaticResource BadTint}" BorderBrush="{StaticResource BadTint}" IsVisible="{Binding HasNewSave}">
         <StackPanel Spacing="8">
           <TextBlock Text="{Binding NewSaveTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
           <ItemsControl ItemsSource="{Binding NewSaveLines}">
@@ -176,7 +176,7 @@
           </StackPanel>
         </StackPanel>
       </Border>
-      <Border Classes="card" Padding="12" Background="#EEF5EF" IsVisible="{Binding ReloadedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <Border Classes="card" Padding="12" Background="{StaticResource AccentTint}" IsVisible="{Binding ReloadedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
         <TextBlock Text="{Binding ReloadedText}" TextWrapping="Wrap" Classes="small"/>
       </Border>
 
@@ -189,12 +189,12 @@
         </Border>
         <Border Grid.Column="1" Classes="card" Padding="16" VerticalAlignment="Top">
           <StackPanel Spacing="10">
-            <TextBlock Text="Does this match what's open in the game?" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="Does this match what's open in the game?" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <ItemsControl ItemsSource="{Binding ReadBackRows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:SourcedRowViewModel">
                   <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,7">
-                    <Grid ColumnDefinitions="170,*,Auto" ColumnSpacing="12">
+                    <Grid ColumnDefinitions="130,*,Auto" ColumnSpacing="12">
                       <TextBlock Text="{Binding Item}" Classes="muted" TextWrapping="Wrap"/>
                       <StackPanel Grid.Column="1" Spacing="2">
                         <TextBlock Text="{Binding Value}" Foreground="{Binding ValueInk}" TextWrapping="Wrap"/>
@@ -208,7 +208,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Border Classes="card" Padding="12" Background="#FDF1EA" BorderBrush="#E8B79E" IsVisible="{Binding HasUnknown}">
+            <Border Classes="card" Padding="12" Background="{StaticResource BadTint}" BorderBrush="{StaticResource BadTint}" IsVisible="{Binding HasUnknown}">
               <StackPanel Spacing="8">
                 <TextBlock Text="Surfaces the model has no rule for, within 60 yds of the line. How should they play?" FontWeight="SemiBold" TextWrapping="Wrap"/>
                 <ItemsControl ItemsSource="{Binding UnknownRows}">
@@ -235,8 +235,8 @@
       <!-- 3 Assumptions -->
       <Border Classes="card" Padding="16" IsVisible="{Binding IsAssumptions}">
         <StackPanel Spacing="10">
-          <TextBlock Text="Confirm the assumptions" FontSize="16" FontWeight="SemiBold"/>
-          <TextBlock Text="Every row needs a confirm or an edit. Values you confirmed before fill in here, but still need confirming. PLACEHOLDER values are unvalidated defaults, shown in orange wherever they're used."
+          <TextBlock Text="Confirm the assumptions" FontSize="17" FontWeight="SemiBold"/>
+          <TextBlock Text="Every row needs a confirm or an edit. Values you confirmed before fill in here, but still need confirming. Values marked &quot;estimated&quot; are defaults nobody has checked in the game yet."
                      Classes="muted small" TextWrapping="Wrap"/>
           <ItemsControl ItemsSource="{Binding GroupButtons}" ItemTemplate="{StaticResource PillTemplate}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -255,14 +255,14 @@
                         <Button Classes="primary" Content="Save" Command="{Binding ApplyEditCommand}" MinHeight="30" Padding="10,0"/>
                         <Button Content="Cancel" Command="{Binding CancelEditCommand}" MinHeight="30" Padding="10,0"/>
                       </StackPanel>
-                      <TextBlock Text="{Binding Error}" Foreground="#B4471F" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                      <TextBlock Text="{Binding Error}" Foreground="{StaticResource Bad}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                       <TextBlock Text="{Binding Note}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding HasNote}"/>
                     </StackPanel>
                     <Border Grid.Column="2" Classes="chip" Background="{Binding TagFill}" Padding="8,1" VerticalAlignment="Top">
                       <TextBlock Text="{Binding Tag}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding TagInk}"/>
                     </Border>
                     <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top" HorizontalAlignment="Right">
-                      <TextBlock Text="Confirmed" Foreground="#1F4D30" FontWeight="SemiBold" VerticalAlignment="Center" IsVisible="{Binding Confirmed}"/>
+                      <TextBlock Text="Confirmed" Foreground="{StaticResource AccentInk}" FontWeight="SemiBold" VerticalAlignment="Center" IsVisible="{Binding Confirmed}"/>
                       <Button Classes="primary" Content="Confirm" Command="{Binding ConfirmCommand}" IsVisible="{Binding NotConfirmed}" MinHeight="30" Padding="10,0"/>
                       <Button Content="Edit" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" MinHeight="30" Padding="10,0"/>
                     </StackPanel>
@@ -279,10 +279,10 @@
             </StackPanel>
             <TextBlock Text="{Binding AssumptionProgress}" Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center"/>
           </DockPanel>
-          <Border Classes="card" Background="#E4EFE6" Padding="12,8" IsVisible="{Binding CanUndoConfirmAll}">
+          <Border Classes="card" Background="{StaticResource AccentTint}" Padding="12,8" IsVisible="{Binding CanUndoConfirmAll}">
             <DockPanel>
               <Button DockPanel.Dock="Right" Content="Undo" Command="{Binding UndoConfirmAllCommand}" MinHeight="30" Padding="12,0"/>
-              <TextBlock Text="{Binding ConfirmAllText}" Foreground="#1F4D30" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding ConfirmAllText}" Foreground="{StaticResource AccentInk}" TextWrapping="Wrap" VerticalAlignment="Center"/>
             </DockPanel>
           </Border>
         </StackPanel>
@@ -299,7 +299,7 @@
         <StackPanel Grid.Column="1" Spacing="14">
           <Border Classes="card" Padding="16">
             <StackPanel Spacing="8">
-              <TextBlock Text="Read them from the course file" FontSize="16" FontWeight="SemiBold"/>
+              <TextBlock Text="Read them from the course file" FontSize="17" FontWeight="SemiBold"/>
               <TextBlock Text="Instead of typing, lay the readings down with the designer's measure tool and save the course: the file keeps each measure point with the game's own height. One line per hole does it. Start on the chosen tee, click each spot in A in turn (find it by its TO TEE and TO GREEN yards), then G (the green point), then the spots round each pin in B. The order and the number of lines don't matter, and a click a few yards off a spot is fine, since the reading is taken where the point is. A point within 6 yds of a spot along the hole, 3 of G or 2 of a pin spot fills that row; other points within 40 yds of the line become extra readings D1, D2… The save watcher picks up the new save. Drives and the sightline are still typed."
                          Classes="muted small" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding FileReadingsText}" Classes="small" TextWrapping="Wrap"/>
@@ -307,7 +307,7 @@
           </Border>
           <Border Classes="card" Padding="16">
             <StackPanel Spacing="10">
-              <TextBlock Text="A. Height readings with MEASURE" FontSize="16" FontWeight="SemiBold"/>
+              <TextBlock Text="A. Height readings with MEASURE" FontSize="17" FontWeight="SemiBold"/>
               <TextBlock Text="Move the MEASURE cursor until the game's TO TEE and TO GREEN match the spot's yards, then type the height against the zero as the game shows it: ▲ or + for above, ▼ or − for below. +1'4&quot; is 16 in and +1' is 12 in. For G, copy GREEN HEIGHT from the tee table. Skip any spot you can't reach; five or more are needed. Nothing is held back unless you tick it: tick Hold back on two or more to test a fitted correction."
                          Classes="muted small" TextWrapping="Wrap"/>
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -340,7 +340,7 @@
           </Border>
           <Border Classes="card" Padding="16">
             <StackPanel Spacing="10">
-              <TextBlock Text="B. Readings round the pins" FontSize="16" FontWeight="SemiBold"/>
+              <TextBlock Text="B. Readings round the pins" FontSize="17" FontWeight="SemiBold"/>
               <TextBlock Text="Two or three per pin, against the same zero as above: a few yards above the pin and below it on its fall line, and one across the slope. None is held back unless you tick it; tick two or more to test the fitted green. They check the green's contours, which decide how putts break and whether shots hold."
                          Classes="muted small" TextWrapping="Wrap"/>
               <ItemsControl ItemsSource="{Binding GreenSpotRows}">
@@ -366,7 +366,7 @@
           </Border>
           <Border Classes="card" Padding="16">
             <StackPanel Spacing="8">
-              <TextBlock Text="{Binding SightlineQuestion, StringFormat='C. {0}'}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding SightlineQuestion, StringFormat='C. {0}'}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
               <ItemsControl ItemsSource="{Binding SightlineButtons}" ItemTemplate="{StaticResource PillTemplate}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               </ItemsControl>
@@ -375,7 +375,7 @@
           </Border>
           <Border Classes="card" Padding="16">
             <StackPanel Spacing="8">
-              <TextBlock Text="D. Drives from this tee (optional)" FontSize="16" FontWeight="SemiBold"/>
+              <TextBlock Text="D. Drives from this tee (optional)" FontSize="17" FontWeight="SemiBold"/>
               <ItemsControl ItemsSource="{Binding DriveRows}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:DriveRowViewModel">
@@ -400,7 +400,7 @@
         <StackPanel Spacing="12">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <Ellipse Width="12" Height="12" Fill="{Binding GateBrush}" VerticalAlignment="Center"/>
-            <TextBlock Text="{Binding GateTitle}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding GateTitle}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
           </StackPanel>
           <TextBlock Text="{Binding GateDetail}" TextWrapping="Wrap"/>
           <TextBlock Text="Bands: under 10% of the readings' range is Trustworthy, 10–18% Indicative (results carry a warning), over 18% or fewer than five readings is Check. A corrected model is judged only on the readings held back from its fit."
@@ -461,7 +461,7 @@
         <StackPanel Spacing="10">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <Ellipse Width="12" Height="12" Fill="{Binding GreenGateBrush}" VerticalAlignment="Center"/>
-            <TextBlock Text="{Binding GreenGateTitle, StringFormat='Green contours · {0}'}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding GreenGateTitle, StringFormat='Green contours · {0}'}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
           </StackPanel>
           <TextBlock Text="{Binding GreenGateDetail}" TextWrapping="Wrap"/>
           <TextBlock Text="The readings round the pins, against G, compared with the replay's contours, the contours scaled to fit the readings (the game may smooth drawn greens), and a flat green. Same bands, judged on a green's few feet of relief; four readings are enough."
@@ -503,13 +503,13 @@
       <StackPanel Spacing="14" IsVisible="{Binding IsRun}">
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="10">
-            <TextBlock Text="Drive: tee shots" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="Drive: tee shots" FontSize="17" FontWeight="SemiBold"/>
             <TextBlock Text="{Binding TerrainStatus}" TextWrapping="Wrap"/>
             <Expander Classes="howto" Header="How to read">
               <TextBlock Text="Aims from 60 left to 60 right of the game's aim marker, every 5 yds, 2,000 drives each with the same random draws. Each finish is valued in strokes gained against the baseline."
                        Classes="muted small" TextWrapping="Wrap"/>
             </Expander>
-            <TextBlock Text="{Binding RunBlockers}" Foreground="#B4471F" TextWrapping="Wrap" IsVisible="{Binding RunBlockers, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Text="{Binding RunBlockers}" Foreground="{StaticResource Bad}" TextWrapping="Wrap" IsVisible="{Binding RunBlockers, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <Button Classes="primary" Content="Run drives" Command="{Binding RunCommand}" IsEnabled="{Binding CanRun}" HorizontalAlignment="Left" MinWidth="120"/>
             <TextBlock Text="{Binding PreviousResultText}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding PreviousResultText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           </StackPanel>
@@ -535,8 +535,8 @@
           <Border Grid.Column="1" Classes="card" Padding="16" VerticalAlignment="Top">
             <StackPanel Spacing="10">
               <TextBlock Text="{Binding ResultTitle}" Classes="mono small" TextWrapping="Wrap"/>
-              <Border Classes="chip" Background="#FBE6DC" HorizontalAlignment="Left" Padding="10,2">
-                <TextBlock Text="{Binding ResultBadge}" FontSize="11.5" FontWeight="SemiBold" Foreground="#B4471F"/>
+              <Border Classes="chip" Background="{StaticResource Tint}" HorizontalAlignment="Left" Padding="10,2">
+                <TextBlock Text="{Binding ResultBadge}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Muted}"/>
               </Border>
               <TextBlock Text="{Binding BestText}" TextWrapping="Wrap" FontWeight="SemiBold"/>
               <Button Content="⋯" MinWidth="40" ToolTip.Tip="More" AutomationProperties.Name="More" HorizontalAlignment="Left">
@@ -581,7 +581,7 @@
                   <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Classes="muted small" TextWrapping="Wrap"/></DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Text="{Binding DependsText}" Foreground="#B4471F" Classes="small" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding DependsText}" Foreground="{StaticResource Muted}" Classes="small" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
         </Grid>
@@ -591,7 +591,7 @@
       <StackPanel Spacing="14" IsVisible="{Binding IsGreen}">
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="8">
-            <TextBlock Text="{Binding GreenTitle}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding GreenTitle}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <TextBlock Text="{Binding GreenSummary}" TextWrapping="Wrap"/>
             <TextBlock Text="{Binding GreenStatus}" Classes="muted small" TextWrapping="Wrap"/>
           </StackPanel>
@@ -632,8 +632,8 @@
               <Button Content="Build every pin" Command="{Binding BuildAllPinsCommand}" HorizontalAlignment="Left"/>
               <TextBlock Text="Above / below: average putts from 15–30 ft, from the half of the green above the hole and the half below it. Cup slope in red is steeper than a ball can stop on." Classes="muted small" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding PutterText}" Classes="muted small" TextWrapping="Wrap"/>
-              <Border Classes="chip" Background="#FBE6DC" HorizontalAlignment="Left" Padding="10,2">
-                <TextBlock Text="Putting physics and green roll are placeholders; the putter is fitted to the secondary anchors" FontSize="11.5" FontWeight="SemiBold" Foreground="#B4471F" TextWrapping="Wrap"/>
+              <Border Classes="chip" Background="{StaticResource Tint}" HorizontalAlignment="Left" Padding="10,2">
+                <TextBlock Text="Putting physics and green roll are estimated; the putter is fitted to the secondary anchors" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
               </Border>
             </StackPanel>
           </Border>
@@ -644,7 +644,7 @@
       <StackPanel Spacing="14" IsVisible="{Binding IsApproach}">
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="10">
-            <TextBlock Text="Approach: shots at the green" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="Approach: shots at the green" FontSize="17" FontWeight="SemiBold"/>
             <Expander Classes="howto" Header="How to read">
               <TextBlock Text="The golfer is fitted to the baseline's anchors, then plays 600 shots at your aim. Each shot carries short of the aim by its planned release, spreads by distance and lie, then bounces and rolls on the green's contours. What it leaves is valued with the putting map on the green and the short game round it."
                        Classes="muted small" TextWrapping="Wrap"/>
@@ -712,8 +712,8 @@
             <Border Classes="card" Padding="16" VerticalAlignment="Top">
               <StackPanel Spacing="10">
                 <TextBlock Text="{Binding ApproachTitle}" Classes="mono small" TextWrapping="Wrap"/>
-                <Border Classes="chip" Background="#FBE6DC" HorizontalAlignment="Left" Padding="10,2">
-                  <TextBlock Text="{Binding ApproachBadge}" FontSize="11.5" FontWeight="SemiBold" Foreground="#B4471F" TextWrapping="Wrap"/>
+                <Border Classes="chip" Background="{StaticResource Tint}" HorizontalAlignment="Left" Padding="10,2">
+                  <TextBlock Text="{Binding ApproachBadge}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
                 </Border>
                 <TextBlock Text="{Binding ApproachHeadline}" TextWrapping="Wrap" FontWeight="SemiBold"/>
                 <TextBlock Text="{Binding ApproachShape}" TextWrapping="Wrap"/>
@@ -738,7 +738,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </StackPanel>
-                <TextBlock Text="{Binding ApproachDepends}" Foreground="#B4471F" Classes="small" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding ApproachDepends}" Foreground="{StaticResource Muted}" Classes="small" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
             <Border Classes="card" Padding="16" VerticalAlignment="Top">
@@ -778,13 +778,13 @@
       <StackPanel Spacing="14" IsVisible="{Binding IsApproachMap}">
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="8">
-            <TextBlock Text="{Binding MapTitle}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding MapTitle}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding MapBusy}">
               <ProgressBar IsIndeterminate="True" Width="160" VerticalAlignment="Center"/>
             </StackPanel>
             <TextBlock Text="{Binding MapStatus}" TextWrapping="Wrap" IsVisible="{Binding MapStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <Border Classes="chip" Background="#FBE6DC" HorizontalAlignment="Left" Padding="10,2" IsVisible="{Binding HasPinMaps}">
-              <TextBlock Text="{Binding MapBadge}" FontSize="11.5" FontWeight="SemiBold" Foreground="#B4471F" TextWrapping="Wrap"/>
+            <Border Classes="chip" Background="{StaticResource Tint}" HorizontalAlignment="Left" Padding="10,2" IsVisible="{Binding HasPinMaps}">
+              <TextBlock Text="{Binding MapBadge}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
             </Border>
           </StackPanel>
         </Border>
@@ -828,7 +828,7 @@
           </Border>
           <Border Grid.Column="1" Classes="card" Padding="16" VerticalAlignment="Top">
             <StackPanel Spacing="10">
-              <Border Background="#EEF3FB" CornerRadius="6" Padding="12,10" IsVisible="{Binding HasPick}">
+              <Border Background="{StaticResource InfoTint}" CornerRadius="6" Padding="12,10" IsVisible="{Binding HasPick}">
                 <StackPanel Spacing="8">
                   <TextBlock Text="{Binding PickTitle}" FontWeight="SemiBold" Foreground="#1E5AC8" TextWrapping="Wrap"/>
                   <TextBlock Text="{Binding PickLie}" Classes="small" TextWrapping="Wrap"/>
@@ -958,7 +958,7 @@
       <StackPanel Spacing="14" IsVisible="{Binding IsLines}">
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="10">
-            <TextBlock Text="Lines: how many plays are worth taking" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="Lines: how many plays are worth taking" FontSize="17" FontWeight="SemiBold"/>
             <Expander Classes="howto" Header="How to read">
               <TextBlock Text="Every play is costed in strokes against the best play from the same spot. Best is within 0.03, Good within 0.15 (a real alternative), Questionable to 0.30, Costly to 0.60, then a big mistake. Neighbouring Best and Good aims with one club make a line. A hole has a single ideal line when its one line leaves every other play 0.30 or more behind."
                        Classes="muted small" TextWrapping="Wrap"/>
@@ -999,9 +999,9 @@
             <StackPanel Spacing="10">
               <TextBlock Text="{Binding LinesTitle}" Classes="mono small" TextWrapping="Wrap"/>
               <StackPanel Orientation="Horizontal" Spacing="14">
-                <TextBlock Text="{Binding LinesCount}" FontSize="40" FontWeight="Bold" Foreground="#1F4D30" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding LinesCount}" FontSize="32" FontWeight="Bold" Foreground="{StaticResource AccentInk}" VerticalAlignment="Center"/>
                 <StackPanel Spacing="4" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding LinesHeadline}" FontSize="16" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding LinesHeadline}" FontSize="17" FontWeight="SemiBold"/>
                   <Border Background="{Binding LinesFlagBack}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
                     <TextBlock Text="{Binding LinesFlag}" Foreground="{Binding LinesFlagInk}" FontWeight="SemiBold" FontSize="12"/>
                   </Border>
@@ -1071,7 +1071,7 @@
                 </ItemsControl>
                 <TextBlock Text="The game names the direction the wind blows toward. The mph for H comes from the Wind rows." Classes="muted small" TextWrapping="Wrap"/>
               </StackPanel>
-              <TextBlock Text="{Binding LinesDepends}" Foreground="#B4471F" Classes="small" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding LinesDepends}" Foreground="{StaticResource Muted}" Classes="small" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="1" Classes="card" Padding="8" VerticalAlignment="Top">
@@ -1087,10 +1087,10 @@
       <StackPanel Spacing="14" IsVisible="{Binding IsDrone}">
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="10">
-            <TextBlock Text="Drone playthrough: the best plan, filmed" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="Drone playthrough: the best plan, filmed" FontSize="17" FontWeight="SemiBold"/>
             <Expander Classes="howto" Header="How to read">
               <TextBlock Classes="muted small" TextWrapping="Wrap"
-                         Text="The Strategy tab's best plan for the bar's pin, player and wind, played once with no spread: the best tee line's middle drive, then the next shot at its best aim (going for a par 5 green or laying up, as the second-shot plan says), a chip if that misses the green, and two putts rolled over the green's slopes with the golfer's read. Carry, bounce, roll and putts are the simulator's own. A drone chases each shot along its tracer, peels off to watch it land, then drops to the green. How high and how long a shot flies is only a picture (PLACEHOLDER), and the club names for the second shot and approach come from the carry. The hole is built finer than the whole-course 3D view (0.35 m ground, about 12 pixels a metre) with 1 ft contours and the greens book's green. The sound starts on: Mute on the bar at the bottom turns it off. Space pauses; the bar also scrubs and slows the clip."/>
+                         Text="The Strategy tab's best plan for the bar's pin, player and wind, played once with no spread: the best tee line's middle drive, then the next shot at its best aim (going for a par 5 green or laying up, as the second-shot plan says), a chip if that misses the green, and two putts rolled over the green's slopes with the golfer's read. Carry, bounce, roll and putts are the simulator's own. A drone chases each shot along its tracer, peels off to watch it land, then drops to the green. How high and how long a shot flies is estimated, for the picture only, and the club names for the second shot and approach come from the carry. The hole is built finer than the whole-course 3D view (0.35 m ground, about 12 pixels a metre) with 1 ft contours and the greens book's green. The sound starts on: Mute on the bar at the bottom turns it off. Space pauses; the bar also scrubs and slows the clip."/>
             </Expander>
             <TextBlock Text="{Binding DroneTitle}" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="{Binding DroneTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Text="{Binding DroneSummary}" Classes="small" TextWrapping="Wrap" IsVisible="{Binding DroneSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
@@ -1111,7 +1111,7 @@
           </StackPanel>
         </Border>
         <Border Classes="card" Padding="0" ClipToBounds="True">
-          <Panel x:Name="DroneHost" Height="640" Background="#DFE9EA">
+          <Panel x:Name="DroneHost" Height="640" Background="{StaticResource Tint}">
             <TextBlock Text="The clip appears here when it's ready." Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Panel>
         </Border>
@@ -1120,7 +1120,7 @@
       <StackPanel Spacing="14" IsVisible="{Binding IsStrategy}">
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="10">
-            <TextBlock Text="Strategy: the lines, tee to cup" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="Strategy: the lines, tee to cup" FontSize="17" FontWeight="SemiBold"/>
             <Expander Classes="howto" Header="How to read">
               <TextBlock Text="The bar's pin and condition, graded two ways: by where each drive finishes (drive only, as Lines does) and by what the rest of the hole costs from there (through the hole). Each line is then played through the whole hole 600 times with the same draws, and the shot types follow Richardson's five, tested on these numbers."
                        Classes="muted small" TextWrapping="Wrap"/>
@@ -1139,7 +1139,7 @@
             </StackPanel>
             <TextBlock Text="{Binding StrategyStatus}" TextWrapping="Wrap" IsVisible="{Binding StrategyStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Text="{Binding StrategySaved}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding StrategySaved, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <Border Height="1" Background="#E4E0D6" Margin="0,4"/>
+            <Border Height="1" Background="{StaticResource Hairline}" Margin="0,4"/>
             <TextBlock Text="Strategy sheet: one Letter page for this hole, Power Drive from the back tee and Normal one tee forward, every pin, whatever the bar shows. It reuses the grades above when they match, so it's quicker after Grade every condition."
                        Classes="muted small" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" Spacing="12">
@@ -1151,7 +1151,7 @@
               <ProgressBar IsIndeterminate="True" Width="160" IsVisible="{Binding SheetBusy}" VerticalAlignment="Center"/>
             </StackPanel>
             <TextBlock Text="{Binding SheetStatus}" Classes="small" TextWrapping="Wrap" IsVisible="{Binding SheetStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <Border IsVisible="{Binding ShowBuiltSheets}" BorderBrush="#E4E0D6" BorderThickness="1" CornerRadius="4" Padding="10,8">
+            <Border IsVisible="{Binding ShowBuiltSheets}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="4" Padding="10,8">
               <StackPanel Spacing="6">
                 <DockPanel>
                   <Button DockPanel.Dock="Right" Content="Open folder" Command="{Binding OpenSheetFolderCommand}"/>
@@ -1181,8 +1181,8 @@
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <Border Background="#FBE6DC" BorderBrush="#E8B79E" BorderThickness="1" CornerRadius="10" Padding="10,2">
-                  <TextBlock Text="{Binding}" Foreground="#B4471F" FontSize="12" FontWeight="SemiBold"/>
+                <Border Background="{StaticResource BadTint}" BorderBrush="{StaticResource BadTint}" BorderThickness="1" CornerRadius="10" Padding="10,2">
+                  <TextBlock Text="{Binding}" Foreground="{StaticResource Bad}" FontSize="12" FontWeight="SemiBold"/>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -1208,11 +1208,11 @@
                 <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="18">
                   <StackPanel Spacing="2">
                     <TextBlock Text="Tee shot" Classes="muted small"/>
-                    <TextBlock Text="{Binding StrategyTeeType}" FontSize="18" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding StrategyTeeType}" FontSize="17" FontWeight="SemiBold"/>
                   </StackPanel>
                   <StackPanel Grid.Column="1" Spacing="2" IsVisible="{Binding HasStrategyNext}">
                     <TextBlock Text="{Binding StrategyNextLabel}" Classes="muted small"/>
-                    <TextBlock Text="{Binding StrategyNextType}" FontSize="18" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding StrategyNextType}" FontSize="17" FontWeight="SemiBold"/>
                   </StackPanel>
                   <Border Grid.Column="2" Background="{Binding StrategyFlagBack}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <TextBlock Text="{Binding StrategyFlagText}" Foreground="{Binding StrategyFlagInk}" FontWeight="SemiBold" FontSize="12"/>
@@ -1224,8 +1224,8 @@
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   </ItemsControl>
                 </StackPanel>
-                <TextBlock Text="{Binding StrategyVerdict}" FontSize="15" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding StrategyVerdictNote}" Foreground="#B4471F" Classes="small" TextWrapping="Wrap" IsVisible="{Binding StrategyVerdictNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <TextBlock Text="{Binding StrategyVerdict}" FontSize="17" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding StrategyVerdictNote}" Foreground="{StaticResource Bad}" Classes="small" TextWrapping="Wrap" IsVisible="{Binding StrategyVerdictNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
               </StackPanel>
             </Border>
             <Border Grid.Column="1" Classes="card" Padding="16" VerticalAlignment="Top">
@@ -1356,7 +1356,7 @@
       <StackPanel Spacing="14" IsVisible="{Binding IsSecondShot}">
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="10">
-            <TextBlock Text="Second shot: go for it or lay up" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="Second shot: go for it or lay up" FontSize="17" FontWeight="SemiBold"/>
             <Expander Classes="howto" Header="How to read">
               <TextBlock Text="From where the drive finishes, the player goes at the green with its longest fairway club, or lays up to any fairway spot in reach. Every option is played with the same shots and valued by the third shot it leaves: the approach heat map, misses included."
                        Classes="muted small" TextWrapping="Wrap"/>
@@ -1398,10 +1398,10 @@
           <Border Grid.Column="1" Classes="card" Padding="16" VerticalAlignment="Top">
             <StackPanel Spacing="10">
               <TextBlock Text="{Binding SecondTitle}" Classes="mono small" TextWrapping="Wrap"/>
-              <Border Classes="chip" Background="#FBE6DC" HorizontalAlignment="Left" Padding="10,2">
-                <TextBlock Text="{Binding SecondBadge}" FontSize="11.5" FontWeight="SemiBold" Foreground="#B4471F" TextWrapping="Wrap"/>
+              <Border Classes="chip" Background="{StaticResource Tint}" HorizontalAlignment="Left" Padding="10,2">
+                <TextBlock Text="{Binding SecondBadge}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
               </Border>
-              <TextBlock Text="{Binding SecondVerdict}" FontSize="16" FontWeight="SemiBold" Foreground="{Binding SecondVerdictBrush}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding SecondVerdict}" FontSize="17" FontWeight="SemiBold" Foreground="{Binding SecondVerdictBrush}" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding SecondGo}" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding SecondLayup}" TextWrapping="Wrap"/>
               <TextBlock Text="The best lay-up for each distance left (yds from the pin, side of the tee line)" Classes="muted small" Margin="0,6,0,0"/>
@@ -1426,7 +1426,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock Text="Against go: strokes a lay-up there saves (+) or costs (−) against going for the green." Classes="muted small" TextWrapping="Wrap"/>
-              <TextBlock Text="{Binding SecondDepends}" Foreground="#B4471F" Classes="small" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding SecondDepends}" Foreground="{StaticResource Muted}" Classes="small" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
         </Grid>
@@ -1442,26 +1442,26 @@
           </StackPanel>
         </Border>
         <StackPanel Grid.Column="1" Spacing="14">
-          <Border Classes="card" Padding="12,8" Background="#FAEEDA" BorderBrush="#E7D9B0" IsVisible="{Binding SightTerrainWarn}">
-            <TextBlock Text="{Binding SightTerrainNote}" TextWrapping="Wrap" Foreground="#3F4A43"/>
+          <Border Classes="card" Padding="12,8" Background="{StaticResource WarnTint}" BorderBrush="{StaticResource WarnTint}" IsVisible="{Binding SightTerrainWarn}">
+            <TextBlock Text="{Binding SightTerrainNote}" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
           </Border>
           <TextBlock Text="{Binding SightTerrainNote}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding !SightTerrainWarn}"/>
           <Border Classes="card" Padding="16">
             <StackPanel Spacing="10">
-              <TextBlock Text="{Binding SightTitle}" FontSize="16" FontWeight="SemiBold" IsVisible="{Binding HasSight}"/>
-              <TextBlock Text="Sightlines: what a golfer on the tee can see" FontSize="16" FontWeight="SemiBold" IsVisible="{Binding !HasSight}"/>
+              <TextBlock Text="{Binding SightTitle}" FontSize="17" FontWeight="SemiBold" IsVisible="{Binding HasSight}"/>
+              <TextBlock Text="Sightlines: what a golfer on the tee can see" FontSize="17" FontWeight="SemiBold" IsVisible="{Binding !HasSight}"/>
               <UniformGrid Columns="4" IsVisible="{Binding HasSight}">
-                <Border Background="#EEF0EA" CornerRadius="6" Padding="10,8" Margin="0,0,10,0">
-                  <StackPanel><TextBlock Text="{Binding SightAnswerLabel}" Classes="muted small"/><TextBlock Text="{Binding SightAnswerValue}" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="{Binding SightAnswerWord}" Classes="small"/></StackPanel>
+                <Border Background="{StaticResource Tint}" CornerRadius="6" Padding="10,8" Margin="0,0,10,0">
+                  <StackPanel><TextBlock Text="{Binding SightAnswerLabel}" Classes="muted small"/><TextBlock Text="{Binding SightAnswerValue}" FontSize="24" FontWeight="SemiBold"/><TextBlock Text="{Binding SightAnswerWord}" Classes="small"/></StackPanel>
                 </Border>
-                <Border Background="#EEF0EA" CornerRadius="6" Padding="10,8" Margin="0,0,10,0">
-                  <StackPanel><TextBlock Text="Line of play" Classes="muted small"/><TextBlock Text="{Binding SightLineValue}" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="{Binding SightLineWord}" Classes="small"/></StackPanel>
+                <Border Background="{StaticResource Tint}" CornerRadius="6" Padding="10,8" Margin="0,0,10,0">
+                  <StackPanel><TextBlock Text="Line of play" Classes="muted small"/><TextBlock Text="{Binding SightLineValue}" FontSize="24" FontWeight="SemiBold"/><TextBlock Text="{Binding SightLineWord}" Classes="small"/></StackPanel>
                 </Border>
-                <Border Background="#EEF0EA" CornerRadius="6" Padding="10,8" Margin="0,0,10,0">
-                  <StackPanel><TextBlock Text="Green surface" Classes="muted small"/><TextBlock Text="{Binding SightGreenValue}" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="in view" Classes="small"/></StackPanel>
+                <Border Background="{StaticResource Tint}" CornerRadius="6" Padding="10,8" Margin="0,0,10,0">
+                  <StackPanel><TextBlock Text="Green surface" Classes="muted small"/><TextBlock Text="{Binding SightGreenValue}" FontSize="24" FontWeight="SemiBold"/><TextBlock Text="in view" Classes="small"/></StackPanel>
                 </Border>
-                <Border Background="#EEF0EA" CornerRadius="6" Padding="10,8">
-                  <StackPanel><TextBlock Text="Flags in view" Classes="muted small"/><TextBlock Text="{Binding SightFlagsValue}" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="{Binding SightFlagsWord}" Classes="small"/></StackPanel>
+                <Border Background="{StaticResource Tint}" CornerRadius="6" Padding="10,8">
+                  <StackPanel><TextBlock Text="Flags in view" Classes="muted small"/><TextBlock Text="{Binding SightFlagsValue}" FontSize="24" FontWeight="SemiBold"/><TextBlock Text="{Binding SightFlagsWord}" Classes="small"/></StackPanel>
                 </Border>
               </UniformGrid>
               <TextBlock Text="{Binding SightSettingsText}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding HasSight}"/>
@@ -1518,7 +1518,7 @@
       <!-- Hole: summary and experiments -->
       <Border Classes="card" Padding="16" IsVisible="{Binding IsSummary}">
         <StackPanel Spacing="10">
-          <TextBlock Text="The whole hole, tee to cup" FontSize="16" FontWeight="SemiBold"/>
+          <TextBlock Text="The whole hole, tee to cup" FontSize="17" FontWeight="SemiBold"/>
           <Expander Classes="howto" Header="How to read">
             <TextBlock Text="Every pin played 600 times for the player in the bar: the drive on its best line (from Drive when it ran for this pin and player), the par 5 plan from Second shot, approaches with each spot's best aim, chips at the pin and putts from the putting map. Each shot is scored against the baseline, so the phases add up to the hole."
                      Classes="muted small" TextWrapping="Wrap"/>
@@ -1530,8 +1530,8 @@
           <TextBlock Text="{Binding HoleStatus}" TextWrapping="Wrap" IsVisible="{Binding HoleStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <StackPanel Spacing="10" IsVisible="{Binding HasSummary}">
             <TextBlock Text="{Binding SummaryTitle}" Classes="mono small" TextWrapping="Wrap"/>
-            <Border Classes="chip" Background="#FBE6DC" HorizontalAlignment="Left" Padding="10,2">
-              <TextBlock Text="{Binding HoleBadge}" FontSize="11.5" FontWeight="SemiBold" Foreground="#B4471F" TextWrapping="Wrap"/>
+            <Border Classes="chip" Background="{StaticResource Tint}" HorizontalAlignment="Left" Padding="10,2">
+              <TextBlock Text="{Binding HoleBadge}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
             </Border>
             <TextBlock Text="{Binding SummaryHeadline}" TextWrapping="Wrap" FontWeight="SemiBold"/>
             <TextBlock Text="{Binding SummaryPhases}" TextWrapping="Wrap"/>
@@ -1580,7 +1580,7 @@
 
       <Border Classes="card" Padding="16" IsVisible="{Binding IsExperiments}">
         <StackPanel Spacing="10">
-          <TextBlock Text="Design experiments" FontSize="16" FontWeight="SemiBold"/>
+          <TextBlock Text="Design experiments" FontSize="17" FontWeight="SemiBold"/>
           <Expander Classes="howto" Header="How to read">
             <TextBlock Text="Each change is played against the hole as it is, every pin, with the same draws, so the difference is the change's and not the luck of the shots. Surfaces only: the ground's heights stay as they are."
                      Classes="muted small" TextWrapping="Wrap"/>
@@ -1593,8 +1593,8 @@
           <TextBlock Text="{Binding HoleStatus}" TextWrapping="Wrap" IsVisible="{Binding HoleStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <StackPanel Spacing="10" IsVisible="{Binding HasExperiments}">
             <TextBlock Text="{Binding ExperimentsTitle}" Classes="mono small" TextWrapping="Wrap"/>
-            <Border Classes="chip" Background="#FBE6DC" HorizontalAlignment="Left" Padding="10,2">
-              <TextBlock Text="{Binding HoleBadge}" FontSize="11.5" FontWeight="SemiBold" Foreground="#B4471F" TextWrapping="Wrap"/>
+            <Border Classes="chip" Background="{StaticResource Tint}" HorizontalAlignment="Left" Padding="10,2">
+              <TextBlock Text="{Binding HoleBadge}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
             </Border>
             <TextBlock Text="{Binding ExperimentsHeadline}" TextWrapping="Wrap" FontWeight="SemiBold"/>
             <ItemsControl ItemsSource="{Binding ExperimentRows}">
@@ -1624,7 +1624,7 @@
       <StackPanel Spacing="14" IsVisible="{Binding IsRecord}">
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="8">
-            <TextBlock Text="Session record" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="Session record" FontSize="17" FontWeight="SemiBold"/>
             <Expander Classes="howto" Header="How to read">
               <TextBlock Text="Every result is logged as it finishes. The ones worth checking become findings below: play them in the game and say what you saw. A verdict given on an earlier save is marked for checking again."
                        Classes="muted small" TextWrapping="Wrap"/>

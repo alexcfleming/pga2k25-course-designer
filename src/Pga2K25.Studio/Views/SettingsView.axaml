@@ -6,13 +6,11 @@
   <DockPanel>
     <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="20,10">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Content="Cancel" Command="{Binding CancelCommand}"/>
-          <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}"/>
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-          <TextBlock Text="Course Designer" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-          <TextBlock Text="Settings" Classes="muted" VerticalAlignment="Center"/>
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <TextBlock Text="Course Designer Studio" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <Button Classes="nav" Content="Library" Command="{Binding BackCommand}" Padding="6,2" MinHeight="0"/>
+          <TextBlock Text="/" Classes="muted" VerticalAlignment="Center"/>
+          <TextBlock Text="Settings" FontWeight="Medium" VerticalAlignment="Center"/>
         </StackPanel>
       </DockPanel>
     </Border>
@@ -51,11 +49,11 @@
               <TextBlock Classes="muted" TextWrapping="Wrap" Text="Studio works offline. Switch this on to let a course's Place card fetch ten years of real hourly wind for a real place (ERA5 reanalysis from the free Open-Meteo archive, about 2.5 MB). Nothing is fetched until you press Fetch wind data on a course, and the finished wind rose is saved with the course, so it keeps working if you switch this off again."/>
               <CheckBox IsChecked="{Binding AllowOnlineWind}" Content="Allow online wind data" Margin="0,6,0,0"/>
             </StackPanel>
-            <TextBlock Text="{Binding Error}" Foreground="#A32D2D" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Text="{Binding Error}" Foreground="{StaticResource Bad}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           </StackPanel>
         </Border>
         <TextBlock Classes="muted small" TextWrapping="Wrap">
-          <Run Text="Saved in "/>
+          <Run Text="Saved as you type, in "/>
           <Run Text="{Binding SettingsFile}"/>
         </TextBlock>
       </StackPanel>

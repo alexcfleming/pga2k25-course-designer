@@ -7,14 +7,14 @@
     <DataTemplate x:Key="ChecklistItemTemplate" x:DataType="vm:ChecklistItemViewModel">
       <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,8">
         <Grid ColumnDefinitions="128,*,Auto" ColumnSpacing="12">
-          <Button MinHeight="30" Padding="8,0" CornerRadius="999" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalAlignment="Top" FontSize="12.5"
+          <Button MinHeight="30" Padding="8,0" CornerRadius="999" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalAlignment="Top" FontSize="12"
                   Content="{Binding Status}" Background="{Binding Fill}" Foreground="{Binding Ink}" BorderBrush="{Binding Edge}" Command="{Binding CycleCommand}"
                   ToolTip.Tip="Click to cycle Open, Done, Deliberate, N/A" AutomationProperties.Name="{Binding Text}"/>
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
             <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
-              <Border Classes="chip" BorderBrush="{StaticResource Control}" BorderThickness="1" Padding="8,1"><TextBlock Text="{Binding Source}" FontSize="11.5" Foreground="#3F4A43"/></Border>
-              <Border Classes="chip" Background="#E3EDF5" Padding="8,1" IsVisible="{Binding HasEvidence}"><TextBlock Text="{Binding Evidence}" FontSize="11.5" Foreground="#1E4A70" TextWrapping="Wrap"/></Border>
+              <Border Classes="chip" BorderBrush="{StaticResource Control}" BorderThickness="1" Padding="8,1"><TextBlock Text="{Binding Source}" FontSize="12" Foreground="{StaticResource Muted}"/></Border>
+              <Border Classes="chip" Background="{StaticResource InfoTint}" Padding="8,1" IsVisible="{Binding HasEvidence}"><TextBlock Text="{Binding Evidence}" FontSize="12" Foreground="{StaticResource InfoInk}" TextWrapping="Wrap"/></Border>
             </WrapPanel>
             <TextBox Text="{Binding Note}" PlaceholderText="Note" MinHeight="30"/>
           </StackPanel>
@@ -129,7 +129,7 @@
                   <ItemsControl ItemsSource="{Binding Passes}" Margin="0,8,0,0">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="x:String">
-                        <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="13" Margin="0,2"/>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="14" Margin="0,2"/>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -145,17 +145,17 @@
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
               <Border Width="96" Height="96" CornerRadius="48" BorderThickness="8" BorderBrush="{StaticResource AccentInk}" VerticalAlignment="Top">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding MacdonaldScore}" FontSize="30" FontWeight="Bold" HorizontalAlignment="Center"/>
+                  <TextBlock Text="{Binding MacdonaldScore}" FontSize="32" FontWeight="Bold" HorizontalAlignment="Center"/>
                   <TextBlock Text="of 100" Classes="muted small" HorizontalAlignment="Center"/>
                 </StackPanel>
               </Border>
               <StackPanel Grid.Column="1" Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <TextBlock Classes="h2" Text="Macdonald score"/>
-                  <Border Classes="chip" Background="#E3ECF7" VerticalAlignment="Center"><TextBlock Text="INFO" FontSize="11" FontWeight="SemiBold" Foreground="#1F4F8A"/></Border>
+                  <Border Classes="chip" Background="{StaticResource InfoTint}" VerticalAlignment="Center"><TextBlock Text="INFO" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource InfoInk}"/></Border>
                 </StackPanel>
                 <TextBlock Text="{Binding MacdonaldSummary}" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding MacdonaldWeakest}" TextWrapping="Wrap" FontWeight="Medium" Foreground="#7A3D0C"/>
+                <TextBlock Text="{Binding MacdonaldWeakest}" TextWrapping="Wrap" FontWeight="Medium" Foreground="{StaticResource WarnInk}"/>
                 <TextBlock Text="{Binding MacdonaldCredit}" Classes="muted small" TextWrapping="Wrap"/>
               </StackPanel>
             </Grid>
@@ -255,21 +255,19 @@
                 </StackPanel>
                 <TextBlock Classes="mono small" Text="{Binding HoleQaTotals}" HorizontalAlignment="Right"/>
               </StackPanel>
-              <StackPanel Spacing="2">
-                <TextBlock Classes="h2" Text="Hole QA"/>
-                <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding HoleQaLede}"/>
-              </StackPanel>
+              <TextBlock Classes="h2" Text="Hole QA" VerticalAlignment="Top"/>
             </DockPanel>
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding HoleQaLede}"/>
             <WrapPanel ItemSpacing="14" LineSpacing="4">
               <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="14" Height="14" CornerRadius="4" Background="White" BorderBrush="#8C958E" BorderThickness="1"/><TextBlock Classes="small" Text="Open" VerticalAlignment="Center"/></StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="14" Height="14" CornerRadius="4" Background="#2D6A42"/><TextBlock Classes="small" Text="Done" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="14" Height="14" CornerRadius="4" Background="{StaticResource Accent}"/><TextBlock Classes="small" Text="Done" VerticalAlignment="Center"/></StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="14" Height="14" CornerRadius="4" Background="#3D6E9A"/><TextBlock Classes="small" Text="Deliberate" VerticalAlignment="Center"/></StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="14" Height="14" CornerRadius="4" Background="#E6E8E3" BorderBrush="#8C958E" BorderThickness="1"/><TextBlock Classes="small" Text="N/A" VerticalAlignment="Center"/></StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="6"><Rectangle Width="14" Height="14" RadiusX="3" RadiusY="3" Fill="White" Stroke="#2D6A42" StrokeThickness="1.2" StrokeDashArray="2,1.5"/><TextBlock Classes="small" Text="note to write" VerticalAlignment="Center"/></StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="6" Height="6" Fill="#7A4A00"/><TextBlock Classes="small" Text="TGC minimum" VerticalAlignment="Center"/></StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="6"><Border CornerRadius="4" Background="#FBEFD9" Padding="6,1"><TextBlock Classes="small" Foreground="#7A4A00" Text="Relief 0.5 ft"/></Border><TextBlock Classes="small" Text="outside a limit" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="14" Height="14" CornerRadius="4" Background="{StaticResource Tint}" BorderBrush="#8C958E" BorderThickness="1"/><TextBlock Classes="small" Text="N/A" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Rectangle Width="14" Height="14" RadiusX="3" RadiusY="3" Fill="White" Stroke="{StaticResource Accent}" StrokeThickness="1.2" StrokeDashArray="2,1.5"/><TextBlock Classes="small" Text="note to write" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="6" Height="6" Fill="{StaticResource WarnInk}"/><TextBlock Classes="small" Text="TGC minimum" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border CornerRadius="4" Background="{StaticResource WarnTint}" Padding="6,1"><TextBlock Classes="small" Foreground="{StaticResource WarnInk}" Text="Relief 0.5 ft"/></Border><TextBlock Classes="small" Text="outside a limit" VerticalAlignment="Center"/></StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <Panel><Rectangle RadiusX="4" RadiusY="4" Fill="White" Stroke="#B07A1E" StrokeThickness="1" StrokeDashArray="3,2"/><TextBlock Classes="small" Foreground="#7A4A00" Text="Width 115" Margin="6,1"/></Panel>
+                <Panel><Rectangle RadiusX="4" RadiusY="4" Fill="White" Stroke="{StaticResource Warn}" StrokeThickness="1" StrokeDashArray="3,2"/><TextBlock Classes="small" Foreground="{StaticResource WarnInk}" Text="Width 115" Margin="6,1"/></Panel>
                 <TextBlock Classes="small" Text="provisional: a warning only" VerticalAlignment="Center"/>
               </StackPanel>
             </WrapPanel>
@@ -294,9 +292,9 @@
                                 <StackPanel Width="14" Spacing="3" Background="Transparent" ToolTip.Tip="{Binding Tip}">
                                   <LayoutTransformControl Height="84">
                                     <LayoutTransformControl.LayoutTransform><RotateTransform Angle="-90"/></LayoutTransformControl.LayoutTransform>
-                                    <TextBlock Text="{Binding Label}" FontSize="11" Foreground="#3F4A43" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Label}" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
                                   </LayoutTransformControl>
-                                  <Ellipse Width="6" Height="6" Fill="#7A4A00" IsVisible="{Binding Minimum}" HorizontalAlignment="Center"/>
+                                  <Ellipse Width="6" Height="6" Fill="{StaticResource WarnInk}" IsVisible="{Binding Minimum}" HorizontalAlignment="Center"/>
                                   <Border Height="6" IsVisible="{Binding !Minimum}"/>
                                 </StackPanel>
                               </DataTemplate>
@@ -370,7 +368,7 @@
           <StackPanel Spacing="12" DataContext="{Binding Card}" x:DataType="vm:HoleCardViewModel">
             <DockPanel>
               <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding Sub}" VerticalAlignment="Bottom"/>
-              <TextBlock Classes="h2" FontSize="20" Text="{Binding Title}"/>
+              <TextBlock Classes="h2" FontSize="17" Text="{Binding Title}"/>
             </DockPanel>
             <ItemsControl ItemsSource="{Binding Measures}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" ColumnSpacing="6" RowSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -429,7 +427,7 @@
             </StackPanel>
 
             <Panel IsVisible="{Binding IsLong}">
-              <Rectangle RadiusX="8" RadiusY="8" Stroke="#2D6A42" StrokeThickness="1" StrokeDashArray="3,2"/>
+              <Rectangle RadiusX="8" RadiusY="8" Stroke="{StaticResource Accent}" StrokeThickness="1" StrokeDashArray="3,2"/>
               <StackPanel Margin="12,10" Spacing="8">
                 <StackPanel Spacing="1">
                   <TextBlock Text="Hole design notes" FontWeight="SemiBold"/>
@@ -491,7 +489,7 @@
                                       Content="{Binding Label}" Background="{Binding Fill}" Foreground="{Binding Ink}" BorderBrush="{Binding Edge}"
                                       Command="{Binding CycleCommand}" AutomationProperties.Name="{Binding Text}"/>
                               <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}" Background="Transparent">
-                                <Ellipse Width="6" Height="6" Fill="#7A4A00" Opacity="{Binding Minimum, Converter={x:Static vm:HoleQaLook.Shown}}" VerticalAlignment="Center"/>
+                                <Ellipse Width="6" Height="6" Fill="{StaticResource WarnInk}" Opacity="{Binding Minimum, Converter={x:Static vm:HoleQaLook.Shown}}" VerticalAlignment="Center"/>
                                 <TextBlock Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="260"/>
                               </StackPanel>
                             </DockPanel>
@@ -634,7 +632,7 @@
             <TextBlock Text="Still to do" Classes="muted small" Margin="0,10,0,0" IsVisible="{Binding !!Blockers.Count}"/>
             <ItemsControl ItemsSource="{Binding Blockers}">
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Foreground="#8E2F1E" Margin="0,2"/></DataTemplate>
+                <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Foreground="{StaticResource Bad}" Margin="0,2"/></DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>

@@ -214,7 +214,7 @@ public partial class HoleSimViewModel
         var m = _model!;
         var pin = m.Pins[_mapPin - 1];
         MapBadge = (_greenGate is null || _greenGate.Band == GateBand.Check ? "Green contours unverified" : $"Green contours {_greenGate.BandText}")
-            + (CurrentTerrain() is { } tu ? $" · terrain {tu.Label}" : " · flat outside the green") + " · placeholder physics, sparse secondary baseline";
+            + (CurrentTerrain() is { } tu ? $" · terrain {tu.Label}" : " · flat outside the green") + " · estimated physics, sparse secondary baseline";
         BandRows.Clear(); TeeShotRows.Clear(); AngleRows.Clear();
         HeatImage = null; HeatSummary = ""; HeatBest = ""; TeeShotSummary = "";
         if (maps.Heat is { } heat)

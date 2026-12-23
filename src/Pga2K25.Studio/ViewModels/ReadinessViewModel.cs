@@ -89,7 +89,7 @@ public partial class ReadinessViewModel : ObservableObject
     public ObservableCollection<LimitRowViewModel> Limits { get; } = [];
     [ObservableProperty] private string _gateTitle = "";
     [ObservableProperty] private string _gateDetail = "";
-    [ObservableProperty] private IBrush _gateBrush = Brush.Parse("#B4471F");
+    [ObservableProperty] private IBrush _gateBrush = Brush.Parse("#A32D2D");
     [ObservableProperty] private double _overallWidth;
     [ObservableProperty] private string _overallText = "";
     [ObservableProperty] private string _sourceText = "";
@@ -238,7 +238,7 @@ public partial class ReadinessViewModel : ObservableObject
         bool ready = blockers.Count == 0;
         GateTitle = ready ? "Ready to publish and submit for tour review" : "Not ready to submit for tour review";
         GateDetail = ready ? "Every check is cleared and the sign-off is complete." : string.Join(" · ", blockers);
-        GateBrush = Brush.Parse(ready ? "#2D6A42" : "#B4471F");
+        GateBrush = Brush.Parse(ready ? "#2D6A42" : "#A32D2D");
         int cleared = _report.Checks.Count(c => ReadinessEvaluator.IsCleared(c, _state));
         OpenChecks = _report.Checks.Count - cleared;
         foreach (var name in new[] { nameof(LookTitle), nameof(PassText), nameof(PassesLabel) }) OnPropertyChanged(name);
@@ -367,6 +367,9 @@ public partial class ReadinessViewModel : ObservableObject
 
     SaveSoon? _limitSave;
     bool _rerunAgain;
+
+    /// <summary>Saves a limit still being typed.</summary>
+    public void Flush() => _limitSave?.Flush();
 
     void ApplyLimits()
     {
@@ -836,9 +839,9 @@ static class Look
 {
     public static (IBrush Fill, IBrush Ink) Of(Severity s) => s switch
     {
-        Severity.High => (Brush.Parse("#F6E0DA"), Brush.Parse("#8E2F1E")),
-        Severity.Flag => (Brush.Parse("#FBEFD9"), Brush.Parse("#7A4A00")),
-        Severity.Warning => (Brushes.White, Brush.Parse("#7A4A00")),
+        Severity.High => (Brush.Parse("#F6E0DA"), Brush.Parse("#A32D2D")),
+        Severity.Flag => (Brush.Parse("#FAEEDA"), Brush.Parse("#7A4A0E")),
+        Severity.Warning => (Brushes.White, Brush.Parse("#7A4A0E")),
         Severity.Pass => (Brush.Parse("#E4EFE6"), Brush.Parse("#1F4D30")),
         _ => (Brush.Parse("#E3EDF5"), Brush.Parse("#1E4A70")),
     };
@@ -848,7 +851,7 @@ static class Look
         ItemStatus.Done => (Brush.Parse("#E4EFE6"), Brush.Parse("#1F4D30"), Brush.Parse("#9CC3A6")),
         ItemStatus.Deliberate => (Brush.Parse("#E3EDF5"), Brush.Parse("#1E4A70"), Brush.Parse("#A9C3DA")),
         ItemStatus.NotApplicable => (Brush.Parse("#F3F4F0"), Brush.Parse("#56605A"), Brush.Parse("#C9CFC6")),
-        _ => (Brush.Parse("#FFFFFF"), Brush.Parse("#3F4A43"), Brush.Parse("#C9CFC6")),
+        _ => (Brush.Parse("#FFFFFF"), Brush.Parse("#56605A"), Brush.Parse("#C9CFC6")),
     };
 
     public static string Label(ItemStatus s) => s switch
@@ -1050,8 +1053,8 @@ public partial class PinCellViewModel : ObservableObject
         Difficulty = (d switch { "R" => "Hard", "A" => "Medium", "G" => "Easy", _ => "Set" }) + (fromGreens ? " ◆" : "");
         (Fill, Ink) = d switch
         {
-            "R" => (Brush.Parse("#F6E0DA"), Brush.Parse("#8E2F1E")),
-            "A" => (Brush.Parse("#FBEFD9"), Brush.Parse("#7A4A00")),
+            "R" => (Brush.Parse("#F6E0DA"), Brush.Parse("#A32D2D")),
+            "A" => (Brush.Parse("#FAEEDA"), Brush.Parse("#7A4A0E")),
             "G" => (Brush.Parse("#E4EFE6"), Brush.Parse("#1F4D30")),
             _ => (Brush.Parse("#FFFFFF"), Brush.Parse("#56605A")),
         };
@@ -1132,7 +1135,7 @@ public sealed class MacdonaldRowViewModel
     /// <summary>Bar length in px (of 160), 0 for a line the game sets.</summary>
     public double BarWidth { get; private init; }
     public IBrush BarBrush { get; private init; } = Brushes.Transparent;
-    public IBrush TextBrush { get; private init; } = Brush.Parse("#1D211C");
+    public IBrush TextBrush { get; private init; } = Brush.Parse("#18211C");
 
     public static MacdonaldRowViewModel Header(string group, string total) => new() { IsHeader = true, Name = group, Points = total };
 
@@ -1145,7 +1148,7 @@ public sealed class MacdonaldRowViewModel
             Points = l.Points is double p ? $"{p.ToString("0.0", Inv)} / {l.Weight.ToString("0", Inv)}" : $"— / {l.Weight.ToString("0", Inv)}",
             BarWidth = 160 * share,
             BarBrush = Brush.Parse(share < 0.5 ? "#C26A1B" : share < 0.75 ? "#B39027" : "#2F5D34"),
-            TextBrush = Brush.Parse(l.Scored ? "#1D211C" : "#7B8279"),
+            TextBrush = Brush.Parse(l.Scored ? "#18211C" : "#7B8279"),
         };
     }
 }

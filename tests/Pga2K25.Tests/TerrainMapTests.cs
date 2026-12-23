@@ -24,6 +24,29 @@ public class TerrainMapTests
         Assert.Equal(expected, TerrainSurvey.ChooseInterval(relief, levels));
 
     [Trait("Speed", "Slow")]
+    /// <summary>Studio's live map draws the sheet in two layers; laid together they are the printed sheet, dot for dot.</summary>
+    [Fact]
+    public void TheLiveMapsTwoLayers_MakeThePrintedSheet()
+    {
+        var options = new TerrainMapOptions { PixelsPerMetre = 0.5 };
+        var survey = TerrainSurvey.Build(Course.Value, options);
+        using var renderer = new TerrainMapRenderer(options);
+        var size = renderer.PageSize(survey);
+        byte[] Pixels(Action<SkiaSharp.SKCanvas> draw)
+        {
+            using var bitmap = new SkiaSharp.SKBitmap(size.Width, size.Height);
+            using (var canvas = new SkiaSharp.SKCanvas(bitmap)) draw(canvas);
+            return bitmap.Bytes;
+        }
+        var whole = Pixels(c => renderer.Draw(c, survey));
+        Assert.Equal(whole, Pixels(c => { renderer.DrawGround(c, survey); renderer.DrawOverlay(c, survey); }));
+
+        var ground = Pixels(c => renderer.DrawGround(c, survey));
+        Assert.NotEqual(whole, ground);
+        Pixels(c => renderer.DrawOverlay(c, survey, 180));
+        Assert.Equal(whole, Pixels(c => renderer.Draw(c, survey)));   // a turned overlay leaves nothing behind in the renderer
+    }
+
     [Fact]
     public void ZeroMargin_StillKeepsEveryGreenSiteAndTeeOnTheSheet()
     {

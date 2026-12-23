@@ -419,6 +419,9 @@ public sealed class CourseModel
     /// </summary>
     public string Id { get; init; } = "";
 
+    /// <summary>The SHA-256 of the file this was read from; empty for a course made in memory. Two models with the same one are the same course.</summary>
+    public string SourceHash { get; internal set; } = "";
+
     /// <summary>Theme, backdrop, surface materials, terrain painting layers and surface weathering as the designer set them.</summary>
     public CourseSurfaces Look { get; init; } = new();
     public required GameVersion Version { get; init; }

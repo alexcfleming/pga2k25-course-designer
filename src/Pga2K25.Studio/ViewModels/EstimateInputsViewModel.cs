@@ -48,7 +48,7 @@ public partial class EstimateInputsViewModel : ObservableObject
         _rebuild = rebuild;
         _input = EstimateData.LoadInput(inputPath);
         var presets = EstimateData.LoadPresets();
-        DefaultClassText = $"Default for play ground: {presets.Defaults.ManufacturedClass}";
+        DefaultClassText = $"Default for play ground: {presets.Defaults.ManufacturedClass.Replace('_', ' ')}";
         ZoneChoices = [DefaultClass, .. presets.Presets.Keys];
         Presets = presets.Presets.Select(p => new PresetRowViewModel(p.Key, p.Value)).ToList();
         FidelityOffset = _input.FidelityOffset;
@@ -59,7 +59,7 @@ public partial class EstimateInputsViewModel : ObservableObject
         var shippedProject = EstimateData.LoadProject();
         foreach (var (key, s) in shippedProject)
             Project.Add(new ValueRowViewModel(key, Label(key), Number(s.Value), _input.Project.TryGetValue(key, out var v) ? Number(v) : "",
-                s.IsPlaceholder ? "placeholder" : s.Status));
+                s.IsPlaceholder ? "estimated" : s.Status));
 
         var shippedCosts = EstimateData.LoadUnitCosts();
         CourseWide.Add(new ValueRowViewModel("clearing", "Clearing and grubbing (acres)", "computed", Text(_input.CourseWide, "clearing"), ""));
@@ -210,7 +210,7 @@ public partial class PriceRowViewModel : ObservableObject
         Key = key;
         _shipped = shipped;
         StatusChoices = statusChoices;
-        ShippedText = (shipped.Price is { } p ? p.ToString("0.##", Inv) : "—") + (shipped.IsPlaceholder ? " (placeholder)" : $" ({shipped.Status})");
+        ShippedText = (shipped.Price is { } p ? p.ToString("0.##", Inv) : "—") + (shipped.IsPlaceholder ? " (estimated)" : $" ({shipped.Status})");
         var c = mine ?? shipped;
         _price = N(c.Price); _low = N(c.Low); _high = N(c.High);
         _year = c.Year?.ToString(Inv) ?? "";

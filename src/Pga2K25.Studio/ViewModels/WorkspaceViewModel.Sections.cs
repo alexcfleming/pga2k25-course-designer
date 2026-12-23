@@ -365,7 +365,7 @@ public partial class MeasurementRowViewModel : ObservableObject
         CanRemove = !fromFile; Source = fromFile ? "course file" : "typed";
         Model = model is double v ? Signed(v) + " ft" : "—";
         Diff = model is double d ? Signed(d - feet) + " ft" : "";
-        DiffBrush = Brush.Parse(model is double e && Math.Abs(e - feet) > 4 ? "#8A5300" : "#1F4D30");
+        DiffBrush = Brush.Parse(model is double e && Math.Abs(e - feet) > 4 ? "#7A4A0E" : "#1F4D30");
     }
 
     public MeasurementRowViewModel(MeasuredLeg m, double? model, Action remove)

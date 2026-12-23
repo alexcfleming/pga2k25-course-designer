@@ -66,7 +66,7 @@ Added in 5.0. Every figure comes from the course file and the Place card; nothin
 - **Wind:** with a wind rose on the Place card, each slot is into the wind, downwind, crosswind or mixed (back tee to green, as on the yardage book's wind page). The checks give into and downwind counts out and in, and runs of three or more slots the same way within a nine. Without a rose they say "No wind rose on the Place card".
 - **Lines of play crossing:** two playing holes whose lines cross.
 - **Walks across a line of play:** a walk (green to the next back tee) that crosses another playing hole's line.
-- **Corridors:** the closest the lines of two playing holes come, checked every 10 yds. Under **70 yds** they overlap (red); **70–100 yds** is tight (amber). These match the Routing test's 70-yd corridors and 30-yd clearance. For back-to-back holes the first's last 60 yds and the next's first 60 yds are left out, since the green and the next tee are meant to sit close. Pairs that cross aren't listed again here.
+- **Corridors:** the closest the lines of two playing holes come, checked every 10 yds. Under **70 yds** they overlap (red); **70–100 yds** is tight (amber). These match quick routing's 70-yd corridors and 30-yd clearance. For back-to-back holes the first's last 60 yds and the next's first 60 yds are left out, since the green and the next tee are meant to sit close. Pairs that cross aren't listed again here.
 - **In Studio:**
   - **Layers** above the map: Sun, Wind, Crossings and Buffers. Sun, Crossings and Buffers start on.
   - Sun glyphs sit beside tees that play into a low sun; corridors take the wind colours; crossings are red (lines) or amber (walks) crosses; buffers are drawn between the closest points with their yards.

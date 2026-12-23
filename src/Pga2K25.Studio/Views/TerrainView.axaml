@@ -54,7 +54,7 @@
                   <StackPanel><TextBlock Text="Map options" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Area, contours, grid, print size"/></StackPanel>
                 </Button>
                 <Border Height="1" Background="{StaticResource Hairline}" Margin="8,4"/>
-                <CheckBox Content="Turn the map as the game shows it" IsChecked="{Binding GameView}" Margin="10,0"
+                <CheckBox Content="Game view (south at the top)" IsChecked="{Binding GameView}" Margin="10,0"
                           ToolTip.Tip="South at the top, the way the game first shows a plot. The compass still points north."/>
               </StackPanel>
             </Flyout>
@@ -169,7 +169,7 @@
             <Button Content="Straighten" Command="{Binding StraightenArrowCommand}" IsEnabled="{Binding HasBentArrowSelected}" MinHeight="30" Padding="10,0"
                     VerticalAlignment="Center" ToolTip.Tip="Take the bends out of the selected hole"/>
             <Button Content="Delete arrow" Command="{Binding DeleteArrowCommand}" IsEnabled="{Binding HasArrowSelected}" MinHeight="30" Padding="10,0"
-                    VerticalAlignment="Center" Foreground="#8E2F1E"/>
+                    VerticalAlignment="Center" Foreground="{StaticResource Bad}"/>
             <Border Width="1" Height="22" Background="{StaticResource Hairline}" VerticalAlignment="Center" Margin="2,0"/>
             <ToggleButton Classes="pill" Content="Landing zones" IsChecked="{Binding ShowZones}" VerticalAlignment="Center"
                           ToolTip.Tip="Drive zones on par 4s and 5s, and layup zones on par 5s, labelled with their rise from the tee"/>
@@ -207,22 +207,22 @@
           </Panel>
         </Border>
 
-        <Panel Background="#DDEBD9">
+        <Panel Background="{StaticResource AccentTint}">
           <views:MapSurface x:Name="MapView" Cursor="Cross"/>
           <Border Background="{StaticResource Ink}" CornerRadius="8" Padding="10,6" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False">
             <TextBlock Text="{Binding HoverText}" Foreground="White" Classes="mono small"/>
           </Border>
           <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="8" Padding="10,6"
                   Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" IsVisible="{Binding HoleView}">
-            <TextBlock Text="{Binding ViewText}" FontWeight="Medium" FontSize="13"/>
+            <TextBlock Text="{Binding ViewText}" FontWeight="Medium" FontSize="14"/>
           </Border>
           <!-- North arrow: turns with the map; click for north up. -->
           <Border Width="44" Height="44" CornerRadius="22" Background="{StaticResource Surface}" BorderBrush="{StaticResource Hairline}" BorderThickness="1"
                   Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top" ToolTip.Tip="North. Click to turn the map north up." Cursor="Hand"
                   PointerPressed="NorthUp_Pressed">
             <Panel x:Name="NorthArrow" Width="42" Height="42">
-              <Path Data="M 21,5 L 27,23 L 21,19 L 15,23 Z" Fill="#1F2622"/>
-              <TextBlock Text="N" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
+              <Path Data="M 21,5 L 27,23 L 21,19 L 15,23 Z" Fill="{StaticResource Ink}"/>
+              <TextBlock Text="N" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
             </Panel>
           </Border>
           <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="8" Padding="4"
@@ -252,7 +252,7 @@
             </StackPanel>
           </Border>
           <!-- The 3D view covers the map; its web view is added in code the first time it is wanted. -->
-          <Panel x:Name="View3DHost" Background="#DFE9EA" IsVisible="{Binding View3D}">
+          <Panel x:Name="View3DHost" Background="{StaticResource Tint}" IsVisible="{Binding View3D}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="460">
               <ProgressBar IsIndeterminate="True" Width="220" IsVisible="{Binding View3DBuilding}"/>
               <TextBlock Text="{Binding View3DStatus}" Classes="muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
@@ -271,7 +271,7 @@
           <StackPanel Spacing="12">
             <DockPanel>
               <Button DockPanel.Dock="Right" Classes="close" Command="{Binding PlantingCard.CloseCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
-              <TextBlock DockPanel.Dock="Right" Text="from the course file" Classes="muted small" Margin="0,0,8,0" VerticalAlignment="Bottom"/>
+              <TextBlock DockPanel.Dock="Right" Text="from the course file" Classes="muted small" Margin="0,0,8,0" VerticalAlignment="Center"/>
               <StackPanel Orientation="Horizontal"><TextBlock Text="Planting" FontSize="17" FontWeight="SemiBold"/></StackPanel>
             </DockPanel>
             <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding !HasPlanting}"
@@ -338,7 +338,7 @@
           <StackPanel Spacing="12">
             <DockPanel>
               <Button DockPanel.Dock="Right" Classes="close" Command="{Binding RoutingCard.CloseCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
-              <TextBlock DockPanel.Dock="Right" Text="{Binding RoutingCount}" Classes="muted" VerticalAlignment="Bottom"/>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding RoutingCount}" Classes="muted" VerticalAlignment="Center"/>
               <StackPanel Orientation="Horizontal"><TextBlock Text="Quick routing" FontSize="17" FontWeight="SemiBold"/></StackPanel>
             </DockPanel>
             <UniformGrid Columns="2" ColumnSpacing="8">
@@ -349,7 +349,7 @@
                 <StackPanel><TextBlock Text="Approx. yards" Classes="muted small"/><TextBlock Text="{Binding RoutingTotalYards}" FontSize="24" FontWeight="SemiBold"/></StackPanel>
               </Border>
             </UniformGrid>
-            <TextBlock Text="{Binding RoutingMix}" FontSize="13"/>
+            <TextBlock Text="{Binding RoutingMix}" FontSize="14"/>
             <TextBlock Text="{Binding RoutingNines}" Classes="muted small" TextWrapping="Wrap"
                        IsVisible="{Binding RoutingNines, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Text="{Binding RoutingWalks}" Classes="muted small" TextWrapping="Wrap"/>
@@ -381,11 +381,11 @@
                         <TextBlock Grid.Column="4" Text="{Binding Walk}" Classes="mono small" VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="2">
                           <Button Content="▲" Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}" MinHeight="26" Width="26" Padding="0"
-                                  HorizontalContentAlignment="Center" FontSize="10" AutomationProperties.Name="{Binding UpName}" ToolTip.Tip="Number this hole one earlier"/>
+                                  HorizontalContentAlignment="Center" FontSize="11" AutomationProperties.Name="{Binding UpName}" ToolTip.Tip="Number this hole one earlier"/>
                           <Button Content="▼" Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}" MinHeight="26" Width="26" Padding="0"
-                                  HorizontalContentAlignment="Center" FontSize="10" AutomationProperties.Name="{Binding DownName}" ToolTip.Tip="Number this hole one later"/>
+                                  HorizontalContentAlignment="Center" FontSize="11" AutomationProperties.Name="{Binding DownName}" ToolTip.Tip="Number this hole one later"/>
                           <Button Content="×" Command="{Binding RemoveCommand}" MinHeight="26" Width="26" Padding="0" HorizontalContentAlignment="Center"
-                                  Foreground="#8E2F1E" AutomationProperties.Name="{Binding RemoveName}"/>
+                                  Foreground="{StaticResource Bad}" AutomationProperties.Name="{Binding RemoveName}"/>
                         </StackPanel>
                       </Grid>
                     </Border>
@@ -442,7 +442,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Classes="small" Foreground="#2F6B3F" TextWrapping="Wrap" IsVisible="{Binding CorridorsClear}"
+              <TextBlock Classes="small" Foreground="{StaticResource Accent}" TextWrapping="Wrap" IsVisible="{Binding CorridorsClear}"
                          Text="All clear: every pair of holes is at least 100 yd apart, centre line to centre line."/>
             </StackPanel>
 
@@ -463,11 +463,11 @@
                          Text="Drag an arrow to move it. On the selected arrow, the first dashed circle aims the whole hole and the others bend it. One quick routing per course, saved as you go."/>
             </StackPanel>
             <Button Content="Clear quick routing" Command="{Binding AskClearRoutingCommand}" IsEnabled="{Binding HasRouting}"
-                    IsVisible="{Binding !ConfirmClearRouting}" HorizontalAlignment="Left" Foreground="#8E2F1E"/>
-            <Border IsVisible="{Binding ConfirmClearRouting}" Background="#F6E0DA" CornerRadius="8" Padding="10">
+                    IsVisible="{Binding !ConfirmClearRouting}" HorizontalAlignment="Left" Foreground="{StaticResource Bad}"/>
+            <Border IsVisible="{Binding ConfirmClearRouting}" Background="{StaticResource BadTint}" CornerRadius="8" Padding="10">
               <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                  <Button Content="Clear" Command="{Binding ClearRoutingCommand}" Foreground="#8E2F1E"/>
+                  <Button Content="Clear" Command="{Binding ClearRoutingCommand}" Foreground="{StaticResource Bad}"/>
                   <Button Content="Cancel" Command="{Binding CancelClearRoutingCommand}"/>
                 </StackPanel>
                 <TextBlock Text="Delete every arrow? This can't be undone." TextWrapping="Wrap" VerticalAlignment="Center"/>
@@ -496,7 +496,7 @@
                             <Grid ColumnDefinitions="104,*,Auto,Auto">
                               <TextBlock Text="{Binding Label}" Classes="muted small" TextWrapping="Wrap" Margin="0,0,8,0"/>
                               <StackPanel Grid.Column="1">
-                                <TextBlock Text="{Binding Value}" FontSize="12.5" TextWrapping="Wrap"
+                                <TextBlock Text="{Binding Value}" FontSize="12" TextWrapping="Wrap"
                                            FontStyle="{Binding IsDefault, Converter={x:Static vm:SurfaceStyles.Italic}}"
                                            Foreground="{Binding IsDefault, Converter={x:Static vm:SurfaceStyles.ValueBrush}}"/>
                                 <TextBlock Text="{Binding Source}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding Source, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
@@ -508,14 +508,14 @@
                             </Grid>
                             <Border Classes="surfacenote" IsVisible="{Binding HasMaterialNote}">
                               <StackPanel Spacing="2">
-                                <TextBlock Text="{Binding MaterialNote}" FontSize="12" TextWrapping="Wrap" Foreground="#5B4A1E"/>
-                                <TextBlock Text="{Binding MaterialMeta}" FontSize="11" TextWrapping="Wrap" Foreground="#8A7A4E"/>
+                                <TextBlock Text="{Binding MaterialNote}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource WarnInk}"/>
+                                <TextBlock Text="{Binding MaterialMeta}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource WarnInk}"/>
                               </StackPanel>
                             </Border>
                             <Border Classes="surfacenote" IsVisible="{Binding HasCourseNote}">
                               <StackPanel Spacing="2">
-                                <TextBlock Text="{Binding CourseNote}" FontSize="12" TextWrapping="Wrap" Foreground="#5B4A1E"/>
-                                <TextBlock Text="{Binding CourseOnlyLabel}" FontSize="11" Foreground="#8A7A4E"/>
+                                <TextBlock Text="{Binding CourseNote}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource WarnInk}"/>
+                                <TextBlock Text="{Binding CourseOnlyLabel}" FontSize="11" Foreground="{StaticResource WarnInk}"/>
                               </StackPanel>
                             </Border>
                             <StackPanel Spacing="6" IsVisible="{Binding IsEditing}">
@@ -536,8 +536,8 @@
                         <Button DockPanel.Dock="Right" Content="&#x270E;" Command="{Binding EditCommand}" Padding="5,0" Background="Transparent" BorderThickness="0"
                                 VerticalAlignment="Top" Foreground="{StaticResource Accent}" ToolTip.Tip="Edit this note"/>
                         <StackPanel Spacing="2">
-                          <TextBlock Text="{Binding NoteTitle}" FontSize="12" FontWeight="SemiBold" Foreground="#5B4A1E"/>
-                          <TextBlock Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" Foreground="#5B4A1E"/>
+                          <TextBlock Text="{Binding NoteTitle}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource WarnInk}"/>
+                          <TextBlock Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource WarnInk}"/>
                         </StackPanel>
                       </DockPanel>
                     </Border>
@@ -620,7 +620,7 @@
                 <TextBlock Text="Printed resolution (px per metre)" Classes="muted small"/>
                 <TextBox Text="{Binding OptPrintPpm}" Width="120" HorizontalAlignment="Left" AutomationProperties.Name="Printed resolution in pixels per metre"/>
               </StackPanel>
-              <TextBlock Text="{Binding OptError}" Foreground="#A32D2D" TextWrapping="Wrap" IsVisible="{Binding OptError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <TextBlock Text="{Binding OptError}" Foreground="{StaticResource Bad}" TextWrapping="Wrap" IsVisible="{Binding OptError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
               <Button Content="Reset to defaults" Command="{Binding ResetOptionsCommand}" HorizontalAlignment="Left"/>
               <TextBlock Classes="muted small" TextWrapping="Wrap"
                          Text="Saved for this course as you change them. The live map, the terrain map build and the hole sheets use them; hole sheets keep their own finer contours."/>
@@ -635,13 +635,13 @@
             </DockPanel>
             <UniformGrid Columns="3" ColumnSpacing="8">
               <Border Background="{StaticResource Ground}" CornerRadius="8" Padding="10">
-                <StackPanel><TextBlock Text="Tee" Classes="muted small"/><TextBlock Text="{Binding TeeFeet}" FontSize="18" FontWeight="SemiBold"/></StackPanel>
+                <StackPanel><TextBlock Text="Tee" Classes="muted small"/><TextBlock Text="{Binding TeeFeet}" FontSize="17" FontWeight="SemiBold"/></StackPanel>
               </Border>
               <Border Background="{StaticResource Ground}" CornerRadius="8" Padding="10">
-                <StackPanel><TextBlock Text="Green" Classes="muted small"/><TextBlock Text="{Binding GreenFeet}" FontSize="18" FontWeight="SemiBold"/></StackPanel>
+                <StackPanel><TextBlock Text="Green" Classes="muted small"/><TextBlock Text="{Binding GreenFeet}" FontSize="17" FontWeight="SemiBold"/></StackPanel>
               </Border>
               <Border Background="{StaticResource Ground}" CornerRadius="8" Padding="10">
-                <StackPanel><TextBlock Text="Change" Classes="muted small"/><TextBlock Text="{Binding ChangeFeet}" FontSize="18" FontWeight="SemiBold"/></StackPanel>
+                <StackPanel><TextBlock Text="Change" Classes="muted small"/><TextBlock Text="{Binding ChangeFeet}" FontSize="17" FontWeight="SemiBold"/></StackPanel>
               </Border>
             </UniformGrid>
             <StackPanel Spacing="6">
@@ -660,7 +660,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:WaterRowViewModel">
                     <StackPanel Margin="0,2" Spacing="1">
-                      <TextBlock Text="{Binding Label}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding Label}" FontSize="14" TextTrimming="CharacterEllipsis"/>
                       <TextBlock Text="{Binding Detail}" Classes="mono small" TextWrapping="Wrap"/>
                     </StackPanel>
                   </DataTemplate>
@@ -680,10 +680,10 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:LegRowViewModel">
                     <Grid ColumnDefinitions="*,56,56,64" Margin="0,2">
-                      <TextBlock Text="{Binding Label}" FontSize="13" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock Grid.Column="1" Text="{Binding Game}" Classes="mono" FontSize="13" TextAlignment="Right"/>
-                      <TextBlock Grid.Column="2" Text="{Binding Model}" Classes="mono" FontSize="13" TextAlignment="Right"/>
-                      <TextBlock Grid.Column="3" Text="{Binding Diff}" Classes="mono" FontSize="13" TextAlignment="Right" Foreground="{Binding DiffBrush}"/>
+                      <TextBlock Text="{Binding Label}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Game}" Classes="mono" FontSize="14" TextAlignment="Right"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Model}" Classes="mono" FontSize="14" TextAlignment="Right"/>
+                      <TextBlock Grid.Column="3" Text="{Binding Diff}" Classes="mono" FontSize="14" TextAlignment="Right" Foreground="{Binding DiffBrush}"/>
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -709,7 +709,7 @@
               <Border DockPanel.Dock="Left" Width="24" Height="24" CornerRadius="12" Background="{Binding SelectedNote.KindBrush, FallbackValue=Gray}" Margin="0,0,10,0">
                 <TextBlock Text="{Binding SelectedNote.Number, FallbackValue=''}" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
               </Border>
-              <StackPanel Orientation="Horizontal"><TextBlock Text="Note" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal"><TextBlock Text="Note" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
             </DockPanel>
             <ListBox Classes="segmented" ItemsSource="{Binding NoteKinds}" SelectedItem="{Binding SelectedNote.Kind}" AutomationProperties.Name="Kind of note">
               <ListBox.ItemsPanel>
@@ -737,7 +737,7 @@
           <StackPanel Spacing="10">
             <DockPanel>
               <Button DockPanel.Dock="Right" Classes="close" Command="{Binding SketchesCard.CloseCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
-              <Button DockPanel.Dock="Right" Content="Import scans…" Margin="0,0,6,0" Click="ImportScans_Click" IsEnabled="{Binding !Busy}" MinHeight="30" Padding="10,0"/>
+              <Button DockPanel.Dock="Right" Content="Import…" ToolTip.Tip="Import scans of marked-up hole sheets" Margin="0,0,6,0" Click="ImportScans_Click" IsEnabled="{Binding !Busy}" MinHeight="30" Padding="10,0"/>
               <TextBlock Classes="h2" Text="Hole sketches" VerticalAlignment="Center"/>
             </DockPanel>
             <TextBlock Text="{Binding SketchSummary}" Classes="muted small" TextWrapping="Wrap"/>
@@ -769,7 +769,7 @@
                             <Button DockPanel.Dock="Right" Content="Remove" Command="{Binding RemoveCommand}" MinHeight="26" Padding="8,0" VerticalAlignment="Center"/>
                             <Border DockPanel.Dock="Left" Width="12" Height="12" CornerRadius="6" Background="{Binding Swatch}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                             <StackPanel>
-                              <TextBlock Text="{Binding Title}" FontWeight="Medium" FontSize="13"/>
+                              <TextBlock Text="{Binding Title}" FontWeight="Medium" FontSize="14"/>
                               <TextBlock Text="{Binding Detail}" Classes="muted small" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                           </DockPanel>
@@ -782,7 +782,7 @@
               </Expander>
             </StackPanel>
             <StackPanel Spacing="2" IsVisible="{Binding HasImportResults}">
-              <TextBlock Text="Last import" FontWeight="Medium" FontSize="13"/>
+              <TextBlock Text="Last import" FontWeight="Medium" FontSize="14"/>
               <ItemsControl ItemsSource="{Binding ImportResults}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
@@ -813,7 +813,7 @@
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                     <DockPanel>
                       <Border DockPanel.Dock="Left" Width="22" Height="22" CornerRadius="11" Background="{Binding KindBrush}" Margin="0,0,10,0" VerticalAlignment="Top">
-                        <TextBlock Text="{Binding Number}" Foreground="White" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Number}" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       </Border>
                       <StackPanel>
                         <TextBlock FontSize="12" Classes="muted">
@@ -821,7 +821,7 @@
                           <Run Text=" · "/>
                           <Run Text="{Binding HoleText}"/>
                         </TextBlock>
-                        <TextBlock Text="{Binding Summary}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Summary}" FontSize="14" TextTrimming="CharacterEllipsis"/>
                       </StackPanel>
                     </DockPanel>
                   </Button>

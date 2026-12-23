@@ -74,6 +74,7 @@ public partial class TerrainView : UserControl
         _vm.NoteEditorFocusRequested += FocusNoteEditor;
         _vm.PropertyChanged += OnVmPropertyChanged;
         _map.Source = _vm.MapImage;
+        _map.Overlay = _vm.MapLines;
         _map.Placing = _vm.PlacingNote;
         PullLayers();
     }
@@ -82,6 +83,7 @@ public partial class TerrainView : UserControl
     {
         if (_vm is null) return;
         if (e.PropertyName == nameof(WorkspaceViewModel.MapImage)) _map.Source = _vm.MapImage;
+        else if (e.PropertyName == nameof(WorkspaceViewModel.MapLines)) _map.Overlay = _vm.MapLines;
         else if (e.PropertyName == nameof(WorkspaceViewModel.PlacingNote)) _map.Placing = _vm.PlacingNote;
         else if (e.PropertyName is nameof(WorkspaceViewModel.View3D) or nameof(WorkspaceViewModel.View3DPage)) UpdateView3D();
     }
@@ -191,8 +193,9 @@ public partial class TerrainView : UserControl
         ((RotateTransform)_northArrow.RenderTransform!).Angle = _map.RotationDegrees;
     }
 
-    /// <summary>A tool picked from the menu closes the menu.</summary>
-    void Tool_Click(object? sender, RoutedEventArgs e) => this.FindControl<Button>("ToolsButton")?.Flyout?.Hide();
+    /// <summary>A tool picked from the menu closes the menu, once the button has run its command (closing first would take the command away).</summary>
+    void Tool_Click(object? sender, RoutedEventArgs e) =>
+        Dispatcher.UIThread.Post(() => this.FindControl<Button>("ToolsButton")?.Flyout?.Hide());
 
     void ZoomIn_Click(object? sender, RoutedEventArgs e) => _map.ZoomBy(1.25);
     void ZoomOut_Click(object? sender, RoutedEventArgs e) => _map.ZoomBy(1 / 1.25);

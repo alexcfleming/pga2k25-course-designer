@@ -60,7 +60,7 @@ public partial class HoleSimViewModel
     }
 
     string HoleBadgeText() => (_greenGate is null || _greenGate.Band == GateBand.Check ? "Green contours unverified" : $"Green contours {_greenGate.BandText}")
-        + (CurrentTerrain() is { } tu ? $" · terrain {tu.Label}" : " · flat outside the green") + " · placeholder physics and club distances, sparse secondary baseline";
+        + (CurrentTerrain() is { } tu ? $" · terrain {tu.Label}" : " · flat outside the green") + " · estimated physics and club distances, sparse secondary baseline";
 
     [RelayCommand] private void PlayHole()
     {
@@ -230,6 +230,6 @@ public sealed class ExperimentRowViewModel(ExperimentResult r)
     public string Delta { get; } = $"{r.Delta:+0.000;-0.000;0.000}";
     public string Ci { get; } = $"± {r.Ci95:0.000}";
     public string Pins { get; } = string.Join("   ", r.Pins.Select(p => $"pin {p.Pin} {p.Delta:+0.00;-0.00;0.00}"));
-    public IBrush DeltaInk { get; } = Brush.Parse(Math.Abs(r.Delta) <= Math.Max(r.Ci95, 0.005) ? "#56605A" : r.Delta < 0 ? "#2D6A42" : "#B4471F");
+    public IBrush DeltaInk { get; } = Brush.Parse(Math.Abs(r.Delta) <= Math.Max(r.Ci95, 0.005) ? "#56605A" : r.Delta < 0 ? "#2D6A42" : "#A32D2D");
     public string Verdict { get; } = Math.Abs(r.Delta) <= Math.Max(r.Ci95, 0.005) ? "no clear effect" : r.Delta < 0 ? "easier" : "harder";
 }

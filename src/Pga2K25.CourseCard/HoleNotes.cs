@@ -23,8 +23,28 @@ public static class HoleNotes
     /// <summary>Hazards further than this from the line of play (m) are left off.</summary>
     const double InPlayMetres = 35;
 
+    static readonly object Gate = new();
+    static (string Source, IReadOnlyList<Vec2> Dry, IReadOnlyList<HoleNote> Notes)? _last;
+
+    /// <summary>
+    /// The notes for every hole. The last course's are kept, so the hole data card and Studio's course settings page
+    /// read a save once between them; a course saved again or marked dry somewhere new is read afresh.
+    /// </summary>
     public static IReadOnlyList<HoleNote> For(CourseModel course, IProgress<string>? log = null)
     {
+        lock (Gate)
+        {
+            if (course.SourceHash.Length > 0 && _last is { } last && last.Source == course.SourceHash && last.Dry.SequenceEqual(course.NotWater)) return last.Notes;
+            var (notes, whole) = Read(course, log);
+            if (whole && course.SourceHash.Length > 0) _last = (course.SourceHash, course.NotWater.ToList(), notes);
+            return notes;
+        }
+    }
+
+    /// <summary>Every hole's notes, and whether all of them could be read.</summary>
+    static (IReadOnlyList<HoleNote> Notes, bool Whole) Read(CourseModel course, IProgress<string>? log)
+    {
+        bool whole = true;
         var layers = CourseLayers.From(course);
         var yardage = new YardageOptions();
         var greens = new GreensBookOptions();
@@ -42,9 +62,10 @@ public static class HoleNotes
             {
                 log?.Report($"Hole {hole.Number}: notes not written ({ex.Message}).");
                 notes.Add(new HoleNote(hole.Number, [], ""));
+                whole = false;
             }
         }
-        return notes;
+        return (notes, whole);
     }
 
     // ───────────────────────────── hazards ─────────────────────────────

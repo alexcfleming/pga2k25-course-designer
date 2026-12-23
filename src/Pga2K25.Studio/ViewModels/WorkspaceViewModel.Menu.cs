@@ -180,7 +180,7 @@ public partial class NavItemViewModel(MenuPage page, Action select) : Observable
 /// <summary>The dot for a product's state: green built, amber behind the last save or half built, hollow not built.</summary>
 public static class StateLook
 {
-    static readonly IBrush Built = Brush.Parse("#3B8B54"), Stale = Brush.Parse("#D9A033"), NotBuilt = Brush.Parse("#7A837D");
+    static readonly IBrush Built = Brush.Parse("#2D6A42"), Stale = Brush.Parse("#D9A033"), NotBuilt = Brush.Parse("#56605A");
     public static IBrush Fill(ProductState? s) => s switch { ProductState.Built => Built, ProductState.OlderThanSave or ProductState.Unfinished => Stale, _ => Brushes.Transparent };
     public static IBrush Edge(ProductState? s) => s == ProductState.NotBuilt ? NotBuilt : Brushes.Transparent;
 }

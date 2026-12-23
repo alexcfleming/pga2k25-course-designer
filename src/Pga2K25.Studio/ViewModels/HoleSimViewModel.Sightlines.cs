@@ -115,7 +115,7 @@ public partial class HoleSimViewModel
         SightGreenValue = $"{r.GreenShare:P0}";
         SightFlagsValue = $"{r.FlagsSeen} of {r.Pins.Count}";
         SightFlagsWord = r.FlagsSeen == 0 ? "none show" : r.FlagsSeen == r.Pins.Count ? "every flag shows" : "pin " + string.Join(", ", r.Pins.Where(p => p.Flag).Select(p => p.Pin));
-        SightSettingsText = $"Eye {s.EyeFeet:0.#} ft above the tee and flag top {s.FlagFeet:0.#} ft (the Sightlines assumption rows, PLACEHOLDER until measured). " +
+        SightSettingsText = $"Eye {s.EyeFeet:0.#} ft above the tee and flag top {s.FlagFeet:0.#} ft (the Sightlines assumption rows, estimated until measured). " +
             "A spot counts as in view when a straight line from your eye to the ground there clears the terrain in between. " +
             $"Only ground within {new SightlineSettings().CorridorYards:0} yds of the line of play is checked.";
         SightTeeRows.Clear();
@@ -145,7 +145,7 @@ public partial class HoleSimViewModel
             1 => "One step apart: close, but worth a look in the game.",
             _ => $"{apart} steps apart: the terrain model may be wrong here; take more height readings near the line.",
         };
-        SightCompareBrush = apart == 0 ? Ok : apart == 1 ? Brush.Parse("#8A6A1E") : Warn;
+        SightCompareBrush = apart == 0 ? Ok : apart == 1 ? Brush.Parse("#7A4A0E") : Warn;
     }
 
     [RelayCommand] private void ShowSightIn3D()

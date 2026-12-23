@@ -106,6 +106,74 @@ public sealed class BuildRunTests : IDisposable
         Assert.Contains("open in another program", BuildRun.Explain(new IOException("x", unchecked((int)0x80070020))));
     }
 
+    // ───────────────────────── products nothing has changed for ─────────────────────────
+
+    BuildSummary BuildAll(CourseExtras extras, params ProductDefinition[] products)
+    {
+        string course = Path.Combine(_dir, "game", "x.course");
+        if (!File.Exists(course))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(course)!);
+            File.WriteAllText(course, "first save");
+            File.SetLastWriteTime(course, DateTime.Now.AddHours(-1));
+        }
+        return BuildRun.Run(products, new BuildContext(course, _dir, new StudioSettings(), extras, new Lines()), skipUnchanged: true);
+    }
+
+    [Fact]
+    public void BuildAll_LeavesAloneWhatNothingHasChangedFor()
+    {
+        var (a, b) = (Writes("A"), Writes("B"));
+        Assert.StartsWith("All 2 products built in", BuildAll(new(), a, b).Headline);
+        var again = BuildAll(new(), a, b);
+        Assert.Equal("All 2 products are already up to date", again.Headline);
+        Assert.True(again.Clean);
+        Assert.Empty(again.Problems);
+
+        var map = Products.All.Single(p => p.Name == "Scorecard map");
+        Assert.Equal("2 already up to date, 1 skipped", BuildAll(new(), a, b, map).Headline);   // no style ticked
+
+        File.Delete(Path.Combine(_dir, "Course - B.png"));
+        Assert.EndsWith("1 already up to date", BuildAll(new(), a, b).Headline);
+
+        // Asked for by itself, a product is always built.
+        string course = Path.Combine(_dir, "game", "x.course");
+        Assert.StartsWith("A built", BuildRun.Run([a], new BuildContext(course, _dir, new StudioSettings(), new(), new Lines())).Headline);
+    }
+
+    [Theory]
+    [InlineData("the course is saved again")]
+    [InlineData("something is filled in")]
+    [InlineData("a choice changes")]
+    [InlineData("a page is written over")]
+    [InlineData("the last build stopped")]
+    public void BuildAll_BuildsAgainWhen(string change)
+    {
+        var a = Writes("A");
+        BuildAll(new(), a);
+        var extras = new CourseExtras();
+        switch (change)
+        {
+            case "the course is saved again": File.WriteAllText(Path.Combine(_dir, "game", "x.course"), "second save"); break;
+            case "something is filled in": File.WriteAllText(Path.Combine(_dir, "Place.json"), "{}"); break;
+            case "a choice changes": extras.YardagePinArcs = true; break;
+            case "a page is written over": File.SetLastWriteTime(Path.Combine(_dir, "Course - A.png"), DateTime.Now.AddMinutes(1)); break;
+            case "the last build stopped": BuildRecords.Start(_dir, "A"); break;
+        }
+        Assert.Equal(1, BuildAll(extras, a).Built);
+    }
+
+    [Fact]
+    public void BuildAll_IgnoresStylesTickedForAnotherProduct_AndCountsItsOwn()
+    {
+        var map = Products.All.Single(p => p.Name == "Scorecard map");
+        var context = new BuildContext(Path.Combine(_dir, "x.course"), _dir, new StudioSettings(), new CourseExtras(), new Lines());
+        var ticked = new CourseExtras { Stage = CourseStage.Finished };
+        ticked.SetScorecardTheme(Pga2K25.Maps.MapThemeKind.Vintage, true);
+        Assert.Equal(BuildInputs.Signature(context, Products.All[0]), BuildInputs.Signature(context with { Extras = ticked }, Products.All[0]));
+        Assert.NotEqual(BuildInputs.Signature(context, map), BuildInputs.Signature(context with { Extras = ticked }, map));
+    }
+
     // ───────────────────────── settings ─────────────────────────
 
     [Fact]

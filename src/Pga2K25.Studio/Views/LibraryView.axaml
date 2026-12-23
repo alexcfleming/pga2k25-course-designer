@@ -13,13 +13,12 @@
           <Button Content="Settings" Command="{Binding OpenSettingsCommand}"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-          <TextBlock Text="Course Designer" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock Text="Course Designer Studio" FontWeight="SemiBold" VerticalAlignment="Center"/>
           <!-- The running build's version, read from the program itself so it never goes stale. -->
-          <Border Background="{StaticResource AccentTint}" BorderBrush="#C6DCCB" BorderThickness="1" CornerRadius="10" Padding="9,2" VerticalAlignment="Center"
+          <Border Background="{StaticResource AccentTint}" BorderBrush="{StaticResource AccentEdge}" BorderThickness="1" CornerRadius="10" Padding="9,2" VerticalAlignment="Center"
                   ToolTip.Tip="The version of Course Designer Studio you are running">
             <TextBlock Text="{x:Static svc:AppVersion.Chip}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentInk}"/>
           </Border>
-          <TextBlock Text="Library" Classes="muted" VerticalAlignment="Center"/>
         </StackPanel>
       </DockPanel>
     </Border>
@@ -32,7 +31,7 @@
             <TextBlock Classes="h1" Text="Your courses"/>
             <TextBlock Classes="muted">
               <Run Text="Read straight from "/>
-              <Run Text="{Binding FolderText}" FontFamily="Cascadia Mono, Consolas, monospace" FontSize="13"/>
+              <Run Text="{Binding FolderText}" FontFamily="Cascadia Mono, Consolas, monospace" FontSize="14"/>
             </TextBlock>
           </StackPanel>
         </DockPanel>
@@ -51,7 +50,7 @@
           </ItemsControl>
         </DockPanel>
 
-        <Border IsVisible="{Binding HasNotice}" Background="{StaticResource AccentTint}" BorderBrush="#C6DCCB" BorderThickness="1" CornerRadius="8" Padding="14,8">
+        <Border IsVisible="{Binding HasNotice}" Background="{StaticResource AccentTint}" BorderBrush="{StaticResource AccentEdge}" BorderThickness="1" CornerRadius="8" Padding="14,8">
           <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
               <Button Content="Undo" Command="{Binding UndoCommand}"/>
@@ -69,7 +68,7 @@
             <DataTemplate x:DataType="vm:CourseCardViewModel">
               <Button Classes="coursecard" Width="300" VerticalAlignment="Top" Command="{Binding OpenCommand}" Opacity="{Binding CardOpacity}">
                 <StackPanel>
-                  <Panel Height="188" Background="#E6E9E3">
+                  <Panel Height="188" Background="{StaticResource Hairline}">
                     <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" IsVisible="{Binding HasThumbnail}"/>
                     <TextBlock Text="No thumbnail saved" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NoThumbnail}"/>
                     <Border Classes="chip" Background="{Binding ChipBackground}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10">
@@ -88,9 +87,9 @@
                   <StackPanel Margin="16,14,16,16" Spacing="6">
                     <DockPanel>
                       <TextBlock DockPanel.Dock="Right" Text="{Binding Saved}" Classes="muted small" VerticalAlignment="Center"/>
-                      <TextBlock Text="{Binding Entry.Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding Entry.Name}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
-                    <TextBlock Text="{Binding Meta}" Foreground="#3F4A43"/>
+                    <TextBlock Text="{Binding Meta}" Foreground="{StaticResource Muted}"/>
                     <ItemsControl ItemsSource="{Binding Built}" Margin="0,4,0,0">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6"/></ItemsPanelTemplate>
@@ -98,13 +97,13 @@
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
                           <Border Background="{StaticResource Tint}" CornerRadius="6" Padding="8,3">
-                            <TextBlock Text="{Binding}" FontSize="12" Foreground="#3F4A43"/>
+                            <TextBlock Text="{Binding}" FontSize="12" Foreground="{StaticResource Muted}"/>
                           </Border>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock Text="{Binding RenamedFrom}" IsVisible="{Binding IsRenamed}" FontSize="12" Foreground="{StaticResource AccentInk}" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" FontSize="12" Foreground="#8A5300" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" FontSize="12" Foreground="{StaticResource WarnInk}" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding ArchivedNote}" IsVisible="{Binding IsArchived}" FontSize="12" Classes="muted" TextWrapping="Wrap"/>
                   </StackPanel>
                 </StackPanel>

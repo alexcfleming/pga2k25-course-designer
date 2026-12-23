@@ -39,7 +39,7 @@
             </StackPanel>
             <Button Classes="primary" Content="Add reading" Command="{Binding AddMeasurementCommand}" VerticalAlignment="Bottom"/>
           </WrapPanel>
-          <TextBlock Text="{Binding MeasureError}" Foreground="#A32D2D" IsVisible="{Binding MeasureError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <TextBlock Text="{Binding MeasureError}" Foreground="{StaticResource Bad}" IsVisible="{Binding MeasureError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         </StackPanel>
       </Border>
 

@@ -116,7 +116,7 @@ public partial class WorkspaceViewModel
     void SaveRouting()
     {
         try { RoutingTest.Save(OutputFolder, _routing); }
-        catch (Exception ex) { Status = $"Routing test not saved: {ex.Message}"; }
+        catch (Exception ex) { Status = $"Quick routing not saved: {ex.Message}"; }
         RebuildRoutingRows();
     }
 
@@ -341,7 +341,7 @@ public partial class WorkspaceViewModel
         ConfirmClearRouting = false;
         SetRoutingTool(0);
         SaveRouting();
-        Status = "Routing test cleared";
+        Status = "Quick routing cleared";
     }
 }
 
