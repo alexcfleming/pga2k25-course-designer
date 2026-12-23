@@ -88,6 +88,7 @@ public partial class WorkspaceViewModel : ObservableObject
         RefreshProducts();
         InitSections();
         LoadTerrainOptions();
+        WatchOptions();
         LoadLayerSettings();
         LoadNotes();
         LoadNotWater();
@@ -151,6 +152,7 @@ public partial class WorkspaceViewModel : ObservableObject
                 Render();
                 int keep = Holes.Any(h => h.Number == _selectedHole) ? _selectedHole : Holes.FirstOrDefault()?.Number ?? 0;
                 if (keep > 0) SelectHole(keep, centre: false);
+                if (survey.Holes.Count > 0 && Stage == CourseStage.Labels[0]) OpenReadiness();   // the home page says how many checks are open
             });
         }
         catch (Exception ex)
@@ -191,6 +193,7 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
 
+    partial void OnHoleViewChanged(bool value) => OnPropertyChanged(nameof(MapView));
     partial void OnShadingChanged(string value) { SaveToolbar(); Render(); }
     partial void OnShowSurfacesChanged(bool value) { SaveToolbar(); Render(); }
     partial void OnShowGridChanged(bool value) { SaveToolbar(); Render(); }
@@ -219,6 +222,7 @@ public partial class WorkspaceViewModel : ObservableObject
         TeeFeet = $"{h.TeeFeet:0} ft";
         GreenFeet = $"{h.GreenFeet:0} ft";
         ChangeFeet = Math.Abs(h.ChangeFeet) < 0.5 ? "level" : $"{(h.ChangeFeet > 0 ? "+" : "−")}{Math.Abs(h.ChangeFeet):0} ft";
+        OnPropertyChanged(nameof(HoleLine));
         SiteText = $"{h.GreenSiteGradePct:0.0} % tilt · ±{h.GreenSiteReliefFeet:0.0} ft";
         TiltBarWidth = Math.Min(1, h.GreenSiteGradePct / 15) * 240;
         TiltBarBrush = Brush.Parse(h.GreenSiteGradePct > 8 ? "#B87514" : "#2D6A42");
@@ -282,9 +286,9 @@ public partial class WorkspaceViewModel : ObservableObject
     [ObservableProperty] private string? _terrainImage;
     public bool HasTerrainPdf => TerrainPdf is not null;
     public bool HasTerrainImage => TerrainImage is not null;
-    public bool TerrainNotBuilt => TerrainPdf is null && TerrainImage is null;
-    partial void OnTerrainPdfChanged(string? value) { OnPropertyChanged(nameof(HasTerrainPdf)); OnPropertyChanged(nameof(TerrainNotBuilt)); }
-    partial void OnTerrainImageChanged(string? value) { OnPropertyChanged(nameof(HasTerrainImage)); OnPropertyChanged(nameof(TerrainNotBuilt)); }
+    public string BuildTerrainLabel => TerrainPdf is null && TerrainImage is null ? "Build" : "Rebuild";
+    partial void OnTerrainPdfChanged(string? value) { OnPropertyChanged(nameof(HasTerrainPdf)); OnPropertyChanged(nameof(BuildTerrainLabel)); }
+    partial void OnTerrainImageChanged(string? value) { OnPropertyChanged(nameof(HasTerrainImage)); OnPropertyChanged(nameof(BuildTerrainLabel)); }
 
     [RelayCommand] private void OpenTerrainPdf() { if (TerrainPdf is { } f) OpenPath(f); }
     [RelayCommand] private void OpenTerrainImage() { if (TerrainImage is { } f) OpenPath(f); }

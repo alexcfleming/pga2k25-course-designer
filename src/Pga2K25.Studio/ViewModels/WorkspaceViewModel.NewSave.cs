@@ -39,6 +39,8 @@ public partial class WorkspaceViewModel
     public void Leave()
     {
         _saveTimer?.Stop();
+        _optSave?.Flush();
+        EstimateInputs?.Flush();
         HoleSim?.SetActive(false);
         Overhead?.SetActive(false);
     }

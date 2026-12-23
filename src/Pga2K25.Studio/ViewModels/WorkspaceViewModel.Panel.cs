@@ -5,10 +5,9 @@ using CommunityToolkit.Mvvm.Input;
 namespace Pga2K25.Studio.ViewModels;
 
 /// <summary>
-/// The order and the one open card of the terrain map's right-hand panel. Cards sit in their home order (hole,
-/// sketches, notes, map options). A tool that is switched on (routing test, planting, a selected note) is "worked on":
-/// its card jumps to the top and opens, the most recent first. When it is switched off its card leaves, and the first
-/// card still showing opens. Clicking a folded card opens it in place. Every other card is a one-line summary.
+/// The order and the one open card of the map's side panel. The hole's card is always there; a tool opened from the
+/// Tools menu goes to the top, open, the most recent first, and leaves when it is closed. The first card still showing
+/// then opens. Clicking a folded card opens it in place. Every other card is a one-line summary.
 /// </summary>
 public sealed class PanelStack(IReadOnlyList<string> home, Func<string, bool> available)
 {
@@ -55,7 +54,7 @@ public sealed class PanelStack(IReadOnlyList<string> home, Func<string, bool> av
 }
 
 /// <summary>One card of the right-hand panel: open (its full card) or folded to a one-line summary.</summary>
-public partial class PanelCardViewModel(string key, string title, string icon, Action<string> toggle) : ObservableObject
+public partial class PanelCardViewModel(string key, string title, string icon, Action<string> toggle, Action<string>? close = null) : ObservableObject
 {
     public string Key { get; } = key;
     public string Title { get; } = title;
@@ -70,6 +69,8 @@ public partial class PanelCardViewModel(string key, string title, string icon, A
     partial void OnIsAvailableChanged(bool value) { OnPropertyChanged(nameof(ShowsFull)); OnPropertyChanged(nameof(ShowsFolded)); }
     partial void OnIsOpenChanged(bool value) { OnPropertyChanged(nameof(ShowsFull)); OnPropertyChanged(nameof(ShowsFolded)); }
     [RelayCommand] private void Toggle() => toggle(Key);
+    /// <summary>Puts a tool away: its card leaves the panel, and a map mode it turned on goes off.</summary>
+    [RelayCommand] private void Close() => close?.Invoke(Key);
 }
 
 public partial class WorkspaceViewModel
@@ -99,15 +100,15 @@ public partial class WorkspaceViewModel
     void InitPanel()
     {
         void Toggle(string key) { _panel.Toggle(key); SyncPanel(); }
-        HoleCard = new(HoleCardKey, "Hole", "", Toggle);
-        RoutingCard = new(RoutingCardKey, "Routing test", "", Toggle);
-        PlantingCard = new(PlantingCardKey, "Planting", "", Toggle);
-        NoteCard = new(NoteCardKey, "Note", "", Toggle);
-        SketchesCard = new(SketchesCardKey, "Hole sketches", "", Toggle);
-        NotesCard = new(NotesCardKey, "Notes", "", Toggle);
-        SurfacesCard = new(SurfacesCardKey, "Surfaces", "", Toggle);
-        MapCard = new(MapCardKey, "Map options", "", Toggle);
-        _panel = new PanelStack([HoleCardKey, SketchesCardKey, NotesCardKey, SurfacesCardKey, MapCardKey], CardShows);
+        HoleCard = new(HoleCardKey, "Hole", "", Toggle, CloseTool);
+        RoutingCard = new(RoutingCardKey, "Quick routing", "", Toggle, CloseTool);
+        PlantingCard = new(PlantingCardKey, "Planting", "", Toggle, CloseTool);
+        NoteCard = new(NoteCardKey, "Note", "", Toggle, CloseTool);
+        SketchesCard = new(SketchesCardKey, "Hole sketches", "", Toggle, CloseTool);
+        NotesCard = new(NotesCardKey, "Notes", "", Toggle, CloseTool);
+        SurfacesCard = new(SurfacesCardKey, "Surfaces", "", Toggle, CloseTool);
+        MapCard = new(MapCardKey, "Map options", "", Toggle, CloseTool);
+        _panel = new PanelStack([HoleCardKey], CardShows);
         if (RoutingTestOn) _panel.Work(RoutingCardKey);
         if (ShowPlanting) _panel.Work(PlantingCardKey);
         PropertyChanged += OnPanelInput;
@@ -120,7 +121,7 @@ public partial class WorkspaceViewModel
         RoutingCardKey => RoutingTestOn,
         PlantingCardKey => ShowPlanting,
         NoteCardKey => HasSelectedNote,
-        _ => true,
+        _ => _panel.IsWorking(key),
     };
 
     void OnPanelInput(object? sender, PropertyChangedEventArgs e)
@@ -130,7 +131,7 @@ public partial class WorkspaceViewModel
             case nameof(RoutingTestOn): Work(RoutingCardKey, RoutingTestOn); return;
             case nameof(ShowPlanting): Work(PlantingCardKey, ShowPlanting); return;
             case nameof(SelectedNote): Work(NoteCardKey, HasSelectedNote); return;
-            case nameof(PlacingNote): if (PlacingNote) { _panel.Show(NotesCardKey); SyncPanel(); } return;
+            case nameof(PlacingNote): if (PlacingNote) Work(NotesCardKey, true); return;
         }
         if (e.PropertyName is { } name && PanelInputs.Contains(name)) SyncPanel();
     }
@@ -141,8 +142,41 @@ public partial class WorkspaceViewModel
         SyncPanel();
     }
 
-    /// <summary>Opens the sketches card where it is (an import has started).</summary>
-    void ShowSketchesCard() { _panel.Show(SketchesCardKey); SyncPanel(); }
+    /// <summary>Opens the sketches card (an import has started).</summary>
+    void ShowSketchesCard() => Work(SketchesCardKey, true);
+
+    /// <summary>A line in the Tools menu: opens that tool's card at the top of the panel, with whatever the tool turns on.</summary>
+    [RelayCommand] private void OpenTool(string key)
+    {
+        HoleDetailsOpen = true;   // in a small window the panel is put away until it is asked for
+        switch (key)
+        {
+            case RoutingCardKey when !RoutingTestOn: RoutingTestOn = true; break;
+            case PlantingCardKey when !ShowPlanting: ShowPlanting = true; break;
+            case NoteCardKey: PlacingNote = true; break;
+            default: Work(key, true); break;
+        }
+    }
+
+    void CloseTool(string key)
+    {
+        switch (key)
+        {
+            case RoutingCardKey: RoutingTestOn = false; break;
+            case PlantingCardKey: ShowPlanting = false; break;
+            case NoteCardKey: SelectedNote = null; break;
+            default:
+                if (key == NotesCardKey) PlacingNote = false;
+                Work(key, false);
+                break;
+        }
+    }
+
+    /// <summary>In a small window the side panel opens over the map, from "Hole details" or a tool; otherwise it is always there.</summary>
+    [ObservableProperty] private bool _holeDetailsOpen;
+    partial void OnHoleDetailsOpenChanged(bool value) => OnPropertyChanged(nameof(ShowPanel));
+    public bool ShowPanel => !IsNarrow || HoleDetailsOpen;
+    [RelayCommand] private void ToggleHoleDetails() => HoleDetailsOpen = !HoleDetailsOpen;
 
     void SyncPanel()
     {

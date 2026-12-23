@@ -25,103 +25,115 @@
     <DataTemplate x:Key="ToggleTemplate" x:DataType="vm:ToggleItemViewModel">
       <ToggleButton Classes="pill" Content="{Binding Label}" IsChecked="{Binding IsOn}" MinHeight="30" Padding="10,0"/>
     </DataTemplate>
+    <DataTemplate x:Key="FindingTemplate" x:DataType="vm:FindingViewModel">
+      <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,10">
+        <Grid ColumnDefinitions="96,*,Auto" ColumnSpacing="12">
+          <Border Background="{Binding Fill}" CornerRadius="6" Padding="0,3" VerticalAlignment="Top">
+            <TextBlock Text="{Binding Level}" Foreground="{Binding Ink}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="3">
+            <TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Detail}" Classes="muted" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Rule}" Classes="muted small"/>
+            <TextBox Text="{Binding Reason}" PlaceholderText="Why it's deliberate (kept with the mark)" IsVisible="{Binding IsDeliberate}" Margin="0,4,0,0"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Top">
+            <Button Content="{Binding ShowLabel}" Command="{Binding ShowHoleCommand}" IsVisible="{Binding HasHole}" MinHeight="30" Padding="10,0"/>
+            <Button Content="{Binding MarkLabel}" Command="{Binding MarkCommand}" IsVisible="{Binding CanMark}" MinHeight="30" Padding="10,0"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
   </UserControl.Resources>
   <!-- Publish readiness -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="16" MaxWidth="1720" HorizontalAlignment="Left" DataContext="{Binding Readiness}" x:DataType="vm:ReadinessViewModel"
+    <StackPanel Spacing="16" Margin="0,0,14,0" DataContext="{Binding Readiness}" x:DataType="vm:ReadinessViewModel"
                 IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
 
-      <!-- Gate -->
-      <Border Classes="card" Padding="16">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
-            <Button Content="Import checklist backup…" Click="ImportReadiness_Click"/>
-            <Button Content="Re-read course file" Command="{Binding RerunCommand}" IsEnabled="{Binding !Busy}"/>
-            <Button Classes="primary" Content="Export record" Command="{Binding ExportRecordCommand}" IsEnabled="{Binding HasReport}"/>
+      <!-- What the file says, and the few things to do with it -->
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="More ▾">
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="Read the course file again" Command="{Binding RerunCommand}" IsEnabled="{Binding !Busy}"/>
+                <MenuItem Header="Change the limits…" Command="{Binding OpenLimitsCommand}"/>
+                <MenuItem Header="Import a checklist backup…" Click="ImportReadiness_Click"/>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <Button Content="Export record" Command="{Binding ExportRecordCommand}" IsEnabled="{Binding HasReport}"/>
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsOverview}">
+            <TextBlock Classes="h1" Text="{Binding LookTitle}"/>
+            <TextBlock Classes="muted small" Text="{Binding PassText}" VerticalAlignment="Center"/>
           </StackPanel>
-          <StackPanel Spacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Ellipse Width="12" Height="12" Fill="{Binding GateBrush}" VerticalAlignment="Center"/>
-              <TextBlock Text="{Binding GateTitle}" FontSize="16" FontWeight="SemiBold"/>
-            </StackPanel>
-            <TextBlock Text="{Binding GateDetail}" Classes="muted" TextWrapping="Wrap"/>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Border Width="320" Height="8" CornerRadius="4" Background="{StaticResource Tint}" HorizontalAlignment="Left">
-                <Border Width="{Binding OverallWidth}" HorizontalAlignment="Left" CornerRadius="4" Background="{StaticResource Accent}"/>
-              </Border>
-              <TextBlock Text="{Binding OverallText}" Classes="mono small" VerticalAlignment="Center"/>
-            </StackPanel>
-            <TextBlock Text="{Binding SourceText}" Classes="muted small" TextWrapping="Wrap"/>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <ProgressBar IsIndeterminate="True" Width="120" IsVisible="{Binding Busy}" VerticalAlignment="Center"/>
-              <TextBlock Text="{Binding Message}" Foreground="{Binding MessageBrush}" TextWrapping="Wrap" MaxWidth="900"
-                         IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ChoosingImport}">
-              <ComboBox ItemsSource="{Binding ImportChoices}" SelectedItem="{Binding ImportChoice}" Width="280"/>
-              <Button Classes="primary" Content="Import this course" Command="{Binding ImportChosenCommand}"/>
-              <Button Content="Cancel" Command="{Binding CancelImportCommand}"/>
-            </StackPanel>
-          </StackPanel>
-        </DockPanel>
-      </Border>
-
-      <ItemsControl ItemsSource="{Binding TabButtons}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:TabViewModel">
-            <Button Classes="pill" Classes.selected="{Binding IsSelected}" Content="{Binding Label}" Command="{Binding SelectCommand}"/>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-
-      <!-- Overview -->
-      <Grid ColumnDefinitions="*,340" ColumnSpacing="16" IsVisible="{Binding IsOverview}">
-        <StackPanel Spacing="16" VerticalAlignment="Top">
-        <Border Classes="card" Padding="16" VerticalAlignment="Top">
-          <StackPanel Spacing="4">
-            <DockPanel Margin="0,0,0,6">
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                <Border Classes="chip" Background="{StaticResource AccentTint}"><TextBlock Text="{Binding PassCount}" FontSize="12" Foreground="{StaticResource AccentInk}"/></Border>
-                <Border Classes="chip" Background="#F6E0DA"><TextBlock Text="{Binding OpenCount}" FontSize="12" Foreground="#8E2F1E"/></Border>
-              </StackPanel>
-              <TextBlock Classes="h2" Text="From the course file"/>
-            </DockPanel>
-            <ItemsControl ItemsSource="{Binding Findings}">
+          <!-- The checklists' own tabs, away from the overview -->
+          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsOverview}">
+            <Button Content="‹ Back" Command="{Binding BackToOverviewCommand}" Margin="0,0,6,0" ToolTip.Tip="Back to what the course file shows"/>
+            <ItemsControl ItemsSource="{Binding TabButtons}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:FindingViewModel">
-                  <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,10">
-                    <Grid ColumnDefinitions="96,*,Auto" ColumnSpacing="12">
-                      <Border Background="{Binding Fill}" CornerRadius="6" Padding="0,3" VerticalAlignment="Top">
-                        <TextBlock Text="{Binding Level}" Foreground="{Binding Ink}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                      </Border>
-                      <StackPanel Grid.Column="1" Spacing="3">
-                        <TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding Detail}" Classes="muted" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding Rule}" Classes="muted small"/>
-                        <TextBox Text="{Binding Reason}" PlaceholderText="Why it's deliberate (kept with the mark)" IsVisible="{Binding CanMark}" Margin="0,4,0,0"/>
-                      </StackPanel>
-                      <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Top">
-                        <Button Content="{Binding ShowLabel}" Command="{Binding ShowHoleCommand}" IsVisible="{Binding HasHole}" MinHeight="30" Padding="10,0"/>
-                        <Button Content="{Binding MarkLabel}" Command="{Binding MarkCommand}" IsVisible="{Binding CanMark}" MinHeight="30" Padding="10,0"/>
-                      </StackPanel>
-                    </Grid>
-                  </Border>
+                <DataTemplate x:DataType="vm:TabViewModel">
+                  <Button Classes="pill" Classes.selected="{Binding IsSelected}" Content="{Binding Label}" Command="{Binding SelectCommand}"/>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
-              <StackPanel Spacing="4">
-                <TextBlock Text="PASSING" Classes="muted small"/>
-                <ItemsControl ItemsSource="{Binding Passes}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                      <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="13" Margin="0,2"/>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+          </StackPanel>
+          <TextBlock Text="{Binding SourceText}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding IsOverview}"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ProgressBar IsIndeterminate="True" Width="120" IsVisible="{Binding Busy}" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Message}" Foreground="{Binding MessageBrush}" TextWrapping="Wrap" MaxWidth="900"
+                       IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ChoosingImport}">
+            <ComboBox ItemsSource="{Binding ImportChoices}" SelectedItem="{Binding ImportChoice}" Width="280"/>
+            <Button Classes="primary" Content="Import this course" Command="{Binding ImportChosenCommand}"/>
+            <Button Content="Cancel" Command="{Binding CancelImportCommand}"/>
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
+
+      <!-- Where the submission stands -->
+      <Border Classes="card" Padding="16" IsVisible="{Binding IsGate}">
+        <StackPanel Spacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Ellipse Width="12" Height="12" Fill="{Binding GateBrush}" VerticalAlignment="Center"/>
+            <TextBlock Classes="h2" Text="{Binding GateTitle}"/>
+          </StackPanel>
+          <TextBlock Text="{Binding GateDetail}" Classes="muted" TextWrapping="Wrap"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Border Width="320" Height="8" CornerRadius="4" Background="{StaticResource Tint}" HorizontalAlignment="Left">
+              <Border Width="{Binding OverallWidth}" HorizontalAlignment="Left" CornerRadius="4" Background="{StaticResource Accent}"/>
+            </Border>
+            <TextBlock Text="{Binding OverallText}" Classes="mono small" VerticalAlignment="Center"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Overview -->
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding IsOverview}">
+        <StackPanel Spacing="16" VerticalAlignment="Top">
+        <Border Classes="card" Padding="16,6,16,10" VerticalAlignment="Top" IsVisible="{Binding HasReport}">
+          <StackPanel>
+            <TextBlock Classes="muted" Text="Everything the course file can answer passes, or you have marked it deliberate." TextWrapping="Wrap" Margin="0,10" IsVisible="{Binding !OpenChecks}"/>
+            <ItemsControl ItemsSource="{Binding Findings}" ItemTemplate="{StaticResource FindingTemplate}"/>
+            <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,4,0,0">
+              <StackPanel>
+                <Button Classes="link" Content="{Binding PassesLabel}" Command="{Binding TogglePassesCommand}" HorizontalAlignment="Right"/>
+                <StackPanel IsVisible="{Binding ShowPasses}">
+                  <ItemsControl ItemsSource="{Binding Settled}" ItemTemplate="{StaticResource FindingTemplate}"/>
+                  <ItemsControl ItemsSource="{Binding Passes}" Margin="0,8,0,0">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="13" Margin="0,2"/>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
               </StackPanel>
             </Border>
           </StackPanel>
@@ -178,10 +190,11 @@
         </Border>
         </StackPanel>
 
-        <StackPanel Grid.Column="1" Spacing="16">
-          <Border Classes="card" Padding="16">
+        <StackPanel Grid.Column="1" Spacing="16" Width="292">
+          <Border Classes="card" Padding="16" IsVisible="{Binding !LimitsOpen}">
             <StackPanel Spacing="10">
-              <TextBlock Classes="h2" Text="Progress by stage"/>
+              <TextBlock Classes="h2" Text="Your own checks"/>
+              <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Optional. Work through these when you're getting ready to submit."/>
               <ItemsControl ItemsSource="{Binding Stages}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:StageRowViewModel">
@@ -190,7 +203,7 @@
                         <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Classes="mono small"/>
                         <TextBlock Text="{Binding Title}"/>
                       </DockPanel>
-                      <Border Width="260" Height="6" CornerRadius="3" Background="{StaticResource Tint}" HorizontalAlignment="Left">
+                      <Border Width="258" Height="6" CornerRadius="3" Background="{StaticResource Tint}" HorizontalAlignment="Left">
                         <Border Width="{Binding BarWidth}" HorizontalAlignment="Left" CornerRadius="3" Background="{Binding BarBrush}"/>
                       </Border>
                       <TextBlock Text="{Binding Note}" Classes="muted small" TextWrapping="Wrap"/>
@@ -198,15 +211,16 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <Button Content="Open the checklists" Command="{Binding OpenChecklistsCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
             </StackPanel>
           </Border>
-          <Border Classes="card" Padding="16">
+          <Border Classes="card" Padding="16" IsVisible="{Binding LimitsOpen}">
             <StackPanel Spacing="10">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="Principles §9, §11.4" Classes="muted small" VerticalAlignment="Bottom"/>
+                <Button DockPanel.Dock="Right" Classes="close" Command="{Binding CloseLimitsCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
                 <TextBlock Classes="h2" Text="Limits"/>
               </DockPanel>
-              <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Proposed values, not rules: change any for this course. Leave the test drive blank until it's measured."/>
+              <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Proposed values, not rules: change any for this course. Leave the test drive blank until it's measured. Saved as you type, and the checks run again. From Principles §9 and §11.4."/>
               <ItemsControl ItemsSource="{Binding Limits}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
@@ -220,10 +234,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Classes="primary" Content="Apply and re-check" Command="{Binding ApplyLimitsCommand}" IsEnabled="{Binding !Busy}"/>
-                <Button Content="Defaults" Command="{Binding ResetLimitsCommand}" IsEnabled="{Binding !Busy}"/>
-              </StackPanel>
+              <Button Content="Reset to defaults" Command="{Binding ResetLimitsCommand}" IsEnabled="{Binding !Busy}" HorizontalAlignment="Left"/>
             </StackPanel>
           </Border>
         </StackPanel>

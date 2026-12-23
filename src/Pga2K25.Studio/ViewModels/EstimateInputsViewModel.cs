@@ -4,6 +4,7 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Pga2K25.Estimate;
+using Pga2K25.Studio.Services;
 
 namespace Pga2K25.Studio.ViewModels;
 
@@ -68,7 +69,17 @@ public partial class EstimateInputsViewModel : ObservableObject
         var mine = EstimateData.LoadUserCosts();
         foreach (var (key, c) in shippedCosts.Items)
             Prices.Add(new PriceRowViewModel(key, c, mine.TryGetValue(key, out var m) ? m : null, StatusChoices));
+
+        _save = new SaveSoon(() => Save());
+        PropertyChanged += (_, e) => { if (e.PropertyName == nameof(FidelityOffset)) _save.Touch(); };
+        foreach (var row in Holes.Cast<ObservableObject>().Concat(Project).Concat(CourseWide).Concat(Prices))
+            row.PropertyChanged += (_, e) => { if (e.PropertyName is not (nameof(PriceRowViewModel.IsMine) or nameof(PriceRowViewModel.OriginText))) _save.Touch(); };
     }
+
+    readonly SaveSoon _save;
+
+    /// <summary>The page is being left: anything typed in the last moment is saved now.</summary>
+    public void Flush() => _save.Flush();
 
     static string Text(Dictionary<string, double> d, string key) => d.TryGetValue(key, out var v) ? Number(v) : "";
     static string Number(double v) => v.ToString("0.####", Inv);
@@ -134,10 +145,8 @@ public partial class EstimateInputsViewModel : ObservableObject
         MessageBrush = Brush.Parse(error ? "#A32D2D" : "#1F4D30");
     }
 
-    [RelayCommand] private void SaveInputs() => Save();
-
     [RelayCommand]
-    private async Task SaveAndRebuild()
+    private async Task Rebuild()
     {
         if (!Save()) return;
         Busy = true;
@@ -235,7 +244,7 @@ public partial class PriceRowViewModel : ObservableObject
 
     public void MarkSaved() => IsMine = TryBuild(out var c) && c is not null;
 
-    /// <summary>Back to the shipped price (saved on the next Save).</summary>
+    /// <summary>Back to the shipped price (which saves itself, as any change does).</summary>
     [RelayCommand]
     private void Reset()
     {

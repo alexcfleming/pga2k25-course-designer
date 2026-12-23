@@ -1,5 +1,6 @@
 using Pga2K25.Maps;
 using Pga2K25.Studio.Services;
+using Pga2K25.Studio.ViewModels;
 
 namespace Pga2K25.Tests;
 
@@ -212,36 +213,105 @@ public class StudioTests
     }
 
     [Fact]
-    public void Menu_StartsFullWithSetupAndRecentFolded_AndRemembersFolds()
+    public void Menu_HasTwelveEntries_WithEveryProductAndToolOnExactlyOne()
     {
-        var settings = new StudioSettings();
-        Assert.False(settings.MenuCollapsed);
-        Assert.Equal(["Course setup", "Recent"], settings.ClosedMenuGroups);
-
-        bool? saved = null;
-        var group = new Pga2K25.Studio.ViewModels.NavGroupViewModel("Products", "", [], true, open => saved = open);
-        group.ToggleCommand.Execute(null);
-        Assert.False(group.IsOpen);
-        Assert.False(saved);
-        Assert.Equal("PRODUCTS", group.Heading);
-
-        settings.MenuCollapsed = true;
-        settings.ClosedMenuGroups = ["Products"];
-        var back = System.Text.Json.JsonSerializer.Deserialize<StudioSettings>(System.Text.Json.JsonSerializer.Serialize(settings))!;
-        Assert.True(back.MenuCollapsed);
-        Assert.Equal(["Products"], back.ClosedMenuGroups);
+        var pages = WorkspaceMenu.Pages.ToList();
+        Assert.Equal(["Home", "Design", "Check", "Produce", "Setup"], WorkspaceMenu.Groups.Select(g => g.Title));
+        Assert.Equal(12, pages.Count);
+        Assert.Equal(12, pages.Select(p => p.Icon).Distinct().Count());
+        var sections = pages.SelectMany(p => p.Tabs).Select(t => t.Section).ToList();
+        Assert.Equal(sections.Count, sections.Distinct().Count());
+        // The printed terrain map is on the map's own page; every other product is found by its name.
+        foreach (var name in Products.All.Select(p => p.Name).Concat([WorkspaceViewModel.HoleSimSection, WorkspaceViewModel.OverheadSection, WorkspaceViewModel.RoutingLabSection,
+                     WorkspaceViewModel.MeasurementsSection, WorkspaceViewModel.ReadinessSection, WorkspaceViewModel.SettingsSection, WorkspaceViewModel.EstimateInputsSection, WorkspaceViewModel.HomeSection]))
+            Assert.Contains(name, sections);
+        Assert.Equal("Books", WorkspaceMenu.PageOf("Yardage book").Title);
+        Assert.False(new StudioSettings().MenuCollapsed);
     }
 
     [Fact]
-    public void Menu_HasAnIconForEveryPageAndProduct()
+    public void Menu_APagesDotIsTheMostPressingOfItsProducts()
     {
-        var labels = Products.All.Select(p => p.Name).Concat([
-            Pga2K25.Studio.ViewModels.WorkspaceViewModel.HoleSimSection, Pga2K25.Studio.ViewModels.WorkspaceViewModel.OverheadSection, Pga2K25.Studio.ViewModels.WorkspaceViewModel.MeasurementsSection,
-            Pga2K25.Studio.ViewModels.WorkspaceViewModel.ReadinessSection, Pga2K25.Studio.ViewModels.WorkspaceViewModel.SettingsSection,
-            Pga2K25.Studio.ViewModels.WorkspaceViewModel.EstimateInputsSection]);
-        // A label without its own icon falls back to the hole sheets' page icon.
-        foreach (var label in labels.Where(l => l != "Hole sheets"))
-            Assert.True(Pga2K25.Studio.ViewModels.WorkspaceViewModel.IconFor(label) != Pga2K25.Studio.ViewModels.WorkspaceViewModel.Glyph.Sheets, label);
+        var books = WorkspaceMenu.PageOf("Yardage book");
+        ProductState? With(ProductState yardage) => WorkspaceMenu.StateOf(books, s => s == "Yardage book" ? yardage : ProductState.Built);
+        Assert.Equal(ProductState.OlderThanSave, With(ProductState.OlderThanSave));
+        Assert.Equal(ProductState.Unfinished, With(ProductState.Unfinished));
+        Assert.Equal(ProductState.Built, With(ProductState.NotBuilt));
+        Assert.Equal(ProductState.NotBuilt, WorkspaceMenu.StateOf(books, _ => ProductState.NotBuilt));
+        Assert.Null(WorkspaceMenu.StateOf(WorkspaceMenu.PageOf(WorkspaceViewModel.MeasurementsSection), _ => null));
+    }
+
+    static NextStepInputs Home(CourseExtras extras, int holes = 18, int? open = 0, params (string Name, ProductState State)[] states) =>
+        new(Products.All.ToDictionary(p => p.Name, p => states.FirstOrDefault(s => s.Name == p.Name) is { Name: not null } s ? s.State : ProductState.Built),
+            holes, extras, new DateTime(2026, 12, 20, 9, 30, 0), open, "39 of 46 checks from the course file pass.");
+
+    [Fact]
+    public void Home_ListsWhatIsBehindFirst_AndAFinishedCourseHearsOnlyThat()
+    {
+        var steps = NextStep.For(Home(new CourseExtras(), open: 7, states: [("Hole sheets", ProductState.OlderThanSave), ("Greens book", ProductState.Unfinished), ("Yardage book", ProductState.NotBuilt)]));
+        Assert.Equal(["Hole sheets", "Greens book"], steps[0].Build);
+        Assert.Equal("Build these 2", steps[0].Action);
+        Assert.Equal(WorkspaceViewModel.ReadinessSection, steps[1].Section);
+        Assert.StartsWith("7 checks", steps[1].Title);
+        Assert.Contains(steps, s => s.Build.SequenceEqual(["Yardage book"]));
+        // No style is ticked, so neither artwork product can be built: it is offered as a choice, never a build.
+        Assert.DoesNotContain(steps, s => s.Build.Contains("Scorecard map") || s.Build.Contains("Hole illustrations"));
+
+        var finished = new CourseExtras { Stage = CourseStage.FromLabel(CourseStage.Labels[1]) };
+        var few = NextStep.For(Home(finished, open: 7, states: [("Hole sheets", ProductState.OlderThanSave), ("Yardage book", ProductState.NotBuilt)]));
+        Assert.Equal(["Hole sheets"], Assert.Single(few).Build);
+        Assert.Empty(NextStep.For(Home(finished, open: 7)));
+    }
+
+    [Fact]
+    public void Home_AnEmptyPlotIsPointedAtTheRoutingLab()
+    {
+        var step = Assert.Single(NextStep.For(Home(new CourseExtras(), holes: 0, open: null)));
+        Assert.Equal(WorkspaceViewModel.RoutingLabSection, step.Section);
+    }
+
+    [Fact]
+    public void CourseStage_IsKeptWithTheCourse_AndStartsInProgress()
+    {
+        Assert.Equal("", new CourseExtras().Stage);
+        foreach (var label in CourseStage.Labels) Assert.Equal(label, CourseStage.Label(CourseStage.FromLabel(label)));
+        var back = System.Text.Json.JsonSerializer.Deserialize<CourseExtras>(System.Text.Json.JsonSerializer.Serialize(new CourseExtras { Stage = CourseStage.FromLabel("Published") }))!;
+        Assert.Equal("Published", CourseStage.Label(back.Stage));
+    }
+
+    [Fact]
+    public void Gallery_HasASamplePictureForEveryStyle()
+    {
+        string folder = Path.Combine(TestPaths.RepoRoot, "src", "Pga2K25.Studio", "Assets", "Styles");
+        var wanted = Products.All.SelectMany(p => p.StyleNames.Select(s => StyleTileViewModel.SampleName(p, s))).Order().ToList();
+        Assert.Equal(wanted, Directory.GetFiles(folder).Select(f => Path.GetFileName(f)!).Order());
+        Assert.Equal(Enum.GetValues<Pga2K25.HoleIllustrations.IllustrationLook>().Length, Products.IllustrationNames.Count);
+    }
+
+    [Fact]
+    public void StylesToBuild_LeavesOutTheOnesThatMatchTheSave()
+    {
+        var (root, place, product) = IllustrationStyles();
+        try
+        {
+            string[] ticked = ["Charcoal", "Raynor"];
+            Assert.Equal(["Raynor"], Products.StylesToBuild(product, place, DateTime.Now.AddDays(-400), ticked));
+            Assert.Equal(ticked, Products.StylesToBuild(product, place, DateTime.Now.AddDays(1), ticked));
+            BuildRecords.Start(root, product.Name);           // stopped part way: its pages may be from two builds
+            Assert.Equal(ticked, Products.StylesToBuild(product, place, DateTime.Now.AddDays(-400), ticked));
+        }
+        finally { DeleteWhenFree(root); }
+    }
+
+    [Fact]
+    public void SaveSoon_SavesAtOnceWhenFlushed_AndOnlyWhenSomethingChanged()
+    {
+        int saves = 0;
+        var soon = new SaveSoon(() => saves++);
+        soon.Flush();
+        Assert.Equal(0, saves);
+        soon.Touch(); soon.Touch(); soon.Flush(); soon.Flush();
+        Assert.Equal(1, saves);
     }
 
     [Fact]
@@ -394,7 +464,9 @@ public class StudioTests
             Assert.False(vm.HasPdf);
             Assert.Equal(["Charcoal", "Engraved", "Watercolour"], vm.Groups.Select(g => g.Name));
             Assert.Equal([true, false, false], vm.Groups.Select(g => g.IsNewest));
-            Assert.Equal("3 styles · 6 pages · newest built " + vm.Groups[0].BuiltText, vm.Summary);
+            Assert.Equal(product.StyleNames, vm.Tiles.Select(t => t.Name));   // every style, built or not
+            Assert.Equal(3, vm.Tiles.Count(t => t.IsBuilt));
+            Assert.StartsWith("Built", vm.Tiles.Single(t => t.Name == "Charcoal").NoteText);
 
             vm.Groups[0].OpenCommand.Execute(null);
             Assert.False(vm.ShowGallery);
@@ -425,7 +497,7 @@ public class StudioTests
     }
 
     [Fact]
-    public void ProductViewer_WithOneStyleBuilt_OpensItStraightAway_AndOneLookProductsKeepTheirPages()
+    public void ProductViewer_WithOneStyleBuilt_StillShowsTheRest_AndOneLookProductsKeepTheirPages()
     {
         string root = Path.Combine(Path.GetTempPath(), $"studio-onestyle-{Guid.NewGuid():N}");
         var place = new ProductPlace(root, "Test Course");
@@ -435,7 +507,8 @@ public class StudioTests
         try
         {
             var map = new Pga2K25.Studio.ViewModels.ProductViewerViewModel(Products.All.Single(p => p.Name == "Scorecard map"), place, () => Task.CompletedTask);
-            Assert.False(map.ShowGallery);
+            Assert.True(map.ShowGallery);
+            map.Tiles.Single(t => t.IsBuilt).OpenCommand.Execute(null);
             Assert.Equal("Scorecard map · Night", map.Heading);
             Assert.False(map.ShowNumbers);                      // one page: no page buttons
 

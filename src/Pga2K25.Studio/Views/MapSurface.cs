@@ -163,6 +163,8 @@ public sealed class MapSurface : Control
 
     DispatcherTimer? _anim;
     bool _fitPending;
+    /// <summary>A move asked for before the map had a size (its page not yet shown), made once it has one.</summary>
+    Action? _whenSized;
 
     public event Action<Point>? MapPointerMoved;
     /// <summary>A click on the map away from any pin (map pixels).</summary>
@@ -455,14 +457,27 @@ public sealed class MapSurface : Control
     public void Fit(bool animate = true, double baseDegrees = 0)
     {
         _fitPending = false;
-        if (_source is null || Bounds.Width <= 0) return;
+        if (_source is null) return;
+        if (Bounds.Width <= 0) { _whenSized = () => Fit(animate: false, baseDegrees); return; }
         var s = ImageSize;
         double scale = Math.Clamp(Math.Min((Bounds.Width - 16) / s.Width, (Bounds.Height - 16) / s.Height), MinScale, MaxScale);
         MoveTo(new Point(s.Width / 2, s.Height / 2), scale, baseDegrees * Math.PI / 180, animate);
     }
 
     /// <summary>Centre on a map pixel, zooming in a little if the whole map is showing; keeps the turn.</summary>
-    public void CentreOn(Point map) => MoveTo(map, Math.Max(_scale, 0.6), _angle, animate: true);
+    public void CentreOn(Point map)
+    {
+        if (Bounds.Width <= 0) { _fitPending = false; _whenSized = () => CentreOn(map); return; }
+        MoveTo(map, Math.Max(_scale, 0.6), _angle, animate: true);
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (_whenSized is not { } move || Bounds.Width <= 0) return;
+        _whenSized = null;
+        move();
+    }
 
     /// <summary>
     /// Turns and zooms so the quadrilateral <paramref name="corners"/> (map pixels) fills the view with
@@ -470,7 +485,8 @@ public sealed class MapSurface : Control
     /// </summary>
     public void ShowFrame(IReadOnlyList<Point> corners, Vector up)
     {
-        if (Bounds.Width <= 0 || corners.Count == 0) return;
+        if (corners.Count == 0) return;
+        if (Bounds.Width <= 0) { _fitPending = false; _whenSized = () => ShowFrame(corners, up); return; }
         double angle = -Math.PI / 2 - Math.Atan2(up.Y, up.X);
         double c = Math.Cos(angle), s = Math.Sin(angle);
         double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;

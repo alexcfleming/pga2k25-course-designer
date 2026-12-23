@@ -8,15 +8,14 @@
     <StackPanel Spacing="16" MaxWidth="1320" HorizontalAlignment="Left" DataContext="{Binding EstimateInputs}" x:DataType="vm:EstimateInputsViewModel"
                 IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
 
-      <!-- Save bar -->
+      <!-- How it saves, and the rebuild -->
       <Border Classes="card" Padding="16">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <Button Content="Save" Command="{Binding SaveInputsCommand}" IsEnabled="{Binding !Busy}"/>
-            <Button Classes="primary" Content="Save and rebuild estimate" Command="{Binding SaveAndRebuildCommand}" IsEnabled="{Binding !Busy}"/>
+            <Button Classes="primary" Content="Rebuild estimate" Command="{Binding RebuildCommand}" IsEnabled="{Binding !Busy}"/>
           </StackPanel>
           <StackPanel Spacing="4">
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Leave a box blank to use the default. Course choices are saved for this course; prices are saved for every course."/>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Saved as you type. Leave a box blank to use the default. Course choices are saved for this course; prices are saved for every course."/>
             <TextBlock Text="{Binding Message}" Foreground="{Binding MessageBrush}" TextWrapping="Wrap"
                        IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           </StackPanel>

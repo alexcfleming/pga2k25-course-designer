@@ -6,42 +6,48 @@
              x:Class="Pga2K25.Studio.Views.WorkspaceView"
              x:DataType="vm:WorkspaceViewModel">
   <UserControl.Resources>
-    <!-- Workspace menu (WorkspaceViewModel.Menu.cs) -->
-    <DataTemplate x:Key="NavItemTemplate" x:DataType="vm:NavItemViewModel">
-      <Button Classes="nav" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}" Margin="0,1" Padding="8,5"
-              ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Label}">
-        <Grid ColumnDefinitions="22,*,Auto" ColumnSpacing="10">
-          <TextBlock Classes="icon" Text="{Binding Icon}"/>
-          <TextBlock Grid.Column="1" Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-          <Panel Grid.Column="2" VerticalAlignment="Center">
-            <TextBlock Text="{Binding Detail}" Classes="muted small" IsVisible="{Binding ShowsDetail}"/>
-            <Border Classes="navbadge" IsVisible="{Binding HasBadge}">
-              <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="#854F0B" HorizontalAlignment="Center"/>
-            </Border>
-            <Ellipse Width="8" Height="8" Fill="{Binding StateFill}" Stroke="{Binding StateEdge}" StrokeThickness="1.5" IsVisible="{Binding HasState}"/>
-          </Panel>
-        </Grid>
-      </Button>
-    </DataTemplate>
-    <DataTemplate x:Key="RailItemTemplate" x:DataType="vm:NavItemViewModel">
-      <Button Classes="nav rail" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}" Margin="0,1"
-              ToolTip.Tip="{Binding Tip}" ToolTip.Placement="Right" AutomationProperties.Name="{Binding Label}">
-        <Panel>
-          <TextBlock Classes="icon big" Text="{Binding Icon}"/>
-          <Ellipse Width="7" Height="7" Fill="#D9A033" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-6,0" IsVisible="{Binding HasBadge}"/>
-        </Panel>
-      </Button>
-    </DataTemplate>
+    <!-- Workspace menu (WorkspaceMenu.cs) -->
     <DataTemplate x:Key="NavGroupTemplate" x:DataType="vm:NavGroupViewModel">
+      <StackPanel Margin="0,0,0,8">
+        <TextBlock Text="{Binding Title}" Classes="muted small" Margin="10,0,0,3"/>
+        <ItemsControl ItemsSource="{Binding Items}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:NavItemViewModel">
+              <Button Classes="nav" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}" Margin="0,1" Padding="10,5"
+                      ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Label}">
+                <Grid ColumnDefinitions="20,*,Auto" ColumnSpacing="10">
+                  <TextBlock Classes="icon" Text="{Binding Icon}"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <Panel Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Detail}" Classes="muted small" IsVisible="{Binding ShowsDetail}"/>
+                    <Border Classes="navbadge" IsVisible="{Binding HasBadge}">
+                      <TextBlock Text="{Binding Badge}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource WarnInk}" HorizontalAlignment="Center"/>
+                    </Border>
+                    <Ellipse Width="8" Height="8" Fill="{Binding StateFill}" Stroke="{Binding StateEdge}" StrokeThickness="1.5" IsVisible="{Binding HasState}"/>
+                  </Panel>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="RailGroupTemplate" x:DataType="vm:NavGroupViewModel">
       <StackPanel>
-        <Button Classes="navgroup" Command="{Binding ToggleCommand}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Title}">
-          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-            <TextBlock Classes="icon tiny" Text="{Binding Chevron}"/>
-            <TextBlock Grid.Column="1" Text="{Binding Heading}" LetterSpacing="0.5"/>
-            <TextBlock Grid.Column="2" Text="{Binding Summary}"/>
-          </Grid>
-        </Button>
-        <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource NavItemTemplate}" IsVisible="{Binding IsOpen}"/>
+        <Border Height="1" Background="{StaticResource Hairline}" Margin="8,4" IsVisible="{Binding HasRule}"/>
+        <ItemsControl ItemsSource="{Binding Items}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:NavItemViewModel">
+              <Button Classes="nav rail" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                      ToolTip.Tip="{Binding Tip}" ToolTip.Placement="Right" AutomationProperties.Name="{Binding Label}">
+                <Panel>
+                  <TextBlock Classes="icon big" Text="{Binding Icon}"/>
+                  <Ellipse Width="7" Height="7" Fill="{StaticResource Warn}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-6,0" IsVisible="{Binding NeedsAttention}"/>
+                </Panel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
     </DataTemplate>
     <DataTemplate x:Key="RecentTemplate" x:DataType="vm:RecentCourseViewModel">
@@ -57,17 +63,30 @@
   </UserControl.Resources>
   <DockPanel>
     <!-- Title bar -->
-    <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="20,10">
+    <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="20,9">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Content="Open output folder" Command="{Binding OpenOutputFolderCommand}"/>
-          <Button Classes="primary" Content="Build all products" Command="{Binding BuildAllCommand}" IsEnabled="{Binding !Busy}"/>
-        </StackPanel>
+        <Button DockPanel.Dock="Right" Content="Open output folder" Command="{Binding OpenOutputFolderCommand}"/>
         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <TextBlock Text="Course Designer" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock Text="Course Designer Studio" FontWeight="SemiBold" VerticalAlignment="Center"/>
           <Button Classes="nav" Content="Library" Command="{Binding BackToLibraryCommand}" Padding="6,2" MinHeight="0"/>
           <TextBlock Text="/" Classes="muted" VerticalAlignment="Center"/>
-          <TextBlock Text="{Binding CourseName}" FontWeight="Medium" VerticalAlignment="Center"/>
+          <Panel>
+            <TextBlock Text="{Binding CourseName}" FontWeight="Medium" VerticalAlignment="Center" IsVisible="{Binding !Recent.Count}"/>
+            <Button Classes="nav" Padding="6,2" MinHeight="0" IsVisible="{Binding !!Recent.Count}" ToolTip.Tip="Go to another recent course" AutomationProperties.Name="Recent courses">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding CourseName}" FontWeight="Medium"/>
+                <TextBlock Text="▾" Classes="muted"/>
+              </StackPanel>
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <StackPanel Width="240" Spacing="2" x:DataType="vm:WorkspaceViewModel">
+                    <TextBlock Text="Recent courses" Classes="muted small" Margin="8,2,8,6"/>
+                    <ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource RecentTemplate}"/>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </Panel>
         </StackPanel>
       </DockPanel>
     </Border>
@@ -85,113 +104,35 @@
       </DockPanel>
     </Border>
 
-    <!-- Section menu: the terrain map, folding groups with icons, and an icon rail when folded (WorkspaceViewModel.Menu.cs) -->
+    <!-- Menu: twelve entries under five headings, or a rail of icons -->
     <Border DockPanel.Dock="Left" Width="{Binding MenuWidth}" Background="{StaticResource Surface}" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,1,0">
       <Panel>
-        <!-- Full menu -->
-        <DockPanel IsVisible="{Binding !MenuCollapsed}" Margin="10,14,10,10">
-          <StackPanel DockPanel.Dock="Bottom" Spacing="6">
-            <Button Classes="nav" Command="{Binding ToggleMenuCommand}" Padding="8,5" AutomationProperties.Name="Fold the menu">
-              <StackPanel Orientation="Horizontal" Spacing="10">
-                <TextBlock Classes="icon" Width="22" Text="{Binding MenuToggleGlyph}"/>
-                <TextBlock Text="{Binding MenuToggleText}" VerticalAlignment="Center"/>
-              </StackPanel>
-            </Button>
-          </StackPanel>
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Spacing="2">
-              <Button Classes="nav" Command="{Binding BackToLibraryCommand}" Padding="8,5">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <TextBlock Classes="icon" Width="22" Text="{Binding BackGlyph}"/>
-                  <TextBlock Text="Library" VerticalAlignment="Center"/>
-                </StackPanel>
-              </Button>
-              <DockPanel Margin="8,6,0,10">
-                <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="6" ClipToBounds="True" Background="#E6E9E3" Margin="0,0,10,0">
-                  <Image Source="{Binding CourseThumbnail}" Stretch="UniformToFill"/>
-                </Border>
-                <StackPanel VerticalAlignment="Center">
-                  <TextBlock Text="{Binding CourseName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Text="{Binding CourseKindText}" Classes="muted small"/>
-                  <TextBlock Text="{Binding CourseMeta}" Classes="muted small" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CourseMeta}"/>
-                </StackPanel>
-              </DockPanel>
-              <ContentControl Content="{Binding TerrainNav}" ContentTemplate="{StaticResource NavItemTemplate}"/>
-              <ContentControl Content="{Binding Design}" ContentTemplate="{StaticResource NavGroupTemplate}"/>
-              <ContentControl Content="{Binding ProductNav}" ContentTemplate="{StaticResource NavGroupTemplate}"/>
-              <ContentControl Content="{Binding Setup}" ContentTemplate="{StaticResource NavGroupTemplate}"/>
-              <StackPanel IsVisible="{Binding !!Recent.Count}">
-                <Button Classes="navgroup" Command="{Binding RecentNav.ToggleCommand}" AutomationProperties.Name="Recent">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Classes="icon tiny" Text="{Binding RecentNav.Chevron}"/>
-                    <TextBlock Text="RECENT" LetterSpacing="0.5"/>
-                  </StackPanel>
-                </Button>
-                <ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource RecentTemplate}" IsVisible="{Binding RecentNav.IsOpen}"/>
-              </StackPanel>
+        <DockPanel IsVisible="{Binding !MenuIsRail}" Margin="12,14,12,10">
+          <Button DockPanel.Dock="Bottom" Classes="nav" Command="{Binding ToggleMenuCommand}" Padding="10,5">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="icon" Width="20" Text="{Binding MenuToggleGlyph}"/>
+              <TextBlock Text="{Binding MenuToggleText}" VerticalAlignment="Center"/>
             </StackPanel>
+          </Button>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Menu}" ItemTemplate="{StaticResource NavGroupTemplate}"/>
           </ScrollViewer>
         </DockPanel>
-
-        <!-- Icon rail -->
-        <DockPanel IsVisible="{Binding MenuCollapsed}" Margin="6,14,6,10">
-          <Button DockPanel.Dock="Bottom" Classes="nav rail" Command="{Binding ToggleMenuCommand}" ToolTip.Tip="{Binding MenuToggleText}" ToolTip.Placement="Right" AutomationProperties.Name="Show the menu">
+        <DockPanel IsVisible="{Binding MenuIsRail}" Margin="8,8">
+          <Button DockPanel.Dock="Bottom" Classes="nav rail" Command="{Binding ToggleMenuCommand}" IsVisible="{Binding !IsNarrow}"
+                  ToolTip.Tip="{Binding MenuToggleText}" ToolTip.Placement="Right" AutomationProperties.Name="Show the menu">
             <TextBlock Classes="icon big" Text="{Binding MenuToggleGlyph}"/>
           </Button>
-          <StackPanel Spacing="2">
-            <Button Classes="nav rail" Command="{Binding BackToLibraryCommand}" ToolTip.Tip="Library" ToolTip.Placement="Right" AutomationProperties.Name="Library">
-              <TextBlock Classes="icon big" Text="{Binding BackGlyph}"/>
-            </Button>
-            <Border Width="36" Height="36" CornerRadius="6" ClipToBounds="True" Background="#E6E9E3" Margin="0,6,0,8" ToolTip.Tip="{Binding CourseName}" ToolTip.Placement="Right">
-              <Image Source="{Binding CourseThumbnail}" Stretch="UniformToFill"/>
-            </Border>
-            <ContentControl Content="{Binding TerrainNav}" ContentTemplate="{StaticResource RailItemTemplate}"/>
-            <ItemsControl ItemsSource="{Binding Design.Items}" ItemTemplate="{StaticResource RailItemTemplate}"/>
-            <Border Height="1" Background="{StaticResource Hairline}" Margin="8,6"/>
-            <Button Name="ProductsRail" Classes="nav rail" Classes.selected="{Binding ProductNav.HasSelection}" ToolTip.Tip="{Binding ProductNav.Tip}" ToolTip.Placement="Right" AutomationProperties.Name="Products">
-              <TextBlock Classes="icon big" Text="{Binding ProductNav.Icon}"/>
-              <Button.Flyout>
-                <Flyout Placement="RightEdgeAlignedTop">
-                  <StackPanel Width="260" Spacing="2" x:DataType="vm:WorkspaceViewModel">
-                    <DockPanel Margin="8,2,8,6">
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding ProductNav.Summary}" Classes="muted small"/>
-                      <TextBlock Text="PRODUCTS" Classes="muted small" LetterSpacing="0.5"/>
-                    </DockPanel>
-                    <ItemsControl ItemsSource="{Binding ProductNav.Items}" ItemTemplate="{StaticResource NavItemTemplate}"/>
-                  </StackPanel>
-                </Flyout>
-              </Button.Flyout>
-            </Button>
-            <Button Name="SetupRail" Classes="nav rail" Classes.selected="{Binding Setup.HasSelection}" ToolTip.Tip="Course setup" ToolTip.Placement="Right" AutomationProperties.Name="Course setup">
-              <TextBlock Classes="icon big" Text="{Binding Setup.Icon}"/>
-              <Button.Flyout>
-                <Flyout Placement="RightEdgeAlignedTop">
-                  <StackPanel Width="240" Spacing="2" x:DataType="vm:WorkspaceViewModel">
-                    <TextBlock Text="COURSE SETUP" Classes="muted small" LetterSpacing="0.5" Margin="8,2,8,6"/>
-                    <ItemsControl ItemsSource="{Binding Setup.Items}" ItemTemplate="{StaticResource NavItemTemplate}"/>
-                  </StackPanel>
-                </Flyout>
-              </Button.Flyout>
-            </Button>
-            <Button Name="RecentRail" Classes="nav rail" ToolTip.Tip="Recent courses" ToolTip.Placement="Right" IsVisible="{Binding !!Recent.Count}" AutomationProperties.Name="Recent courses">
-              <TextBlock Classes="icon big" Text="{Binding RecentNav.Icon}"/>
-              <Button.Flyout>
-                <Flyout Placement="RightEdgeAlignedTop">
-                  <StackPanel Width="240" Spacing="2" x:DataType="vm:WorkspaceViewModel">
-                    <TextBlock Text="RECENT" Classes="muted small" LetterSpacing="0.5" Margin="8,2,8,6"/>
-                    <ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource RecentTemplate}"/>
-                  </StackPanel>
-                </Flyout>
-              </Button.Flyout>
-            </Button>
-          </StackPanel>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Menu}" ItemTemplate="{StaticResource RailGroupTemplate}"/>
+          </ScrollViewer>
         </DockPanel>
       </Panel>
     </Border>
 
-    <Grid ColumnDefinitions="*,340" RowDefinitions="Auto,*" Margin="24,20,24,16" ColumnSpacing="16" RowSpacing="16">
+    <Grid RowDefinitions="Auto,*" Margin="{Binding PageMargin}">
       <!-- Header -->
-      <DockPanel Grid.ColumnSpan="2">
+      <DockPanel Margin="{Binding HeaderMargin}">
         <!-- Renamed in the designer: the products followed (green, with Undo) or couldn't yet (amber, with the way on) -->
         <Border DockPanel.Dock="Bottom" Margin="0,12,0,0" CornerRadius="7" Padding="14,10" IsVisible="{Binding HasRenameNotice}"
                 Background="{Binding RenameBackground}">
@@ -254,40 +195,45 @@
             </StackPanel>
           </DockPanel>
         </Border>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
-          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsTerrain}" Margin="0,0,8,0">
-            <Button Content="Open PDF" Command="{Binding OpenTerrainPdfCommand}" IsVisible="{Binding HasTerrainPdf}" ToolTip.Tip="Open the terrain map PDF"/>
-            <Button Content="Open image" Command="{Binding OpenTerrainImageCommand}" IsVisible="{Binding HasTerrainImage}" ToolTip.Tip="Open the terrain map PNG"/>
-            <Button Content="Build terrain map" Command="{Binding BuildTerrainCommand}" IsVisible="{Binding TerrainNotBuilt}" IsEnabled="{Binding !Busy}"/>
-          </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding ShowsTitle}">
           <Border Classes="chip" Background="{StaticResource AccentTint}" CornerRadius="8" IsVisible="{Binding ShowsModelCheck}">
             <TextBlock Text="{Binding ModelCheck}" FontSize="12" Foreground="{StaticResource AccentInk}"/>
           </Border>
-          <Border Classes="chip" Background="#FAEEDA" CornerRadius="8" IsVisible="{Binding PremadeHillsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                  ToolTip.Tip="The plot's pre-made hills setting is on. That ground comes before any brush and isn't in the model, so heights and slopes here can be wrong. Set it to 0 and flatten the plot, or check heights in game.">
-            <TextBlock Text="{Binding PremadeHillsText}" FontSize="12" Foreground="#854F0B"/>
-          </Border>
-          <Border Classes="chip" Background="#E3EDF5" CornerRadius="8" IsVisible="{Binding ShowsHeightStrip}">
-            <TextBlock Text="{Binding SeaText}" FontSize="12" Foreground="#1E4A70"/>
+          <Border Classes="chip" Background="{StaticResource InfoTint}" CornerRadius="8" IsVisible="{Binding ShowsHeightStrip}">
+            <TextBlock Text="{Binding SeaText}" FontSize="12" Foreground="{StaticResource InfoInk}"/>
           </Border>
         </StackPanel>
-        <TextBlock Classes="h1" Text="{Binding Section}" VerticalAlignment="Bottom"/>
+        <StackPanel Orientation="Horizontal" Spacing="16" IsVisible="{Binding ShowsTitle}">
+          <TextBlock Classes="h1" Text="{Binding PageTitle}" VerticalAlignment="Center"/>
+          <!-- The page's tabs -->
+          <Border Classes="tabs" IsVisible="{Binding HasSectionTabs}" VerticalAlignment="Center">
+            <ItemsControl ItemsSource="{Binding SectionTabs}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TabViewModel">
+                  <Button Classes="tab" Classes.selected="{Binding IsSelected}" Content="{Binding Label}" Command="{Binding SelectCommand}"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+        </StackPanel>
       </DockPanel>
 
       <!-- One view per page -->
-      <views:TerrainView Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding IsTerrain}"/>
-      <views:ProductView Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding IsProductView}"/>
-      <views:MeasurementsView Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding IsMeasurements}"/>
-      <views:CourseSettingsView Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding IsCourseSettings}"/>
-      <views:EstimateInputsView Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding IsEstimateInputs}"/>
-      <views:ReadinessView Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding IsReadiness}"/>
-      <Panel Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding IsHoleSim}">
+      <views:HomeView Grid.Row="1" IsVisible="{Binding IsHome}"/>
+      <views:TerrainView Grid.Row="1" IsVisible="{Binding IsTerrain}"/>
+      <views:ProductView Grid.Row="1" IsVisible="{Binding IsProductView}"/>
+      <views:MeasurementsView Grid.Row="1" IsVisible="{Binding IsMeasurements}"/>
+      <views:CourseSettingsView Grid.Row="1" IsVisible="{Binding IsCourseSettings}"/>
+      <views:EstimateInputsView Grid.Row="1" IsVisible="{Binding IsEstimateInputs}"/>
+      <views:ReadinessView Grid.Row="1" IsVisible="{Binding IsReadiness}"/>
+      <Panel Grid.Row="1" IsVisible="{Binding IsHoleSim}">
         <views:HoleSimView DataContext="{Binding HoleSim}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"/>
       </Panel>
-      <Panel Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding IsOverhead}">
+      <Panel Grid.Row="1" IsVisible="{Binding IsOverhead}">
         <views:OverheadView DataContext="{Binding Overhead}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"/>
       </Panel>
-      <Panel Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding IsRoutingLab}">
+      <Panel Grid.Row="1" IsVisible="{Binding IsRoutingLab}">
         <views:RoutingLabView DataContext="{Binding RoutingLab}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"/>
       </Panel>
     </Grid>

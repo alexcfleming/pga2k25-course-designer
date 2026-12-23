@@ -47,7 +47,7 @@ public partial class WorkspaceViewModel
         foreach (var p in Products.All.Where(p => !p.InBuildAll)) Log.Add(string.Format(Products.LeftOutOfBuildAll, p.Name));
     }
 
-    async Task BuildAsync(IReadOnlyList<ProductDefinition> products)
+    async Task BuildAsync(IReadOnlyList<ProductDefinition> products, IReadOnlyCollection<string>? styles = null)
     {
         if (Busy) return;
         if (RenamePending)
@@ -78,7 +78,7 @@ public partial class WorkspaceViewModel
                 Log.Add($"— {s.Product} —");   // a product is starting, so the one before it has its dot
                 RefreshProductSections(viewer: false);
             });
-            var context = new BuildContext(Entry.Path, OutputFolder, Settings, Settings.ExtrasFor(Entry.Path, Entry.Id), log) { Cancel = cancel.Token };
+            var context = new BuildContext(Entry.Path, OutputFolder, Settings, Settings.ExtrasFor(Entry.Path, Entry.Id), log) { Cancel = cancel.Token, Styles = styles };
             summary = await Task.Run(() => BuildRun.Run(products, context, step));
         }
         finally

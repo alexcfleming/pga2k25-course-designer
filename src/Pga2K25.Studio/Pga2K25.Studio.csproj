@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\app.ico" />
+    <!-- A small picture of each scorecard map and hole illustration style, for the Artwork page. -->
+    <AvaloniaResource Include="Assets\Styles\*.jpg" />
   </ItemGroup>
 
   <ItemGroup>

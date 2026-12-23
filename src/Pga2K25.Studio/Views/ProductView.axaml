@@ -12,14 +12,15 @@
         <KeyBinding Gesture="Left" Command="{Binding StepBackCommand}"/>
         <KeyBinding Gesture="Right" Command="{Binding StepForwardCommand}"/>
       </DockPanel.KeyBindings>
-      <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="14,8">
+      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="14,8">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
             <Button Content="{Binding OpenPdfLabel}" Command="{Binding OpenPdfCommand}" IsVisible="{Binding HasPdf}"/>
             <Button Content="Open image" Command="{Binding OpenImageCommand}" IsVisible="{Binding ShowPage}"/>
             <Button Content="Show in folder" Command="{Binding ShowInFolderCommand}" IsVisible="{Binding Built}"/>
-            <TextBlock Text="Pick a style first" Foreground="#7A4A0E" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding NeedsStyleToRebuild}"/>
-            <Button Content="Rebuild" Command="{Binding BuildCommand}" IsVisible="{Binding Built}"/>
+            <TextBlock Text="{Binding TickedText}" Classes="muted small" VerticalAlignment="Center" Margin="6,0,0,0" IsVisible="{Binding ShowGallery}"/>
+            <Button Content="Clear ticks" Command="{Binding ClearTicksCommand}" IsVisible="{Binding ShowGallery}" IsEnabled="{Binding HasTicks}"/>
+            <Button Classes.primary="{Binding BuildLeads}" Content="{Binding BuildLabel}" Command="{Binding BuildCommand}" IsVisible="{Binding ShowsBuild}"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
             <TextBlock Text="{Binding Heading}" FontWeight="SemiBold"/>
@@ -29,7 +30,7 @@
           </StackPanel>
         </DockPanel>
       </Border>
-      <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasStyles}">
+      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasStyles}">
         <WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="4">
           <TextBlock Text="{Binding StylesLabel}" Classes="muted small" VerticalAlignment="Center"/>
           <ItemsControl ItemsSource="{Binding Styles}">
@@ -45,7 +46,7 @@
         </WrapPanel>
       </Border>
       <!-- Course book: the tee the notes are written out for (6.1.0) -->
-      <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasTee}">
+      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasTee}">
         <StackPanel Orientation="Horizontal" Spacing="8" DataContext="{Binding Tee}">
           <TextBlock Text="{Binding Label}" Classes="muted small" VerticalAlignment="Center"/>
           <ComboBox ItemsSource="{Binding Tees}" SelectedItem="{Binding Selected}" MinWidth="120" AutomationProperties.Name="Notes for tee"/>
@@ -53,7 +54,7 @@
         </StackPanel>
       </Border>
       <!-- Greens book: the 3D green, its magnification and colours, and the interactive viewer -->
-      <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasGreen3D}">
+      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasGreen3D}">
         <WrapPanel Orientation="Horizontal" ItemSpacing="16" LineSpacing="4" DataContext="{Binding Green3D}">
           <CheckBox Content="3D green" IsChecked="{Binding Show3D}" ToolTip.Tip="Study pages show each green from above and as a 3D slab; adds the 3D sheet and the interactive viewer"/>
           <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding Show3D}">
@@ -69,7 +70,7 @@
         </WrapPanel>
       </Border>
       <!-- A style's pages: back to the gallery, and the styles either side -->
-      <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="10,4" Background="{StaticResource Ground}"
+      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="10,4" Background="{StaticResource Ground}"
               IsVisible="{Binding OpenGroup, Converter={x:Static ObjectConverters.IsNotNull}}">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
@@ -78,7 +79,7 @@
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Button Content="‹ All styles" Command="{Binding ShowAllStylesCommand}" Background="Transparent" BorderThickness="0"
-                    Foreground="{StaticResource Accent}" ToolTip.Tip="Every built style, newest first (Esc)"/>
+                    Foreground="{StaticResource Accent}" ToolTip.Tip="Every style by its picture (Esc)"/>
             <TextBlock Text="/" Classes="muted" VerticalAlignment="Center"/>
             <TextBlock Text="{Binding OpenGroup.Name, FallbackValue=''}" FontWeight="SemiBold" VerticalAlignment="Center"/>
           </StackPanel>
@@ -98,7 +99,7 @@
         </ListBox.ItemTemplate>
       </ListBox>
       <!-- A style's page buttons (holes 1–18) -->
-      <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="10,5" IsVisible="{Binding ShowNumbers}">
+      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="10,5" IsVisible="{Binding ShowNumbers}">
         <ItemsControl ItemsSource="{Binding Pages}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4"/></ItemsPanelTemplate>
@@ -112,7 +113,7 @@
         </ItemsControl>
       </Border>
       <!-- The same page in every other style -->
-      <Border DockPanel.Dock="Bottom" BorderBrush="#E6E9E3" BorderThickness="0,1,0,0" Padding="10,6" IsVisible="{Binding ShowOthers}">
+      <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Hairline}" BorderThickness="0,1,0,0" Padding="10,6" IsVisible="{Binding ShowOthers}">
         <StackPanel Orientation="Horizontal" Spacing="10">
           <TextBlock Text="{Binding OthersLabel}" Classes="muted small" VerticalAlignment="Center"/>
           <ItemsControl ItemsSource="{Binding OtherStyles}">
@@ -132,34 +133,31 @@
           </ItemsControl>
         </StackPanel>
       </Border>
-      <Panel Background="#E9EBE6">
-        <!-- The style gallery: one card per built style, newest first -->
-        <ScrollViewer IsVisible="{Binding ShowGallery}" Background="#E9EBE6">
-          <StackPanel Margin="18,14" Spacing="10">
-            <TextBlock Classes="muted small" Text="Newest first. Click a style to see its pages."/>
-            <ItemsControl ItemsSource="{Binding Groups}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="16" LineSpacing="16"/></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:StyleGroupViewModel">
-                  <Button Classes="coursecard" Width="220" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Name}">
-                    <StackPanel Spacing="4" Margin="8">
-                      <Panel Height="250" Background="{StaticResource Ground}">
-                        <Image Source="{Binding Cover.Thumbnail}" Stretch="Uniform"/>
-                        <Border Background="#C08A1E" CornerRadius="9" Padding="8,1" Margin="6" HorizontalAlignment="Left" VerticalAlignment="Top"
-                                IsVisible="{Binding IsNewest}">
-                          <TextBlock Text="Newest" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
-                        </Border>
+      <Panel Background="{StaticResource Ground}">
+        <!-- The style gallery: every style by its picture, ticked here and built above -->
+        <ScrollViewer IsVisible="{Binding ShowGallery}" Background="{StaticResource Ground}">
+          <ItemsControl ItemsSource="{Binding Tiles}" Margin="16,14">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="12" LineSpacing="12"/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StyleTileViewModel">
+                <Border Classes="styletile" Classes.ticked="{Binding Choice.IsChecked, FallbackValue=False}" Width="209">
+                  <StackPanel Spacing="4">
+                    <Button Padding="0" BorderThickness="0" Background="{StaticResource Tint}" CornerRadius="6" ClipToBounds="True" Height="144" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}">
+                      <Panel>
+                        <Image Source="{Binding Sample}" Stretch="UniformToFill" IsVisible="{Binding !IsBuilt}"/>
+                        <Image Source="{Binding Own.Thumbnail, FallbackValue={x:Null}}" Stretch="UniformToFill" IsVisible="{Binding IsBuilt}"/>
                       </Panel>
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock Text="{Binding Detail}" Classes="muted small"/>
-                    </StackPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
+                    </Button>
+                    <CheckBox Content="{Binding Name}" IsChecked="{Binding Choice.IsChecked}" FontWeight="Medium" MinHeight="26" IsVisible="{Binding Choice, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                    <TextBlock Text="{Binding NoteText}" Classes="muted small" MinHeight="17" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </ScrollViewer>
         <views:ZoomImage Source="{Binding Image}" FitWidth="False" IsVisible="{Binding ShowPage}"/>
         <ScrollViewer IsVisible="{Binding HasDocument}" Background="#FBFBF8" Padding="24,16">
@@ -167,8 +165,7 @@
         </ScrollViewer>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" IsVisible="{Binding NotBuilt}">
           <TextBlock HorizontalAlignment="Center" Classes="h2">
-            <Run Text="{Binding Name}"/>
-            <Run Text=" isn't built yet"/>
+            <Run Text="{Binding NotBuiltText, Mode=OneWay}"/>
           </TextBlock>
           <TextBlock HorizontalAlignment="Center" Classes="muted" Text="Build it from the course file; it's saved to the course's output folder."/>
           <Button Classes="primary" HorizontalAlignment="Center" Command="{Binding BuildCommand}">
@@ -177,7 +174,6 @@
               <Run Text="{Binding Name}"/>
             </TextBlock>
           </Button>
-          <TextBlock HorizontalAlignment="Center" Foreground="#7A4A0E" Text="Pick a style first: tick one or more above." IsVisible="{Binding NeedsStyle}"/>
         </StackPanel>
         <Border Background="#CCF3F4F0" IsVisible="{Binding LoadingPage}" IsHitTestVisible="False">
           <ProgressBar IsIndeterminate="True" Width="200" HorizontalAlignment="Center" VerticalAlignment="Center"/>

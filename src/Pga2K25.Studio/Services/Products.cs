@@ -40,6 +40,10 @@ public sealed record BuildContext(string CoursePath, string OutputDir, StudioSet
 {
     /// <summary>Set when the build is cancelled. Products stop at their next log line; the long ones watch this as well.</summary>
     public CancellationToken Cancel { get; init; }
+
+    /// <summary>For a product with styles: build only these of the ticked ones. Null builds every ticked style.</summary>
+    public IReadOnlyCollection<string>? Styles { get; init; }
+    public bool Wants(string style) => Styles is null || Styles.Contains(style);
 }
 
 /// <summary>
@@ -69,6 +73,9 @@ public static class Products
 
     /// <summary>The build log's line for products "Build all" leaves out.</summary>
     public const string LeftOutOfBuildAll = "{0} takes a minute or more, so Build all leaves it out. Build it from its own page.";
+
+    /// <summary>The hole illustration looks by name, in the order of <see cref="IllustrationLook"/>.</summary>
+    public static readonly IReadOnlyList<string> IllustrationNames = ["Watercolour", "Coore & Crenshaw", "Fried Egg", "Charcoal", "Engraved", "Raynor", "Field Guide", "Oblique", "Trent Jones"];
 
     /// <summary>Every product, in menu and "Build all" order (Alex's order, 4 Nov 2026).</summary>
     public static readonly IReadOnlyList<ProductDefinition> All =
@@ -146,7 +153,7 @@ public static class Products
         new("Hole illustrations", " - Hole Illustrations.pdf", c =>
         {
             // Only the styles ticked for this course on the Hole illustrations page; none are ticked to start with.
-            var looks = c.Extras.IllustrationLookKinds();
+            var looks = c.Extras.IllustrationLookKinds().Where(l => c.Wants(IllustrationNames[(int)l])).ToList();
             if (looks.Count == 0)
             {
                 c.Log.Report(NoIllustrationStyles);
@@ -159,7 +166,7 @@ public static class Products
             Pages = ["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png"],
             Pdfs = ["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf", "{0} - Hole Illustrations (Trent Jones).pdf"],
             CantBuild = x => x.IllustrationLookKinds().Count == 0 ? NoIllustrationStyles : null,
-            StyleNames = ["Watercolour", "Coore & Crenshaw", "Fried Egg", "Charcoal", "Engraved", "Raynor", "Field Guide", "Oblique", "Trent Jones"],
+            StyleNames = IllustrationNames,
         },
         // A plain-text course book (Markdown) and the hole facts as JSON; notes from Holes.json, written out for the tee
         // picked on the Course book page (the back tee to start with).
@@ -178,7 +185,7 @@ public static class Products
         {
             var options = new ScorecardMapOptions { Credit = c.Settings.Credit, BunkerMergeMetres = c.Extras.BunkerMergeMetres };
             // Only the styles ticked for this course on the Scorecard map page; none are ticked to start with.
-            var styles = c.Extras.ScorecardThemeKinds();
+            var styles = c.Extras.ScorecardThemeKinds().Where(k => c.Wants(MapTheme.For(k).Name)).ToList();
             if (styles.Count == 0)
             {
                 c.Log.Report(NoScorecardStyles);
@@ -288,6 +295,17 @@ public static class Products
             styles.Add(new ProductStyle(p.StyleNames[i], pages, pdf, built));
         }
         return styles.OrderByDescending(s => s.Built).ToList();   // a stable sort: styles built together keep menu order
+    }
+
+    /// <summary>
+    /// The ticked styles a build has work to do on: those never built, or older than the course's last save. All of them
+    /// when the last build stopped part way, since its pages may be from two builds.
+    /// </summary>
+    public static List<string> StylesToBuild(ProductDefinition p, ProductPlace place, DateTime courseSaved, IEnumerable<string> ticked)
+    {
+        if (StateOf(p, place, courseSaved) != ProductState.Built) return ticked.ToList();
+        var built = StylesOf(p, place).ToDictionary(s => s.Name, s => s.Built);
+        return ticked.Where(t => !built.TryGetValue(t, out var when) || when < courseSaved).ToList();
     }
 
     /// <summary>The PDFs the product has written.</summary>

@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -129,7 +129,7 @@ public partial class HoleSimViewModel : ObservableObject
                     _watcher = new CourseSaveWatcher(stamp);
                     UpdateFileText();
                     BuildHoleButtons();
-                    SelectHole(course.Holes.FirstOrDefault()?.Number ?? 1);
+                    SelectHole(course.Holes.FirstOrDefault(h => h.Number == _openOn)?.Number ?? course.Holes.FirstOrDefault()?.Number ?? 1);
                     BuildHoleNumbers();
                 });
             }
@@ -236,6 +236,15 @@ public partial class HoleSimViewModel : ObservableObject
         TeeIndex = tee, Treatments = treatments, Water = _water,
         Yardage = new YardageOptions { Holes = CourseHolesFile.Load(_outputDir) },
     };
+
+    int _openOn;   // the hole asked for before the course was read
+
+    /// <summary>Moves to the hole the other tools are on. The shots set up on a hole already open are kept.</summary>
+    public void GoToHole(int hole)
+    {
+        if (_course is null) { _openOn = hole; return; }
+        if (hole != _hole && _course.Holes.Any(h => h.Number == hole)) SelectHole(hole);
+    }
 
     void SelectHole(int hole)
     {

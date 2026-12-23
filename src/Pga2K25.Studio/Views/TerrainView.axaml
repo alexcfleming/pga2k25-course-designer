@@ -12,7 +12,6 @@
           <StackPanel Grid.Column="1" Spacing="1">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-              <Border Classes="workingtag" IsVisible="{Binding IsWorking}"><TextBlock Text="working on" FontSize="11" FontWeight="SemiBold" Foreground="#1F4D30"/></Border>
             </StackPanel>
             <TextBlock Text="{Binding Summary}" Classes="muted small" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
@@ -21,52 +20,95 @@
       </Button>
     </DataTemplate>
   </UserControl.Resources>
-  <Grid ColumnDefinitions="*,340" ColumnSpacing="16">
-    <!-- Viewer -->
-    <Border Classes="card" ClipToBounds="True">
-      <DockPanel>
-        <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="12,8">
-          <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
-            <ListBox Classes="segmented" ItemsSource="{Binding Shadings}" SelectedItem="{Binding Shading}" VerticalAlignment="Center">
-              <ListBox.ItemsPanel>
-                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-              </ListBox.ItemsPanel>
-            </ListBox>
-            <ToggleButton Classes="pill" Content="Surfaces" IsChecked="{Binding ShowSurfaces}" VerticalAlignment="Center"/>
-            <ToggleButton Classes="pill" Content="Grid" IsChecked="{Binding ShowGrid}" VerticalAlignment="Center"/>
-            <ToggleButton Classes="pill" Content="Hilltops" IsChecked="{Binding ShowHilltops}" VerticalAlignment="Center"/>
-            <Border Width="1" Height="22" Background="{StaticResource Hairline}" VerticalAlignment="Center" Margin="2,0"/>
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <TextBlock Text="Sketches" Classes="muted small" VerticalAlignment="Center"/>
-              <ComboBox ItemsSource="{Binding SketchModes}" SelectedItem="{Binding SketchMode}" MinWidth="110" AutomationProperties.Name="Sketch layer"/>
-            </StackPanel>
-            <ToggleButton Classes="pill" Content="Notes" IsChecked="{Binding ShowNotes}" VerticalAlignment="Center"
-                          ToolTip.Tip="Show the pinned notes"/>
-            <ToggleButton Classes="pill" Content="+ Add note" IsChecked="{Binding PlacingNote}" VerticalAlignment="Center"
-                          ToolTip.Tip="Then click the map where the note belongs"/>
-            <ToggleButton Classes="pill" Content="Not water…" IsChecked="{Binding MarkingNotWater}" VerticalAlignment="Center" IsVisible="{Binding HasInlandWater}"
-                          ToolTip.Tip="Then click a piece of modelled water that is dry in game: every product leaves it out"/>
-            <ToggleButton Classes="pill" Content="Planting" IsChecked="{Binding ShowPlanting}" VerticalAlignment="Center"
-                          ToolTip.Tip="The trees, bushes, grasses, flowers and walls placed in the designer"/>
-            <ToggleButton Classes="pill" Content="Routing test" IsChecked="{Binding RoutingTestOn}" VerticalAlignment="Center"
-                          ToolTip.Tip="Sketch a routing with par 3, 4 and 5 arrows and add up par and yards. Studio only: no product draws it."/>
-            <Border Width="1" Height="22" Background="{StaticResource Hairline}" VerticalAlignment="Center" Margin="2,0"/>
-            <Button Content="Hole view" Command="{Binding ShowHoleViewCommand}" IsEnabled="{Binding HasHole}" MinHeight="30" Padding="10,0"
-                    VerticalAlignment="Center" ToolTip.Tip="Turn and zoom the map to the selected hole's sheet: tee at the bottom, green at the top"/>
-            <Button Content="Whole map" Command="{Binding ShowWholeMapCommand}" MinHeight="30" Padding="10,0" VerticalAlignment="Center"
-                    ToolTip.Tip="Back out to the whole map, north up (south up in Game view)"/>
-            <ToggleButton Classes="pill" Content="Game view" IsChecked="{Binding GameView}" VerticalAlignment="Center"
-                          ToolTip.Tip="Turn the map to the way the game first shows a plot: south at the top, the north-up map turned round. The compass still points north."/>
-            <ToggleButton Classes="pill" Content="3D view" IsChecked="{Binding View3D}" VerticalAlignment="Center"
-                          ToolTip.Tip="See this ground as a 3D model: drag to orbit, right-drag to move, scroll to zoom. Pick a hole below to stand on its tee; Whole map backs out to the whole course. Trees are stand-in shapes, not the game's."/>
-            <Button Content="Open in browser" Command="{Binding OpenView3DInBrowserCommand}" MinHeight="30" Padding="10,0" VerticalAlignment="Center"
-                    IsVisible="{Binding View3D}" IsEnabled="{Binding View3DPage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                    ToolTip.Tip="Open the 3D model as a page in your web browser"/>
-          </WrapPanel>
+  <DockPanel>
+    <!-- The map's one row of controls: tools, shading, view, layers -->
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <TextBlock DockPanel.Dock="Left" Classes="h1" Text="Map" VerticalAlignment="Center" Margin="0,0,14,0" IsVisible="{Binding !IsNarrow}"/>
+      <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="ToolsButton" Content="Tools ▾" BorderBrush="{StaticResource Accent}" Foreground="{StaticResource AccentInk}">
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft">
+              <StackPanel Width="272" Spacing="2" x:DataType="vm:WorkspaceViewModel" Button.Click="Tool_Click">
+                <Button Classes="tool" Command="{Binding OpenToolCommand}" CommandParameter="{x:Static vm:WorkspaceViewModel.NoteCardKey}">
+                  <StackPanel><TextBlock Text="Add a note" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Pin it to the ground"/></StackPanel>
+                </Button>
+                <Button Classes="tool" Command="{Binding OpenToolCommand}" CommandParameter="{x:Static vm:WorkspaceViewModel.NotesCardKey}">
+                  <StackPanel><TextBlock Text="Notes" FontWeight="Medium"/><TextBlock Classes="muted small" Text="{Binding NotesSummary}" TextTrimming="CharacterEllipsis"/></StackPanel>
+                </Button>
+                <Button Classes="tool" Command="{Binding OpenToolCommand}" CommandParameter="{x:Static vm:WorkspaceViewModel.SketchesCardKey}">
+                  <StackPanel><TextBlock Text="Hole sketches" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Scan or show pencil sheets"/></StackPanel>
+                </Button>
+                <Button Classes="tool" Command="{Binding OpenToolCommand}" CommandParameter="{x:Static vm:WorkspaceViewModel.PlantingCardKey}">
+                  <StackPanel><TextBlock Text="Planting" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Trees and beds by type"/></StackPanel>
+                </Button>
+                <Button Classes="tool" Command="{Binding OpenToolCommand}" CommandParameter="{x:Static vm:WorkspaceViewModel.RoutingCardKey}">
+                  <StackPanel><TextBlock Text="Quick routing" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Drop par 3, 4 and 5 arrows"/></StackPanel>
+                </Button>
+                <Button Classes="tool" Command="{Binding MarkDryWaterCommand}" IsVisible="{Binding HasInlandWater}">
+                  <StackPanel><TextBlock Text="Mark dry water" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Click water that is dry in game"/></StackPanel>
+                </Button>
+                <Button Classes="tool" Command="{Binding OpenToolCommand}" CommandParameter="{x:Static vm:WorkspaceViewModel.SurfacesCardKey}">
+                  <StackPanel><TextBlock Text="Surfaces and look" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Theme, materials and terrain painting"/></StackPanel>
+                </Button>
+                <Button Classes="tool" Command="{Binding OpenToolCommand}" CommandParameter="{x:Static vm:WorkspaceViewModel.MapCardKey}">
+                  <StackPanel><TextBlock Text="Map options" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Area, contours, grid, print size"/></StackPanel>
+                </Button>
+                <Border Height="1" Background="{StaticResource Hairline}" Margin="8,4"/>
+                <CheckBox Content="Turn the map as the game shows it" IsChecked="{Binding GameView}" Margin="10,0"
+                          ToolTip.Tip="South at the top, the way the game first shows a plot. The compass still points north."/>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <ListBox Classes="segmented" ItemsSource="{Binding Shadings}" SelectedItem="{Binding Shading}" VerticalAlignment="Center" AutomationProperties.Name="Shading">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+        </ListBox>
+        <ListBox Classes="segmented" ItemsSource="{Binding MapViews}" SelectedItem="{Binding MapView}" VerticalAlignment="Center" AutomationProperties.Name="View"
+                 ToolTip.Tip="The whole course, the selected hole turned as on its sheet, or a 3D model to orbit. In 3D, trees are stand-in shapes, not the game's.">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+        </ListBox>
+        <Button Content="Whole course" Command="{Binding ShowWholeMapCommand}" IsVisible="{Binding View3D}" ToolTip.Tip="Back out from a hole to the whole course"/>
+        <Button Content="Open in browser" Command="{Binding OpenView3DInBrowserCommand}" IsVisible="{Binding View3D}"
+                IsEnabled="{Binding View3DPage, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Open the 3D model as a page in your web browser"/>
+        <Button Content="Layers ▾" IsVisible="{Binding IsNarrow}">
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft">
+              <StackPanel x:DataType="vm:WorkspaceViewModel" Width="180">
+                <CheckBox Content="Surfaces" IsChecked="{Binding ShowSurfaces}"/>
+                <CheckBox Content="Grid" IsChecked="{Binding ShowGrid}"/>
+                <CheckBox Content="Hilltops" IsChecked="{Binding ShowHilltops}"/>
+                <CheckBox Content="Notes" IsChecked="{Binding ShowNotes}"/>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsNarrow}">
+          <ToggleButton Classes="pill" Content="Surfaces" IsChecked="{Binding ShowSurfaces}"/>
+          <ToggleButton Classes="pill" Content="Grid" IsChecked="{Binding ShowGrid}"/>
+          <ToggleButton Classes="pill" Content="Hilltops" IsChecked="{Binding ShowHilltops}"/>
+          <ToggleButton Classes="pill" Content="Notes" IsChecked="{Binding ShowNotes}"/>
+        </StackPanel>
+        <Border Classes="chip" Background="{StaticResource WarnTint}" CornerRadius="8" VerticalAlignment="Center"
+                IsVisible="{Binding PremadeHillsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.Tip="The plot's pre-made hills setting is on. That ground comes before any brush and isn't in the model, so heights and slopes here can be wrong. Set it to 0 and flatten the plot, or check heights in game.">
+          <TextBlock Text="{Binding PremadeHillsText}" FontSize="12" Foreground="{StaticResource WarnInk}"/>
         </Border>
-
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding MarkingNotWater}" VerticalAlignment="Center">
+          <TextBlock Text="Click a piece of water that is dry in game" Foreground="{StaticResource WarnInk}" VerticalAlignment="Center"/>
+          <ToggleButton Classes="pill" Content="Stop" IsChecked="{Binding MarkingNotWater}"/>
+        </StackPanel>
+      </WrapPanel>
+    </DockPanel>
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+    <!-- Viewer -->
+    <Border Classes="card" Grid.ColumnSpan="{Binding MapSpan}" ClipToBounds="True">
+      <DockPanel>
         <!-- Planting layers: each redraws the map. -->
-        <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="12,8" IsVisible="{Binding ShowPlanting}">
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="12,8" IsVisible="{Binding ShowPlanting}">
           <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
             <TextBlock Text="Planting" Classes="muted small" VerticalAlignment="Center"/>
             <ToggleButton Classes="pill" IsChecked="{Binding PlantTrees}" VerticalAlignment="Center">
@@ -94,10 +136,10 @@
           </WrapPanel>
         </Border>
 
-        <!-- Routing test tools: a par stays picked for repeated drops. -->
-        <Border DockPanel.Dock="Top" BorderBrush="#E6E9E3" BorderThickness="0,0,0,1" Padding="12,8" IsVisible="{Binding RoutingTestOn}">
+        <!-- Quick routing tools: a par stays picked for repeated drops. -->
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="12,8" IsVisible="{Binding RoutingTestOn}">
           <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
-            <TextBlock Text="Routing test" Classes="muted small" VerticalAlignment="Center"/>
+            <TextBlock Text="Quick routing" Classes="muted small" VerticalAlignment="Center"/>
             <ToggleButton Classes="pill" IsChecked="{Binding PlacingPar3}" VerticalAlignment="Center" AutomationProperties.Name="Place par 3 arrows"
                           ToolTip.Tip="Press where the tee goes and drag toward the green">
               <StackPanel Orientation="Horizontal" Spacing="6">
@@ -140,12 +182,12 @@
           </WrapPanel>
         </Border>
 
-        <Border DockPanel.Dock="Bottom" BorderBrush="#E6E9E3" BorderThickness="0,1,0,0" Padding="12,10">
-          <DockPanel>
-            <TextBlock DockPanel.Dock="Left" Text="Holes" Classes="muted small" VerticalAlignment="Center" Margin="0,0,10,0"/>
-            <ItemsControl ItemsSource="{Binding Holes}">
+        <!-- The holes: a button each, or one at a time in a small window -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Hairline}" BorderThickness="0,1,0,0" Padding="12,8">
+          <Panel>
+            <ItemsControl ItemsSource="{Binding Holes}" IsVisible="{Binding !IsNarrow}">
               <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6"/></ItemsPanelTemplate>
+                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="5" LineSpacing="5"/></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:HoleButtonViewModel">
@@ -153,7 +195,16 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-          </DockPanel>
+            <DockPanel IsVisible="{Binding IsNarrow}">
+              <Button DockPanel.Dock="Right" Content="Hole details" Command="{Binding ToggleHoleDetailsCommand}" IsVisible="{Binding HasHole}"/>
+              <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasHole}">
+                <Button Classes="hole" Content="‹" Command="{Binding PreviousHoleCommand}" AutomationProperties.Name="Previous hole"/>
+                <TextBlock Text="{Binding HoleTitle}" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="54"/>
+                <Button Classes="hole" Content="›" Command="{Binding NextHoleCommand}" AutomationProperties.Name="Next hole"/>
+                <TextBlock Text="{Binding HoleLine}" Classes="muted small" VerticalAlignment="Center"/>
+              </StackPanel>
+            </DockPanel>
+          </Panel>
         </Border>
 
         <Panel Background="#DDEBD9">
@@ -213,14 +264,15 @@
 
     <!-- Inspector -->
     <!-- Right-hand panel: one card open, the rest folded to a line; a tool switched on jumps to the top (WorkspaceViewModel.Panel.cs) -->
-    <ScrollViewer Grid.Column="1">
+    <ScrollViewer Grid.Column="1" Width="300" IsVisible="{Binding ShowPanel}">
       <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
         <ContentControl Grid.Row="{Binding PlantingCard.Row}" Content="{Binding PlantingCard}" ContentTemplate="{StaticResource PanelFoldedTemplate}" IsVisible="{Binding PlantingCard.ShowsFolded}" Margin="0,0,0,8"/>
         <Border Classes="card" Padding="16" Grid.Row="{Binding PlantingCard.Row}" Margin="0,0,0,12" IsVisible="{Binding PlantingCard.ShowsFull}">
           <StackPanel Spacing="12">
             <DockPanel>
-              <TextBlock DockPanel.Dock="Right" Text="from the course file" Classes="muted" VerticalAlignment="Bottom"/>
-              <StackPanel Orientation="Horizontal"><TextBlock Text="Planting" FontSize="20" FontWeight="SemiBold"/><Border Classes="workingtag" IsVisible="{Binding PlantingCard.IsWorking}" VerticalAlignment="Center" Margin="8,0,0,0"><TextBlock Text="working on" FontSize="11" FontWeight="SemiBold" Foreground="#1F4D30"/></Border></StackPanel>
+              <Button DockPanel.Dock="Right" Classes="close" Command="{Binding PlantingCard.CloseCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
+              <TextBlock DockPanel.Dock="Right" Text="from the course file" Classes="muted small" Margin="0,0,8,0" VerticalAlignment="Bottom"/>
+              <StackPanel Orientation="Horizontal"><TextBlock Text="Planting" FontSize="17" FontWeight="SemiBold"/></StackPanel>
             </DockPanel>
             <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding !HasPlanting}"
                        Text="Nothing has been planted in the designer yet."/>
@@ -285,8 +337,9 @@
         <Border Classes="card" Padding="16" Grid.Row="{Binding RoutingCard.Row}" Margin="0,0,0,12" IsVisible="{Binding RoutingCard.ShowsFull}">
           <StackPanel Spacing="12">
             <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="close" Command="{Binding RoutingCard.CloseCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
               <TextBlock DockPanel.Dock="Right" Text="{Binding RoutingCount}" Classes="muted" VerticalAlignment="Bottom"/>
-              <StackPanel Orientation="Horizontal"><TextBlock Text="Routing test" FontSize="20" FontWeight="SemiBold"/><Border Classes="workingtag" IsVisible="{Binding RoutingCard.IsWorking}" VerticalAlignment="Center" Margin="8,0,0,0"><TextBlock Text="working on" FontSize="11" FontWeight="SemiBold" Foreground="#1F4D30"/></Border></StackPanel>
+              <StackPanel Orientation="Horizontal"><TextBlock Text="Quick routing" FontSize="17" FontWeight="SemiBold"/></StackPanel>
             </DockPanel>
             <UniformGrid Columns="2" ColumnSpacing="8">
               <Border Background="{StaticResource Ground}" CornerRadius="8" Padding="10">
@@ -407,9 +460,9 @@
               </ItemsControl>
               <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding RoutingZonesText}"/>
               <TextBlock Classes="muted small" TextWrapping="Wrap"
-                         Text="Drag an arrow to move it. On the selected arrow, the first dashed circle aims the whole hole and the others bend it. One routing test per course, saved as you go."/>
+                         Text="Drag an arrow to move it. On the selected arrow, the first dashed circle aims the whole hole and the others bend it. One quick routing per course, saved as you go."/>
             </StackPanel>
-            <Button Content="Clear routing test" Command="{Binding AskClearRoutingCommand}" IsEnabled="{Binding HasRouting}"
+            <Button Content="Clear quick routing" Command="{Binding AskClearRoutingCommand}" IsEnabled="{Binding HasRouting}"
                     IsVisible="{Binding !ConfirmClearRouting}" HorizontalAlignment="Left" Foreground="#8E2F1E"/>
             <Border IsVisible="{Binding ConfirmClearRouting}" Background="#F6E0DA" CornerRadius="8" Padding="10">
               <DockPanel>
@@ -426,10 +479,11 @@
         <ContentControl Grid.Row="{Binding SurfacesCard.Row}" Content="{Binding SurfacesCard}" ContentTemplate="{StaticResource PanelFoldedTemplate}" IsVisible="{Binding SurfacesCard.ShowsFolded}" Margin="0,0,0,8"/>
         <Border Classes="card" Padding="16" Grid.Row="{Binding SurfacesCard.Row}" Margin="0,0,0,12" IsVisible="{Binding SurfacesCard.ShowsFull}">
           <StackPanel Spacing="10">
-            <StackPanel Spacing="2">
-              <TextBlock Text="Surfaces" FontSize="20" FontWeight="SemiBold"/>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="close" Command="{Binding SurfacesCard.CloseCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
+                <TextBlock Classes="h2" Text="Surfaces and look" VerticalAlignment="Center"/>
+              </DockPanel>
               <TextBlock Text="{Binding SurfacesHeading}" Classes="muted small" TextWrapping="Wrap"/>
-            </StackPanel>
             <ItemsControl ItemsSource="{Binding SurfaceGroups}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:SurfaceGroupViewModel">
@@ -507,9 +561,18 @@
         <ContentControl Grid.Row="{Binding MapCard.Row}" Content="{Binding MapCard}" ContentTemplate="{StaticResource PanelFoldedTemplate}" IsVisible="{Binding MapCard.ShowsFolded}" Margin="0,0,0,8"/>
         <Border Classes="card" Padding="16" Grid.Row="{Binding MapCard.Row}" Margin="0,0,0,12" IsVisible="{Binding MapCard.ShowsFull}">
             <StackPanel Spacing="10">
-              <StackPanel Spacing="2">
-                <TextBlock Text="Map options" FontSize="20" FontWeight="SemiBold"/>
-                <TextBlock Text="{Binding OptSummary}" Classes="muted small" TextWrapping="Wrap"/>
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="close" Command="{Binding MapCard.CloseCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
+                <TextBlock Classes="h2" Text="Map options" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock Text="{Binding OptSummary}" Classes="muted small" TextWrapping="Wrap"/>
+              <StackPanel Spacing="6">
+                <TextBlock Text="Printed terrain map" Classes="muted small"/>
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                  <Button Content="{Binding BuildTerrainLabel}" Command="{Binding BuildTerrainCommand}" IsEnabled="{Binding !Busy}"/>
+                  <Button Content="Open PDF" Command="{Binding OpenTerrainPdfCommand}" IsVisible="{Binding HasTerrainPdf}"/>
+                  <Button Content="Open image" Command="{Binding OpenTerrainImageCommand}" IsVisible="{Binding HasTerrainImage}"/>
+                </WrapPanel>
               </StackPanel>
               <StackPanel Spacing="4">
                 <TextBlock Text="Area" Classes="muted small"/>
@@ -558,12 +621,9 @@
                 <TextBox Text="{Binding OptPrintPpm}" Width="120" HorizontalAlignment="Left" AutomationProperties.Name="Printed resolution in pixels per metre"/>
               </StackPanel>
               <TextBlock Text="{Binding OptError}" Foreground="#A32D2D" TextWrapping="Wrap" IsVisible="{Binding OptError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Classes="primary" Content="Apply" Command="{Binding ApplyOptionsCommand}"/>
-                <Button Content="Reset to defaults" Command="{Binding ResetOptionsCommand}"/>
-              </StackPanel>
+              <Button Content="Reset to defaults" Command="{Binding ResetOptionsCommand}" HorizontalAlignment="Left"/>
               <TextBlock Classes="muted small" TextWrapping="Wrap"
-                         Text="Saved for this course. The live map, the terrain map build and the hole sheets use them; hole sheets keep their own finer contours."/>
+                         Text="Saved for this course as you change them. The live map, the terrain map build and the hole sheets use them; hole sheets keep their own finer contours."/>
             </StackPanel>
         </Border>
         <ContentControl Grid.Row="{Binding HoleCard.Row}" Content="{Binding HoleCard}" ContentTemplate="{StaticResource PanelFoldedTemplate}" IsVisible="{Binding HoleCard.ShowsFolded}" Margin="0,0,0,8"/>
@@ -571,7 +631,7 @@
           <StackPanel Spacing="14">
             <DockPanel>
               <TextBlock DockPanel.Dock="Right" Text="{Binding HoleParYards}" Classes="muted" VerticalAlignment="Bottom"/>
-              <TextBlock Text="{Binding HoleTitle}" FontSize="20" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding HoleTitle}" FontSize="17" FontWeight="SemiBold"/>
             </DockPanel>
             <UniformGrid Columns="3" ColumnSpacing="8">
               <Border Background="{StaticResource Ground}" CornerRadius="8" Padding="10">
@@ -629,6 +689,14 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
+            <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="muted small" Text="{Binding HoleTitle, StringFormat='Take {0} to'}"/>
+                <Button Content="Hole design simulator" Command="{Binding HoleInSimulatorCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                <Button Content="Its yardage page" Command="{Binding HoleInYardageBookCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                <Button Content="Its readiness checks" Command="{Binding HoleChecksCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </Border>
 
@@ -637,10 +705,11 @@
         <Border Classes="card" Padding="16" Grid.Row="{Binding NoteCard.Row}" Margin="0,0,0,12" IsVisible="{Binding NoteCard.ShowsFull}">
           <StackPanel Spacing="10">
             <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="close" Command="{Binding NoteCard.CloseCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
               <Border DockPanel.Dock="Left" Width="24" Height="24" CornerRadius="12" Background="{Binding SelectedNote.KindBrush, FallbackValue=Gray}" Margin="0,0,10,0">
                 <TextBlock Text="{Binding SelectedNote.Number, FallbackValue=''}" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
               </Border>
-              <StackPanel Orientation="Horizontal"><TextBlock Text="Note" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/><Border Classes="workingtag" IsVisible="{Binding NoteCard.IsWorking}" VerticalAlignment="Center" Margin="8,0,0,0"><TextBlock Text="working on" FontSize="11" FontWeight="SemiBold" Foreground="#1F4D30"/></Border></StackPanel>
+              <StackPanel Orientation="Horizontal"><TextBlock Text="Note" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
             </DockPanel>
             <ListBox Classes="segmented" ItemsSource="{Binding NoteKinds}" SelectedItem="{Binding SelectedNote.Kind}" AutomationProperties.Name="Kind of note">
               <ListBox.ItemsPanel>
@@ -667,7 +736,8 @@
         <Border Classes="card" Padding="16" Grid.Row="{Binding SketchesCard.Row}" Margin="0,0,0,12" IsVisible="{Binding SketchesCard.ShowsFull}">
           <StackPanel Spacing="10">
             <DockPanel>
-              <Button DockPanel.Dock="Right" Content="Import scans…" Click="ImportScans_Click" IsEnabled="{Binding !Busy}" MinHeight="30" Padding="10,0"/>
+              <Button DockPanel.Dock="Right" Classes="close" Command="{Binding SketchesCard.CloseCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
+              <Button DockPanel.Dock="Right" Content="Import scans…" Margin="0,0,6,0" Click="ImportScans_Click" IsEnabled="{Binding !Busy}" MinHeight="30" Padding="10,0"/>
               <TextBlock Classes="h2" Text="Hole sketches" VerticalAlignment="Center"/>
             </DockPanel>
             <TextBlock Text="{Binding SketchSummary}" Classes="muted small" TextWrapping="Wrap"/>
@@ -731,7 +801,8 @@
         <Border Classes="card" Padding="16" Grid.Row="{Binding NotesCard.Row}" Margin="0,0,0,12" IsVisible="{Binding NotesCard.ShowsFull}">
           <StackPanel Spacing="8">
             <DockPanel>
-              <ToggleButton DockPanel.Dock="Right" Classes="pill" Content="+ Add note" IsChecked="{Binding PlacingNote}"/>
+              <Button DockPanel.Dock="Right" Classes="close" Command="{Binding NotesCard.CloseCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
+              <ToggleButton DockPanel.Dock="Right" Classes="pill" Content="+ Add note" IsChecked="{Binding PlacingNote}" Margin="0,0,6,0"/>
               <TextBlock Classes="h2" Text="Notes" VerticalAlignment="Center"/>
             </DockPanel>
             <TextBlock Text="{Binding NotesSummary}" Classes="muted small" TextWrapping="Wrap"/>
@@ -763,5 +834,6 @@
 
       </Grid>
     </ScrollViewer>
-  </Grid>
+    </Grid>
+  </DockPanel>
 </UserControl>

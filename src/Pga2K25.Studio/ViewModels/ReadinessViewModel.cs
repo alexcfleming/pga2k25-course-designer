@@ -37,6 +37,9 @@ public partial class ReadinessViewModel : ObservableObject
     [ObservableProperty] private IBrush _messageBrush = Brush.Parse("#1F4D30");
     [ObservableProperty] private bool _hasReport;
 
+    /// <summary>"39 of 46 checks from the course file pass."; blank until they have run.</summary>
+    public string PassText => _report is { } r ? $"{r.Checks.Count(c => c.Passed)} of {r.Checks.Count} checks from the course file pass." : "";
+
     public bool IsOverview => Tab == OverviewTab;
     public bool IsHoles => Tab == HolesTab;
     public bool IsChecklists => Tab == ChecklistsTab;
@@ -46,6 +49,35 @@ public partial class ReadinessViewModel : ObservableObject
     // Overview.
     public ObservableCollection<FindingViewModel> Findings { get; } = [];
     public ObservableCollection<string> Passes { get; } = [];
+    /// <summary>Checks that need nothing: notes for information, and those marked deliberate. Shown with the passes.</summary>
+    public ObservableCollection<FindingViewModel> Settled { get; } = [];
+    [ObservableProperty] private bool _showPasses;
+    [ObservableProperty] private bool _limitsOpen;
+
+    /// <summary>"7 things to look at": the file checks neither passing nor marked deliberate.</summary>
+    public string LookTitle => _report is null ? "Checking the course file" : OpenChecks switch
+    {
+        0 => "Nothing to look at",
+        1 => "1 thing to look at",
+        _ => $"{OpenChecks} things to look at",
+    };
+
+    public string PassesLabel
+    {
+        get
+        {
+            if (ShowPasses) return "Hide what passes";
+            int passed = _report?.Checks.Count(c => c.Passed) ?? 0, marked = (_report?.Checks.Count ?? 0) - passed - OpenChecks;
+            return $"Show the {passed} that pass" + (marked > 0 ? $" and {marked} marked deliberate" : "");
+        }
+    }
+
+    partial void OnShowPassesChanged(bool value) => OnPropertyChanged(nameof(PassesLabel));
+    [RelayCommand] private void TogglePasses() => ShowPasses = !ShowPasses;
+    [RelayCommand] private void OpenLimits() { Tab = OverviewTab; LimitsOpen = true; }
+    [RelayCommand] private void CloseLimits() => LimitsOpen = false;
+    [RelayCommand] private void OpenChecklists() => Tab = ChecklistsTab;
+    [RelayCommand] private void BackToOverview() => Tab = OverviewTab;
     /// <summary>The Macdonald score card: the course on C.B. Macdonald's ideal course table (Info, never a gate).</summary>
     public ObservableCollection<MacdonaldRowViewModel> MacdonaldRows { get; } = [];
     [ObservableProperty] private bool _hasMacdonald;
@@ -61,8 +93,6 @@ public partial class ReadinessViewModel : ObservableObject
     [ObservableProperty] private double _overallWidth;
     [ObservableProperty] private string _overallText = "";
     [ObservableProperty] private string _sourceText = "";
-    [ObservableProperty] private string _passCount = "";
-    [ObservableProperty] private string _openCount = "";
     /// <summary>File checks still to fix or mark deliberate (the menu's badge).</summary>
     [ObservableProperty] private int _openChecks;
 
@@ -115,7 +145,7 @@ public partial class ReadinessViewModel : ObservableObject
         _showHole = showHole;
         StatePath = ReadinessStore.PathFor(outputDir);
         _state = ReadinessStore.Load(StatePath);
-        foreach (var t in Tabs) TabButtons.Add(new TabViewModel(t, t == Tab, () => Tab = t));
+        foreach (var t in Tabs.Where(t => t != OverviewTab)) TabButtons.Add(new TabViewModel(t, t == Tab, () => Tab = t));
         foreach (var s in Checklist.Stages) StageNav.Add(new StageNavViewModel(s.Id, s.Title, s.Id == StageId, () => PickStage(s.Id)));
         LoadTexts();
         LoadLimits();
@@ -148,7 +178,7 @@ public partial class ReadinessViewModel : ObservableObject
 
     [RelayCommand] private void Rerun()
     {
-        if (Busy) return;
+        if (Busy) { _rerunAgain = true; return; }
         Busy = true;
         Show("Checking the course file…");
         var limits = _state.Limits;
@@ -169,8 +199,9 @@ public partial class ReadinessViewModel : ObservableObject
                     Busy = false;
                     SourceText = $"Checked against {Path.GetFileName(_coursePath)} · read {DateTime.Now:d MMM, HH:mm} · back tees" +
                                  $" · {limits.DesignDriveMinYards:0}–{limits.DesignDriveMaxYards:0}-yd design tee shot" + (limits.TestDriveYards is double d ? $", {d:0}-yd test drive" : "");
-                    Show($"{report.Checks.Count(c => c.Passed)} of {report.Checks.Count} course-file checks pass.");
+                    Show("");
                     RebuildAll();
+                    if (_rerunAgain) { _rerunAgain = false; Rerun(); }   // a limit changed while these were running
                 });
             }
             catch (Exception ex)
@@ -209,9 +240,8 @@ public partial class ReadinessViewModel : ObservableObject
         GateDetail = ready ? "Every check is cleared and the sign-off is complete." : string.Join(" · ", blockers);
         GateBrush = Brush.Parse(ready ? "#2D6A42" : "#B4471F");
         int cleared = _report.Checks.Count(c => ReadinessEvaluator.IsCleared(c, _state));
-        PassCount = $"{cleared} file checks cleared";
-        OpenCount = $"{_report.Checks.Count - cleared} to fix or mark deliberate";
         OpenChecks = _report.Checks.Count - cleared;
+        foreach (var name in new[] { nameof(LookTitle), nameof(PassText), nameof(PassesLabel) }) OnPropertyChanged(name);
         foreach (var nav in StageNav)
         {
             var p = progress.FirstOrDefault(x => x.Id == nav.Id);
@@ -251,20 +281,38 @@ public partial class ReadinessViewModel : ObservableObject
         RebuildMacdonald();
         Findings.Clear();
         Passes.Clear();
+        Settled.Clear();
         if (_report is null) return;
         foreach (var c in _report.Checks.OrderByDescending(c => c.Severity).ThenBy(c => c.Title))
         {
             if (c.Id == "macdonald") continue;   // shown as its own card
             if (c.Severity == Severity.Pass) { Passes.Add($"{c.Title}. {c.Detail}"); continue; }
-            Findings.Add(new FindingViewModel(c, _state, _showHole, changed => { Save(); RefreshSummary(); RebuildItems(); RebuildGateItems(); }));
+            (ReadinessEvaluator.IsCleared(c, _state) ? Settled : Findings).Add(new FindingViewModel(c, _state, _showHole, FindingChanged));
         }
+    }
+
+    /// <summary>
+    /// A reason was typed, or a check marked or reopened. A marked one stays where it is, with room for the reason, and
+    /// joins the settled list the next time the checks run.
+    /// </summary>
+    void FindingChanged(bool marked)
+    {
+        Save();
+        RefreshSummary();
+        RebuildItems();
+        RebuildGateItems();
     }
 
     void LoadLimits()
     {
         var L = _state.Limits;
         Limits.Clear();
-        void Add(string key, string label, double? v) => Limits.Add(new LimitRowViewModel(key, label, v is double x ? x.ToString("0.##", Inv) : ""));
+        void Add(string key, string label, double? v)
+        {
+            var row = new LimitRowViewModel(key, label, v is double x ? x.ToString("0.##", Inv) : "");
+            row.PropertyChanged += (_, _) => (_limitSave ??= new SaveSoon(ApplyLimits, 1.5)).Touch();   // the checks run again, so wait for the typing to finish
+            Limits.Add(row);
+        }
         Add("teeMin", "Design tee shot from (yds)", L.DesignDriveMinYards);
         Add("teeMax", "Design tee shot to (yds)", L.DesignDriveMaxYards);
         Add("drive", "Test drive, recorded (yds)", L.TestDriveYards);
@@ -317,7 +365,10 @@ public partial class ReadinessViewModel : ObservableObject
         Add("pinSteep", "Pin slope at the cup under (%)", L.PinSteepPct);
     }
 
-    [RelayCommand] private void ApplyLimits()
+    SaveSoon? _limitSave;
+    bool _rerunAgain;
+
+    void ApplyLimits()
     {
         var L = _state.Limits;
         var bad = new List<string>();
@@ -436,7 +487,24 @@ public partial class ReadinessViewModel : ObservableObject
         UpdateHoleQaTotals();
     }
 
+    /// <summary>Raised when a hole's card is opened here, so the other tools open on it.</summary>
+    public event Action<int>? HolePicked;
+
+    /// <summary>The hole checks tab, on the hole in hand.</summary>
+    public void ShowHoleChecks() => Tab = HolesTab;
+
+    public void GoToHole(int hole)
+    {
+        if (hole != _selectedHole) Open(hole);
+    }
+
     void SelectHole(int hole)
+    {
+        Open(hole);
+        HolePicked?.Invoke(hole);
+    }
+
+    void Open(int hole)
     {
         _selectedHole = hole;
         foreach (var r in HoleQaRows) r.IsSelected = r.Hole == hole;
@@ -855,7 +923,7 @@ public sealed class StageRowViewModel(StageProgress p)
     public string Title { get; } = p.Title;
     public string Count { get; } = $"{p.Done} / {p.Total}";
     public string Note { get; } = p.Note;
-    public double BarWidth { get; } = p.Total == 0 ? 0 : 260.0 * p.Done / p.Total;
+    public double BarWidth { get; } = p.Total == 0 ? 0 : 258.0 * p.Done / p.Total;
     public IBrush BarBrush { get; } = Brush.Parse(p.Complete ? "#2D6A42" : "#7FA88A");
 }
 

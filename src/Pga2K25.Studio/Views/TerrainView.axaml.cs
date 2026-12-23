@@ -191,6 +191,9 @@ public partial class TerrainView : UserControl
         ((RotateTransform)_northArrow.RenderTransform!).Angle = _map.RotationDegrees;
     }
 
+    /// <summary>A tool picked from the menu closes the menu.</summary>
+    void Tool_Click(object? sender, RoutedEventArgs e) => this.FindControl<Button>("ToolsButton")?.Flyout?.Hide();
+
     void ZoomIn_Click(object? sender, RoutedEventArgs e) => _map.ZoomBy(1.25);
     void ZoomOut_Click(object? sender, RoutedEventArgs e) => _map.ZoomBy(1 / 1.25);
     void RotateLeft_Click(object? sender, RoutedEventArgs e) => _map.RotateBy(-15);

@@ -12,11 +12,12 @@ namespace Pga2K25.Studio.ViewModels;
 /// <summary>The workspace's section menu, recent courses, measurements page and per-course settings.</summary>
 public partial class WorkspaceViewModel
 {
-    public const string TerrainSection = "Terrain map", MeasurementsSection = "Measurements", SettingsSection = "Course settings",
+    public const string HomeSection = "Course home", TerrainSection = "Terrain map", MeasurementsSection = "Measurements", SettingsSection = "Course setup",
         EstimateInputsSection = "Estimate inputs", EstimateProduct = "Construction estimate", ReadinessSection = "Publish readiness",
-        HoleSimSection = "Hole design simulator", RoutingLabSection = "Routing Lab", OverheadSection = "Overhead playthrough";
+        HoleSimSection = "Hole design simulator", RoutingLabSection = "Routing Lab", OverheadSection = "Playthrough video";
 
-    [ObservableProperty] private string _section = TerrainSection;
+    [ObservableProperty] private string _section = HomeSection;
+    public bool IsHome => Section == HomeSection;
     public bool IsTerrain => Section == TerrainSection;
     public bool IsMeasurements => Section == MeasurementsSection;
     public bool IsCourseSettings => Section == SettingsSection;
@@ -32,8 +33,8 @@ public partial class WorkspaceViewModel
     /// <summary>The overhead playthrough, made when the section first opens; its clip pauses when the section is left.</summary>
     [ObservableProperty] private OverheadViewModel? _overhead;
 
-    /// <summary>The height strip (the sea datum) beside the page title: only where heights are read, the terrain map and measurements.</summary>
-    public bool ShowsHeightStrip => IsTerrain || IsMeasurements;
+    /// <summary>The height strip (the sea datum) beside the page title: only where heights are compared, on Measurements.</summary>
+    public bool ShowsHeightStrip => IsMeasurements;
     public bool ShowsModelCheck => ShowsHeightStrip && HasModelCheck;
     partial void OnHasModelCheckChanged(bool value) => OnPropertyChanged(nameof(ShowsModelCheck));
 
@@ -55,6 +56,7 @@ public partial class WorkspaceViewModel
 
     partial void OnSectionChanged(string value)
     {
+        OnPropertyChanged(nameof(IsHome));
         OnPropertyChanged(nameof(IsTerrain));
         OnPropertyChanged(nameof(IsMeasurements));
         OnPropertyChanged(nameof(IsCourseSettings));
@@ -71,32 +73,48 @@ public partial class WorkspaceViewModel
         {
             HoleSim = new HoleSimViewModel(Entry.Path, Entry.Name, OutputFolder) { Credit = Settings.Credit };
             HoleSim.ShowIn3D = ShowShotsIn3D;
+            HoleSim.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(HoleSimViewModel.SelectedHoleNumber)) FollowHole(HoleSim.SelectedHoleNumber); };
         }
         HoleSim?.SetActive(value == HoleSimSection);
         if (value == RoutingLabSection && RoutingLab is null) RoutingLab = new RoutingLabViewModel(Entry.Path, Entry.Name, OutputFolder, Settings.Credit);
         if (value == OverheadSection && Overhead is null) Overhead = new OverheadViewModel(Entry.Path, Entry.Name, OutputFolder, Settings.Credit);
         Overhead?.SetActive(value == OverheadSection);
+        EstimateInputs?.Flush();   // leaving it: anything just typed is saved
         if (value == EstimateInputsSection) OpenEstimateInputs();
         if (value == SettingsSection) { LoadCourseFileNotes(); RefreshSettingsSummaries(); }
-        if (value == ReadinessSection && Readiness is null)
-        {
-            Readiness = new ReadinessViewModel(Entry.Path, OutputFolder, Entry.Name, hole =>
-            {
-                Section = TerrainSection;
-                SelectHole(hole, centre: true);
-            });
-            WatchReadiness(Readiness);
-        }
-        foreach (var s in AllNav) s.IsSelected = s.Label == value;
+        if (value == ReadinessSection) OpenReadiness();
+        TakeHoleTo(value);
+        ShowMenuSelection();
         ProductViewer = Products.All.FirstOrDefault(p => p.Name == value && p.Name != TerrainSection) is { } product
             ? NewViewer(product)
             : null;
     }
 
-    ProductViewerViewModel NewViewer(ProductDefinition product) => product.Name switch
+    /// <summary>Makes the readiness page, which runs its checks in the background. The home page needs the count too.</summary>
+    void OpenReadiness()
     {
-        ScorecardProduct => new(product, _place, () => BuildAsync([product]), ScorecardStyles()),
-        IllustrationsProduct => new(product, _place, () => BuildAsync([product]), IllustrationStyles()),
+        if (Readiness is not null) return;
+        Readiness = new ReadinessViewModel(Entry.Path, OutputFolder, Entry.Name, hole =>
+        {
+            Section = TerrainSection;
+            SelectHole(hole, centre: true);
+        });
+        Readiness.HolePicked += FollowHole;
+        WatchReadiness(Readiness);
+    }
+
+    ProductViewerViewModel NewViewer(ProductDefinition product)
+    {
+        var viewer = MakeViewer(product);
+        viewer.GoToHole(_selectedHole);
+        viewer.HolePicked += FollowHole;
+        return viewer;
+    }
+
+    ProductViewerViewModel MakeViewer(ProductDefinition product) => product.Name switch
+    {
+        ScorecardProduct => new(product, _place, () => BuildAsync([product]), ScorecardStyles(), saved: CourseSaved, buildStyles: s => BuildAsync([product], s)),
+        IllustrationsProduct => new(product, _place, () => BuildAsync([product]), IllustrationStyles(), saved: CourseSaved, buildStyles: s => BuildAsync([product], s)),
         GreensBookProduct => new(product, _place, () => BuildAsync([product]),
             green3D: new Green3DChoicesViewModel(Settings.ExtrasFor(Entry.Path, Entry.Id), _place, Settings.Save)),
         YardageProduct => new(product, _place, () => BuildAsync([product]), YardageChoices(), stylesLabel: "Add:"),
@@ -133,10 +151,9 @@ public partial class WorkspaceViewModel
     List<StyleChoiceViewModel> IllustrationStyles()
     {
         var picked = Settings.ExtrasFor(Entry.Path, Entry.Id).IllustrationLookKinds();
-        var looks = new[] { (Pga2K25.HoleIllustrations.IllustrationLook.Watercolour, "Watercolour"), (Pga2K25.HoleIllustrations.IllustrationLook.CooreCrenshaw, "Coore & Crenshaw"), (Pga2K25.HoleIllustrations.IllustrationLook.FriedEgg, "Fried Egg"), (Pga2K25.HoleIllustrations.IllustrationLook.Charcoal, "Charcoal"), (Pga2K25.HoleIllustrations.IllustrationLook.Engraved, "Engraved"), (Pga2K25.HoleIllustrations.IllustrationLook.Raynor, "Raynor"), (Pga2K25.HoleIllustrations.IllustrationLook.FieldGuide, "Field Guide"), (Pga2K25.HoleIllustrations.IllustrationLook.Oblique, "Oblique"), (Pga2K25.HoleIllustrations.IllustrationLook.TrentJones, "Trent Jones") };
-        return looks.Select(l => new StyleChoiceViewModel(l.Item2, picked.Contains(l.Item1), on =>
+        return Enum.GetValues<Pga2K25.HoleIllustrations.IllustrationLook>().Select(look => new StyleChoiceViewModel(Products.IllustrationNames[(int)look], picked.Contains(look), on =>
         {
-            Settings.ExtrasFor(Entry.Path, Entry.Id).SetIllustrationLook(l.Item1, on);
+            Settings.ExtrasFor(Entry.Path, Entry.Id).SetIllustrationLook(look, on);
             Settings.Save();
             return true;
         })).ToList();
