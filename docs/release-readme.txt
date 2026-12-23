@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 6.6.0
+COURSE DESIGNER STUDIO - release 6.7.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -24,8 +24,10 @@ Reads your .course files and makes printable products from them:
 And a Hole design simulator that plays one hole thousands of times, tee
 to cup, and values every shot in strokes gained, to test design
 changes and read each hole's strategy (with a strategy sheet per hole),
-and a Routing Lab for trying the holes in a different playing order
-(with checks for low sun, wind, crossing holes and crowded corridors).
+an Overhead playthrough that plays holes from straight above on a
+topographic map (and saves an MP4), and a Routing Lab for trying the
+holes in a different playing order (with checks for low sun, wind,
+crossing holes and crowded corridors).
 It is read only. It never changes or writes a course file. It works
 offline: the one online feature (wind data) is off unless you turn it on.
 
@@ -241,6 +243,36 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Terrain map page (new in 2.0.0): "Open PDF" and "Open image" at the
   top open the built terrain map, so you no longer need the folder.
+
+NEW IN 6.7.0
+Overhead playthrough: play one hole, or a run of holes, from straight
+above on a shaded topographic map (Design group in the left menu).
+- Pick the holes, tee, pin and player and press "Build playthrough".
+  The camera follows each shot, then walks on to the next tee, and a
+  height profile follows the ball.
+- "A" and "B" switch between two ways to play a hole, where it has two.
+  The shots are the hole design simulator's typical ones, in calm air.
+- "Save MP4" films it with sound, widescreen or phone shape. It needs
+  Microsoft Edge.
+- How high and how long a shot flies is only a picture (PLACEHOLDER).
+Two new hole illustration looks, under Styles to build on the Hole
+illustrations page:
+- Oblique: the hole painted from above and to one side of the tee, like
+  a printed yardage guide, with carries from every tee and a closer view
+  of the green. Heights are drawn 1.5 times true.
+- Trent Jones: an overhead charcoal sketch on a tall strip, inspired by
+  a 1938 brochure sketch by Robert Trent Jones Sr.
+Two new scorecard maps, under Styles to build on the Scorecard map page:
+- Hurdzan Style: the whole course painted as a landscape seen at an
+  angle, inspired by Michael Hurdzan's Erin Hills routing plan
+  (17 x 11 in, PNG and PDF).
+- Strantz Style: an ink routing plan in black, white and grey inside a
+  tooled-leather frame, with the scorecard stamped into the bottom rail,
+  inspired by the plans of Michael Strantz Studios (14 x 11 in, PNG and
+  PDF).
+Not checked yet: the overhead playthrough and the four new styles have
+not been run on Windows, Hurdzan Style has not been tried on a real wooded
+course, and Strantz Style has not been tried on a real course with ponds.
 
 NEW IN 6.6.0
 Better sea water in the 3D view.
