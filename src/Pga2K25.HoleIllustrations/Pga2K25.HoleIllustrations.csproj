@@ -13,6 +13,8 @@
   <ItemGroup>
     <!-- Lora (SIL OFL 1.1), the plates' only face, shipped with the app so plates render the same anywhere. -->
     <None Include="..\..\assets\fonts\lora\*" Link="fonts\lora\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Libre Bodoni (SIL OFL 1.1), the oblique plates' face. -->
+    <None Include="..\..\assets\fonts\bodoni\*" Link="fonts\bodoni\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>
