@@ -75,6 +75,7 @@ public static class View3DBuilder
         var picture = GroundPicture.Build(scene, options);
         log?.Report($"Ground picture: {picture.Width:N0} × {picture.Height:N0} px ({picture.PixelsPerMetre:0.##} px/m), {picture.Jpeg.Length / 1024.0 / 1024:0.0} MB.");
         return Resource("view3d.html")
+            .Replace("/*{{LOOK}}*/", Resource("look.js"))
             .Replace("{{TITLE}}", System.Net.WebUtility.HtmlEncode(name))
             .Replace("{{GREENS}}", greens ?? "null")
             .Replace("{{PLAY}}", (play ?? "null").Replace("</", "<\\/"))
@@ -82,6 +83,7 @@ public static class View3DBuilder
             .Replace("{{SCENE}}", SceneJson(scene, name))
             .Replace("{{HEIGHTS}}", HeightsBase64(scene))
             .Replace("{{PICTURE}}", Convert.ToBase64String(picture.Jpeg))
+            .Replace("{{KINDS}}", Convert.ToBase64String(picture.Kinds))
             .Replace("/*{{THREE}}*/", ThreeJs());
     }
 

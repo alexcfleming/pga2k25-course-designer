@@ -12,7 +12,7 @@
     routes.visible = false; labels.visible = false;
     contour.step.value = 1 / FT; contour.every.value = 5; contour.on.value = 1; $('tContours').checked = true;
     // The hole's model ends a little past play: haze hides its edges.
-    scene.fog = new T.Fog(HAZE, 260, Math.max(900, span * 1.5));
+    scene.fog = new T.FogExp2(FAR, 0.0009);
 
     // ---- small helpers in game X/Z ----
     const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], len = v => Math.hypot(v[0], v[1]);
@@ -310,7 +310,7 @@
       anim = null; coast = null; if (walk) endWalk(false);
       P.copy(p); TP.copy(P); L.copy(l); TL.copy(L); VP.set(0, 0, 0); VL.set(0, 0, 0);
       camera.position.copy(P); camera.lookAt(L); sky.position.copy(P);
-      greensNear(); shade(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
+      greensNear(); dress(P, L); shade(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
     }
 
     // ---- playing ----

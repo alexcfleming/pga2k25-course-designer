@@ -14,6 +14,7 @@ On the **Map** page, **3D** swaps the map for the model. The first time takes a 
 - **Walk the course** walks the routing about 2.4 m above the ground: each hole from its back tee along the line of play to the green, then straight on to the next tee (at twice the pace between holes). It starts from the selected hole, or hole 1. Contour lines switch on at 1 ft (every fifth heavier) for the walk and go back to how they were when it ends. **Space** pauses and carries on; while paused you can drag and zoom to look round, and Space walks on from where it stopped. **+** and **−** change the pace (18 mph to start), picking a hole walks on from its tee, and **Esc** or **Stop walking** ends it. At the 18th green it backs out to the whole course.
 - **Hole** goes to the selected hole's tee again; **Whole course** backs out to the whole course.
 - **Greens up close.** Within about 80 m of a green, the map's green gives way to the greens book's own: its 0.25 m ground at true scale, coloured as the course's greens book is (elevation or slope, from its 3D green choices), with its contours, slope arrows and each pin's cup and height against the green's centre. A key at the bottom right names the hole and gives the colour range. The greens book's ground is finer than the map's, so the green is lifted just clear of the map's ground (about 0.1 m on Cassimbo) with a grey skirt down to it. **Greens book greens up close** in the panel turns it off.
+- **Native grass up close** (7.1): within about 75 m of the eye, native ground grows tufts of grass. They are made up, for looks: the course file holds no grass. They stand in the same spots every time, only on native ground, and the box in the panel turns them off. A computer that draws the view slowly (under about 14 pictures a second for a while) turns them off by itself, once.
 - The panel at the top right turns trees, contour lines, routing lines, hole numbers, shadows and the close-up greens on and off, and moves the sun through the day. **Moving waves** (only when there is a sea, off to start with) sets the sea's swell and foam moving; the page then draws all the time instead of on demand, about 30 pictures a second.
 - The readout at the bottom left gives the height and slope under the pointer.
 - **Open in browser** opens the same page in your web browser.
@@ -58,15 +59,17 @@ The clip's four sounds are recordings from Freesound, cut to one hit each (32 kH
 | Water colour | Sea and ponds take their colour from the depth of ground under them: pale and clear over the shallows, dark over deep water, fading out at the shore. Seen low they reflect the sky, and fine ripples break up the sun's highlight, which is softened from far off. The water stands still unless **Moving waves** is ticked. |
 | Swell and foam | Sea only; ponds stay calm. A low swell runs from the middle of the sea towards the middle of the land, with broken foam in the shallows along the shore. Both are drawn by light and colour on a flat surface, and both fade out where there is little open sea within about 60 m (creeks, narrow inlets). They are for looks: not a wave or tide model, and the course's wind isn't used. |
 | Surfaces | Rough, fairway (with mowing stripes), green and fringe, bunkers, waste, paths and roads, from the same layers the scorecard maps use. |
-| Trees and bushes | Every one placed singly, where the file puts it. Scatter groups and planted areas get the right number, at made-up spots (the game scatters them from a seed the file doesn't hold). |
+| Surface texture | Turf, sand, native ground and bare rock on steep native faces have their own fine detail, and the sand just inside a bunker's edge is shaded as a lip. All of it is light and colour on the same ground: heights and surface edges are unchanged. |
+| Sky | Clouds and a sun, standing where the light comes from. For looks: not the course's weather. |
+| Trees and bushes | Every one placed singly, where the file puts it. Scatter groups and planted areas get the right number, at made-up spots (the game scatters them from a seed the file doesn't hold). The spots are the same every time, and are the ones the hole simulator's shots meet. |
 | Holes | Routing line, tee markers, a flag at the first pin, and numbers at tee and green. |
 | Contours | Drawn from each pixel's height at the terrain map's interval, every fifth one heavier. |
 
 Not shown, or only roughly:
 
-- **The game's look.** Its tree models, grasses and lighting aren't available. Trees are three stand-in shapes (broadleaf, conifer, bush) sized from the plant's scale and tinted by species.
-- **Trees right beside the eye.** Anything of a tree within 20 m of the camera is cut away, so a tee or green among trees still gives a clear view; the tree keeps its shadow.
-- **Grass and flowers**, and anything the game plants by itself (that vegetation isn't in the course file).
+- **The game's look.** Its tree models, grasses and lighting aren't available. Trees are three leafy stand-in shapes (broadleaf, conifer, bush; simpler ones beyond 160 m) sized from the plant's scale and tinted by species.
+- **Trees right beside the eye.** Anything of a tree within 20 m of the camera (3 m for a bush) is cut away, so a tee or green among trees still gives a clear view; the tree keeps its shadow.
+- **The course's grass and flowers** (the native grass up close is made up), and anything the game plants by itself (that vegetation isn't in the course file).
 - **Rocks, buildings and other props.**
 - **The sun's real path.** The view opens lit by the course's own sun (the clock reads "as in game"), so shadows fall the game's way. The game's sun runs a circle across the sky: at noon it stands at the course's sun orientation (a compass bearing), at its sun inclination above the horizon, and it rises 90° to the left of that bearing and sets 90° to the right, 15° an hour; the time of day places it on that circle. Moving the slider moves the sun along the same circle. This was checked in game: on a test plot the shadows fell within 7° of where it puts them and the sun's height came out within 1.5°.
 - **Pre-made hills**, as on the terrain map.
@@ -76,8 +79,9 @@ Not shown, or only roughly:
 `src/Pga2K25.View3D`:
 
 - **`Scene3D`** turns a `TerrainSurvey` into an engine-neutral scene: heights on a grid, water surfaces, plants and holes. Studio passes the live map's survey (`Scene3D.From`), so the two never disagree.
-- **`GroundPicture`** draws the draped picture with SkiaSharp, looking straight down: flat colour only, the page does the lighting.
-- **`View3DBuilder`** packs everything into `Web/view3d.html`: the scene as JSON, the heights as gzipped 16-bit steps, the picture as a JPEG, and three.js itself.
+- **`GroundPicture`** draws the draped picture with SkiaSharp, looking straight down: flat colour only, the page does the lighting. It also draws a second, plain picture of what each spot is (red sand, green mown grass, blue bare ground, black native; red and blue together waste), which tells the page's shader where each texture goes and where grass may grow.
+- **`View3DBuilder`** packs everything into `Web/view3d.html`: the scene as JSON, the heights as gzipped 16-bit steps, the picture as a JPEG, the surface picture as a PNG, and three.js itself.
+- **`Web/look.js`** (7.1) is the natural look: the sky, the ground's detail, the leafy plants and the native grass. It is put inside the page's own script. Whatever draws a picture must call `dress(eye, look)` first: it sorts the plants into near and far and fills in the grass round the eye.
 - **three.js r159** (MIT) is bundled as `Web/three.min.js`. It is the last release with a classic, non-module build, which is what lets the page be one file.
 
 Two things to know when changing it:

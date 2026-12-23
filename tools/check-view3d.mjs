@@ -178,6 +178,15 @@ try {
     check("unticking the box hides it", off.n === 0 && off.k === "none");
   }
 
+  // The made-up native grass: none from high above; unticking its box clears it. Every plant is drawn once, near or far.
+  const grass = await js(`(() => { const v = view3d, b = document.getElementById('tGrass'), tick = on => { b.checked = on; b.onchange(); __step(2); };
+    v.choose(null); __step(400); const high = v.state().grass, plants = v.state().plantsDrawn.near + v.state().plantsDrawn.far === v.state().plants;
+    let most = 0; for (const h of v.holes.slice(0, 4)) { v.showHole(h.n, 'tee'); __step(400); most = Math.max(most, v.state().grass); }
+    tick(false); const off = !v.scene.children.some(m => m.userData.count && m.visible); tick(true); return { high, most, off, plants }; })()`);
+  check("native grass grows near the eye only", grass.high === 0 && grass.most > 0, `${grass.most} tufts at most`);
+  check("unticking its box clears the grass", grass.off);
+  check("every plant is drawn once", grass.plants);
+
   // Moving waves (courses with a sea): off to start with, runs while ticked, and stops the page drawing when unticked.
   const waves = await js(`(() => {
     const b = document.getElementById('tWaves'), v = view3d; if (document.getElementById('wavesRow').style.display === 'none') return { none: true };

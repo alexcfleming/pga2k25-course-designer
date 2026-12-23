@@ -174,6 +174,7 @@ public sealed class FlatTerrain : ITerrainModel
     public static FlatTerrain Instance { get; } = new();
     public string Id => "flat";
     public string Name => "Flat";
+    public bool HasRelief => false;
     public double HeightFt(FramePoint p) => 0;
     public FramePoint Slope(FramePoint p) => new(0, 0);
 }
@@ -186,11 +187,17 @@ public sealed class CompositeTerrain(GreenSurface green, ITerrainModel? fairway)
     readonly double _datum = -(fairway?.HeightFt(green.GreenPoint) ?? 0);
     public string Id => $"{green.TerrainId}+{fairway?.Id ?? "flat"}";
     public string Name => fairway is null ? $"{green.TerrainName} on the green, flat elsewhere" : $"{green.TerrainName} on the green, {fairway.Name} elsewhere";
+    /// <summary>With no fairway model the green's heights stand alone, so nothing can be said of a shot's way there.</summary>
+    public bool HasRelief => fairway is { HasRelief: true };
     public double HeightFt(FramePoint p) => green.InRaster(p) ? green.HeightFt(p) - _datum : fairway?.HeightFt(p) ?? 0;
     public FramePoint Slope(FramePoint p) => green.InRaster(p) ? green.Slope(p) : fairway?.Slope(p) ?? new FramePoint(0, 0);
 }
 
-public readonly record struct ShotOutcome(FramePoint Landing, FramePoint Finish, Ground Lie, double After, int Penalty);
+public readonly record struct ShotOutcome(FramePoint Landing, FramePoint Finish, Ground Lie, double After, int Penalty)
+{
+    /// <summary>What stopped the shot in the air, if anything did (<see cref="Flight"/>).</summary>
+    public FlightStop Stop { get; init; }
+}
 
 /// <summary>
 /// One shot at the green, and what it leaves. The golfer aims at a point, works out the plays-like distance (height
@@ -249,13 +256,16 @@ public static class ShotEngine
             windSide = asd * (miss - 1);                  // the drift less the allowance aimed off for it
         }
         var land = from + dir * (carryGround + windCarry + slopeCarry + distanceDraw * sdD) + right * (windSide + slopeSide + sideDraw * sdS);
+        var (stopAt, stop) = Flight.End(c.Hole.Trees, c.Ground.Flight, c.Terrain, from, land, fromTee, distanceDraw, sideDraw);
+        land = stopAt;
         double mu = c.Ground.For(Ground.Green).Friction;
         double speed = Math.Sqrt(2 * mu * GreenPhysics.Gravity * Math.Max(0.05, release * HoleFrame.Yard - HopOnGreen));
-        var fin = GeometryRun.Roll(c.Grid, c.Ground, land, dir, speed, c.Terrain);
+        // A ball stopped by a tree drops and stays; one that meets high ground bounces on from there.
+        var fin = stop == FlightStop.Tree ? land : GeometryRun.Roll(c.Grid, c.Ground, land, dir, speed, c.Terrain);
         var g = c.Grid.At(fin);
-        if (!value) return new ShotOutcome(land, fin, g, 0, 0);
+        if (!value) return new ShotOutcome(land, fin, g, 0, 0) { Stop = stop };
         var (after, penalty) = After(c, fin, g, pin);
-        return new ShotOutcome(land, fin, g, after, penalty);
+        return new ShotOutcome(land, fin, g, after, penalty) { Stop = stop };
     }
 
     /// <summary>Expected strokes left from a finish: putts on the green, the short-game map round it, the baseline beyond.</summary>
@@ -307,6 +317,15 @@ public static class ShotDraws
     /// </summary>
     public static double HashNormal(double a, double b, int salt)
     {
+        var (u1, u2) = Hash(a, b, salt);
+        return Math.Sqrt(-2 * Math.Log(1 - u1)) * Math.Cos(2 * Math.PI * u2);
+    }
+
+    /// <summary>The same as an even draw from 0 to 1.</summary>
+    public static double HashUniform(double a, double b, int salt) => Hash(a, b, salt).U1;
+
+    static (double U1, double U2) Hash(double a, double b, int salt)
+    {
         ulong h = unchecked((ulong)BitConverter.DoubleToInt64Bits(a) * 0x9E3779B97F4A7C15UL ^ (ulong)BitConverter.DoubleToInt64Bits(b) ^ (ulong)salt * 0xD1B54A32D192ED03UL);
         double Next()
         {
@@ -317,8 +336,8 @@ public static class ShotDraws
             z ^= z >> 31;
             return (z >> 11) * (1.0 / (1UL << 53));
         }
-        double u1 = Next(), u2 = Next();
-        return Math.Sqrt(-2 * Math.Log(1 - u1)) * Math.Cos(2 * Math.PI * u2);
+        double first = Next();
+        return (first, Next());
     }
 }
 

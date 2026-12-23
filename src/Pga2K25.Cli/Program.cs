@@ -1062,7 +1062,7 @@ static int HoleSimCommand(string path, string[] rest)
         {
             course = m.CourseName, hole = m.Number, tee = m.Tee.Name, pin, stamp = new { stamp.ModifiedUtc, stamp.Sha256 },
             readBack = Pga2K25.HoleSim.ReadBack.Rows(m), run.BaselineId, run.TeeExpected, run.Notes, settings,
-            aims = run.Aims.Select(a => new { a.Aim, a.ShareByGround, a.MeanYardsLeft, a.MedianYardsLeft, a.MeanSg, a.SgCi95, a.ExpectedStrokes, a.OutsideTableShare }),
+            aims = run.Aims.Select(a => new { a.Aim, a.ShareByGround, a.MeanYardsLeft, a.MedianYardsLeft, a.MeanSg, a.SgCi95, a.ExpectedStrokes, a.OutsideTableShare, a.TreeShare, a.HighGroundShare }),
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine($"Wrote {json}");
     }

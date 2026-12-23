@@ -7,7 +7,7 @@
     <Border Classes="card" Padding="16">
       <StackPanel Spacing="10">
         <TextBlock Classes="muted small" TextWrapping="Wrap"
-                   Text="Play one hole, or a run of holes, from straight above on a topographic map. The shots are the hole design simulator's typical ones along the lines it grades from the tee, in calm air. How high and how long a shot flies is estimated, for the picture only."/>
+                   Text="Play one hole, or a run of holes, from straight above on a topographic map. The shots are the hole design simulator's typical ones along the lines it grades from the tee, in calm air. How high and how long a shot flies is estimated; a tree or high ground in its way stops it."/>
         <WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="8">
           <StackPanel Spacing="2"><TextBlock Text="From hole" Classes="muted small"/>
             <ComboBox ItemsSource="{Binding Holes}" SelectedItem="{Binding FirstHole}" MinWidth="72" AutomationProperties.Name="From hole"/></StackPanel>

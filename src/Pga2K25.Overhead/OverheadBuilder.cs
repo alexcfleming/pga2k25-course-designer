@@ -51,7 +51,7 @@ public static class OverheadBuilder
         var plan = holes[0].Ways[0].Plan;
         string tee = options.TeeIndex is null ? "back tee" : $"tee {plan.Tee}";
         return $"{name}. {(string.IsNullOrWhiteSpace(options.Credit) ? "" : $"Course design by {options.Credit.Trim()}. ")}"
-            + $"Shots are the hole simulator’s: {plan.Player}, {tee}, pin {options.Pin}, {plan.Condition}. How high and how long they fly is only a picture. "
+            + $"Shots are the hole simulator’s: {plan.Player}, {tee}, pin {options.Pin}, {plan.Condition}. How high and how long they fly is estimated. "
             + $"{FieldGuideRenderer.StyleCredit}. {Attribution.Text}. {SoundCredit}.";
     }
 

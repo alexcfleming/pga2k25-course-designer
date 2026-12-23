@@ -19,7 +19,7 @@ public sealed record View3DOptions
     public double MaxPixelsPerMetre { get; init; } = 4;
 
     /// <summary>Most trees and bushes sent to the page; scatter groups and planted areas are thinned to fit.</summary>
-    public int MaxPlants { get; init; } = 60_000;
+    public int MaxPlants { get; init; } = PlantSpots.Limit;
 }
 
 /// <summary>What a plant looks like in the model: the file names the species, not its shape.</summary>
@@ -100,7 +100,6 @@ public sealed class Scene3D
     /// </summary>
     static (List<SceneSpecies> Species, List<ScenePlant> Plants, int InFile) Plant(TerrainSurvey survey, Vec2 min, Vec2 max, int limit)
     {
-        var planting = survey.Planting;
         var species = new List<SceneSpecies>();
         var index = new Dictionary<string, int>();
         int Id(PlantSpecies s)
@@ -113,56 +112,12 @@ public sealed class Scene3D
             }
             return id;
         }
-        static bool Woody(PlantSpecies s) => s.Kind is PlantKind.Tree or PlantKind.Bush;
         bool Dry(Vec2 p) => p.X >= min.X && p.X <= max.X && p.Z >= min.Z && p.Z <= max.Z
                             && !survey.IsWater(survey.Field.Sample(p)) && !survey.IsWet(p);
 
-        var singles = planting.Singles.Where(p => Woody(p.Species)).ToList();
-        var groups = planting.Groups.Where(g => Woody(g.Species)).ToList();
-        var areas = planting.Areas.Where(a => Woody(a.Species)).ToList();
-        int scattered = groups.Sum(g => g.Cluster.Count) + areas.Sum(a => a.Placed.EstimatedCount);
-        int inFile = singles.Count + scattered;
-        // Singles are kept whole; scatter is thinned evenly when the course holds more than the page should carry.
-        double keep = scattered == 0 ? 1 : Math.Clamp((limit - singles.Count) / (double)scattered, 0, 1);
-
-        var plants = new List<ScenePlant>();
-        foreach (var p in singles)
-            if (Dry(p.At)) plants.Add(new ScenePlant(p.At, Math.Clamp(p.Scale, 0.3, 4), Id(p.Species)));
-
-        var random = new Random(2025);
-        foreach (var g in groups)
-        {
-            int n = (int)Math.Round(g.Cluster.Count * keep);
-            for (int i = 0; i < n; i++)
-            {
-                double r = g.Cluster.Radius * Math.Sqrt(random.NextDouble()), a = random.NextDouble() * Math.Tau;
-                var at = g.Cluster.Centre + new Vec2(Math.Cos(a) * r, Math.Sin(a) * r);
-                if (Dry(at)) plants.Add(new ScenePlant(at, 0.8 + 0.4 * random.NextDouble(), Id(g.Species)));
-            }
-        }
-        foreach (var area in areas)
-        {
-            var o = area.Placed.Outline;
-            if (o.Count < 3) continue;
-            double x0 = o.Min(p => p.X), x1 = o.Max(p => p.X), z0 = o.Min(p => p.Z), z1 = o.Max(p => p.Z);
-            int n = (int)Math.Round(area.Placed.EstimatedCount * keep);
-            for (int i = 0, tries = 0; i < n && tries < n * 20; tries++)
-            {
-                var at = new Vec2(x0 + random.NextDouble() * (x1 - x0), z0 + random.NextDouble() * (z1 - z0));
-                if (!Inside(o, at)) continue;
-                i++;
-                if (Dry(at)) plants.Add(new ScenePlant(at, 0.8 + 0.4 * random.NextDouble(), Id(area.Species)));
-            }
-        }
-        return (species, plants, inFile);
-    }
-
-    static bool Inside(IReadOnlyList<Vec2> poly, Vec2 p)
-    {
-        bool inside = false;
-        for (int i = 0, j = poly.Count - 1; i < poly.Count; j = i++)
-            if ((poly[i].Z > p.Z) != (poly[j].Z > p.Z) && p.X < (poly[j].X - poly[i].X) * (p.Z - poly[i].Z) / (poly[j].Z - poly[i].Z) + poly[i].X)
-                inside = !inside;
-        return inside;
+        // The hole simulator's trees are these same spots, so a shot is stopped by a tree the page shows.
+        var spots = limit == PlantSpots.Limit ? PlantSpots.Of(survey.Course) : PlantSpots.Of(survey.Course, limit);
+        var plants = spots.Where(p => Dry(p.At)).Select(p => new ScenePlant(p.At, p.Scale, Id(p.Species))).ToList();
+        return (species, plants, PlantSpots.InFile(survey.Course));
     }
 }

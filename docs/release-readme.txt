@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.0.0
+COURSE DESIGNER STUDIO - release 7.1.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -244,6 +244,33 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.1.0
+A more natural 3D view and drone clip:
+- Leafy trees and bushes, textured turf, sand and rock, shaded bunker
+  lips, and a sky with clouds and a sun.
+- Tufts of native grass close to the eye. They are made up, for looks:
+  the course file holds no grass. "Native grass up close" in the panel at
+  the top right turns them off.
+- The ground, the surfaces and the trees you placed are where they were.
+  Trees and bushes in scatter groups and planted areas, whose spots are
+  made up, may have moved a little.
+- Drone clips no longer show other holes' tee markers and flags as specks
+  on the horizon.
+Shots that meet the course, in the Hole design simulator:
+- A tree in the way of a shot now stops it, and so does high ground when
+  terrain is on. This applies to every shot it plays, so the results of a
+  hole with trees in play will change. A hole with nothing in the way
+  gives the same results as before.
+- Three new rows under Ground in the assumptions set the rule, or turn it
+  off. How high shots fly, and how big the trees are, are estimates until
+  measured in the game.
+Better sketch import:
+- Scanned pages land on the right holes more often, lines are cleaner,
+  and greens keep their detail. Shapes are filled by type (fairway,
+  green, bunker, trees, tee); click one to correct it.
+Build the 3D view and drone clips again to see the new look.
+Not checked yet: 7.1.0 has not been run on Windows.
 
 NEW IN 7.0.0
 A simpler Studio. Every product and tool is still here, and what the
