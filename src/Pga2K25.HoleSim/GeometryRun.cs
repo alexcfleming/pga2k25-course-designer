@@ -10,6 +10,9 @@ public sealed record GroundParams(double Friction, double HopMetres, double Kept
 
 public sealed record GroundTable(double LandingSpeed, IReadOnlyDictionary<Ground, GroundParams> ByGround)
 {
+    /// <summary>What stops a ball in the air; null (the golfer fit, and tables made by hand) = nothing does.</summary>
+    public FlightRule? Flight { get; init; }
+
     public GroundParams For(Ground g) => ByGround.TryGetValue(g, out var p) ? p : ByGround[Ground.Native];
 }
 
@@ -62,6 +65,10 @@ public sealed record AimResult(
     IReadOnlyList<ShotSample> Samples)
 {
     public double Share(Ground g) => ShareByGround[(int)g];
+
+    /// <summary>Share of the drives a tree stopped, and share that flew into high ground (<see cref="Flight"/>).</summary>
+    public double TreeShare { get; init; }
+    public double HighGroundShare { get; init; }
 }
 
 public sealed record GeometryRunResult(
@@ -107,6 +114,14 @@ public static class GeometryRun
     public static (FramePoint Landing, FramePoint Finish) Drive(HoleModel hole, SurfaceGrid grid, GroundTable ground, PlayerProfile player, double aim,
         double carryDraw, double sideDraw, TerrainUse? terrain = null, ShotWind? wind = null)
     {
+        var (landing, finish, _) = Fly(hole, grid, ground, player, aim, carryDraw, sideDraw, terrain, wind);
+        return (landing, finish);
+    }
+
+    /// <summary>The same drive, with what stopped it in the air (<see cref="Flight"/>).</summary>
+    public static (FramePoint Landing, FramePoint Finish, FlightStop Stop) Fly(HoleModel hole, SurfaceGrid grid, GroundTable ground, PlayerProfile player, double aim,
+        double carryDraw, double sideDraw, TerrainUse? terrain = null, ShotWind? wind = null)
+    {
         var aimDir = hole.AimFrame.Length > 1e-6 ? hole.AimFrame * (1 / hole.AimFrame.Length) : new FramePoint(0, 1);
         var aimRight = new FramePoint(aimDir.Along, -aimDir.Lat);
         double carry = player.Carry + carryDraw * player.CarrySd;
@@ -125,8 +140,11 @@ public static class GeometryRun
             carry += (terrain.Model.HeightFt(new FramePoint(0, 0)) - terrain.Model.HeightFt(landing)) * terrain.YardsPerFootDrop;
             landing = aimDir * carry + aimRight * side;
         }
+        var (stopAt, stop) = Flight.End(hole.Trees, ground.Flight, terrain?.Model, new FramePoint(0, 0), landing, true, carryDraw, sideDraw);
+        landing = stopAt;
+        if (stop == FlightStop.Tree) return (landing, landing, stop);   // it drops from the tree and stays
         var finish = Roll(grid, ground, landing, landing * (1 / Math.Max(landing.Length, 1e-6)), ground.LandingSpeed, terrain?.Model);
-        return (landing, finish);
+        return (landing, finish, stop);
     }
 
     /// <summary>The generator for drive <paramref name="i"/> of a run: every aim (and the through-the-hole pricing) replays the same draws.</summary>
@@ -152,11 +170,13 @@ public static class GeometryRun
             int n = settings.SamplesPerAim;
             var counts = new int[Grounds.All.Count];
             var left = new double[n]; var sg = new double[n];
-            int outside = 0; var keep = new List<ShotSample>();
+            int outside = 0, trees = 0, high = 0; var keep = new List<ShotSample>();
             for (int i = 0; i < n; i++)
             {
                 var rng = SampleRandom(settings, i);   // same draws for every aim
-                var (landing, finish) = Drive(hole, grid, ground, player, aim, rng, terrain, wind);
+                double carryDraw = ShotDraws.Normal(rng), sideDraw = ShotDraws.Normal(rng);
+                var (landing, finish, stop) = Fly(hole, grid, ground, player, aim, carryDraw, sideDraw, terrain, wind);
+                if (stop == FlightStop.Tree) trees++; else if (stop == FlightStop.HighGround) high++;
                 var g = grid.At(finish);
                 counts[(int)g]++;
                 double d = finish.DistanceTo(pinF);
@@ -170,7 +190,7 @@ public static class GeometryRun
             double mean = sg.Average(), sd = Math.Sqrt(sg.Sum(x => (x - mean) * (x - mean)) / Math.Max(1, n - 1));
             Array.Sort(left);
             aims.Add(new AimResult(aim, counts.Select(c => c / (double)n).ToArray(), left.Average(), left[n / 2], mean,
-                1.96 * sd / Math.Sqrt(n), tee.Value - mean, outside / (double)n, keep));
+                1.96 * sd / Math.Sqrt(n), tee.Value - mean, outside / (double)n, keep) { TreeShare = trees / (double)n, HighGroundShare = high / (double)n });
         }
 
         string windText = wind is null ? "no wind" : WindNote(wind);
@@ -183,6 +203,15 @@ public static class GeometryRun
         if (!tee.Covered) notes.Add($"The tee distance ({pinF.Length:0} yds) is outside the baseline's tee rows; the nearest row was used.");
         var best = aims.OrderByDescending(a => a.MeanSg).First();
         if (best == aims[0] || best == aims[^1]) notes.Add($"The best aim ({best.Aim:+0;-0;0}) is at the edge of the sweep; the true best may lie further out.");
+        if (hole.Trees is { } stand && ground.Flight is { Trees: true })
+        {
+            var most = aims.MaxBy(a => a.TreeShare)!;
+            notes.Add($"Trees can stop a shot: {stand.Trees.Count:N0} near this hole" + (stand.Scattered > 0 ? $" ({stand.Scattered:N0} of them at made-up spots)" : "")
+                + $". They stop {best.TreeShare:P0} of drives at the best aim" + (most.TreeShare > best.TreeShare ? $", and at most {most.TreeShare:P0} (aim {most.Aim:+0;-0;0})." : ".")
+                + " Crown sizes and flight height are PLACEHOLDER.");
+        }
+        if (aims.Max(a => a.HighGroundShare) is var highest and >= 0.005)
+            notes.Add($"High ground stops {best.HighGroundShare:P0} of drives at the best aim, and at most {highest:P0}. Flight height is PLACEHOLDER.");
         double worstOutside = aims.Max(a => a.OutsideTableShare);
         if (worstOutside >= 0.005) notes.Add($"Up to {worstOutside:P0} of finishes at one aim fall outside the baseline's rows for their lie (valued at the nearest row, not extrapolated).");
         return new GeometryRunResult(player, pin, baseline.Id, tee.Value, tee.Coverage, aims, settings, notes) { Terrain = terrain, Wind = wind?.Setting ?? WindSetting.Calm };

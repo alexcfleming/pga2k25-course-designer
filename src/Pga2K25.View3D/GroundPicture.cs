@@ -23,7 +23,8 @@ public static class GroundPicture
     /// <summary>Width of the fringe drawn round each green, and of one mowing stripe on the fairways (m).</summary>
     const float FringeMetres = 1.6f, StripeMetres = 7f;
 
-    public sealed record Result(byte[] Jpeg, int Width, int Height, double PixelsPerMetre);
+    /// <param name="Kinds">The surface picture (PNG): see <see cref="KindsPng"/>.</param>
+    public sealed record Result(byte[] Jpeg, int Width, int Height, double PixelsPerMetre, byte[] Kinds);
 
     public static Result Build(Scene3D scene, View3DOptions options)
     {
@@ -85,7 +86,58 @@ public static class GroundPicture
 
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Jpeg, 88);
-        return new Result(data.ToArray(), w, h, 1 / sx);
+        return new Result(data.ToArray(), w, h, 1 / sx, KindsPng(scene, w, h));
+    }
+
+    /// <summary>The surface picture's longer side at most, pixels: the drone's ground picture is finer than its edges need.</summary>
+    const int MaxKinds = 4096;
+
+    /// <summary>
+    /// The same view as flat marks for what each spot is, so the page can draw sand, turf and native grass as such:
+    /// red sand, green mown grass (rough, fairway, green), blue bare ground (paths, roads, rocks, water beds, the shore),
+    /// red and blue together waste, black native ground.
+    /// </summary>
+    static byte[] KindsPng(Scene3D scene, int w, int h)
+    {
+        double shrink = Math.Min(1, MaxKinds / (double)Math.Max(w, h));
+        w = Math.Max(2, (int)Math.Round(w * shrink)); h = Math.Max(2, (int)Math.Round(h * shrink));
+        double sx = (scene.Width - 1) * scene.Cell / w, sz = (scene.Depth - 1) * scene.Cell / h;
+        SKColor sand = new(255, 0, 0), mown = new(0, 255, 0), bare = new(0, 0, 255), waste = new(255, 0, 255);
+        using var bitmap = new SKBitmap(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Opaque));
+        var survey = scene.Survey;
+        var rgba = new byte[w * h * 4];
+        Parallel.For(0, h, py =>
+        {
+            for (int px = 0; px < w; px++)
+            {
+                int i = (py * w + px) * 4;
+                rgba[i + 3] = 255;
+                if (survey.SeaLevelMetres is { } sea && survey.Field.Sample(new Vec2(scene.Origin.X + (px + 0.5) * sx, scene.Origin.Z + (py + 0.5) * sz)) < sea + 1) rgba[i + 2] = 255;
+            }
+        });
+        Marshal.Copy(rgba, 0, bitmap.GetPixels(), rgba.Length);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Scale((float)(1 / sx), (float)(1 / sz));
+            canvas.Translate((float)-scene.Origin.X, (float)-scene.Origin.Z);
+            var l = survey.Layers;
+            Fill(canvas, l.Grass, mown); Fill(canvas, l.Fairways, mown);
+            Fill(canvas, l.WasteAreas, waste); Stroke(canvas, l.WasteRibbons, waste); Dab(canvas, l.WasteBrushes, waste);
+            Stroke(canvas, l.Roads, bare); Fill(canvas, l.PathAreas, bare); Stroke(canvas, l.Paths, bare);
+            using (var fringe = new SKPaint { IsAntialias = true, Color = mown, Style = SKPaintStyle.StrokeAndFill, StrokeWidth = FringeMetres * 2, StrokeJoin = SKStrokeJoin.Round })
+            using (var path = Polygons(l.Greens, SKPathFillType.Winding))
+                canvas.DrawPath(path, fringe);
+            Fill(canvas, l.Greens, mown);   // fill and stroke in one can leave a gap where a green's outline runs the other way round
+            Fill(canvas, l.MergedBunkers(), sand);
+            Fill(canvas, l.WaterAreas, bare); Stroke(canvas, l.WaterRibbons, bare);
+            Maps.WaterWall.Draw(canvas, l.WaterWalls, l.WaterWallOver, x => Polygons([x], SKPathFillType.Winding), bare, bare, bare, 0.8f);
+            if (survey.InlandWater is { } water)
+                foreach (var body in water.Bodies) Fill(canvas, body.Shores, bare, SKPathFillType.EvenOdd);
+            Maps.RockArt.Draw(canvas, GreensBook.RockOutlines.For(survey.Course), o => Polygons([o], SKPathFillType.Winding), Maps.RockStyle.Flat(bare, bare, 0.3f));
+        }
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
     }
 
     static void DrawSurfaces(SKCanvas canvas, CourseLayers layers)

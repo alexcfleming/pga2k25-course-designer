@@ -13,6 +13,9 @@ public interface ITerrainModel
     string Name { get; }
     double HeightFt(FramePoint p);
 
+    /// <summary>False when there are no heights to clear between the ball and its landing (level ground).</summary>
+    bool HasRelief => true;
+
     /// <summary>Uphill gradient (rise over run, dimensionless) toward +Lat and +Along.</summary>
     FramePoint Slope(FramePoint p);
 }

@@ -68,6 +68,7 @@
   <label><input type="checkbox" id="tLabels" checked> Hole numbers</label>
   <label><input type="checkbox" id="tShadows" checked> Shadows</label>
   <label title="Within about 80 m of a green, show the greens book's own green there: its surface colours, contours, slope arrows and pins."><input type="checkbox" id="tGreens" checked> Greens book greens up close</label>
+  <label title="Made-up grass on native ground within about 75 m of the eye. The course file holds no grass, so it is for looks only."><input type="checkbox" id="tGrass" checked> Native grass up close</label>
   <label id="wavesRow" style="display:none" title="The sea's swell and foam move. The page then draws all the time, so it uses more power. Ponds stay still."><input type="checkbox" id="tWaves"> Moving waves</label>
   <div class="sun"><div><span>Sun</span><span id="clock"></span></div><input type="range" id="sun" min="5.5" max="20.5" step="0.25"></div>
 </div>
@@ -81,6 +82,7 @@
 <script id="play" type="application/json">{{PLAY}}</script>
 <script id="heights" type="text/plain">{{HEIGHTS}}</script>
 <script id="picture" type="text/plain">{{PICTURE}}</script>
+<script id="kinds" type="text/plain">{{KINDS}}</script>
 <script>/*{{THREE}}*/</script>
 <script>
 (async function () {
@@ -128,21 +130,17 @@
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
+/*{{LOOK}}*/
   const scene = new THREE.Scene();
-  const HAZE = new THREE.Color(0xcfe0ea);
-  scene.fog = new THREE.Fog(HAZE, span * 0.9, span * 7);
+  const HAZE = new THREE.Color(0xe7f0f5), FAR = new THREE.Color(0xc4d6e0);   // the sky at the horizon, and what far ground fades to
+  scene.fog = new THREE.FogExp2(FAR, 0.42 / span);
   const camera = new THREE.PerspectiveCamera(48, 1, 1.5, 40000);
 
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(30000, 24, 12), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x4f86c9) }, haze: { value: HAZE }, low: { value: new THREE.Color(0xb7c6c4) } },
-    vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 top, haze, low; varying vec3 d; void main(){ float y = normalize(d).y; vec3 c = y > 0.0 ? mix(haze, top, pow(y, 0.55)) : mix(haze, low, min(1.0, -y * 6.0)); gl_FragColor = vec4(c, 1.0); }',
-  }));
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(30000, 24, 12), skyMaterial());
   sky.renderOrder = -10; sky.frustumCulled = false;
   scene.add(sky);
 
-  const hemi = new THREE.HemisphereLight(0xdfeeff, 0x7d8466, 1.25);
+  const hemi = new THREE.HemisphereLight(0xcfe2ff, 0x6d6a4a, 1.05);
   const sun = new THREE.DirectionalLight(0xffffff, 2.6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
@@ -173,13 +171,17 @@
   groundGeo.setIndex(new THREE.BufferAttribute(index, 1));
   groundGeo.computeBoundingSphere();
 
-  const picture = new Image();
-  await new Promise((ok, no) => { picture.onload = ok; picture.onerror = () => no(new Error('picture')); picture.src = 'data:image/jpeg;base64,' + $('picture').textContent.trim(); })
-    .catch(() => {});
+  const load = (id, type) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(id)); i.src = 'data:image/' + type + ';base64,' + $(id).textContent.trim(); });
+  let picture, kindsPicture;
+  try { [picture, kindsPicture] = await Promise.all([load('picture', 'jpeg'), load('kinds', 'png')]); }
+  catch (e) { return fail('This browser could not read the ground picture (' + e.message + ').'); }
   const drape = new THREE.Texture(picture);
   drape.colorSpace = THREE.SRGBColorSpace;
   drape.anisotropy = renderer.capabilities.getMaxAnisotropy();
   drape.needsUpdate = true;
+  // Which surface each spot is: red sand, green mown, blue bare, black native.
+  const kinds = new THREE.Texture(kindsPicture);
+  kinds.anisotropy = 4; kinds.needsUpdate = true;
 
   // Contour lines are drawn by the ground's own shader from each pixel's height, so they stay sharp at any zoom.
   const contour = { on: { value: 0 }, step: { value: S.contourFeet / FT }, datum: { value: S.datum }, every: { value: S.indexEvery || 5 }, floor: { value: S.sea == null ? -1e9 : S.sea + 0.05 } };
@@ -196,6 +198,7 @@
          float major = (1.0 - smoothstep(1.0 * wi, 2.0 * wi, abs(fract(ei + 0.5) - 0.5))) * (1.0 - smoothstep(0.2, 0.5, wi));
          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.12, 0.07), max(minor * 0.42, major * 0.68));
        }`);
+    groundDetail(shader, kinds, kindsPicture.width / (maxX - G.minX));
   };
   const groundMesh = new THREE.Mesh(groundGeo, groundMat);
   groundMesh.receiveShadow = true; groundMesh.castShadow = true;
@@ -365,68 +368,51 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
 
   // ---- trees and bushes ----
   const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-  function part(geo, rgb, lumpy) {
-    geo = geo.index ? geo.toNonIndexed() : geo;
-    const p = geo.attributes.position;
-    if (lumpy) for (let i = 0; i < p.count; i++) {
-      const k = 1 + lumpy * (hash(Math.round(p.getX(i) * 31) + Math.round(p.getY(i) * 57) * 3 + Math.round(p.getZ(i) * 91) * 7) - 0.5);
-      p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k);
-    }
-    const c = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) c.set(rgb, i * 3);
-    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    return geo;
-  }
-  function join(parts) {
-    const n = parts.reduce((s, g) => s + g.attributes.position.count, 0), p = new Float32Array(n * 3), c = new Float32Array(n * 3);
-    let o = 0;
-    for (const g of parts) { p.set(g.attributes.position.array, o); c.set(g.attributes.color.array, o); o += g.attributes.position.count * 3; }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    geo.computeVertexNormals();
-    return geo;
-  }
-  const BARK = [0.62, 0.5, 0.4], LEAF = [1, 1, 1];
-  const shapes = [
-    // Broadleaf: a 4 m canopy at scale 1, as the illustrated maps draw it.
-    join([part(new THREE.CylinderGeometry(0.28, 0.4, 4.4, 6).translate(0, 2.2, 0), BARK),
-          part(new THREE.IcosahedronGeometry(4, 1), LEAF, 0.3).scale(1, 0.86, 1).translate(0, 7.2, 0)]),
-    // Conifer: two stacked cones.
-    join([part(new THREE.CylinderGeometry(0.22, 0.34, 3, 6).translate(0, 1.5, 0), BARK),
-          part(new THREE.ConeGeometry(3.1, 7.5, 8).translate(0, 6, 0), LEAF), part(new THREE.ConeGeometry(2.2, 6, 8).translate(0, 10.4, 0), LEAF)]),
-    // Bush.
-    join([part(new THREE.IcosahedronGeometry(1.3, 1), LEAF, 0.2).scale(1, 0.72, 1).translate(0, 0.75, 0)]),
-  ];
   const trees = new THREE.Group();
   {
     const counts = [0, 0, 0], P = S.plants;
     for (let i = 0; i < P.length; i += 4) counts[S.species[P[i + 3]].shape]++;
-    const leafMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    // A tee or a green among trees would put the camera inside a crown: trees are cut away right next to the eye
-    // (they still cast their shadows).
-    leafMat.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-        '#include <clipping_planes_fragment>' + String.fromCharCode(10) + ' if (length(vViewPosition) < 20.0) discard;');
-    };
-    const meshes = shapes.map((g, s) => { const m = new THREE.InstancedMesh(g, leafMat, Math.max(1, counts[s])); m.count = 0; m.castShadow = true; m.frustumCulled = false; return m; });
+    const [close, distant] = plantShapes(), materials = plantMaterials();
+    // Each shape is drawn by two meshes, full plants near the eye and simpler ones beyond FULL metres.
+    const kindsOf = close.map((_, s) => {
+      const n = counts[s], mesh = geo => { const m = new THREE.InstancedMesh(geo, materials[s], Math.max(1, n)); m.count = 0; m.castShadow = true; m.frustumCulled = false; if (n) trees.add(m); return m; };
+      return { n: 0, at: new Float32Array(n * 16), tint: new Float32Array(n * 3), near: mesh(close[s]), far: mesh(distant[s]) };
+    });
     const tints = S.species.map((sp, i) => {
       const a = hash(i * 7.3 + sp.name.length), b = hash(i * 3.1 + 11);
-      return sp.shape === 1 ? new THREE.Color().setHSL(0.36 + 0.05 * a, 0.3 + 0.12 * b, 0.19 + 0.05 * a)
-           : sp.shape === 2 ? new THREE.Color().setHSL(0.25 + 0.07 * a, 0.44 + 0.14 * b, 0.25 + 0.06 * b)
-           : new THREE.Color().setHSL(0.24 + 0.09 * a, 0.36 + 0.16 * b, 0.27 + 0.08 * a);
+      return sp.shape === 1 ? new THREE.Color().setHSL(0.31 + 0.06 * a, 0.28 + 0.12 * b, 0.27 + 0.05 * a)
+           : sp.shape === 2 ? new THREE.Color().setHSL(0.20 + 0.06 * a, 0.36, 0.40 + 0.04 * b)
+           : new THREE.Color().setHSL(0.22 + 0.08 * a, 0.36 + 0.12 * b, 0.36 + 0.07 * a);
     });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), col = new THREE.Color();
     for (let i = 0, n = 0; i < P.length; i += 4, n++) {
-      const sp = P[i + 3], mesh = meshes[S.species[sp].shape], k = P[i + 2] * (0.85 + 0.3 * hash(n * 1.7));
+      const sp = P[i + 3], set = kindsOf[S.species[sp].shape], k = P[i + 2] * (0.85 + 0.3 * hash(n * 1.7));
       q.setFromAxisAngle(up, hash(n * 2.3 + 5) * Math.PI * 2);
-      m4.compose(at(P[i], P[i + 1], -0.15), q, sc.set(k, k * (0.9 + 0.25 * hash(n * 4.1)), k));
-      mesh.setMatrixAt(mesh.count, m4);
-      mesh.setColorAt(mesh.count++, col.copy(tints[sp]).offsetHSL(0, 0, 0.05 * (hash(n * 9.7) - 0.5)));
+      m4.compose(at(P[i], P[i + 1], -0.15), q, sc.set(k, k * (0.9 + 0.25 * hash(n * 4.1)), k)).toArray(set.at, set.n * 16);
+      col.copy(tints[sp]).offsetHSL(0.03 * (hash(n * 5.3) - 0.5), 0, 0.10 * (hash(n * 9.7) - 0.5)).toArray(set.tint, set.n++ * 3);
     }
-    for (const m of meshes) if (m.count) trees.add(m);
+    for (const set of kindsOf) for (const m of [set.near, set.far]) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, set.n) * 3), 3);
+    // Sorts the plants between the two meshes again once the eye has moved SORT metres.
+    const FULL = 160, SORT = 20, sorted = new THREE.Vector3(1e9, 0, 0);
+    trees.userData.update = eye => {
+      if (eye.distanceToSquared(sorted) < SORT * SORT) return;
+      sorted.copy(eye);
+      for (const set of kindsOf) {
+        set.near.count = set.far.count = 0;
+        for (let i = 0; i < set.n; i++) {
+          const o = i * 16, d = Math.hypot(set.at[o + 12] - eye.x, set.at[o + 13] - eye.y, set.at[o + 14] - eye.z), m = d < FULL ? set.near : set.far, j = m.count++;
+          m.instanceMatrix.array.set(set.at.subarray(o, o + 16), j * 16); m.instanceColor.array.set(set.tint.subarray(i * 3, i * 3 + 3), j * 3);
+        }
+        for (const m of [set.near, set.far]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+      }
+    };
+    trees.userData.counts = () => ({ near: kindsOf.reduce((a, k) => a + k.near.count, 0), far: kindsOf.reduce((a, k) => a + k.far.count, 0) });
   }
   scene.add(trees);
+  const grass = nativeGrass(kindsPicture);
+  scene.add(grass);
+  // What is drawn depends on where the eye is: called before every picture.
+  const dress = (eye, look) => { trees.userData.update(eye); grass.userData.update(eye, look); };
 
   // ---- holes: routing lines, tee markers, flags, numbers ----
   const routes = new THREE.Group(), labels = new THREE.Group(), furniture = new THREE.Group();
@@ -462,7 +448,9 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
     h.line = [tee].concat(h.route.slice(1));
     h.path = along(h.line, 4);
     routes.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(h.path.map(p => at(p[0], p[1], 0.7))), lineMat));
+    // One hole's model (the drone playthrough) holds only the markers standing on it: others would hang in the air.
     h.tees.forEach((t, i) => {
+      if (!inside(t[0], t[1])) return;
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.7), new THREE.MeshLambertMaterial({ color: TEES[(h.tees.length - 1 - i) % TEES.length] }));
       box.position.copy(at(t[0], t[1], 0.17)); box.castShadow = true;
       furniture.add(box);
@@ -471,7 +459,7 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.5, 6).translate(0, 1.25, 0), poleMat);
     pole.position.copy(at(pin[0], pin[1])); pole.castShadow = true;
     const flag = new THREE.Mesh(flagGeo, flagMat); flag.position.copy(pole.position); flag.castShadow = true;
-    furniture.add(pole, flag);
+    if (inside(pin[0], pin[1])) furniture.add(pole, flag);
     const a = badge(String(h.n), '#f6f4ea', '#1d2420', '#1d2420'); a.position.copy(at(tee[0], tee[1], 7));
     const b = badge(String(h.n), '#d9412f', '#ffffff', '#ffffff'); b.position.copy(at(pin[0], pin[1], 6));
     labels.add(a, b);
@@ -889,8 +877,10 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
   $('shotsClear').onclick = () => clearShots();
 
   let waves = false, waveDue = 0;
+  let slowFrames = 0, eased = false;
   function frame(now) {
     raf = 0;
+    const gap = last ? now - last : 0;
     const dt = last ? clamp((now - last) / 1000, 0, 1 / 30) : 1 / 60;
     last = now;
     if (anim) { const a = anim; if (a(now) && anim === a) anim = null; }
@@ -903,6 +893,9 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
     if (calm.matches) { P.copy(TP); L.copy(TL); VP.set(0, 0, 0); VL.set(0, 0, 0); dirty = true; }
     else moving = step(dt);
     floorOf(P);
+    // A computer that draws fewer than about 14 pictures a second for a while loses the made-up grass, once.
+    slowFrames = moving && gap > 70 ? slowFrames + 1 : 0;
+    if (slowFrames > 25 && !eased) { eased = true; $('tGrass').checked = false; $('tGrass').dispatchEvent(new Event('change')); }
     // Moving waves: about 30 pictures a second is plenty for a slow swell.
     if (waves) { waveClock.value += dt; waveDue += dt; if (waveDue > 0.03) dirty = true; }
     if (moving || dirty) {
@@ -911,6 +904,7 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
       camera.position.copy(P); camera.lookAt(L);
       sky.position.copy(P);
       greensNear();
+      dress(P, L);
       shade();
       renderer.render(scene, camera);
     }
@@ -945,9 +939,10 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
   function setGameSun(bearing, height) { aimSun(bearing, height, 'as in game'); }
   function lightSun(el, label) {
     const low = 1 - clamp(el / 0.6, 0, 1);
-    sun.color.setRGB(1, 1 - 0.2 * low, 1 - 0.42 * low);
-    sun.intensity = 2.7 - 0.7 * low;
-    hemi.intensity = 1.25 - 0.3 * low;
+    sky.material.uniforms.sunAt.value.copy(sunDir);
+    sun.color.setRGB(1, 0.91 * (1 - 0.2 * low), 0.74 * (1 - 0.42 * low));
+    sun.intensity = 3.3 - 0.7 * low;
+    hemi.intensity = 1.05 - 0.3 * low;
     $('clock').textContent = label;
     shadowKey = '';
     invalidate();
@@ -1079,6 +1074,7 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
   });
   const toggle = (id, fn) => { $(id).onchange = () => { fn($(id).checked); shadowKey = ''; invalidate(); }; fn($(id).checked); };
   toggle('tTrees', on => { trees.visible = on; });
+  toggle('tGrass', on => { grass.visible = on; grass.userData.reset(); });
   toggle('tContours', on => { contour.on.value = on ? 1 : 0; });
   toggle('tRoutes', on => { routes.visible = on; });
   toggle('tLabels', on => { labels.visible = on; });
@@ -1105,7 +1101,7 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
   // A host (Studio's web view) hides the page's own course heading and picks holes from outside.
   if (new URLSearchParams(location.search).get('host')) document.body.classList.add('hosted');
   const showHole = (n, view) => { const h = S.holes.find(x => x.n === n); if (h) choose(h, view || 'tee'); else choose(null); };
-  window.view3d = { scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, greens: () => greenSets.map(m => ({ hole: m.g.hole, shown: m.group.visible, lift: m.lift })), state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, waves: waveClock.value, plants: S.plants.length / 4, tris: renderer.info.render.triangles }) };
+  window.view3d = { scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, greens: () => greenSets.map(m => ({ hole: m.g.hole, shown: m.group.visible, lift: m.lift })), state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, waves: waveClock.value, plants: S.plants.length / 4, plantsDrawn: trees.userData.counts(), grass: grass.userData.count(), tris: renderer.info.render.triangles }) };
 /*{{PLAYTHROUGH}}*/
 })();
 </script>

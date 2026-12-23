@@ -84,6 +84,9 @@ public sealed class HoleModel
     public required IReadOnlyDictionary<int, Ground?> Treatments { get; init; }
     public required SurfaceGrid Grid { get; init; }
     public required IReadOnlyList<CourseSetting> Settings { get; init; }
+
+    /// <summary>The planted trees on and beside the hole; null when there are none.</summary>
+    public TreeStand? Trees { get; init; }
     public required double? GreenSpeed { get; init; }
 
     /// <summary>Tee height relative to the green centre (ft, + above), from the terrain replay: confirm in game.</summary>
@@ -100,7 +103,7 @@ public sealed class HoleModel
         GreenFrame = GreenFrame, Pins = Pins, AimMarker = AimMarker, AimFrame = AimFrame, HasAimMarker = HasAimMarker, Route = Route,
         Widths = Widths, GreenDepthYards = GreenDepthYards, GreenFrontYards = GreenFrontYards, GreenBackYards = GreenBackYards,
         Hazards = Hazards, UnknownSurfaces = UnknownSurfaces, Treatments = Treatments, Grid = grid, Settings = Settings,
-        GreenSpeed = GreenSpeed, HeightStamps = HeightStamps, SurfaceSignatures = SurfaceSignatures,
+        GreenSpeed = GreenSpeed, HeightStamps = HeightStamps, SurfaceSignatures = SurfaceSignatures, Trees = Trees,
     };
 
     public int AimFromTeeYards => (int)Math.Round(AimFrame.Length);
@@ -292,6 +295,7 @@ public static class HoleModelBuilder
             GreenSpeed = course.GreenSpeed < 0 ? null : course.GreenSpeed,
             HeightStamps = heights,
             SurfaceSignatures = surfaceSigs,
+            Trees = TreeStand.Of(course, grid),
         };
     }
 

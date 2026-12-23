@@ -356,6 +356,29 @@ The ball now plays more like the game's own model: the ground's bounce and roll 
 
 To measure them in playtest: the same club onto the same fairway at two firmness settings (carry and total); the same club into each wind strength (carry lost, typed into **Head wind readings**); and shots from a hanging lie against a flat one.
 
+## Trees and high ground (7.1)
+
+Until 7.1 the simulator only knew where shots land and finish, so a drive went straight through a wood. Now each shot flies the drone clip's own curve (`FlightShape`) over the straight line from the ball to its landing, and `Flight.End` checks what stands under it:
+
+- **Trees.** A crown in the way stops the ball. It keeps a tenth of the carry it had left, drops, and stays where it falls. One ball in five slips through each crown it meets. The same shot always meets a tree the same way, so runs stay repeatable and aims compare fairly.
+- **High ground.** With terrain on, ground standing above the flight between 10 yds out and 90% of the carry stops the ball there, and it bounces on from that spot. With terrain off the hole is flat and only trees count.
+
+What counts as a tree:
+
+- Planted **trees**, not bushes (planting masses already play as scrub on the ground). Trees the game grows by itself aren't in the course file, so they aren't here.
+- The spots are the ones the 3D view draws (`PlantSpots`): single trees where the file has them, scatter groups and planted areas at made-up spots. The run's notes say how many of a hole's trees are at made-up spots.
+- Crowns have the 3D view's stand-in sizes times each plant's scale: a broadleaf reaches 4 m out from 3.8 to 10.6 m up, a conifer 3.1 m out from 2.3 to 13.4 m up.
+
+What is left alone:
+
+- Trees within 20 yds of the ball, except on tee shots: a golfer plays round or under those.
+- Carries under 30 yds (trees) and 40 yds (high ground).
+- The golfer fit: its calibration hole has nothing to fly over, so the fitted golfer hasn't changed. A hole with no trees and no high ground in the way gives exactly the numbers it gave in 7.0.
+
+It applies to every shot the simulator plays: the tee shot sweep, approaches and their maps, second shots, whole holes, Strategy, course difficulty and both playthroughs. The tee shot run's notes give the share of drives stopped, and a playthrough says when its shot meets a tree. Three rows in the **Ground** group of the assumption sheet set the rule (`flight.trees`, `flight.crown`, `flight.ground`); all three are **PLACEHOLDER**, like the flight height itself.
+
+On the sample courses little changes, because few trees stand in play: on Murray Estate and Shinnecock Ridge no drive aimed within 40 yds of the marker meets one. High ground stops up to 6% of drives aimed 40 yds left on Cassimbo's 8th and 12% aimed 40 yds right on its 18th, and none on the rest of that course (terrain smoothed, 400 drives an aim).
+
 ## Strategy (5.3)
 
 **Hole › Strategy** asks what the hole's strategy is from tee to cup: which lines are worth taking, what each one risks, which of Richardson's five shot types the tee shot and the next shot are, and whether that holds across the pins and conditions.
@@ -429,7 +452,7 @@ The same plays are also drawn from straight above, for one hole or a run of hole
   - 1 ft contours on;
   - the hole's greens book green in its elevation colours.
 - **PLACEHOLDERs.**
-  - The sim is flat (2D), so how high and how long a shot flies is only a picture, from a drag-and-lift flight model fitted to tour launch-monitor averages: every full shot (136 yds or more) peaks about 28 m up, about 63% of the way to its landing and half way through its time in the air, and drops in steeply; it flies 5.5 s (136 yds) to 6.2 s (a full driver or long iron). Shorter shots fly lower, shorter and rounder: a 60-yd pitch peaks about 10 m up after 55% of its carry and flies 3 s, a 20-yd chip about 3 m and 1.6 s.
+  - How high and how long a shot flies is estimated, from a drag-and-lift flight model fitted to tour launch-monitor averages: every full shot (136 yds or more) peaks about 28 m up, about 63% of the way to its landing and half way through its time in the air, and drops in steeply; it flies 5.5 s (136 yds) to 6.2 s (a full driver or long iron). Shorter shots fly lower, shorter and rounder: a 60-yd pitch peaks about 10 m up after 55% of its carry and flies 3 s, a 20-yd chip about 3 m and 1.6 s.
   - The club names for the second shot, approach and chips come from the carry (the approach model has no clubs).
 - **Kept per bar state** for the session: changing the hole, tee, pin, player or wind builds a new clip, and changing back shows the old one at once. The strategy cell comes from the Strategy tab when it has graded the same bar state. Pages are written to `%TEMP%\CourseDesignerStudio\3D view`. **Open in browser** plays the clip full-window, and **Play again** restarts it.
 - **Save MP4** saves the shown clip as a 1920 × 1080 video at 30 frames a second with its sound (H.264 and AAC, about 40 MB and 40 seconds for a par 5), in the products folder's `Drone playthroughs` folder, named for the hole, tee, pin, player and wind (saving the same again replaces it). One hole at a time:

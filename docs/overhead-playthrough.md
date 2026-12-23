@@ -19,7 +19,7 @@ One hole, or a run of holes, played from straight above on a topographic map. Th
 - **The shots are the hole design simulator's.** Each hole is graded as the Strategy tab does (through the hole, with the assumptions confirmed in the simulator), and its two best lines are each played once by `Playthrough.Plan`, the drone playthrough's own play: the line's middle drive, the best aim after it, a chip if the green is missed, and two putts. No spread is drawn, so it is a typical play, not a prediction.
 - **The words** beside the map are made from the simulator's figures: carry, run, lie, yards left and expected strokes against the other way.
 - **Calm air only.** The simulator's wind isn't offered here yet.
-- **PLACEHOLDER:** how high and how long a shot flies is only a picture (`FlightShape`). On the map the ball grows and its shadow falls away as it climbs.
+- **PLACEHOLDER:** how high and how long a shot flies is estimated (`FlightShape`); since 7.1 a tree or high ground in its way stops it ([Trees and high ground](hole-simulator.md#trees-and-high-ground-71)). On the map the ball grows and its shadow falls away as it climbs.
 - A hole the simulator can't play (no green built, say) is left out, and Studio says which and why.
 - A tee shot that reaches a par 4 green is still followed by the plan's approach shot, so it can show a short chip from the green. The drone playthrough does the same.
 

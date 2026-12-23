@@ -5,8 +5,8 @@ using Pga2K25.CourseFormat;
 namespace Pga2K25.HoleSim;
 
 /// <summary>
-/// How a shot climbs and falls, for the drone playthrough's picture only: the simulator works with where shots land and
-/// finish, never with how high they fly, so nothing it prices depends on these. The heights, times in the air and the
+/// How a shot climbs and falls: the drone playthrough's picture, and since 7.1 the height the simulator checks against
+/// trees and high ground (<see cref="Flight"/>). The heights, times in the air and the
 /// two flight curves come from a small drag-and-lift flight model fitted to tour launch-monitor averages (TrackMan PGA
 /// Tour: every full club peaks within 3 yds of 30 yds). PLACEHOLDER until checked against the game's shot tracer.
 /// </summary>
@@ -57,6 +57,20 @@ public static class FlightShape
 
     public static double HangSeconds(double carryYards) => carryYards <= 0 ? 0 : Lookup(TableHang, carryYards);
 
+    /// <summary>Height at a share of the carry, as a share of the peak: the same path as <see cref="Curve"/>.</summary>
+    public static double ShareOfApex(double share, double carryYards)
+    {
+        if (share is <= 0 or >= 1) return 0;
+        double w = Math.Clamp((carryYards - PitchYards) / (FullShotYards - PitchYards), 0, 1), x0 = 0, y0 = 0;
+        for (int i = 1; i < FullCurve.Length; i++)
+        {
+            double x = PitchCurve[i][0] + (FullCurve[i][0] - PitchCurve[i][0]) * w, y = PitchCurve[i][1] + (FullCurve[i][1] - PitchCurve[i][1]) * w;
+            if (share <= x) return y0 + (y - y0) * (share - x0) / (x - x0);
+            (x0, y0) = (x, y);
+        }
+        return 0;
+    }
+
     /// <summary>The path for a carry: the pitch curve up to 60 yds, the full curve from 136, blended between.</summary>
     public static double[][] Curve(double carryYards)
     {
@@ -76,8 +90,8 @@ public sealed record PlaythroughPutt(IReadOnlyList<Vec2> Path, double Step, bool
 /// The hole played once along the Strategy tab's best plan, for the drone playthrough: the best tee line's middle
 /// drive, then the next shot at its best aim (going for a par 5 green or laying up, as the second-shot plan says),
 /// a chip when that misses the green, then two putts rolled over the green's slopes. Every shot is the simulator's own
-/// (its carry, release, bounce and roll) with no spread drawn, so it is the plan's typical shot; only the height of
-/// flight is a picture (<see cref="FlightShape"/>).
+/// (its carry, release, bounce and roll) with no spread drawn, so it is the plan's typical shot; the height of
+/// flight is an estimate (<see cref="FlightShape"/>).
 /// </summary>
 public sealed record PlaythroughPlan(int Hole, int Par, string Tee, int TeeYards, int Pin, string Player, string Condition,
     IReadOnlyList<PlaythroughShot> Shots, IReadOnlyList<PlaythroughPutt> Putts, double Expected, IReadOnlyList<string> Notes)
@@ -109,17 +123,22 @@ public static class Playthrough
         Vec2 W(FramePoint p) => f.ToWorld(p);
         double Yds(FramePoint a, FramePoint b) => a.DistanceTo(b);
 
-        PlaythroughShot Full(string kind, string club, FramePoint from, FramePoint land, FramePoint fin, double hop, string note)
+        PlaythroughShot Full(string kind, string club, FramePoint from, FramePoint land, FramePoint fin, double hop, string note, FlightStop stop = FlightStop.None)
         {
             double carry = Yds(from, land);
+            if (stop != FlightStop.None)
+            {
+                hop = 0; note += stop == FlightStop.Tree ? "; a tree stops it" : "; high ground stops it";
+                notes.Add($"{kind}: {(stop == FlightStop.Tree ? "a tree stops the ball in the air" : "the ball flies into high ground")} (PLACEHOLDER).");
+            }
             return new PlaythroughShot(kind, club, W(from), W(land), W(fin), c.Grid.At(land), c.Grid.At(fin), carry, Yds(from, fin),
                 FlightShape.ApexMetres(carry), FlightShape.HangSeconds(carry), hop, note);
         }
         // A shot at an aim with no spread drawn: the plan's typical shot from here.
-        (FramePoint Land, FramePoint Finish) Aimed(FramePoint from, FramePoint aim, bool fromTee)
+        (FramePoint Land, FramePoint Finish, FlightStop Stop) Aimed(FramePoint from, FramePoint aim, bool fromTee)
         {
             var s = ShotEngine.Shoot(c, from, aim, pin, 0, 0, fromTee, value: false);
-            return (s.Landing, s.Finish);
+            return (s.Landing, s.Finish, s.Stop);
         }
         LineCandidate BestOf(LineGrade g) => g.Lines.Count > 0 ? g.Lines[0].Best : g.Candidates.MinBy(x => x.Expected)!;
         LineGrade ApproachFrom(FramePoint from) => LineGrading.Approach(c, from, pin, fromTee: false, cond, cancel: cancel);
@@ -129,9 +148,9 @@ public static class Playthrough
         if (m.Par == 3)
         {
             var best = BestOf(cell.Tee);
-            var (land, fin) = Aimed(new FramePoint(0, 0), best.Target, fromTee: true);
+            var (land, fin, stop) = Aimed(new FramePoint(0, 0), best.Target, fromTee: true);
             shots.Add(Full("Tee shot", ClubFor(Yds(new FramePoint(0, 0), land)), new FramePoint(0, 0), land, fin, GreenHop(),
-                $"best aim {AimText(best.Offset)}"));
+                $"best aim {AimText(best.Offset)}", stop));
             at = fin;
         }
         else
@@ -141,18 +160,18 @@ public static class Playthrough
             var clubs = h.Sheet.TeeClubs(cell.Condition.PlayerId);
             var profile = clubs.FirstOrDefault(x => x.Club == best.Club).Profile ?? clubs[0].Profile;
             var wind = cell.Condition.Wind.IsCalm ? null : c.Wind;
-            var (land, fin) = GeometryRun.Drive(m, c.Grid, h.Ground, profile, best.Offset.Lat, 0, 0, h.Terrain, wind);
+            var (land, fin, stop) = GeometryRun.Fly(m, c.Grid, h.Ground, profile, best.Offset.Lat, 0, 0, h.Terrain, wind);
             var g = c.Grid.At(land);
             shots.Add(Full("Tee shot", best.Club, new FramePoint(0, 0), land, fin, h.Ground.For(g).HopMetres,
-                $"{best.Club}, aim {best.Offset.Lat:+0;-0;0} yds {(best.Offset.Lat >= 0 ? "right" : "left")} of the aim marker"));
+                $"{best.Club}, aim {best.Offset.Lat:+0;-0;0} yds {(best.Offset.Lat >= 0 ? "right" : "left")} of the aim marker", stop));
             at = fin;
             cancel.ThrowIfCancellationRequested();
 
             if (m.Par >= 5 && cell.Second is { } plan && plan.GoGain < 0 && plan.BestLayup is { } layup)
             {
-                var (l2, f2) = Aimed(at, layup.Target, fromTee: false);
+                var (l2, f2, s2) = Aimed(at, layup.Target, fromTee: false);
                 shots.Add(Full("Lay-up", ClubFor(Yds(at, l2)), at, l2, f2, h.Ground.For(c.Grid.At(l2)).HopMetres,
-                    $"lay up to {layup.TargetYards:0} yds: {-plan.GoGain:0.00} better than going for the green"));
+                    $"lay up to {layup.TargetYards:0} yds: {-plan.GoGain:0.00} better than going for the green", s2));
                 at = f2;
             }
             else if (m.Par >= 5 && cell.Second is { } go)
@@ -160,9 +179,9 @@ public static class Playthrough
             cancel.ThrowIfCancellationRequested();
 
             var next = BestOf(ApproachFrom(at));
-            var (l3, f3) = Aimed(at, next.Target, fromTee: false);
+            var (l3, f3, s3) = Aimed(at, next.Target, fromTee: false);
             string kind = m.Par >= 5 && shots.Count == 1 ? "Second shot" : "Approach";
-            shots.Add(Full(kind, ClubFor(Yds(at, l3)), at, l3, f3, GreenHop(), $"best aim {AimText(next.Offset)}"));
+            shots.Add(Full(kind, ClubFor(Yds(at, l3)), at, l3, f3, GreenHop(), $"best aim {AimText(next.Offset)}", s3));
             at = f3;
         }
         // Off the green: chip on, at the best aim from there.
@@ -170,8 +189,8 @@ public static class Playthrough
         {
             cancel.ThrowIfCancellationRequested();
             var best = BestOf(ApproachFrom(at));
-            var (l, fin) = Aimed(at, best.Target, fromTee: false);
-            shots.Add(Full(Yds(at, pinAt) <= 40 ? "Chip" : "Approach", ClubFor(Yds(at, l)), at, l, fin, GreenHop(), $"best aim {AimText(best.Offset)}"));
+            var (l, fin, stop) = Aimed(at, best.Target, fromTee: false);
+            shots.Add(Full(Yds(at, pinAt) <= 40 ? "Chip" : "Approach", ClubFor(Yds(at, l)), at, l, fin, GreenHop(), $"best aim {AimText(best.Offset)}", stop));
             at = fin;
         }
 

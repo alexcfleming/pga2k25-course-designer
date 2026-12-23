@@ -263,6 +263,13 @@ public sealed class AssumptionSheet
         });
     }
 
+    /// <summary>What stops a ball in the air (the Flight rows).</summary>
+    public FlightRule Flight()
+    {
+        var c = this["flight.crown"].Numbers;
+        return new FlightRule(this["flight.trees"].Value == "Yes", this["flight.ground"].Value == "Yes", c[0] / 100, c[1] / 100);
+    }
+
     /// <summary>
     /// Ground rules with the course's firmness and speed sliders applied, and the first bounce's sideways kick
     /// (<see cref="ConditionEffect"/>). The golfer fit uses the plain rules (<see cref="GroundRules(double)"/>), so the
@@ -273,8 +280,10 @@ public sealed class AssumptionSheet
     /// <summary>The same, from the course's settings as the hole model carries them (null = the plain rules).</summary>
     public GroundTable GroundRules(double greenFriction, IReadOnlyList<CourseSetting>? course)
     {
+        // The golfer fit's plain rules carry no flight rule: its calibration hole has nothing to fly over.
         var plain = GroundRules(greenFriction);
         if (course is null) return plain;
+        plain = plain with { Flight = Flight() };
         var effect = ConditionEffect();
         return plain with
         {

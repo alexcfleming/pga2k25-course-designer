@@ -141,6 +141,22 @@ public class View3DTests
         Assert.True(maxX - minX < Scene.Value.Max.X - Scene.Value.Origin.X);
     }
 
+    /// <summary>7.1: made-up spots depend on the course alone, so every page and the hole simulator agree on them.</summary>
+    [Fact]
+    public void PlantSpots_AreTheSameEveryTimeAndKeepPlacedPlantsWhereTheFileHasThem()
+    {
+        var course = Samples.Course("murray-estate.course");
+        var spots = PlantSpots.Of(course, PlantSpots.Limit);
+        Assert.Equal(spots, PlantSpots.Of(course, PlantSpots.Limit));
+        Assert.Contains(spots, p => p.Species.Kind == PlantKind.Tree);
+        var placed = course.PlacedObjects.Where(o => PlantSpecies.Of(o.AssetPath) is { Kind: PlantKind.Tree or PlantKind.Bush }).Select(o => o.Position);
+        Assert.Equal(placed, spots.Where(p => p.Placed).Select(p => p.At));
+        Assert.InRange(spots.Count, 1, PlantSpots.InFile(course));
+        // Asked for fewer, the scattered ones are thinned and the placed ones kept.
+        int singles = spots.Count(p => p.Placed);
+        Assert.InRange(PlantSpots.Of(course, singles + 20).Count, singles, singles + 40);
+    }
+
     [Fact, Trait("Speed", "Slow")]
     public void Build_WritesOneSelfContainedPageWithTheGroundPackedInside()
     {
@@ -183,6 +199,21 @@ public class View3DTests
 
             var jpeg = Convert.FromBase64String(Block("picture"));
             Assert.Equal((0xFF, 0xD8), (jpeg[0], jpeg[1]));
+
+            // 7.1: the surface picture beside it says what each spot is: green mown at every painted green's pin, red in sand and waste, blue sea.
+            Assert.Contains("function groundDetail", html);
+            using var kinds = SkiaSharp.SKBitmap.Decode(Convert.FromBase64String(Block("kinds")));
+            var painted = result.Scene.Survey.Course.Holes.SelectMany(h => h.Pins).Where(p => result.Scene.Survey.Layers.Greens.Any(o => Geometry.Contains(o, p))).ToList();
+            Assert.NotEmpty(painted);
+            foreach (var pin in painted)
+            {
+                var at = kinds.GetPixel((int)((pin.X - result.Scene.Origin.X) / (result.Scene.Max.X - result.Scene.Origin.X) * kinds.Width),
+                    (int)((pin.Z - result.Scene.Origin.Z) / (result.Scene.Max.Z - result.Scene.Origin.Z) * kinds.Height));
+                Assert.True(at.Green > 40 && at.Red == 0, $"pin at {pin} reads {at}");
+            }
+            // This picture is so coarse that the course's few small bunkers and waste areas only tint a pixel.
+            Assert.Contains(kinds.Pixels, p => p.Red > 20);
+            Assert.Contains(kinds.Pixels, p => p is { Red: 0, Green: 0, Blue: 255 });
 
             // The greens book's greens ride along for the close-up, one per hole with a green.
             using var greens = JsonDocument.Parse(Block("greens"));
