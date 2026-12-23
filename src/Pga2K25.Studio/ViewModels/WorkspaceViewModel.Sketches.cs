@@ -38,12 +38,13 @@ public partial class WorkspaceViewModel
     public ObservableCollection<string> NoteHoleChoices { get; } = [NoteViewModel.CourseChoice];
 
     [ObservableProperty] private string _sketchMode = TerrainSettings.SketchesAll;
-    [ObservableProperty] private bool _sketchColours = true;
+    [ObservableProperty] private string _sketchColouring = TerrainSettings.ColourByType;
     [ObservableProperty] private double _sketchOpacity = 0.9;
     [ObservableProperty] private bool _sketchScan;
     [ObservableProperty] private bool _sketchConstruction;
     [ObservableProperty] private bool _sketchRawPencil;
     [ObservableProperty] private bool _hasTracedLines;
+    [ObservableProperty] private bool _hasShotLines;
     [ObservableProperty] private bool _showNotes = true;
     [ObservableProperty] private bool _placingNote;
     [ObservableProperty] private bool _holeView;
@@ -69,6 +70,7 @@ public partial class WorkspaceViewModel
 
     Dictionary<int, HoleSheet.Layout> _sheetLayouts = [];
     List<LoadedSketch> _sketches = [];
+    List<SketchShape> _fairways = [];
     (int Hole, Bitmap Image)? _scan;
     readonly List<CourseNote> _notes = [];
     DispatcherTimer? _notesSave;
@@ -80,8 +82,8 @@ public partial class WorkspaceViewModel
         public HoleSketch Meta { get; } = meta;
         /// <summary>The traced lines in world X/Z; null for sketches imported before tracing (shown as pencil).</summary>
         public SketchLines? Traced { get; } = traced;
-        /// <summary>The traced lines as map-pixel geometry for one projection (edges, construction).</summary>
-        public (object Projection, Avalonia.Media.Geometry Edges, Avalonia.Media.Geometry Construction)? Geometry { get; set; }
+        /// <summary>The traced lines as map-pixel geometry for one projection (edges, the green detail's, construction).</summary>
+        public (object Projection, Avalonia.Media.Geometry Edges, Avalonia.Media.Geometry Fine, Avalonia.Media.Geometry Construction)? Geometry { get; set; }
         public byte[] Alpha { get; } = alpha;
         public int Width { get; } = width;
         public int Height { get; } = height;
@@ -99,7 +101,7 @@ public partial class WorkspaceViewModel
         _loadingLayerSettings = true;
         var t = Terrain;
         SketchMode = SketchModes.Contains(t.Sketches) ? t.Sketches : TerrainSettings.SketchesAll;
-        SketchColours = t.SketchColours;
+        SketchColouring = SketchColourings.Contains(t.SketchColouring) ? t.SketchColouring! : t.SketchColours ? TerrainSettings.ColourByType : TerrainSettings.ColourPlain;
         SketchOpacity = Math.Clamp(t.SketchOpacity, 0.1, 1);
         SketchScan = t.SketchScan;
         SketchConstruction = t.SketchConstruction;
@@ -113,22 +115,24 @@ public partial class WorkspaceViewModel
         if (_loadingLayerSettings) return;
         var t = Terrain;
         t.Sketches = SketchMode;
-        t.SketchColours = SketchColours;
+        t.SketchColouring = SketchColouring;
+        t.SketchColours = SketchColouring != TerrainSettings.ColourPlain;
         t.SketchOpacity = Math.Round(SketchOpacity, 2);
         t.SketchScan = SketchScan;
         t.SketchConstruction = SketchConstruction;
         t.SketchRawPencil = SketchRawPencil;
         t.ShowNotes = ShowNotes;
         Settings.Save();
+        OnPropertyChanged(nameof(ShowSketchKey));
         LayersChanged?.Invoke();
     }
 
-    partial void OnSketchModeChanged(string value) => SaveLayerSettings();
-    partial void OnSketchColoursChanged(bool value) => SaveLayerSettings();
+    partial void OnSketchModeChanged(string value) { ClearShape(); SaveLayerSettings(); }
+    partial void OnSketchColouringChanged(string value) { ClearShape(); SaveLayerSettings(); }
     partial void OnSketchOpacityChanged(double value) => SaveLayerSettings();
     partial void OnSketchScanChanged(bool value) => SaveLayerSettings();
     partial void OnSketchConstructionChanged(bool value) => SaveLayerSettings();
-    partial void OnSketchRawPencilChanged(bool value) => SaveLayerSettings();
+    partial void OnSketchRawPencilChanged(bool value) { ClearShape(); SaveLayerSettings(); }
     partial void OnShowNotesChanged(bool value) => SaveLayerSettings();
 
     partial void OnPlacingNoteChanged(bool value)
@@ -187,7 +191,7 @@ public partial class WorkspaceViewModel
             }
             // Traced lines replace the pencil image unless the raw pencil is asked for.
             if (s.Traced is not null && !SketchRawPencil) continue;
-            var colour = SketchColours ? ToSk(HoleColour(s.Meta.Hole)) : Graphite;
+            var colour = SketchColour(s) is { } own ? ToSk(own) : Graphite;
             if (s.Tinted is not { } t || t.Colour != colour) s.Tinted = (colour, Tint(s, colour));
             layers.Add(new SketchLayer(s.Tinted.Value.Image, SketchMatrix(s.Meta, s.Width, s.Height), SketchOpacity));
         }
@@ -206,23 +210,24 @@ public partial class WorkspaceViewModel
             if (selected && SketchScan) continue;   // the scan itself is showing
             if (s.Geometry is not { } g || !ReferenceEquals(g.Projection, _projection))
             {
-                s.Geometry = (_projection, LineGeometry(s.Traced, construction: false), LineGeometry(s.Traced, construction: true));
+                s.Geometry = (_projection, LineGeometry(s.Traced, l => l is { Construction: false, Fine: false }), LineGeometry(s.Traced, l => l.Fine), LineGeometry(s.Traced, l => l.Construction));
                 g = s.Geometry.Value;
             }
-            var colour = SketchColours ? HoleColour(s.Meta.Hole) : Color.FromRgb(Graphite.Red, Graphite.Green, Graphite.Blue);
+            var colour = SketchColour(s) ?? Ink;
             if (SketchConstruction) layers.Add(new LineLayer(g.Construction, colour, SketchOpacity * 0.8, Construction: true));
             layers.Add(new LineLayer(g.Edges, colour, SketchOpacity, Construction: false));
+            layers.Add(new LineLayer(g.Fine, colour, SketchOpacity, Construction: false, Fine: true));
         }
         return layers;
     }
 
-    Avalonia.Media.Geometry LineGeometry(SketchLines traced, bool construction)
+    Avalonia.Media.Geometry LineGeometry(SketchLines traced, Func<SketchLine, bool> which)
     {
         var geometry = new StreamGeometry();
         using var ctx = geometry.Open();
         foreach (var line in traced.Lines)
         {
-            if (line.Construction != construction || line.Xz.Length < 4) continue;
+            if (!which(line) || line.Xz.Length < 4) continue;
             ctx.BeginFigure(MapPx(new Vec2(line.Xz[0], line.Xz[1])), false);
             for (int i = 2; i + 1 < line.Xz.Length; i += 2) ctx.LineTo(MapPx(new Vec2(line.Xz[i], line.Xz[i + 1])));
             ctx.EndFigure(false);
@@ -300,13 +305,17 @@ public partial class WorkspaceViewModel
             }
             Dispatcher.UIThread.Post(() =>
             {
+                ClearShape();
                 _sketches = loaded;
+                _fairways = set.Fairways;
+                OnPropertyChanged(nameof(ShowSketchKey));
                 _scan = null;
                 SketchRows.Clear();
                 foreach (var s in loaded.OrderBy(s => s.Meta.Hole))
                     SketchRows.Add(new SketchRowViewModel(s.Meta, HoleColour(s.Meta.Hole), RemoveSketch));
                 HasSketches = loaded.Count > 0;
                 HasTracedLines = loaded.Any(s => s.Traced is not null);
+                HasShotLines = loaded.Any(s => s.Traced?.Lines.Any(l => l.Construction) == true);
                 var sources = loaded.Select(s => s.Meta.Source).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 SketchSummary = loaded.Count == 0
                     ? "No sketches yet. Scan your marked-up hole sheets (PDF or photos) and import them."
@@ -480,7 +489,7 @@ public partial class WorkspaceViewModel
     {
         if (MarkingNotWater) { MarkNotWater(px); return; }
         DeselectArrow();
-        if (!PlacingNote) { SelectedNote = null; return; }
+        if (!PlacingNote) { SelectedNote = null; SelectShapeAt(px); return; }
         if (_projection is null || !_mapRect.Contains(new SKPoint((float)px.X, (float)px.Y))) return;
         var w = _projection.Unmap(new SKPoint((float)px.X, (float)px.Y));
         var note = new CourseNote { X = Math.Round(w.X, 2), Z = Math.Round(w.Z, 2), Kind = _lastKind, Hole = NearestHole(w) };

@@ -100,6 +100,168 @@ public class SketchTests
         }
     }
 
+    static SketchLines Drawn(params Vec2[][] lines) => new()
+    {
+        Lines = lines.Select(l => new SketchLine(false, l.SelectMany(p => new[] { p.X, p.Z }).ToArray())).ToList(),
+        Shapes = [new SketchShape(SketchKinds.Tee, [0, -60, 5, -60, 5, -55, 0, -55], 30)],
+    };
+
+    static Vec2[] Pts(params double[] xz) => Enumerable.Range(0, xz.Length / 2).Select(i => new Vec2(xz[2 * i], xz[2 * i + 1])).ToArray();
+
+    /// <summary>
+    /// Two holes side by side share one fairway: each sheet has only its own outer edge, and nothing divides them. It
+    /// fills once, for both; breaks in the edges (one 12 m, one 16 m) don't let it out.
+    /// </summary>
+    [Fact]
+    public void Fairways_TwoHolesShare_FillAsOne()
+    {
+        var play = new Dictionary<int, IReadOnlyList<Vec2>> { [1] = Pts(0, -60, 0, 300), [2] = Pts(50, 300, 50, -60) };
+        var sheets = new Dictionary<int, SketchLines>
+        {
+            [1] = Drawn(Pts(25, 0, -25, 0, -25, 120), Pts(-25, 132, -25, 240, 25, 240)),
+            [2] = Drawn(Pts(41, 0, 75, 0, 75, 240, 25, 240)),
+        };
+        var fairway = Assert.Single(SketchFairways.Find(sheets, play));
+        Assert.Equal([1, 2], fairway.Holes!);
+        Assert.InRange(fairway.SquareYards, 0.93 * 24000 * 1.196, 1.03 * 24000 * 1.196);
+        Assert.True(fairway.Contains(new Vec2(0, 100)) && fairway.Contains(new Vec2(50, 100)));
+        Assert.False(fairway.Contains(new Vec2(-40, 126)));
+
+        // On its own, hole 1's sheet has no other side, and nothing is guessed.
+        Assert.Empty(SketchFairways.Find(new Dictionary<int, SketchLines> { [1] = sheets[1] }, play));
+    }
+
+    /// <summary>Neighbours with a line between them keep a fairway each, and rough they enclose isn't fairway.</summary>
+    [Fact]
+    public void Fairways_WithALineBetween_StayApart()
+    {
+        var play = new Dictionary<int, IReadOnlyList<Vec2>> { [1] = Pts(0, -60, 0, 300), [2] = Pts(60, 300, 60, -60) };
+        var found = SketchFairways.Find(new Dictionary<int, SketchLines>
+        {
+            [1] = Drawn(Pts(-20, 0, 20, 0, 20, 240, -20, 240, -20, 0)),
+            [2] = Drawn(Pts(40, 0, 80, 0, 80, 240, 40, 240, 40, 0)),
+        }, play);
+        Assert.Equal(["1", "2"], found.Select(f => string.Join(",", f.Holes!)).Order());
+        Assert.All(found, f => Assert.False(f.Contains(new Vec2(30, 120))));
+    }
+
+    [Fact]
+    public void SetKind_IsSaved_AndRemoveKeepsAFairwayItsOtherHoleStillHas()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "pga2k25-shapes-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var tree = new SketchShape(SketchKinds.Tree, [0, 0, 10, 0, 10, 10, 0, 10], 120);
+            var json = new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase };
+            foreach (int n in new[] { 1, 2 })
+                File.WriteAllText(Path.Combine(dir, $"{n}.json"), System.Text.Json.JsonSerializer.Serialize(new SketchLines { Shapes = [tree] }, json));
+            var shared = new SketchShape(SketchKinds.Fairway, [0, 0, 100, 0, 100, 100, 0, 100], 12000, Holes: [1, 2], Islands: [[40, 40, 60, 40, 60, 60, 40, 60]]);
+            HoleSketches.Save(dir, new HoleSketchSet
+            {
+                Sheets = [new HoleSketch { Hole = 1, Lines = "1.json" }, new HoleSketch { Hole = 2, Lines = "2.json" }],
+                Fairways = [shared],
+            });
+            Assert.True(HoleSketches.SetKind(dir, 1, tree, SketchKinds.Bunker));
+            Assert.True(HoleSketches.SetKind(dir, 0, shared, SketchKinds.Water));
+            Assert.False(HoleSketches.SetKind(dir, 1, tree with { Xz = [1, 1, 2, 2, 3, 3] }, SketchKinds.Bunker));
+            Assert.Equal((SketchKinds.Bunker, true), HoleSketches.LoadLines(Path.Combine(dir, "1.json"))!.Shapes.Select(s => (s.Kind, s.Picked)).Single());
+            Assert.Equal(SketchKinds.Tree, HoleSketches.LoadLines(Path.Combine(dir, "2.json"))!.Shapes.Single().Kind);
+            var kept = HoleSketches.Load(dir).Fairways.Single();
+            Assert.Equal(SketchKinds.Water, kept.Kind);
+            Assert.True(kept.Contains(new Vec2(10, 10)));
+            Assert.False(kept.Contains(new Vec2(50, 50)));
+
+            HoleSketches.Remove(dir, 1);
+            Assert.Single(HoleSketches.Load(dir).Fairways);
+            HoleSketches.Remove(dir, 2);
+            Assert.Empty(HoleSketches.Load(dir).Fairways);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    /// <summary>
+    /// A sheet drawn in black pen: a fairway left open at the green, a bunker with a cross in it, and on the green detail a
+    /// green with a pin dot. They come through as those shapes, where they were drawn, and a shape set by hand stays set
+    /// when the sheet is imported again.
+    /// </summary>
+    [Trait("Area", "Products")]
+    public class SaganPen
+    {
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Import_ReadsPenAsShapes_WithTheGreenDetail()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "pga2k25-pen-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(dir);
+                var course = Course.Value;
+                var options = new HoleSheetOptions { Dpi = 200, CellMetres = 1 };
+                var printOptions = options with { Pdf = false, Layout = HoleSheetLayout.Strip };
+                var (datum, sea) = HoleSheetBuilder.PlotDatum(course, printOptions);
+                var sheet = HoleSheet.Build(course, Pga2K25.Maps.CourseLayers.From(course), course.Holes.Single(h => h.Number == 7), printOptions, datum, sea);
+                using var renderer = new HoleSheetRenderer(printOptions);
+                using var surface = SKSurface.Create(new SKImageInfo(renderer.PixelSize.Width, renderer.PixelSize.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+                renderer.Draw(surface.Canvas, course.Name, sheet);
+                float u = (float)(options.Dpi / 72);
+                var c = surface.Canvas;
+                c.ResetMatrix();
+                using var pen = new SKPaint { Color = new SKColor(20, 20, 22), StrokeWidth = 1.3f * u, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round };
+                var proj = sheet.Projection(HoleSheet.MapRectPoints);
+                SKPoint Page(Vec2 w) { var q = proj.Map(w); return new SKPoint(q.X * u, q.Y * u); }
+                void Line(IEnumerable<SKPoint> points) { var p = points.ToArray(); for (int i = 0; i + 1 < p.Length; i++) c.DrawLine(p[i], p[i + 1], pen); }
+
+                Vec2 green = sheet.Routing.GreenSiteCentre, f = sheet.Forward, s = sheet.Side;
+                // The fairway: 46 m wide, its edges clear of the route, open at the green end.
+                var foot = green - f * 150;
+                Line(new[] { green - f * 32 - s * 8, foot - s * 8, foot + s * 38, green - f * 32 + s * 38 }.Select(Page));
+                var bunkerAt = green - f * 90 - s * 24;
+                Line(Enumerable.Range(0, 41).Select(i => Page(bunkerAt + f * (11 * Math.Sin(i * Math.PI / 20)) + s * (7 * Math.Cos(i * Math.PI / 20)))));
+                Line(new[] { Page(bunkerAt + f * 3 + s * 3), Page(bunkerAt - f * 3 - s * 3) });
+                Line(new[] { Page(bunkerAt + f * 3 - s * 3), Page(bunkerAt - f * 3 + s * 3) });
+                // On the green detail: a green 12 m in radius about its middle, and a dot 5 m right of it.
+                var g = sheet.Green!;
+                SKPoint Detail(Vec2 w)
+                {
+                    Vec2 tl = g.Window[3], ex = g.Window[2] - tl, ey = g.Window[0] - tl, d = w - tl;
+                    double x = (d.X * ex.X + d.Z * ex.Z) / (ex.X * ex.X + ex.Z * ex.Z), y = (d.X * ey.X + d.Z * ey.Z) / (ey.X * ey.X + ey.Z * ey.Z);
+                    return new SKPoint((float)(g.Points.Left + x * g.Points.Width) * u, (float)(g.Points.Top + y * g.Points.Height) * u);
+                }
+                Line(Enumerable.Range(0, 41).Select(i => Detail(green + f * (12 * Math.Sin(i * Math.PI / 20)) + s * (12 * Math.Cos(i * Math.PI / 20)))));
+                using (var dot = new SKPaint { Color = pen.Color, IsAntialias = true }) c.DrawCircle(Detail(green + s * 5), 1.6f * u, dot);
+
+                string scan = Path.Combine(dir, "scan.jpg"), folder = Path.Combine(dir, "Sketches");
+                using (var data = surface.Snapshot().Encode(SKEncodedImageFormat.Jpeg, 92)) using (var file = File.Create(scan)) data.SaveTo(file);
+
+                (HoleSketchSet Set, SketchLines Sheet) Read()
+                {
+                    var r = Assert.Single(HoleSketches.Import(SaganPath, [scan], folder, options));
+                    Assert.True(r.Saved, r.Message);
+                    Assert.Equal(7, r.Hole);
+                    Assert.Contains("fairway", r.Message);
+                    var set = HoleSketches.Load(folder);
+                    return (set, HoleSketches.LoadLines(Path.Combine(folder, set.Sheets.Single().Lines))!);
+                }
+                var (set, lines) = Read();
+                var fairway = Assert.Single(set.Fairways);
+                Assert.True(fairway.Contains(green - f * 90 + s * 10));
+                Assert.False(fairway.Contains(green - f * 90 - s * 40));
+                var bunker = Assert.Single(lines.Shapes, q => q.Kind == SketchKinds.Bunker);
+                Assert.True(Vec2.Distance(bunker.Centre(), bunkerAt) < 2, "the bunker isn't where it was drawn");
+                var putting = Assert.Single(lines.Shapes, q => q.Kind == SketchKinds.Green);
+                Assert.True(Vec2.Distance(putting.Centre(), green) < 1.5, "the green isn't where it was drawn");
+                Assert.InRange(putting.SquareYards, 0.85 * Math.PI * 144 * 1.196, 1.15 * Math.PI * 144 * 1.196);
+                Assert.Contains(lines.Shapes, q => q.Kind == SketchKinds.Dot && Vec2.Distance(q.Centre(), green + s * 5) < 1);
+
+                Assert.True(HoleSketches.SetKind(folder, 7, bunker, SketchKinds.Water));
+                var again = Read().Sheet;
+                Assert.Contains(again.Shapes, q => q is { Kind: SketchKinds.Water, Picked: true } && Vec2.Distance(q.Centre(), bunkerAt) < 2);
+            }
+            finally { Directory.Delete(dir, recursive: true); }
+        }
+    }
+
     /// <summary>
     /// A hole sheet "scanned" (printed sheet on a darker desk, turned 1.5°, with a grey pencil line drawn across
     /// it) is matched to its hole, and the pencil lands on the ground where it was drawn. Sheets printed before 2.5

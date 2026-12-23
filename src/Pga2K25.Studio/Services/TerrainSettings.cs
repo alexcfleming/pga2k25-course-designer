@@ -39,6 +39,10 @@ public sealed class TerrainSettings
     public const string SketchesOff = "Off", SketchesThisHole = "This hole", SketchesAll = "All holes";
     /// <summary>Scanned hole sketches over the live map: off, the selected hole's, or every hole's.</summary>
     public string Sketches { get; set; } = SketchesAll;
+    public const string ColourByType = "By type", ColourByHole = "By hole", ColourPlain = "Plain";
+    /// <summary>How the sketches are coloured: shapes filled by what they are, each hole's lines in its own colour, or plain.</summary>
+    public string? SketchColouring { get; set; }
+    /// <summary>The earlier choice (each hole its own colour, or plain); off is still honoured until a colouring is picked.</summary>
     public bool SketchColours { get; set; } = true;
     public double SketchOpacity { get; set; } = 0.9;
     /// <summary>The selected hole's whole scanned sheet instead of just its pencil.</summary>
