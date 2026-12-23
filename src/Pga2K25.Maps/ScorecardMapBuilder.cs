@@ -66,6 +66,11 @@ public static class ScorecardMapBuilder
                 files.AddRange(BuildOcmStyle(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
                 continue;
             }
+            if (theme == MapThemeKind.HurdzanStyle)
+            {
+                files.AddRange(BuildHurdzanStyle(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
+                continue;
+            }
             if (theme == MapThemeKind.StrantzStyle)
             {
                 files.AddRange(BuildStrantzStyle(course, layers, themed, Path.Combine(outputDir, $"{baseName} - Scorecard Map ({MapTheme.For(theme).Name})"), pdf, scale, log));
@@ -302,6 +307,40 @@ public static class ScorecardMapBuilder
         return files;
     }
 
+    /// <summary>The Strantz Style: 14 × 11 in landscape, 300 dpi at the default scale; PNG, and a PDF with a vector plan over a picture of the leather.</summary>
+    static List<string> BuildStrantzStyle(CourseModel course, CourseLayers layers, ScorecardMapOptions options, string stem, bool pdf, float scale, IProgress<string>? log)
+    {
+        using var renderer = new StrantzPlanRenderer(course, layers, options);
+        var files = new List<string>();
+        string png = stem + ".png";
+        var info = new SKImageInfo((int)Math.Round(renderer.Page.Width * scale), (int)Math.Round(renderer.Page.Height * scale));
+        using (var surface = SKSurface.Create(info))
+        {
+            surface.Canvas.Scale(scale);
+            renderer.Draw(surface.Canvas);
+            using var image = surface.Snapshot();
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var f = File.Create(png);
+            data.SaveTo(f);
+        }
+        files.Add(png);
+        log?.Report($"Strantz Style: rotated {renderer.Projection.RotationDegrees:0}°  →  {png}");
+        if (pdf)
+        {
+            string pdfPath = stem + ".pdf";
+            using var stream = File.Create(pdfPath);
+            using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
+            {
+                Title = $"{course.Name} — Strantz Style", Author = options.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 300,
+            });
+            renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)), leatherAsImage: true);
+            doc.EndPage();
+            doc.Close();
+            files.Add(pdfPath);
+        }
+        return files;
+    }
+
     /// <summary>The OCM Style: 17 × 11 in landscape, 300 dpi at the default scale; PNG and a vector PDF.</summary>
     static List<string> BuildOcmStyle(CourseModel course, CourseLayers layers, ScorecardMapOptions options, string stem, bool pdf, float scale, IProgress<string>? log)
     {
@@ -336,33 +375,34 @@ public static class ScorecardMapBuilder
         return files;
     }
 
-    /// <summary>The Strantz Style: 14 × 11 in landscape, 300 dpi at the default scale; PNG, and a PDF with a vector plan over a picture of the leather.</summary>
-    static List<string> BuildStrantzStyle(CourseModel course, CourseLayers layers, ScorecardMapOptions options, string stem, bool pdf, float scale, IProgress<string>? log)
+    /// <summary>The Hurdzan Style: 17 × 11 in landscape, 300 dpi at the default scale over art at up to 200 dpi; PNG, and a PDF with the art as a JPEG.</summary>
+    static List<string> BuildHurdzanStyle(CourseModel course, CourseLayers layers, ScorecardMapOptions options, string stem, bool pdf, float scale, IProgress<string>? log)
     {
-        using var renderer = new StrantzPlanRenderer(course, layers, options);
+        using var renderer = new HurdzanStyleRenderer(course, layers, options);
         var files = new List<string>();
         string png = stem + ".png";
         var info = new SKImageInfo((int)Math.Round(renderer.Page.Width * scale), (int)Math.Round(renderer.Page.Height * scale));
         using (var surface = SKSurface.Create(info))
         {
             surface.Canvas.Scale(scale);
-            renderer.Draw(surface.Canvas);
+            renderer.Draw(surface.Canvas, scale);
             using var image = surface.Snapshot();
             using var data = image.Encode(SKEncodedImageFormat.Png, 100);
             using var f = File.Create(png);
             data.SaveTo(f);
         }
         files.Add(png);
-        log?.Report($"Strantz Style: rotated {renderer.Projection.RotationDegrees:0}°  →  {png}");
+        log?.Report($"Hurdzan Style: turned {renderer.View.RotationDegrees:0}°, viewed from {renderer.View.ElevationDegrees:0}° up, " +
+                    $"{renderer.TreeCount} trees and {renderer.BushCount} bushes  →  {png}");
         if (pdf)
         {
             string pdfPath = stem + ".pdf";
             using var stream = File.Create(pdfPath);
             using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
             {
-                Title = $"{course.Name} — Strantz Style", Author = options.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 300,
+                Title = $"{course.Name} — Hurdzan Style", Author = options.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 300,
             });
-            renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)), leatherAsImage: true);
+            renderer.Draw(doc.BeginPage(renderer.Page.Width * 72 / 100, renderer.Page.Height * 72 / 100).Also(c => c.Scale(0.72f)), scale, jpegArt: true);
             doc.EndPage();
             doc.Close();
             files.Add(pdfPath);

@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, StrantzStyle }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -162,6 +162,12 @@ public sealed record MapTheme
     public static MapTheme OcmStyle { get; } = Vintage with { Kind = MapThemeKind.OcmStyle, Name = "OCM Style" };
 
     /// <summary>
+    /// Hurdzan Style: the course as a painted landscape seen at an angle, inspired by Michael Hurdzan's routing plan for Erin
+    /// Hills, drawn by its own <see cref="HurdzanStyleRenderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme HurdzanStyle { get; } = Vintage with { Kind = MapThemeKind.HurdzanStyle, Name = "Hurdzan Style" };
+
+    /// <summary>
     /// Strantz Style: an ink routing plan in a tooled-leather frame, inspired by Michael Strantz Studios, drawn by its own
     /// <see cref="StrantzPlanRenderer"/>. This entry only names it for the style ticks.
     /// </summary>
@@ -309,6 +315,7 @@ public sealed record MapTheme
         MapThemeKind.FieldGuide => FieldGuide,
         MapThemeKind.ArtisanPlan => ArtisanPlan,
         MapThemeKind.OcmStyle => OcmStyle,
+        MapThemeKind.HurdzanStyle => HurdzanStyle,
         MapThemeKind.StrantzStyle => StrantzStyle,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,

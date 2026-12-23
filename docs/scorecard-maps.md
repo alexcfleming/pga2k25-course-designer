@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|strantz|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -308,6 +308,23 @@ A flat-colour course plan, added in 6.5 (`MapThemeKind.OcmStyle`, `OcmPlanRender
 - **Lines of play:** solid with a dot at the tee and each turn, an arrow at the green and a numbered disc. Dotted on a course with fewer than 18 holes.
 - **Scorecard panel:** comb-edged, with the course name in Montserrat, the plan line in Berkshire Swash and hole, par and length from the back tees in Gelasio italic; out, in and total are summed from the holes. A course with no holes prints the name only.
 - **Title plate:** the plan line ("Full Course", "Short Course" when the average par is under 3.5, "N-Hole Course", or `--subtitle`), the month, a north arrow, the style credit, the designer credit and the course seal when there is one.
+
+## Hurdzan Style
+
+The whole course as a painted landscape seen at an angle (`MapThemeKind.HurdzanStyle`, `HurdzanStyleRenderer.cs`, CLI `--theme hurdzan`). It follows Michael Hurdzan's routing plan for Erin Hills, and every page prints "Inspired by Michael Hurdzan's Erin Hills routing plan". Everything is drawn from the course file; no reference artwork, logo or lettering is used.
+
+- **Page:** 17 × 11 in landscape on warm grey paper, with no frame. PNG at 300 dpi (5100 × 3300 px) and PDF. The painting itself is made at 200 dpi (a JPEG in the PDF); lines, numbers and type are drawn over it at full resolution.
+- **View:** from about 35° above the horizon (`Foreshortening` 0.57), turned to the largest fit (`--north-up` looks north), with heights drawn 1.5 times true. A near ridge hides the ground behind it.
+- **Ground:** gold native grass in upright strokes with brown, russet and olive patches, lit from the upper left. Hollows and slopes facing away go dark. Everything planned sits in a dark halo that lifts it off the gold.
+- **Golf:** olive fairways with slanted mowing, darker bands where the ground dips and a pale rim; darker greens; a pad at each tee set, the back one rimmed in orange; cream sand with ragged edges, joined over gaps up to 4 m (`BunkerMergeMetres`). Golf more than 60 m from a line of play is left off, except practice golf by the first tee and last green.
+- **Planting:** only placed trees are drawn as trees: stippled crowns, thinned to one per 5 m, never over a green or tee. A bush is always a low mound at its own size, however few trees the course has. Placed grasses become paler, taller fescue. Scatter groups and planted areas store no positions, so their plants are spread at random inside them.
+- **Water:** ponds, creeks and walled water, and the sea from the same test as the other styles.
+- **Buildings:** small pale buildings with a ridged roof. Their sizes are stand-ins by kind of building, as on the OCM Style.
+- **Mist:** the land and sea lose their colour and fade into the paper away from the golf. Fairways, greens, sand and lines of play stay clear.
+- **Lines of play:** thin red, with a dot at the tee and green and a pair of ticks at each turn. White hole numbers sit by the back tees, each in the quietest spot clear of greens, sand and the other numbers.
+- **Foot:** the course name in red Caveat script, a one-line scorecard (hole, yards from the back tees and par; out, in and total are summed from the holes), then the style credit, the designer credit and the "Created using" note. A course with no holes prints no scorecard.
+
+The painting is seeded from the course name, so a course looks the same every time it is built. It is made once and shared by the PNG and the PDF; Cassimbo takes about 13 seconds.
 
 ## Strantz Style
 
