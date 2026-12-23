@@ -8,7 +8,7 @@ Reads your .course files and makes printable products from them:
     (PNG and PDF)
   - Hole sheets: a terrain sketch sheet per hole (PNG and PDF)
   - Greens book: slope and fall of every green, and each green in 3D
-  - Yardage book, scorecard maps (twenty-one styles) and course cards
+  - Yardage book, scorecard maps (twenty-two styles) and course cards
     (including a Wind Card when the course has a wind rose)
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
@@ -34,8 +34,8 @@ INSTALL
 2. Run CourseDesignerStudio.exe. Nothing else needs installing.
    Keep the "fonts" and "estimate" folders next to the exe; the course
    cards, the yardage book, the hole illustrations, the Plan Sheet, Travis,
-   MacKenzie, Hanse, Course Record, Club Map, Artisan Plan and OCM Style maps
-   and the construction estimate use them.
+   MacKenzie, Hanse, Course Record, Club Map, Artisan Plan, OCM Style and
+   Hurdzan Style maps and the construction estimate use them.
 3. Windows may show "Windows protected your PC" because the app is not
    signed. Click "More info", then "Run anyway".
 Needs 64-bit Windows 10 or 11.
