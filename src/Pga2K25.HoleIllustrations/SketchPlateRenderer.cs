@@ -22,6 +22,8 @@ public enum IllustrationLook
     Raynor,
     /// <summary>A quiet topographic hole map, play up the page, distance arcs from the pin; inspired by GroundWorthKnowing.</summary>
     FieldGuide,
+    /// <summary>Charcoal rough round a flat grey fairway on a tall strip, with lines of play and a yard scale; inspired by a 1938 brochure sketch by Robert Trent Jones Sr.</summary>
+    TrentJones,
 }
 
 /// <summary>What the builder needs from a plate style.</summary>

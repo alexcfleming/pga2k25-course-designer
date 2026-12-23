@@ -14,7 +14,8 @@ Reads your .course files and makes printable products from them:
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
     pencil, Fried Egg ink and washes on a landscape page, Charcoal
     mixed media, Engraved pen hatching, Raynor coloured pencil on
-    grid paper or Field Guide topographic maps (PNG and PDF)
+    grid paper, Field Guide topographic maps or Trent Jones charcoal
+    strips (PNG and PDF)
   - Course book: a plain-text book of the course, hole by hole, with
     measured hole facts and your notes
   - Construction estimate: what the course might cost to build as a real
