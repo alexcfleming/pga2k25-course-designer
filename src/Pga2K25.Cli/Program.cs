@@ -28,7 +28,7 @@ const string Usage = """
       notes) and "<course> - Hole Facts.json"; reads Holes.json, Place.json and Hole Sim/strategy types.json in <dir>
       --tee N     write the notes out for tee set N (1 = shortest); default the back tee
     pga2k25 illustrations <file.course> [-o <dir>] [--holes 1,4,11] [--png] [--no-pdf] [--waste]
-                          [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg|charcoal|engraved|raynor|field-guide|trent-jones] [--raynor-font architects|caveat] [--template N=NAME] [--verbose]
+                          [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg|charcoal|engraved|raynor|field-guide|oblique|trent-jones] [--raynor-font architects|caveat] [--template N=NAME] [--verbose]
       hole illustrations: one watercolour-and-ink plate per hole, 8.5 x 11 in portrait
       ("<course> - Hole Illustrations.pdf"), after the hole plates of Jim Ryan, illustrated
       by Tyler J. Rae; the ruler
@@ -1399,7 +1399,7 @@ static int Illustrations(string path, string[] rest)
                 options = options with { TemplateNames = names };
                 break;
             }
-            case "--look": options = options with { Look = Next().ToLowerInvariant() switch { "coore" or "coore-crenshaw" or "cc" => IllustrationLook.CooreCrenshaw, "watercolour" or "watercolor" => IllustrationLook.Watercolour, "fried-egg" or "friedegg" or "fe" => IllustrationLook.FriedEgg, "charcoal" => IllustrationLook.Charcoal, "engraved" => IllustrationLook.Engraved, "raynor" => IllustrationLook.Raynor, "fieldguide" or "field-guide" => IllustrationLook.FieldGuide, "trent-jones" or "trentjones" or "jones" => IllustrationLook.TrentJones, var l => throw new ArgumentException($"unknown look {l}") } }; break;
+            case "--look": options = options with { Look = Next().ToLowerInvariant() switch { "coore" or "coore-crenshaw" or "cc" => IllustrationLook.CooreCrenshaw, "watercolour" or "watercolor" => IllustrationLook.Watercolour, "fried-egg" or "friedegg" or "fe" => IllustrationLook.FriedEgg, "charcoal" => IllustrationLook.Charcoal, "engraved" => IllustrationLook.Engraved, "raynor" => IllustrationLook.Raynor, "fieldguide" or "field-guide" => IllustrationLook.FieldGuide, "oblique" or "angled" => IllustrationLook.Oblique, "trent-jones" or "trentjones" or "jones" => IllustrationLook.TrentJones, var l => throw new ArgumentException($"unknown look {l}") } }; break;
             default: throw new ArgumentException($"unknown option {rest[i]}");
         }
     }
