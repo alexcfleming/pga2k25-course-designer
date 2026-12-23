@@ -24,6 +24,8 @@ public enum IllustrationLook
     FieldGuide,
     /// <summary>The hole from above and to one side of the tee, painted like a printed yardage guide on a 15 × 10 in landscape page.</summary>
     Oblique,
+    /// <summary>Charcoal rough round a flat grey fairway on a tall strip, with lines of play and a yard scale; inspired by a 1938 brochure sketch by Robert Trent Jones Sr.</summary>
+    TrentJones,
 }
 
 /// <summary>What the builder needs from a plate style.</summary>

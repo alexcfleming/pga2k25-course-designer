@@ -34,8 +34,8 @@ public class HoleIllustrationTests
         var names = Products.All.Select(p => p.Name).ToList();
         Assert.Equal(names.IndexOf("Yardage book") + 1, names.IndexOf("Hole illustrations"));
         var p = Products.All.Single(x => x.Name == "Hole illustrations");
-        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png"], p.Pages);
-        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf"], p.Pdfs);
+        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png"], p.Pages);
+        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf", "{0} - Hole Illustrations (Trent Jones).pdf"], p.Pdfs);
     }
 
     [Trait("Speed", "Slow")]
@@ -173,6 +173,9 @@ public class HoleIllustrationTests
         var ob = new IllustrationOptions { Look = IllustrationLook.Oblique };
         Assert.Equal(("Hole Illustrations (Oblique)", "Hole_05 (Oblique)"), (ob.ProductName, ob.PngName(5)));
         Assert.Equal("Inspired by GroundWorthKnowing", FieldGuidePlateRenderer.StyleCredit);
+        var tj = new IllustrationOptions { Look = IllustrationLook.TrentJones };
+        Assert.Equal(("Hole Illustrations (Trent Jones)", "Hole_05 (Trent Jones)"), (tj.ProductName, tj.PngName(5)));
+        Assert.Equal("Style inspired by a 1938 brochure sketch by Robert Trent Jones Sr.", TrentJonesPlateRenderer.StyleCredit);
     }
 
     sealed class LogLines : IProgress<string>
@@ -211,6 +214,7 @@ public class HoleIllustrationTests
         [InlineData(IllustrationLook.Raynor)]
         [InlineData(IllustrationLook.FieldGuide)]
         [InlineData(IllustrationLook.Oblique)]
+        [InlineData(IllustrationLook.TrentJones)]
         public void Green_CoversTheFairwayOutlineUnderIt(IllustrationLook look)
         {
             var a = Analyses[7].Value;
@@ -223,6 +227,7 @@ public class HoleIllustrationTests
                 IllustrationLook.Raynor => new RaynorPlateRenderer(Options with { Look = look, LongestHoleYards = 600 }),
                 IllustrationLook.FieldGuide => new FieldGuidePlateRenderer(Options with { Look = look }),
                 IllustrationLook.Oblique => new ObliquePlateRenderer(Options with { Look = look }),
+                IllustrationLook.TrentJones => new TrentJonesPlateRenderer(Options with { Look = look }),
                 _ => new HoleIllustrationRenderer(Options),
             };
             using var plate = r.Render(a);
@@ -802,7 +807,7 @@ public class HoleIllustrationTests
 
     /// <summary>
     /// Every look draws the hole the right way round: a point on the player's right lands right of the line on the
-    /// Raynor and Field Guide plates, as on the watercolour plate (5.5.0 Raynor plates were mirrored).
+    /// Raynor, Field Guide and Trent Jones plates, as on the watercolour plate (5.5.0 Raynor plates were mirrored).
     /// </summary>
     [Trait("Speed", "Slow")]
     [Fact]
@@ -817,7 +822,8 @@ public class HoleIllustrationTests
         var right = water.Page(mid + side).X > water.Page(mid).X ? side : side * -1;
         using var raynor = new RaynorPlateRenderer(Options with { Look = IllustrationLook.Raynor, LongestHoleYards = 600 });
         using var guide = new FieldGuidePlateRenderer(Options with { Look = IllustrationLook.FieldGuide });
-        foreach (IPlateRenderer r in new IPlateRenderer[] { raynor, guide })
+        using var jones = new TrentJonesPlateRenderer(Options with { Look = IllustrationLook.TrentJones });
+        foreach (IPlateRenderer r in new IPlateRenderer[] { raynor, guide, jones })
         {
             using var plate = r.Render(a);
             Assert.True(plate.Projection.Page(mid + right).X > plate.Projection.Page(mid).X, $"{r.GetType().Name} draws the hole mirrored");
@@ -955,6 +961,128 @@ public class HoleIllustrationTests
                 if (new[] { -3, 0, 3 }.All(d => scene.SurfaceAt(0, v + d) == Ground.Water)) heights.Add(scene.HeightAt(0, v));
             Assert.True(heights.Count > 10, "the line of play crosses the pond");
             Assert.InRange(heights.Max() - heights.Min(), 0, 0.01);
+        }
+    }
+
+    // ───────── Trent Jones ─────────
+
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class TrentJones
+    {
+        static readonly IllustrationOptions Jones = Options with { Look = IllustrationLook.TrentJones };
+
+        /// <summary>
+        /// The tone is the drawing: charcoal against the turf, a grey fairway, a bare-paper green and tee; the hole stands
+        /// straight up the strip, and a plate renders the same twice.
+        /// </summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Plate_IsCharcoalRoundGreyTurfAndBarePaper_SameTwice()
+        {
+            var a = Analyses[1].Value;
+            using var r = new TrentJonesPlateRenderer(Jones);
+            using var plate = r.Render(a);
+            var proj = (TrentJonesPlateRenderer.StripProjection)plate.Projection;
+            Assert.Equal((proj.Width, proj.Height), (plate.Art.Width, plate.Art.Height));
+            var tee = proj.Page(a.BackTee); var green = proj.Page(a.Green);
+            Assert.Equal(tee.X, green.X, 0.01f);
+            Assert.True(TrentJonesPlateRenderer.Strip.Contains(tee) && TrentJonesPlateRenderer.Strip.Contains(green) && green.Y < tee.Y, "the hole runs up the strip");
+
+            // Median darkness of the ground at least 2 m inside or 4 to 10 m outside an outline.
+            double Median(IEnumerable<Vec2> points)
+            {
+                var d = points.Select(p => proj.Pixel(p)).Where(p => p.X >= 0 && p.Y >= 0 && p.X < proj.Width && p.Y < proj.Height)
+                    .Select(p => (double)plate.Darkness((int)p.X, (int)p.Y)).Order().ToList();
+                Assert.True(d.Count > 50, $"only {d.Count} points");
+                return d[d.Count / 2];
+            }
+            List<Vec2> Grid(List<Vec2> ring, double pad)
+            {
+                var pts = new List<Vec2>();
+                for (double x = ring.Min(p => p.X) - pad; x <= ring.Max(p => p.X) + pad; x += 1)
+                    for (double z = ring.Min(p => p.Z) - pad; z <= ring.Max(p => p.Z) + pad; z += 1) pts.Add(new Vec2(x, z));
+                return pts;
+            }
+            var fairway = a.Fairways.Where(f => !a.Foreign.Contains(f)).MaxBy(Geometry.Area)!;
+            bool Bare(Vec2 p) => a.Fairways.Concat(a.Greens).Concat(a.Bunkers).Concat(a.Outcrops).All(s => !Geometry.Contains(s, p));
+            var others = a.Greens.Concat(a.Bunkers).Concat(a.Outcrops).ToList();
+            double paper = Median(Grid(a.GreenOutline!, 0).Where(p => Geometry.Contains(a.GreenOutline!, p)));
+            double turf = Median(Grid(fairway, 0).Where(p => Geometry.Contains(fairway, p) && others.All(s => !Geometry.Contains(s, p))));
+            double rough = Median(Grid(fairway, 10).Where(p => Bare(p) && fairway.Min(q => Vec2.Distance(p, q)) is > 4 and < 10));
+            Assert.True(paper < turf - 0.15 && turf < rough - 0.15, $"green {paper:0.00}, fairway {turf:0.00}, rough {rough:0.00}");
+
+            using var again = r.Render(a);
+            Assert.True(SamePixels(plate.Art, again.Art), "two Trent Jones renders of hole 1 differ");
+        }
+
+        /// <summary>Water is a pale wash with ripples, not charcoal: hole 2 of the features course carries a pond.</summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Water_IsPalerThanTheCharcoalRoundIt()
+        {
+            var course = CourseFile.Load(Path.Combine(TestPaths.SamplesDir, "..", "fixtures", "features.course")).ReadModel();
+            var hole = course.Holes.Single(h => h.Number == 2);
+            var a = HoleIllustrationBuilder.Analyze(course, CourseLayers.From(course), hole, Jones, HoleIllustrationBuilder.YardageFor(Jones, new CourseHoles()));
+            using var r = new TrentJonesPlateRenderer(Jones);
+            using var plate = r.Render(a);
+            var shore = Assert.Single(a.WaterBodies)[0];
+            var centre = new Vec2(shore.Average(p => p.X), shore.Average(p => p.Z));
+            double At(IEnumerable<Vec2> ps) => ps.Select(plate.Projection.Pixel).Average(p => plate.Darkness((int)p.X, (int)p.Y));
+            double pond = At(shore.Select(p => centre + (p - centre) * 0.6)), bank = At(shore.Select(p => centre + (p - centre) * 1.12));
+            Assert.True(pond < bank - 0.2, $"pond {pond:0.00}, bank {bank:0.00}");
+        }
+
+        /// <summary>The scale's top number is the straight distance its line sits at, so it agrees with the 50-yard marks.</summary>
+        [Fact]
+        public void ScaleYards_IsTheStraightDistanceUpTheStrip()
+        {
+            var a = Analyses[5].Value;
+            var pin = a.Hole.Pins.Count > 0 ? a.Hole.Pins[0] : a.Green;
+            var proj = new TrentJonesPlateRenderer.StripProjection(a.BackTee, a.Green, a.Route);
+            double up = (proj.Pixel(a.BackTee).Y - proj.Pixel(pin).Y) / proj.PixelsPerYard;
+            Assert.InRange(TrentJonesPlateRenderer.ScaleYards(a), up - 0.6, up + 0.6);
+        }
+
+        /// <summary>
+        /// On a plain 60-yard-wide fairway: "A" drives nearest the pin, "C" as far to the side, "B" shorter with a lay-up; all
+        /// land on the fairway. A par 3, or a hole with no fairway, is one line to the pin.
+        /// </summary>
+        [Fact]
+        public void LinesOfPlay_OffersThreeWaysOnAWideFairway()
+        {
+            static double Wide(double u, double v) => v is < 150 or > 390 ? 0 : Math.Max(0, 30 - Math.Abs(u));
+            var lines = TrentJonesPlateRenderer.LinesOfPlay(4, (0, 420), -40, 40, Wide);
+            Assert.Equal(["A", "C", "B"], lines.Select(l => l.Letter));
+            Assert.All(lines, l =>
+            {
+                Assert.Equal((0, 0), l.Stops[0]); Assert.Equal((0, 420), l.Stops[^1]);
+                Assert.All(l.Stops.Skip(1).SkipLast(1), s => Assert.True(Wide(s.U, s.V) >= 7));
+            });
+            double Drive(int i) => Math.Sqrt(Math.Pow(lines[i].Stops[1].U, 2) + Math.Pow(lines[i].Stops[1].V, 2));
+            Assert.InRange(Drive(0), 278, TrentJonesPlateRenderer.DriveYards);
+            Assert.True(Drive(2) <= TrentJonesPlateRenderer.DriveYards - 48);
+            Assert.True(Math.Abs(lines[1].Stops[1].U - lines[0].Stops[1].U) > 15, "C is played to another side");
+            Assert.Equal(4, lines[2].Stops.Count);   // tee, drive, lay-up, pin
+            Assert.Equal(2, Assert.Single(TrentJonesPlateRenderer.LinesOfPlay(3, (0, 180), -40, 40, Wide)).Stops.Count);
+            Assert.Equal("", Assert.Single(TrentJonesPlateRenderer.LinesOfPlay(4, (0, 420), -40, 40, (_, _) => 0)).Letter);
+        }
+
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Build_WritesItsOwnTallPages()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), $"illustrations-trentjones-{Guid.NewGuid():N}");
+            try
+            {
+                var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Jones, new IllustrationOutputs { Pdf = true, Pngs = true }, [5]);
+                Assert.EndsWith("Hole Illustrations (Trent Jones).pdf", result.PdfPath);
+                var png = Assert.Single(result.PngPaths);
+                Assert.EndsWith("Hole_05 (Trent Jones).png", png);
+                using (var img = SKBitmap.Decode(png)) Assert.Equal((1650, 3300), (img.Width, img.Height));
+                Assert.InRange(new FileInfo(result.PdfPath!).Length, 100_000, 8_000_000);
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
         }
     }
 }

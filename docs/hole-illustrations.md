@@ -1,12 +1,12 @@
 # Hole illustrations
 
-One illustrated plate per hole, in any of eight looks: watercolour and ink (below), Coore & Crenshaw pencil (see **Coore & Crenshaw look**), Fried Egg ink and washes on a landscape page (see **Fried Egg look**), Charcoal mixed media on an 18 × 24 in portrait page (see **Charcoal look**) Engraved flow-hatched pen work on an 11 × 14 in portrait page (see **Engraved look**), Raynor coloured pencil on 30-yard grid paper (see **Raynor look**), Field Guide topographic hole maps (see **Field Guide look**) and Oblique painted views from above and to one side of the tee (see **Oblique look**). The watercolour plate is on US Letter portrait (8.5 × 11 in), after the hole plates posted by Jim Ryan (`jimryangcdesign`), such as the Wakonda Club plates illustrated by Tyler J. Rae, and every plate credits both in its footer, before the designer credit, the same way the Plan Sheet scorecard map credits the RGD Artworks Course Graphics Dept.
+One illustrated plate per hole, in any of nine looks: watercolour and ink (below), Coore & Crenshaw pencil (see **Coore & Crenshaw look**), Fried Egg ink and washes on a landscape page (see **Fried Egg look**), Charcoal mixed media on an 18 × 24 in portrait page (see **Charcoal look**) Engraved flow-hatched pen work on an 11 × 14 in portrait page (see **Engraved look**), Raynor coloured pencil on 30-yard grid paper (see **Raynor look**), Field Guide topographic hole maps (see **Field Guide look**), Oblique painted views from above and to one side of the tee (see **Oblique look**) and Trent Jones charcoal strips (see **Trent Jones look**). The watercolour plate is on US Letter portrait (8.5 × 11 in), after the hole plates posted by Jim Ryan (`jimryangcdesign`), such as the Wakonda Club plates illustrated by Tyler J. Rae, and every plate credits both in its footer, before the designer credit, the same way the Plan Sheet scorecard map credits the RGD Artworks Course Graphics Dept.
 
 Every look draws the hole's own surfaces, decided as on the [yardage book](yardage-book.md) (where other holes' shapes are faded): one green, the one holding the pin, so a practice green by the tee and its apron and bunkers are not the hole's; and a neighbour's fairway that passes near the line but mostly lies by the neighbour's line stays the neighbour's.
 
 ```
 pga2k25 illustrations <file.course> [-o <dir>] [--holes 1,4,11] [--png] [--no-pdf] [--waste]
-                      [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg|charcoal|engraved|raynor|field-guide|oblique] [--verbose]
+                      [--credit "NAME"] [--year 2026] [--look watercolour|coore|fried-egg|charcoal|engraved|raynor|field-guide|oblique|trent-jones] [--verbose]
                       [--seed-offset N] [--layers]          (Charcoal)
 ```
 
@@ -143,3 +143,17 @@ Mocked up and approved on 22 Dec 2026: the hole from above and to one side of th
 - **Type:** Libre Bodoni (SIL OFL 1.1, bundled in `assets/fonts/bodoni/`), Georgia if it's missing. "Designed by" prints when a designer credit is set.
 - **Same every time:** seeded by hole and `--seed-offset`. A plate takes about 15 seconds on four cores.
 - **Tests** (`HoleIllustrationTests`): the hole runs up the page the right way round and renders the same twice; the build writes its own files with the numbers as type; water lies flat; the green covers the fairway outline under it.
+
+## Trent Jones look
+
+An overhead charcoal sketch on a tall strip of paper, after a hole sketch in a 1938 brochure by Robert Trent Jones Sr., and every plate prints "Style inspired by a 1938 brochure sketch by Robert Trent Jones Sr." (`TrentJonesPlateRenderer`, `IllustrationLook.TrentJones`, CLI `--look trent-jones`; a **Trent Jones** tick under **Styles to build**). It writes `<course> - Hole Illustrations (Trent Jones).pdf` and `<course> - Hole Illustrations (Trent Jones)/Hole_NN (Trent Jones).png` (5.5 × 11 in portrait, 1650 × 3300 px). The look is drawn from the hole's data; nothing of the original sketch is traced or embedded.
+
+- **Orientation:** the back tee to the green runs straight up the strip, the player's right on the right. Each hole is fitted to its own strip, with room for the scale on the right.
+- **Tone:** charcoal rough, blackest against the turf and dying away into the paper; the fairway a flat grey wash with no outline; the green, tees and bunkers bare paper with a thin ink edge. A bunker over 1,500 sq yd is open sand, which fades into the charcoal away from play. Rocks are a darker wash; bushes only darken the charcoal.
+- **Trees and water** aren't in the original: trees (`HoleAnalysis.Woods`: placed trees, tree groups and planted tree areas) are masses of small crowns, water a pale wash with an ink shore and level ripples.
+- **Slope strokes:** bunches of short strokes down the fall, on the steeper two fifths of the hole's turf where it falls 5.5% or more, and ticks where the turf falls away from the green by 7% or more. "Slope", with an arrow downhill, goes on the steepest bank by the green (over 9%), and "Hollow" in the deepest dip (over 0.45 m), where the word fits on turf clear of the lines.
+- **Lines of play** (`LinesOfPlay`), worked out from the shapes, not from the designer's notes: "A", the drive of up to 290 yds that leaves least to the pin; "C", a drive within 34 yds of that length to roomier turf at least 17 yds across from A's line; "B", a drive 48 to 80 yds shorter, with a lay-up when more than 120 yds are left. A second shot over 255 yds is laid up on any line. A line with nowhere to land is left out; a par 3 has one line, and a hole with no fairway drawn shows its own line of play.
+- **Bunker letters:** (X), (Y) and (Z), from the tee up, on up to three bunkers near the line of play with room for the letter.
+- **Yard scale:** straight yards from the back tee, every 50 from 150 (100 on a short hole), with the straight distance to the pin at the top. On a bending hole that is shorter than the card yardage, which is in the caption.
+- **Caption:** the course, hole number, the Holes card's hole name, par and yards; the designer credit; the style credit and the Studio note. The caption is vector; the sketch and its hand lettering are one raster.
+- **Tests** (`HoleIllustrationTests.TrentJones`): the green is paler than the fairway and the fairway than the rough beside it, a plate renders the same twice, water is paler than its banks, the scale's top number matches its height, the three lines land on the fairway, and the build writes its own files.
