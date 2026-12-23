@@ -24,6 +24,12 @@ public sealed record IllustrationResult(string? PdfPath, IReadOnlyList<string> P
 
 public static class HoleIllustrationBuilder
 {
+    /// <summary>One hole's finished plate and the pictures saved from it.</summary>
+    sealed record Painted(Plate Plate, string? Png, string? LayerSheet) : IDisposable
+    {
+        public void Dispose() => Plate.Dispose();
+    }
+
     /// <summary>PDF points per page unit (page units are 1/100 in; PDF points are 1/72 in).</summary>
     const float PointsPerUnit = 0.72f;
 
@@ -88,7 +94,7 @@ public static class HoleIllustrationBuilder
         if (options.PlaceLines.Count == 0) options = options with { PlaceLines = CoursePlaces.Load(outputDir).PlaceLines };
         using var ownLogos = options.Logos is null ? GreensBook.CourseLogoArt.Load(outputDir) : null;
         if (ownLogos is not null) options = options with { Logos = ownLogos };
-        using IPlateRenderer renderer = options.Look switch
+        IPlateRenderer NewRenderer(IProgress<string>? log) => options.Look switch
         {
             IllustrationLook.CooreCrenshaw => new SketchPlateRenderer(options, log),
             IllustrationLook.FriedEgg => new FriedEggPlateRenderer(options, log),
@@ -100,6 +106,7 @@ public static class HoleIllustrationBuilder
             IllustrationLook.TrentJones => new TrentJonesPlateRenderer(options, log),
             _ => new HoleIllustrationRenderer(options, log),
         };
+        using var renderer = NewRenderer(log);   // draws the PDF, so its fonts go in once
         var page = renderer.PageSize;
 
         string? pdfPath = outputs.Pdf ? Path.Combine(outputDir, $"{baseName} - {options.ProductName}.pdf") : null;
@@ -108,7 +115,35 @@ public static class HoleIllustrationBuilder
         var pngs = new List<string>();
         var analyses = new List<HoleAnalysis>();
 
-        // Plates are rendered one at a time (each art raster is ~20 MB of floats) and written as they're done.
+        // Several plates are painted side by side, each with a renderer of its own, and go into the PDF in hole order. A plate
+        // takes a good deal of working memory, the watercolours most, so the memory decides how many.
+        int atOnce = GreensBook.PagePool.AtOnce(options.Look == IllustrationLook.Watercolour ? 1600 : 700);
+        Painted Paint(Hole h)
+        {
+            using var own = NewRenderer(null);
+            var a = Analyze(course, layers, h, options, yardage, water);
+            using var sheet = outputs.LayerSheets && own is CharcoalPlateRenderer ? new LayerContactSheet(new CharcoalPlateRenderer.Style().Paper) : null;
+            if (own is CharcoalPlateRenderer charcoal) charcoal.OnBand = sheet is null ? null : sheet.Add;
+            var plate = own.Render(a, options.Holes?.NameOf(h.Number), waste);
+            string? path = null, sheetPath = null;
+            if (outputs.Pngs)
+            {
+                var info = new SKImageInfo((int)(page.Width * PlateLayout.RasterScale), (int)(page.Height * PlateLayout.RasterScale));
+                using var surface = SKSurface.Create(info);
+                surface.Canvas.Scale(PlateLayout.RasterScale);
+                own.DrawPage(surface.Canvas, course.Name, plate);
+                using var image = surface.Snapshot();
+                using var data = Pga2K25.GreensBook.PngFile.Encode(image);
+                path = Path.Combine(pngDir, options.PngName(h.Number) + ".png");
+                using (var f = File.Create(path)) data.SaveTo(f);
+                if (sheet is not null)
+                {
+                    sheetPath = Path.Combine(pngDir, options.PngName(h.Number) + " - layers.png");
+                    sheet.Save(sheetPath, image, $"{course.Name} hole {h.Number}");
+                }
+            }
+            return new Painted(plate, path, sheetPath);
+        }
         Stream? stream = pdfPath is null ? null : File.Create(pdfPath);
         SKDocument? doc = stream is null ? null : SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
         {
@@ -121,13 +156,12 @@ public static class HoleIllustrationBuilder
         });
         try
         {
-            foreach (var h in holes)
+            foreach (var painted in GreensBook.PagePool.InOrder(holes, atOnce, Paint))
             {
-                var a = Analyze(course, layers, h, options, yardage, water);
+                using var plate = painted.Plate;
+                var a = plate.Analysis;
+                var h = a.Hole;
                 analyses.Add(a);
-                using var sheet = outputs.LayerSheets && renderer is CharcoalPlateRenderer ? new LayerContactSheet(new CharcoalPlateRenderer.Style().Paper) : null;
-                if (renderer is CharcoalPlateRenderer charcoal) charcoal.OnBand = sheet is null ? null : sheet.Add;
-                using var plate = renderer.Render(a, options.Holes?.NameOf(h.Number), waste);
                 log?.Report($"Hole {h.Number,2}: par {h.Par}, {a.LengthYards} yds, ruler to {plate.RulerTop} yds" +
                             (plate.HoleName is { } n ? $", \"{n}\"" : "") + $", tees {string.Join(" / ", a.TeeSets.Select(t => $"{t.Name} {t.Yards}"))}.");
                 if (verbose) log?.Report($"    back tee at y {plate.BackTee.Y:0.0} (0 YDS. at {PlateLayout.ZeroY}), green at y {plate.Green.Y:0.0}");
@@ -147,24 +181,8 @@ public static class HoleIllustrationBuilder
                     doc.EndPage();
                 }
 
-                if (outputs.Pngs)
-                {
-                    var info = new SKImageInfo((int)(page.Width * PlateLayout.RasterScale), (int)(page.Height * PlateLayout.RasterScale));
-                    using var surface = SKSurface.Create(info);
-                    surface.Canvas.Scale(PlateLayout.RasterScale);
-                    renderer.DrawPage(surface.Canvas, course.Name, plate);
-                    using var image = surface.Snapshot();
-                    using var data = image.Encode(SKEncodedImageFormat.Png, 100);
-                    string path = Path.Combine(pngDir, options.PngName(h.Number) + ".png");
-                    using (var f = File.Create(path)) data.SaveTo(f);
-                    if (sheet is not null)
-                    {
-                        string sheetPath = Path.Combine(pngDir, options.PngName(h.Number) + " - layers.png");
-                        sheet.Save(sheetPath, image, $"{course.Name} hole {h.Number}");
-                        log?.Report($"    layer contact sheet: {sheetPath}");
-                    }
-                    pngs.Add(path);
-                }
+                if (painted.LayerSheet is { } layerSheet) log?.Report($"    layer contact sheet: {layerSheet}");
+                if (painted.Png is { } png) pngs.Add(png);
             }
             doc?.Close();
         }

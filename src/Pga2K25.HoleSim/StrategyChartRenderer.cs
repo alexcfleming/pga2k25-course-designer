@@ -20,7 +20,7 @@ public static class StrategyChartRenderer
         c.Clear(SKColors.White);
         Draw(c, lines, bestIndex, new SKRect(0, 0, width, height));
         using var image = surface.Snapshot();
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        using var data = Pga2K25.GreensBook.PngFile.Encode(image);
         return data.ToArray();
     }
 

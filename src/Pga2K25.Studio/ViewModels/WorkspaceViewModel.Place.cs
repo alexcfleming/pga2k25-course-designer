@@ -155,7 +155,7 @@ public partial class WorkspaceViewModel
                 RegionLocator.DrawLocator(surface.Canvas, new SKRect(2, 2, w - 2, h - 2), region, place.PlaceLines.FirstOrDefault(), face,
                     SKColor.Parse("#1f1d1a"), paper, SKColor.Parse("#c0392b"), 2.2f, site, SKColor.Parse("#3f7fae").WithAlpha(170));
                 using var image = surface.Snapshot();
-                using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+                using var data = Pga2K25.GreensBook.PngFile.Encode(image);
                 var bitmap = new Bitmap(new MemoryStream(data.ToArray()));
                 Dispatcher.UIThread.Post(() => { if (version == _previewVersion) RegionPreview = bitmap; });
             }

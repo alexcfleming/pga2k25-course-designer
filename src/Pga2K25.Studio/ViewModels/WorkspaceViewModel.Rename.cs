@@ -39,6 +39,7 @@ public partial class WorkspaceViewModel
     void InitProductFolder()
     {
         _rename = null;
+        Settings.ExtrasFor(Entry.Path, Entry.Id);   // a course file that has moved takes its choices along first
         try { _rename = CourseFolders.Follow(Settings, Entry); }
         catch (Exception ex) { Status = $"Could not follow the rename: {ex.Message}"; }
         if (_rename is { Done: true }) Settings.Save();

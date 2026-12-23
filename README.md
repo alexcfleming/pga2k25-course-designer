@@ -46,7 +46,7 @@ A custom Windows desktop application that analyses PGA TOUR 2K25 Course Designer
 | `samples/courses/` | Sample `.course` files used as test fixtures (incl. Cassimbo, and the unbuilt routed plot Sagan-Khushun) |
 | `samples/calibration/` | In-game green screenshots + spot-label captures used to calibrate the terrain model |
 
-Requires the .NET 8 SDK (`winget install Microsoft.DotNet.SDK.8`).
+Requires the .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`).
 
 ```bash
 dotnet test
@@ -80,7 +80,7 @@ dotnet run --project src/Pga2K25.Studio
 
 Studio reads every `.course` in `Documents\My Games\PGA TOUR 2K25\Courses`, plus any you add, and writes products to `Documents\PGA 2K25 Greens Books\<course>\`. Settings live in `%AppData%\CourseDesignerStudio\settings.json`. In-game route measurements go in `Measurements.csv` beside a course's products (same format as `samples/calibration/route-heights`). The workspace then shows game against model for each hole and an overall model check. Pass a `.course` path on the command line to open straight into that course.
 
-Studio uses Avalonia 12 on .NET 8. Avalonia's XAML source generator needs a newer compiler than the .NET 8 SDK has, so the views load their XAML with `AvaloniaXamlLoader` and look up named controls themselves.
+Studio uses Avalonia 12 on .NET 10. The views load their XAML with `AvaloniaXamlLoader` and look up named controls themselves, so Avalonia's XAML source generator is switched off.
 
 ## Next steps
 

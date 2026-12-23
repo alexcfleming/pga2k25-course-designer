@@ -122,7 +122,7 @@ public static class FriedEggSheetRenderer
         surface.Canvas.Scale(scale);
         Draw(surface.Canvas, d, a, o, courseName, plate);
         using var img = surface.Snapshot();
-        using var data = img.Encode(SKEncodedImageFormat.Png, 100);
+        using var data = Pga2K25.GreensBook.PngFile.Encode(img);
         return data.ToArray();
     }
 

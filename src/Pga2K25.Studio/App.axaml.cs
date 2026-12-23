@@ -15,14 +15,16 @@ public partial class App : Application
     {
         // An error in a click or a redraw is logged and the studio carries on: it only reads files, so there is
         // nothing to protect by closing, and the log says what went wrong.
+        MainViewModel? shown = null;
         Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
             Program.LogCrash(e.Exception);
+            shown?.ShowError(e.Exception);
             e.Handled = true;
         };
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var main = new MainViewModel();
+            var main = shown = new MainViewModel();
             // A course path on the command line opens straight into that course.
             if (desktop.Args?.FirstOrDefault(a => a.EndsWith(".course", StringComparison.OrdinalIgnoreCase) && File.Exists(a)) is { } path)
             {

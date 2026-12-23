@@ -77,7 +77,7 @@ public sealed class LayerContactSheet : IDisposable
         for (int i = 0; i < alone.Count; i++) { var (name, bmp) = alone[i]; Cell(i, topB, name, r => c.DrawBitmap(bmp, r)); }
 
         using var image = surface.Snapshot();
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        using var data = Pga2K25.GreensBook.PngFile.Encode(image);
         using (var f = File.Create(path)) data.SaveTo(f);
         foreach (var (_, bmp) in alone) bmp.Dispose();
     }

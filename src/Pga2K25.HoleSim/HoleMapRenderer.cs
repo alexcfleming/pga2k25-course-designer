@@ -41,7 +41,7 @@ public static class HoleMapRenderer
     {
         using var bmp = Render(m, view, grid);
         using var image = SKImage.FromBitmap(bmp);
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        using var data = Pga2K25.GreensBook.PngFile.Encode(image);
         return data.ToArray();
     }
 
@@ -363,7 +363,7 @@ public static class HoleMapRenderer
             c.DrawText(p.Number.ToString(), pt.X, pt.Y + 4, SKTextAlign.Center, font, t);
         }
         using var image = SKImage.FromBitmap(bmp);
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        using var data = Pga2K25.GreensBook.PngFile.Encode(image);
         return data.ToArray();
     }
 }

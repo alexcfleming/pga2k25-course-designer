@@ -58,9 +58,9 @@ public static class TerrainMapBuilder
         string baseName = string.Concat((string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(coursePath) : course.Name)
             .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
         string path = Path.Combine(outputDir, $"{baseName} - Terrain Map.png");
-        // Lossless, maximum zlib effort: these sheets are large and mostly smooth tint and fine lines.
+        // Lossless at any effort; full effort took longer than the rest of the map put together.
         using (var pixmap = surface.PeekPixels())
-        using (var data = pixmap.Encode(new SKPngEncoderOptions(SKPngEncoderFilterFlags.AllFilters, 9)))
+        using (var data = GreensBook.PngFile.Encode(pixmap))
         using (var f = File.Create(path))
             data.SaveTo(f);
         log?.Report($"Terrain map ({size.Width:N0} × {size.Height:N0} px): {path}");
@@ -181,9 +181,10 @@ public static class HoleSheetBuilder
         var (datum, sea) = PlotDatum(course, options);
 
         var sheets = new List<HoleSheet>();
-        foreach (var h in holes)
+        int atOnce = GreensBook.PagePool.AtOnce(megabytesPerPage: 400);
+        foreach (var sheet in GreensBook.PagePool.InOrder(holes, atOnce, h => HoleSheet.Build(course, layers, h, options, datum, datumIsSeaLevel: sea)))
         {
-            var sheet = HoleSheet.Build(course, layers, h, options, datum, datumIsSeaLevel: sea);
+            var h = sheet.Routing.Hole;
             sheets.Add(sheet);
             var r = sheet.Routing;
             log?.Report($"Hole {h.Number,2}: par {h.Par}, {r.Yards} yds, sheet {(sheet.Along.To - sheet.Along.From) * TerrainSurvey.YardsPerMetre:0} × " +
@@ -202,16 +203,18 @@ public static class HoleSheetBuilder
             string dir = Path.Combine(outputDir, $"{baseName} - Hole Sheets");
             Directory.CreateDirectory(dir);
             var size = renderer.PixelSize;
-            foreach (var sheet in sheets)
+            // Each page has a renderer of its own: a renderer keeps the page it is on.
+            pngs.AddRange(GreensBook.PagePool.InOrder(sheets, atOnce, sheet =>
             {
+                using var own = new HoleSheetRenderer(options);
                 using var surface = SKSurface.Create(new SKImageInfo(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
-                renderer.Draw(surface.Canvas, course.Name, sheet);
+                own.Draw(surface.Canvas, course.Name, sheet);
                 using var image = surface.Snapshot();
-                using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+                using var data = Pga2K25.GreensBook.PngFile.Encode(image);
                 string path = Path.Combine(dir, $"Hole_{sheet.Routing.Hole.Number:00}.png");
                 using (var f = File.Create(path)) data.SaveTo(f);
-                pngs.Add(path);
-            }
+                return path;
+            }));
             log?.Report($"Hole sheet PNGs ({pngs.Count}, {size.Width} × {size.Height} px = 8.5 × 11 in at {options.Dpi:0} dpi): {dir}");
         }
 

@@ -146,7 +146,7 @@ public static class CourseCardBuilder
                 surface.Canvas.Scale(scale);
                 draw(surface.Canvas);
                 using var image = surface.Snapshot();
-                using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+                using var png = Pga2K25.GreensBook.PngFile.Encode(image);
                 using (var f = File.Create(stem + ".png")) png.SaveTo(f);
                 files.Add(stem + ".png");
             }

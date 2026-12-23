@@ -47,11 +47,17 @@ public static class YardageBookBuilder
         if (water is not null)
             log?.Report($"Water: {water.Bodies.Count} bod{(water.Bodies.Count == 1 ? "y" : "ies")} from {course.Water.Count} water entr{(course.Water.Count == 1 ? "y" : "ies")} and {course.WaterPaths.Count} water-tool path{(course.WaterPaths.Count == 1 ? "" : "s")}.");
         var analyses = new List<HoleAnalysis>();
-        foreach (var h in holes)
+        int atOnce = GreensBook.PagePool.AtOnce(megabytesPerPage: 400);
+        HoleAnalysis Read(Hole h)
         {
             var a = HoleAnalysis.Analyze(course, layers, h, options, aspect, water);
             // The greens book's own reading of the green (its finer cell), on the same terrain model as the page.
             if (options.Green3D) a.Green3D = GreensBook.GreenAnalyzer.Analyze(course, h, new GreensBook.GreensBookOptions { Terrain = options.Terrain with { CellMetres = new GreensBook.TerrainModelOptions().CellMetres } });
+            return a;
+        }
+        foreach (var a in GreensBook.PagePool.InOrder(holes, atOnce, Read))
+        {
+            var h = a.Hole;
             analyses.Add(a);
             log?.Report($"Hole {h.Number,2}: par {h.Par}, {a.LengthYards} yds, {a.BunkerLabels.Count} hazard numbers, " +
                         $"{a.Widths.Count} widths, {a.Spots.Count} spot heights, green {a.GreenDepthYards} deep, " +
@@ -98,17 +104,19 @@ public static class YardageBookBuilder
             string dir = Path.Combine(outputDir, $"{baseName} - Yardage Book");
             Directory.CreateDirectory(dir);
             var info = new SKImageInfo((int)(YardagePageRenderer.PageWidth * outputs.PngScale), (int)(YardagePageRenderer.PageHeight * outputs.PngScale));
-            foreach (var a in analyses)
+            // Each page has a renderer of its own: a renderer keeps the page it is on.
+            pngs.AddRange(GreensBook.PagePool.InOrder(analyses, atOnce, a =>
             {
+                using var own = new YardagePageRenderer(options);
                 using var surface = SKSurface.Create(info);
                 surface.Canvas.Scale(outputs.PngScale);
-                renderer.Draw(surface.Canvas, course.Name, a);
+                own.Draw(surface.Canvas, course.Name, a);
                 using var image = surface.Snapshot();
-                using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+                using var data = Pga2K25.GreensBook.PngFile.Encode(image);
                 string path = Path.Combine(dir, $"Hole_{a.Hole.Number:00}.png");
                 using (var f = File.Create(path)) data.SaveTo(f);
-                pngs.Add(path);
-            }
+                return path;
+            }));
             log?.Report($"Yardage book PNGs ({pngs.Count}, {info.Width} × {info.Height} px): {dir}");
         }
         return new YardageBookResult(pdfPath, pngs, analyses);

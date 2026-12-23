@@ -84,8 +84,8 @@ public partial class WorkspaceViewModel
         RefreshProductSections();
     }
 
-    /// <summary>Each product's dot and page count, and the Products heading's "n of m built"; the open viewer reloads after a build.</summary>
-    void RefreshProductSections()
+    /// <summary>Each product's dot and page count, and the Products heading's "n of m built"; the open viewer reloads after a build, not during one.</summary>
+    void RefreshProductSections(bool viewer = true)
     {
         var saved = File.Exists(Entry.Path) ? File.GetLastWriteTime(Entry.Path) : DateTime.MinValue;
         foreach (var nav in ProductNav.Items)
@@ -99,8 +99,8 @@ public partial class WorkspaceViewModel
         int stale = ProductNav.Items.Count(n => n.State == ProductState.OlderThanSave);
         ProductNav.Summary = $"{built} of {ProductNav.Items.Count} built";
         ProductNav.Tip = (stale == 0 ? ProductNav.Summary : $"{ProductNav.Summary}, {stale} older than the course file's last save")
-            + ". Dots: green built, amber built before the course file's last save, hollow not built.";
-        if (ProductViewer is { } v)
+            + ". Dots: green built, amber built before the course file's last save, amber too if the last build didn't finish, hollow not built.";
+        if (viewer && ProductViewer is { } v)
             ProductViewer = NewViewer(v.Product);
     }
 
@@ -161,12 +161,13 @@ public partial class NavItemViewModel(string label, bool selected, Action select
     public bool HasBadge => Badge.Length > 0;
     public bool HasState => State is not null;
     public bool ShowsDetail => State is null && Badge.Length == 0 && Detail.Length > 0;
-    public IBrush StateFill => State switch { ProductState.Built => BuiltBrush, ProductState.OlderThanSave => StaleBrush, _ => Brushes.Transparent };
+    public IBrush StateFill => State switch { ProductState.Built => BuiltBrush, ProductState.OlderThanSave or ProductState.Unfinished => StaleBrush, _ => Brushes.Transparent };
     public IBrush StateEdge => State == ProductState.NotBuilt ? NotBuiltBrush : Brushes.Transparent;
     public string Tip => State switch
     {
         ProductState.Built => $"{Label}: built" + (Detail.Length > 0 ? $", {Detail}" : ""),
         ProductState.OlderThanSave => $"{Label}: built before the course file was last saved" + (Detail.Length > 0 ? $", {Detail}" : ""),
+        ProductState.Unfinished => $"{Label}: the last build didn't finish, so build it again",
         ProductState.NotBuilt => $"{Label}: not built yet",
         _ => Badge.Length > 0 ? $"{Label}: {Detail}" : Detail.Length > 0 ? $"{Label} ({Detail})" : Label,
     };

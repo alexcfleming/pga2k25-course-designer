@@ -116,6 +116,25 @@ public static class CourseDifficulty
         return new CourseDifficultyResult(name, holes, samples, baseline.Id, stamp.ModifiedUtc, watch.Elapsed.TotalSeconds) { Skipped = skipped };
     }
 
+    /// <summary>
+    /// The result kept from an earlier build of this same save, or a new play-out, kept for the next product that needs it
+    /// (<see cref="CourseDifficultyStore"/>).
+    /// </summary>
+    public static CourseDifficultyResult MeasureOrReuse(string coursePath, int samples = DefaultSamples, IProgress<string>? progress = null,
+        CancellationToken cancel = default, string? cacheFolder = null)
+    {
+        var stamp = FileStamp.Read(coursePath);
+        if (CourseDifficultyStore.Load(stamp, samples, cacheFolder) is { } kept)
+        {
+            progress?.Report("Every hole has already been played for this save, so that result is used again.");
+            return kept;
+        }
+        var result = Measure(coursePath, samples, progress, cancel, cacheFolder);
+        // Saved again while it was playing: the result may be from either save, so it isn't kept.
+        if (FileStamp.Read(coursePath).Sha256 == stamp.Sha256) CourseDifficultyStore.Save(stamp, result, cacheFolder);
+        return result;
+    }
+
     /// <summary>A player's round: each figure averaged over the hole's pins, then added (scores, penalties) or averaged (rates).</summary>
     internal static RoundFigures Round(IReadOnlyList<HoleDifficulty> holes, Func<HoleDifficulty, IReadOnlyList<HoleSummary>> pick)
     {
@@ -167,7 +186,7 @@ public static class CourseDifficulty
         try
         {
             log?.Report("Hole handicaps: playing out every hole…");
-            var result = Measure(coursePath, samples, log, cancel);
+            var result = MeasureOrReuse(coursePath, samples, log, cancel);
             return result.Ranked.Count == 0 ? null : StrokeIndex(result.Ranked);
         }
         catch (Exception e) when (e is not OperationCanceledException)

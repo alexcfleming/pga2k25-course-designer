@@ -1,0 +1,44 @@
+# Builds the solution and runs the whole test suite on Windows for every pull request and every merge to main.
+# The suite is split into parts that run at the same time (docs/testing.md). Tests that need courses kept out of
+# this public repository skip themselves here.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Course reading, readiness and water
+            filter: Area!=Products&Area!=HoleSim
+          - name: Hole design simulator
+            filter: Area=HoleSim
+          - name: Hole illustrations and scorecard maps
+            filter: Area=Products&(FullyQualifiedName~Illustration|FullyQualifiedName~MapTests)
+          - name: Books, cards and other products
+            filter: Area=Products&FullyQualifiedName!~Illustration&FullyQualifiedName!~MapTests
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: dotnet build Pga2K25.sln -c Release -nologo -v quiet -clp:ErrorsOnly
+      - name: Test
+        run: dotnet test tests/Pga2K25.Tests -c Release --no-build -nologo --filter "${{ matrix.filter }}"

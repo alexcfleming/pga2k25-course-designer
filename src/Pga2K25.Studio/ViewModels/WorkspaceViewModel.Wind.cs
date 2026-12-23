@@ -138,7 +138,7 @@ public partial class WorkspaceViewModel
                 using var face = SKTypeface.FromFamilyName("Georgia");
                 WindRoseDrawing.Draw(surface.Canvas, new SKRect(6, 6, w - 6, h - 6), rose, face, SKColor.Parse("#1f1d1a"), paper, 2f);
                 using var image = surface.Snapshot();
-                using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+                using var data = Pga2K25.GreensBook.PngFile.Encode(image);
                 var bitmap = new Bitmap(new MemoryStream(data.ToArray()));
                 string summary = $"Prevailing {WindRose.SectorNames[WindRose.SectorOf(rose.PrevailingFrom)]}  ·  calm {rose.Calm:P0}  ·  breezy (8 mph +) {rose.Breezy:P0}" +
                                  (course.Holes.Count > 0 ? $"\n{WindExposure.Summary(WindExposure.For(course, rose))}" : "");

@@ -12,7 +12,7 @@ namespace Pga2K25.Studio.ViewModels;
 /// </summary>
 public partial class WorkspaceViewModel
 {
-    TerrainSettings Terrain => Settings.ExtrasFor(Entry.Path).Terrain;
+    TerrainSettings Terrain => Settings.ExtrasFor(Entry.Path, Entry.Id).Terrain;
 
     public IReadOnlyList<string> Areas { get; } = [TerrainSettings.Routing, TerrainSettings.WholePlot, TerrainSettings.Buildable];
 
@@ -129,7 +129,7 @@ public partial class WorkspaceViewModel
     [RelayCommand] private void ResetOptions()
     {
         var before = Terrain.SurveyKey;
-        Settings.ExtrasFor(Entry.Path).Terrain = new TerrainSettings();
+        Settings.ExtrasFor(Entry.Path, Entry.Id).Terrain = new TerrainSettings();
         Settings.Save();
         LoadTerrainOptions();
         if (Terrain.SurveyKey != before) Resurvey();

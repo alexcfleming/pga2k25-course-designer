@@ -78,7 +78,7 @@ public static class StrategySheetRenderer
         surface.Canvas.Scale(scale);
         Draw(surface.Canvas, d, a, o);
         using var image = surface.Snapshot();
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        using var data = Pga2K25.GreensBook.PngFile.Encode(image);
         return data.ToArray();
     }
 
@@ -337,7 +337,7 @@ public static class StrategySheetRenderer
         canvas.Scale(scale);
         Card(canvas, f, pin, a, PlayRightRotation(a), frame, new SKRect(0.5f, 0.5f, width - 0.5f, height - 0.5f));
         using var image = surface.Snapshot();
-        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        using var png = Pga2K25.GreensBook.PngFile.Encode(image);
         return png.ToArray();
     }
 

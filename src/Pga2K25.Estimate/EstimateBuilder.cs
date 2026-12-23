@@ -146,7 +146,7 @@ public static class EstimateBuilder
             surface.Canvas.Scale(Scale);
             page.Draw(surface.Canvas);
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var data = Pga2K25.GreensBook.PngFile.Encode(image);
             string path = Path.Combine(folder, page.Name + ".png");
             using (var f = File.Create(path)) data.SaveTo(f);
             pngs.Add(path);

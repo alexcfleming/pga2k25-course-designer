@@ -13,6 +13,10 @@ tools\test.ps1 full            # everything: before a commit, a push or a releas
 
 Or with `dotnet test` directly: `--filter "Speed!=Slow"`, `--filter "Area=Products"`, `--filter "Speed=Slow"`.
 
+### On GitHub
+
+Every pull request and every merge to main builds the solution and runs the whole suite on Windows (`.github/workflows/tests.yml`), split into four parts that run at the same time. A red cross on a pull request means a test failed there. Tests that need the private courses skip themselves, because those files aren't in the repository; the full run on a computer that has them still matters before a release.
+
 ### The 3D view page
 
 The 3D view's page is checked separately, in a headless browser, because its camera, walk and drives replay run in the page's script and the .NET tests never run it:

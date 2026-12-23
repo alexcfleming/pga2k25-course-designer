@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Pga2K25.Studio.Services;
 
 namespace Pga2K25.Studio.ViewModels;
@@ -18,12 +19,30 @@ public partial class MainViewModel : ObservableObject
         Library.Refresh();
     }
 
-    public void OpenCourse(CourseEntry entry)
+    /// <summary>Opens a course, on a given page and hole when it is being read again after a new save.</summary>
+    public void OpenCourse(CourseEntry entry, string? section = null, int hole = 0)
     {
         Settings.Touch(entry.Path);
         Settings.Save();
-        Current = new WorkspaceViewModel(this, entry);
+        var workspace = new WorkspaceViewModel(this, entry);
+        if (section is not null) workspace.OpenAt(section, hole);
+        Current = workspace;
     }
+
+    partial void OnCurrentChanged(ObservableObject? oldValue, ObservableObject newValue)
+    {
+        (oldValue as WorkspaceViewModel)?.Leave();
+        (newValue as WorkspaceViewModel)?.Enter();
+    }
+
+    /// <summary>A short note that something went wrong and was logged; empty when there is nothing to say.</summary>
+    [ObservableProperty] private string _errorNotice = "";
+
+    public void ShowError(Exception ex) =>
+        ErrorNotice = $"Something went wrong on this page: {ex.Message} Studio has carried on, and the details are saved in its error log.";
+
+    [RelayCommand] private void DismissError() => ErrorNotice = "";
+    [RelayCommand] private void OpenErrorLog() => ShellOpen.Open(Program.CrashLogPath);
 
     public void OpenCourse(string path)
     {
