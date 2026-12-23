@@ -21,13 +21,13 @@ public partial class WorkspaceViewModel
     {
         public const string Back = "", Terrain = "", Simulator = "", Measure = "", Readiness = "",
             Sheets = "", Cards = "", Greens = "", Yardage = "", Illustrations = "",
-            Estimate = "", Scorecard = "", Products = "", Settings = "", EstimateInputs = "", Difficulty = "",
+            Estimate = "", Scorecard = "", Products = "", Settings = "", EstimateInputs = "", Difficulty = "", Overhead = "\uE714",
             Recent = "", Collapse = "", Expand = "", Open = "", Shut = "", Book = "\uE736";
     }
 
     static readonly Dictionary<string, string> Icons = new()
     {
-        [TerrainSection] = Glyph.Terrain, [HoleSimSection] = Glyph.Simulator, [RoutingLabSection] = "", [MeasurementsSection] = Glyph.Measure,
+        [TerrainSection] = Glyph.Terrain, [HoleSimSection] = Glyph.Simulator, [OverheadSection] = Glyph.Overhead, [RoutingLabSection] = "", [MeasurementsSection] = Glyph.Measure,
         [ReadinessSection] = Glyph.Readiness, [SettingsSection] = Glyph.Settings, [EstimateInputsSection] = Glyph.EstimateInputs,
         ["Hole sheets"] = Glyph.Sheets, ["Course cards"] = Glyph.Cards, ["Greens book"] = Glyph.Greens, ["Yardage book"] = Glyph.Yardage,
         ["Hole illustrations"] = Glyph.Illustrations, [EstimateProduct] = Glyph.Estimate, ["Scorecard map"] = Glyph.Scorecard,
@@ -76,7 +76,7 @@ public partial class WorkspaceViewModel
             });
 
         TerrainNav = Item(TerrainSection);
-        Design = Group(DesignGroup, Glyph.Readiness, new[] { HoleSimSection, RoutingLabSection, MeasurementsSection, ReadinessSection }.Select(Item));
+        Design = Group(DesignGroup, Glyph.Readiness, new[] { HoleSimSection, OverheadSection, RoutingLabSection, MeasurementsSection, ReadinessSection }.Select(Item));
         ProductNav = Group(ProductsGroup, Glyph.Products, Products.All.Where(p => p.Name != TerrainSection).Select(p => Item(p.Name)));
         Setup = Group(SetupGroup, Glyph.Settings, new[] { SettingsSection, EstimateInputsSection }.Select(Item));
         RecentNav = Group(RecentGroup, Glyph.Recent, []);

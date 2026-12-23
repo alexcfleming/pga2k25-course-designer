@@ -236,7 +236,7 @@ public class StudioTests
     public void Menu_HasAnIconForEveryPageAndProduct()
     {
         var labels = Products.All.Select(p => p.Name).Concat([
-            Pga2K25.Studio.ViewModels.WorkspaceViewModel.HoleSimSection, Pga2K25.Studio.ViewModels.WorkspaceViewModel.MeasurementsSection,
+            Pga2K25.Studio.ViewModels.WorkspaceViewModel.HoleSimSection, Pga2K25.Studio.ViewModels.WorkspaceViewModel.OverheadSection, Pga2K25.Studio.ViewModels.WorkspaceViewModel.MeasurementsSection,
             Pga2K25.Studio.ViewModels.WorkspaceViewModel.ReadinessSection, Pga2K25.Studio.ViewModels.WorkspaceViewModel.SettingsSection,
             Pga2K25.Studio.ViewModels.WorkspaceViewModel.EstimateInputsSection]);
         // A label without its own icon falls back to the hole sheets' page icon.

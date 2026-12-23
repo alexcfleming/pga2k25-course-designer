@@ -16,6 +16,7 @@ A custom Windows desktop application that analyses PGA TOUR 2K25 Course Designer
 - [Hole illustrations](docs/hole-illustrations.md): one plate per hole, in watercolour and ink after the hole plates of Jim Ryan, illustrated by Tyler J. Rae, in pencil after Coore & Crenshaw's hole sketches, in ink and washes on a landscape page inspired by Fried Egg Golf, in ink over loose watercolour with drips and spatter, illustration style inspired by Charcoal Golf, as flow-hatched pen work on dune ground inspired by engraved hole maps, or painted from above and to one side of the tee like a printed yardage guide.
 - [Terrain map](docs/terrain-map.md): contour planning sheet of the plot with the routing as sticks and dots; terrain model notes and options.
 - [3D view](docs/3d-view.md): the terrain map's ground as a 3D model in Studio, or as one web page from the command line; what it shows and what it can't.
+- [Overhead playthrough](docs/overhead-playthrough.md): one hole or a run of holes played from straight above on a topographic map, in Studio or as one web page, with an MP4.
 - [Course Designer Studio](docs/studio.md): the desktop app, with a course library, a live terrain map, measurements, product viewers and builds.
 - [Routing test](docs/routing-test.md): sketch a routing in Studio with par 3, 4 and 5 arrows and add up par and approximate yards.
 - [Course cards](docs/course-cards.md): compass rose, hole data card (hazards and green notes read from the course file), course data card, green size card, wind card and shot variety card; validation rules, settings, the 180° blind spot.
@@ -35,6 +36,7 @@ A custom Windows desktop application that analyses PGA TOUR 2K25 Course Designer
 | `src/Pga2K25.YardageBook` | Per-hole analysis (hazard numbers, widths, spot heights, rock footprints) and the yardage page / PDF workbook renderer |
 | `src/Pga2K25.TerrainMap` | Plot-scale terrain survey (contours, summits, per-hole elevations and green-site slope) and the terrain planning map renderer |
 | `src/Pga2K25.View3D` | The 3D view: an engine-neutral scene from a terrain survey, the draped ground picture, and the one-file three.js page (see [docs/3d-view.md](docs/3d-view.md)) |
+| `src/Pga2K25.Overhead` | The overhead playthrough: the simulator's plays, a map of the ground they cross, and the one-file page (see [docs/overhead-playthrough.md](docs/overhead-playthrough.md)) |
 | `src/Pga2K25.CourseCard` | Course cards: data from the course file (bearings, scorecard yards), validation, rose / table / composite renderer (bundled Lora font) |
 | `src/Pga2K25.Readiness` | Publish-readiness checks from the course file against editable limits (see [docs/readiness.md](docs/readiness.md)) |
 | `src/Pga2K25.Cli` | `pga2k25 info` / `greensbook` / `scorecard` / `yardage` / `terrain` / `view3d` / `cards` / `estimate` / `readiness` / `calibrate` command line |

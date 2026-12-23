@@ -154,6 +154,14 @@ const string Usage = """
                    [--plants 60000] [--cell 1.0] [--bunker-depths]
       3D view (first look): one self-contained page, "<course> - 3D View.html", with the replayed ground,
       the drawn surfaces draped over it, water, planted trees and bushes, and a view down every hole
+    pga2k25 overhead <file.course> --holes 6-9 [--tee N|NAME] [--pin 1] [--player power|normal] [--samples 1500]
+                   [-o out.html] [--mp4 out.mp4] [--phone] [--way A|B] [--place <products folder>] [--credit "NAME"]
+      Overhead playthrough: a hole (6), a run (6-9) or a list (6,8,12) played from straight above on a
+      topographic map in the Field Guide style, each hole along the lines the hole design simulator
+      grades from the tee (calm air), with a height profile that follows the ball. Writes one
+      self-contained page, "<course> - Overhead playthrough, holes 6-9.html"; --mp4 also films it with
+      Microsoft Edge at 1920 x 1080, or 1080 x 1920 with --phone. --way picks the line filmed (a hole with
+      one line plays that). --place reads the Holes card's names and tee names
     pga2k25 holesim-terrain <file.course> --holes 11,3,4 [--smooth 8] [--readings 10] [--fit-length 25]
       terrain study for the hole design simulator, on a course whose distance markers carry the
       game's ground height (Sangoma): the brush replay and the replay smoothed outside greens,
@@ -184,6 +192,7 @@ try
         case "calibrate" when args.Length >= 3: return Calibrate(args[1], args[2], args[3..]);
         case "holesim": return HoleSimCommand(args[1], args[2..]);
         case "holesim-terrain": return HoleSimTerrainCommand(args[1], args[2..]);
+        case "overhead": return OverheadCommand(args[1], args[2..]);
         case "view3d": return View3DCommand(args[1], args[2..]);
         case "routing": return RoutingCommand(args[1], args[2..]);
         default: Console.Error.WriteLine(Usage); return 2;
@@ -317,6 +326,76 @@ static int View3DCommand(string path, string[] rest)
         }
     }
     View3DBuilder.Build(path, outDir, options, new SyncProgress(Console.WriteLine));
+    return 0;
+}
+
+static int OverheadCommand(string path, string[] rest)
+{
+    var inv = CultureInfo.InvariantCulture;
+    Console.OutputEncoding = System.Text.Encoding.UTF8;
+    string? holesText = null, tee = null, html = null, mp4 = null, placeDir = null; string player = "power", way = "A", credit = ""; int pin = 1, samples = 1500; bool phone = false;
+    for (int i = 0; i < rest.Length; i++)
+    {
+        string Next() => i + 1 < rest.Length ? rest[++i] : throw new ArgumentException($"{rest[i]} needs a value");
+        switch (rest[i])
+        {
+            case "--hole": case "--holes": holesText = Next(); break;
+            case "--tee": tee = Next(); break;
+            case "--pin": pin = int.Parse(Next(), inv); break;
+            case "--player": player = Next().ToLowerInvariant(); break;
+            case "--samples": samples = int.Parse(Next(), inv); break;
+            case "--way": way = Next().ToUpperInvariant(); break;
+            case "-o": case "--out": html = Next(); break;
+            case "--mp4": mp4 = Next(); break;
+            case "--phone": phone = true; break;
+            case "--place": placeDir = Next(); break;
+            case "--credit": credit = Next(); break;
+            default: throw new ArgumentException($"unknown option {rest[i]}");
+        }
+    }
+    if (holesText is null) throw new ArgumentException("--holes is required: a hole (6), a run (6-9) or a list (6,8,12)");
+    if (player is not ("power" or "normal")) throw new ArgumentException("--player is power or normal");
+    if (way is not ("A" or "B")) throw new ArgumentException("--way is A or B");
+    var stamp = Pga2K25.HoleSim.FileStamp.Read(path);
+    var file = CourseFile.Load(path);
+    var course = file.ReadModel();
+    var names = placeDir is null ? new CourseHoles() : CourseHolesFile.Load(placeDir);
+    if (placeDir is not null) course.NotWater = NotWaterMarks.Points(placeDir);
+    int? teeIndex = null;
+    if (tee is not null)
+    {
+        var sets = Pga2K25.CourseCard.CourseBookBuilder.TeeChoices(course, names);
+        teeIndex = int.TryParse(tee, inv, out int number) ? number - 1 : sets.ToList().FindIndex(t => t.Equals(tee, StringComparison.OrdinalIgnoreCase));
+        if (teeIndex < 0 || teeIndex >= sets.Count) throw new ArgumentException($"--tee: the course's tees are {string.Join(", ", sets)}");
+    }
+    var options = new Pga2K25.Overhead.OverheadOptions
+    {
+        Holes = Pga2K25.Overhead.OverheadOptions.ParseHoles(holesText), TeeIndex = teeIndex, Pin = pin, Player = player, Names = names, Credit = credit,
+        Settings = new Pga2K25.HoleSim.RunSettings { SamplesPerAim = samples },
+    };
+    var log = new SyncProgress(Console.WriteLine);
+    var fitCache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
+    var holes = Pga2K25.Overhead.OverheadPlans.Build(course, file.Description, stamp, Pga2K25.HoleSim.AssumptionSheet.Load(), options, out var skipped, fitFolder: fitCache, progress: log);
+    foreach (var (n, why) in skipped) Console.WriteLine($"Hole {n} left out: {why}");
+    foreach (var h in holes)
+        foreach (var w in h.Ways)
+            Console.WriteLine($"Hole {h.Number} {w.Letter}: {Pga2K25.Overhead.OverheadWords.Title(h, w)} · {w.Plan.ScoreName} {w.Plan.Strokes} · {Pga2K25.Overhead.OverheadWords.Text(h, w)}");
+    string courseName = string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(path) : course.Name;
+    string page = Pga2K25.Overhead.OverheadBuilder.Html(course, courseName, holes, options, log);
+    if (html is null) html = mp4 is not null ? Path.ChangeExtension(Path.GetFullPath(mp4), ".html")
+        : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, $"{courseName} - Overhead playthrough, {Pga2K25.Overhead.OverheadBuilder.HolesText(holes.Select(h => h.Number).ToList())}.html");
+    long bytes = Pga2K25.Overhead.OverheadBuilder.Write(html, page);
+    Console.WriteLine($"Wrote {html} ({bytes / 1024.0 / 1024:0.0} MB)");
+    if (mp4 is null) return 0;
+    int last = -1;
+    var video = Pga2K25.View3D.PlaythroughVideo.ExportAsync(html, Path.GetFullPath(mp4), phone ? 1080 : 1920, phone ? 1920 : 1080,
+        progress: new SyncProgress<Pga2K25.View3D.VideoProgress>(p =>
+        {
+            int pct = p.Total > 0 ? 100 * p.Frames / p.Total : 0;
+            if (pct / 10 != last / 10 || p.Total == 0) Console.Error.WriteLine($"  {p.Stage}");
+            last = pct;
+        }), clip: Pga2K25.Overhead.OverheadBuilder.ClipObject, scale: phone ? 2 : 1.5, query: way == "B" ? "way=1" : "").GetAwaiter().GetResult();
+    Console.WriteLine($"Wrote {video.Path}: {video.Width} x {video.Height}, {video.Frames / (double)video.Fps:0} s, {(video.HasSound ? "with sound" : "no sound")}, {video.Bytes / 1024.0 / 1024:0} MB, in {video.Took.TotalSeconds:0} s");
     return 0;
 }
 
