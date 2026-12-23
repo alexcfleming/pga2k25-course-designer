@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Pga2K25.Studio.Services;
 
-public enum BuildOutcome { Built, Skipped, Failed, Cancelled }
+public enum BuildOutcome { Built, Skipped, Failed, Cancelled, UpToDate }
 
 /// <summary>What happened to one product in a build, and in <paramref name="Detail"/> why it wasn't built.</summary>
 public sealed record BuildResult(string Product, BuildOutcome Outcome, string Detail, double Seconds);
@@ -17,15 +17,16 @@ public sealed record BuildSummary(IReadOnlyList<BuildResult> Results, double Sec
     public int Built => Count(BuildOutcome.Built);
     public bool Cancelled => Count(BuildOutcome.Cancelled) > 0;
 
-    /// <summary>Everything asked for was built.</summary>
-    public bool Clean => Results.All(r => r.Outcome == BuildOutcome.Built);
+    /// <summary>Everything asked for was built, or didn't need to be.</summary>
+    public bool Clean => Results.All(r => Fine(r.Outcome));
+    static bool Fine(BuildOutcome o) => o is BuildOutcome.Built or BuildOutcome.UpToDate;
 
     /// <summary>The products that weren't built, for the list under the headline; those a cancel never reached share one line.</summary>
     public IReadOnlyList<BuildResult> Problems
     {
         get
         {
-            var list = Results.Where(r => r.Outcome != BuildOutcome.Built && r.Detail != NotStarted).ToList();
+            var list = Results.Where(r => !Fine(r.Outcome) && r.Detail != NotStarted).ToList();
             var left = Results.Where(r => r.Detail == NotStarted).ToList();
             if (left.Count > 0) list.Add(new("Not started:", BuildOutcome.Cancelled, string.Join(", ", left.Select(r => r.Product)), 0));
             return list;
@@ -35,7 +36,7 @@ public sealed record BuildSummary(IReadOnlyList<BuildResult> Results, double Sec
     /// <summary>The detail of a product a cancelled build never got to.</summary>
     public const string NotStarted = "Not started.";
 
-    /// <summary>"Yardage book built in 13 s", or "8 built, 1 failed, 2 skipped".</summary>
+    /// <summary>"Yardage book built in 13 s", "8 built, 1 failed, 2 skipped", or "2 built in 40 s, 8 already up to date".</summary>
     public string Headline
     {
         get
@@ -49,12 +50,19 @@ public sealed record BuildSummary(IReadOnlyList<BuildResult> Results, double Sec
                     BuildOutcome.Built => $"{r.Product} built in {Took(r.Seconds)}",
                     BuildOutcome.Failed => $"{r.Product} wasn't built",
                     BuildOutcome.Cancelled => $"{r.Product} cancelled",
+                    BuildOutcome.UpToDate => $"{r.Product} is already up to date",
                     _ => $"{r.Product}: nothing was built",
                 };
             }
-            if (Clean) return $"All {Results.Count} products built in {Took(Seconds)}";
-            var parts = new List<string> { $"{Built} built" };
+            int fresh = Count(BuildOutcome.UpToDate);
+            if (Clean)
+                return fresh == 0 ? $"All {Results.Count} products built in {Took(Seconds)}"
+                    : fresh == Results.Count ? $"All {Results.Count} products are already up to date"
+                    : $"{Built} built in {Took(Seconds)}, {fresh} already up to date";
+            var parts = new List<string>();
+            if (Built > 0 || fresh == 0) parts.Add($"{Built} built");
             void Add(BuildOutcome o, string word) { if (Count(o) is > 0 and var n) parts.Add($"{n} {word}"); }
+            Add(BuildOutcome.UpToDate, "already up to date");
             Add(BuildOutcome.Failed, "failed");
             Add(BuildOutcome.Skipped, "skipped");
             Add(BuildOutcome.Cancelled, "cancelled");
@@ -72,7 +80,8 @@ public sealed record BuildSummary(IReadOnlyList<BuildResult> Results, double Sec
 /// </summary>
 public static class BuildRun
 {
-    public static BuildSummary Run(IReadOnlyList<ProductDefinition> products, BuildContext context, IProgress<BuildStep>? progress = null)
+    /// <param name="skipUnchanged">Leave alone the products nothing has changed for since they were last built ("Build all").</param>
+    public static BuildSummary Run(IReadOnlyList<ProductDefinition> products, BuildContext context, IProgress<BuildStep>? progress = null, bool skipUnchanged = false)
     {
         var results = new List<BuildResult>();
         var all = System.Diagnostics.Stopwatch.StartNew();
@@ -88,12 +97,21 @@ public static class BuildRun
                 results.Add(new(p.Name, BuildOutcome.Skipped, why, 0));
                 continue;
             }
+            // Taken before drawing starts, so a save or an edit part way through means building again. A build of some of
+            // a product's styles leaves the others as they were, so it has no signature.
+            string? inputs = context.Styles is null ? BuildInputs.Signature(context, p) : null;
+            if (skipUnchanged && inputs is not null && BuildRecords.UpToDate(context, p, inputs))
+            {
+                context.Log.Report("Nothing has changed since it was last built.");
+                results.Add(new(p.Name, BuildOutcome.UpToDate, "", 0));
+                continue;
+            }
             var watch = System.Diagnostics.Stopwatch.StartNew();
             BuildRecords.Start(context.OutputDir, p.Name);
             try
             {
                 p.Build(context with { Log = new StoppableLog(context.Log, Say, context.Cancel) });
-                BuildRecords.Finish(context.OutputDir, p.Name);
+                BuildRecords.Finish(context.OutputDir, p, inputs);
                 results.Add(new(p.Name, BuildOutcome.Built, "", watch.Elapsed.TotalSeconds));
             }
             catch (Exception ex) when (ex is OperationCanceledException || context.Cancel.IsCancellationRequested)
@@ -136,7 +154,14 @@ public static class BuildRun
 }
 
 /// <summary>When a product's last build started and when it finished; null means it didn't.</summary>
-public sealed record BuildRecord(DateTime Started, DateTime? Finished);
+public sealed record BuildRecord(DateTime Started, DateTime? Finished)
+{
+    /// <summary>What it was drawn from (<see cref="BuildInputs"/>); null when that isn't known.</summary>
+    public string? Inputs { get; init; }
+
+    /// <summary>The page and PDF files it left, by name in the product folder.</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
+}
 
 /// <summary>
 /// Builds.json in a product folder: each product's last build. A build that failed, was cancelled or was cut off by
@@ -162,8 +187,40 @@ public static class BuildRecords
 
     public static void Start(string dir, string product) => Change(dir, product, _ => new BuildRecord(DateTime.UtcNow, null));
 
-    public static void Finish(string dir, string product) =>
-        Change(dir, product, r => new BuildRecord(r?.Started ?? DateTime.UtcNow, DateTime.UtcNow));
+    public static void Finish(string dir, ProductDefinition product, string? inputs) =>
+        Change(dir, product.Name, r =>
+        {
+            var started = r?.Started ?? DateTime.UtcNow;
+            var record = new BuildRecord(started, DateTime.UtcNow);
+            // Only the files this build wrote: a page left from an earlier one isn't part of it.
+            return inputs is null ? record : record with { Inputs = inputs, Files = FilesOf(dir, product, started) };
+        });
+
+    /// <summary>
+    /// Whether a product was last built from these same inputs, to the end, and its files are still as that build left
+    /// them. A course saved again without a change is built again too, so its dot doesn't stay at "older than this save".
+    /// </summary>
+    public static bool UpToDate(BuildContext context, ProductDefinition product, string inputs)
+    {
+        string dir = context.OutputDir;
+        if (Load(dir).GetValueOrDefault(product.Name) is not { Finished: { } finished, Files.Count: > 0 } r || r.Inputs != inputs) return false;
+        if (File.GetLastWriteTimeUtc(context.CoursePath) > r.Started) return false;
+        return r.Files.All(f => new FileInfo(Path.Combine(dir, f)) is { Exists: true } file && file.LastWriteTimeUtc <= finished.AddSeconds(2));
+    }
+
+    static List<string> FilesOf(string dir, ProductDefinition product, DateTime started)
+    {
+        var files = new List<string>();
+        foreach (var pattern in product.Pages.Concat(product.Pdfs).Append("{0}" + product.FileSuffix).Distinct())
+        {
+            string rel = string.Format(pattern, "*");
+            string folder = rel.EndsWith("/*.png", StringComparison.Ordinal) ? rel[..^"/*.png".Length] : "";
+            IEnumerable<string> found = folder.Length == 0 ? Directory.GetFiles(dir, rel)
+                : Directory.GetDirectories(dir, folder).SelectMany(d => Directory.GetFiles(d, "*.png"));
+            files.AddRange(found.Where(f => File.GetLastWriteTimeUtc(f) >= started.AddSeconds(-2)).Select(f => Path.GetRelativePath(dir, f)));
+        }
+        return files.Distinct().Order(StringComparer.OrdinalIgnoreCase).ToList();
+    }
 
     static void Change(string dir, string product, Func<BuildRecord?, BuildRecord> change)
     {

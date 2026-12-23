@@ -12,17 +12,34 @@
     <SolidColorBrush x:Key="Accent" Color="#2D6A42"/>
     <SolidColorBrush x:Key="AccentDark" Color="#245836"/>
     <SolidColorBrush x:Key="AccentTint" Color="#E4EFE6"/>
+    <SolidColorBrush x:Key="AccentEdge" Color="#9CC3A6"/>
     <SolidColorBrush x:Key="AccentInk" Color="#1F4D30"/>
     <SolidColorBrush x:Key="Tint" Color="#EEF0EA"/>
+    <SolidColorBrush x:Key="Warn" Color="#D9A033"/>
+    <SolidColorBrush x:Key="WarnTint" Color="#FAEEDA"/>
+    <SolidColorBrush x:Key="WarnInk" Color="#7A4A0E"/>
+    <SolidColorBrush x:Key="InfoTint" Color="#E3EDF5"/>
+    <SolidColorBrush x:Key="InfoInk" Color="#1E4A70"/>
+    <SolidColorBrush x:Key="Bad" Color="#A32D2D"/>
+    <SolidColorBrush x:Key="BadTint" Color="#F6E0DA"/>
     <!-- The menu's icons: Windows 11's icon font, else Windows 10's (same code points). -->
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
   </Application.Resources>
 
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#2D6A42"/>
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <Style Selector="FlyoutPresenter, MenuFlyoutPresenter">
+      <Setter Property="Background" Value="{StaticResource Surface}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Hairline}"/>
+      <Setter Property="CornerRadius" Value="10"/>
+    </Style>
 
     <Style Selector="TextBlock.h1">
-      <Setter Property="FontSize" Value="26"/>
+      <Setter Property="FontSize" Value="24"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Foreground" Value="{StaticResource Ink}"/>
     </Style>
@@ -62,11 +79,17 @@
     </Style>
 
     <Style Selector="Border.surfacenote">
-      <Setter Property="Background" Value="#FBF6E9"/>
-      <Setter Property="BorderBrush" Value="#E7D9B0"/>
+      <Setter Property="Background" Value="{StaticResource WarnTint}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource WarnTint}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Padding" Value="9,6"/>
+    </Style>
+    <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Tint}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Hairline}"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="Opacity" Value="0.75"/>
     </Style>
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="{StaticResource Accent}"/>
@@ -83,7 +106,7 @@
     <Style Selector="Button.pill, ToggleButton.pill">
       <Setter Property="CornerRadius" Value="999"/>
       <Setter Property="Padding" Value="14,0"/>
-      <Setter Property="Foreground" Value="#3F4A43"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
     </Style>
     <Style Selector="Button.pill.selected">
       <Setter Property="Background" Value="{StaticResource Accent}"/>
@@ -96,7 +119,7 @@
     </Style>
     <Style Selector="ToggleButton.pill:checked /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource AccentTint}"/>
-      <Setter Property="BorderBrush" Value="#9CC3A6"/>
+      <Setter Property="BorderBrush" Value="{StaticResource AccentEdge}"/>
       <Setter Property="Foreground" Value="{StaticResource AccentInk}"/>
     </Style>
 
@@ -122,7 +145,7 @@
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-      <Setter Property="Foreground" Value="#3F4A43"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
     </Style>
     <Style Selector="Button.nav.selected">
       <Setter Property="Background" Value="{StaticResource AccentTint}"/>
@@ -132,7 +155,7 @@
 
     <Style Selector="TextBlock.icon">
       <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
-      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="FontSize" Value="17"/>
       <Setter Property="Foreground" Value="{StaticResource Muted}"/>
       <Setter Property="HorizontalAlignment" Value="Center"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
@@ -141,8 +164,8 @@
       <Setter Property="FontSize" Value="19"/>
     </Style>
     <Style Selector="TextBlock.icon.tiny">
-      <Setter Property="FontSize" Value="10"/>
-      <Setter Property="Foreground" Value="#7A837D"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
     </Style>
     <Style Selector="Button.nav.selected TextBlock.icon">
       <Setter Property="Foreground" Value="{StaticResource Accent}"/>
@@ -153,17 +176,8 @@
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
-    <Style Selector="Button.navgroup">
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="HorizontalAlignment" Value="Stretch"/>
-      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-      <Setter Property="Padding" Value="8,10,8,3"/>
-      <Setter Property="Foreground" Value="#6B746E"/>
-      <Setter Property="FontSize" Value="11.5"/>
-    </Style>
     <Style Selector="Border.navbadge">
-      <Setter Property="Background" Value="#FAEEDA"/>
+      <Setter Property="Background" Value="{StaticResource WarnTint}"/>
       <Setter Property="CornerRadius" Value="999"/>
       <Setter Property="Padding" Value="7,0"/>
       <Setter Property="MinWidth" Value="20"/>
@@ -178,10 +192,68 @@
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     </Style>
-    <Style Selector="Border.workingtag">
-      <Setter Property="Background" Value="{StaticResource AccentTint}"/>
-      <Setter Property="CornerRadius" Value="999"/>
-      <Setter Property="Padding" Value="8,1"/>
+    <!-- One line of a menu: a name and what it does -->
+    <Style Selector="Button.tool">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="TextBox, ComboBox">
+      <Setter Property="BorderBrush" Value="{StaticResource Control}"/>
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <!-- A style in the gallery; ticked ones wear the accent -->
+    <Style Selector="Border.styletile">
+      <Setter Property="Background" Value="{StaticResource Surface}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Hairline}"/>
+      <Setter Property="BorderThickness" Value="2"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="7"/>
+    </Style>
+    <Style Selector="Border.styletile.ticked">
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+    </Style>
+    <!-- A quiet button that reads as a link -->
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Foreground" Value="{StaticResource AccentInk}"/>
+      <Setter Property="Padding" Value="6,0"/>
+    </Style>
+    <!-- Puts a tool's card away -->
+    <Style Selector="Button.close">
+      <Setter Property="Content" Value="✕"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Width" Value="30"/>
+      <Setter Property="MinHeight" Value="30"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
+    <!-- A page's tabs, joined in one box -->
+    <Style Selector="Border.tabs">
+      <Setter Property="BorderBrush" Value="{StaticResource Control}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="ClipToBounds" Value="True"/>
+      <Setter Property="Background" Value="{StaticResource Surface}"/>
+    </Style>
+    <Style Selector="Button.tab">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Padding" Value="13,0"/>
+    </Style>
+    <Style Selector="Button.tab.selected">
+      <Setter Property="Background" Value="{StaticResource Accent}"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.tab.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Accent}"/>
+      <Setter Property="Foreground" Value="White"/>
     </Style>
     <Style Selector="Button.settinghead">
       <Setter Property="Background" Value="Transparent"/>
@@ -226,24 +298,29 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="VerticalContentAlignment" Value="Stretch"/>
       <Setter Property="ClipToBounds" Value="True"/>
+      <Setter Property="Margin" Value="0"/>
     </Style>
     <Style Selector="Button.coursecard:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource Surface}"/>
       <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
     </Style>
 
+    <!-- A choice of a few, joined in one box: the map's shading and view -->
     <Style Selector="ListBox.segmented">
-      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Background" Value="{StaticResource Surface}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Control}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="ClipToBounds" Value="True"/>
       <Setter Property="Padding" Value="0"/>
     </Style>
     <Style Selector="ListBox.segmented ListBoxItem">
       <Setter Property="Padding" Value="12,6"/>
       <Setter Property="MinHeight" Value="32"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Margin" Value="0,0,4,0"/>
+      <Setter Property="CornerRadius" Value="0"/>
     </Style>
-    <Style Selector="ListBox.segmented ListBoxItem:selected /template/ ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource Ink}"/>
+    <Style Selector="ListBox.segmented ListBoxItem:selected /template/ ContentPresenter, ListBox.segmented ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Accent}"/>
       <Setter Property="Foreground" Value="White"/>
     </Style>
   </Application.Styles>

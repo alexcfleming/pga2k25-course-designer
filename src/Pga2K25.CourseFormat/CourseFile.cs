@@ -39,12 +39,15 @@ public sealed class CourseFile
     {
         var model = CourseModel.From(Description);
         model.DescriptionBytes = DescriptionBytes;
+        model.SourceHash = _sourceHash;
         model.Stored = StoredScorecard.Read(Metadata);
         return model;
     }
 
     /// <summary>The course description blob's unpacked size in bytes (what the game's file size counter follows).</summary>
     public long DescriptionBytes { get; private set; }
+
+    string _sourceHash = "";
 
     public static CourseFile Load(string path) => Load(File.ReadAllBytes(path));
 
@@ -65,7 +68,10 @@ public sealed class CourseFile
                 ?? throw new InvalidDataException($"binaryData.{name} decoded to null.")));
         }
         envelope.Remove("binaryData");
-        return new CourseFile(envelope, blobs) { DescriptionBytes = descriptionBytes };
+        return new CourseFile(envelope, blobs)
+        {
+            DescriptionBytes = descriptionBytes, _sourceHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fileBytes)).ToLowerInvariant(),
+        };
     }
 
     static JsonNode? ParseText(byte[] raw)

@@ -1,6 +1,6 @@
 # Course logo
 
-A course can have a logo, in as many versions as the designer has. Every product prints the version that suits its paper. The logo is set on the **Logo** card in the Studio's Course settings (under Holes), or by hand-writing `Logos.json` beside the products.
+A course can have a logo, in as many versions as the designer has. Every product prints the version that suits its paper. The logo is set on the **Logo** card in the Studio's Course setup (under Holes), or by hand-writing `Logos.json` beside the products.
 
 ## The logo set
 

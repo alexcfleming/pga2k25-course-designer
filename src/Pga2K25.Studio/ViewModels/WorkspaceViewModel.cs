@@ -38,7 +38,7 @@ public partial class WorkspaceViewModel : ObservableObject
     List<MeasuredLeg> AllMeasured => Measurements.Combine(_fileLegs, _measured);
     int _selectedHole;
 
-    [ObservableProperty] private WriteableBitmap? _mapImage;
+    [ObservableProperty] private Bitmap? _mapImage;
     [ObservableProperty] private bool _loading = true;
     [ObservableProperty] private bool _busy;
     [ObservableProperty] private string _status = "Rebuilding the terrain from the course's brushes…";
@@ -88,6 +88,7 @@ public partial class WorkspaceViewModel : ObservableObject
         RefreshProducts();
         InitSections();
         LoadTerrainOptions();
+        WatchOptions();
         LoadLayerSettings();
         LoadNotes();
         LoadNotWater();
@@ -151,6 +152,7 @@ public partial class WorkspaceViewModel : ObservableObject
                 Render();
                 int keep = Holes.Any(h => h.Number == _selectedHole) ? _selectedHole : Holes.FirstOrDefault()?.Number ?? 0;
                 if (keep > 0) SelectHole(keep, centre: false);
+                if (survey.Holes.Count > 0 && Stage == CourseStage.Labels[0]) OpenReadiness();   // the home page says how many checks are open
             });
         }
         catch (Exception ex)
@@ -159,38 +161,73 @@ public partial class WorkspaceViewModel : ObservableObject
         }
     }
 
+    /// <summary>The live map in two layers: the ground is drawn again only when it looks different, the lines each time.</summary>
+    [ObservableProperty] private MapOverlay? _mapLines;
+    /// <summary>A small picture of the course for the home page: ground, lines and all, without the sheet's margins.</summary>
+    [ObservableProperty] private Bitmap? _homeMap;
+    (TerrainSurvey Survey, TerrainMapOptions Look)? _groundDrawn;
+    int _renderAsk;
+
     void Render()
     {
         if (_survey is null) return;
         var survey = _survey;
         var options = ViewerOptions();
+        // What the ground picture shows: with these the same, only the lines over it are new.
+        var look = options with { ShowSummits = false, GridYards = 0, Planting = options.Planting };
+        bool ground = _groundDrawn is not { } was || was.Survey != survey || was.Look != look;
+        int ask = ++_renderAsk;
         Loading = true;
         Task.Run(() =>
         {
             var renderer = new TerrainMapRenderer(options);
             var size = renderer.PageSize(survey);
-            var info = new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
-            using var surface = SKSurface.Create(info);
-            renderer.Draw(surface.Canvas, survey);
-            var bitmap = new WriteableBitmap(new PixelSize(size.Width, size.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
-            using (var fb = bitmap.Lock())
-            using (var pixmap = surface.PeekPixels())
-                pixmap.ReadPixels(new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Premul), fb.Address, fb.RowBytes, 0, 0);
             var (map, projection) = renderer.MapFrame(survey);
+            var bitmap = ground ? DrawGround(renderer, survey, size) : null;
+            var home = ground ? DrawHome(renderer, survey, map) : null;
             Dispatcher.UIThread.Post(() =>
             {
-                _renderer?.Dispose();
+                if (ask != _renderAsk) return;   // a later look is on its way
                 _renderer = renderer;
                 _mapRect = map;
                 _projection = projection;
-                MapImage = bitmap;
+                if (bitmap is not null)
+                {
+                    _groundDrawn = (survey, look);
+                    MapImage = bitmap;
+                    HomeMap = home;
+                }
+                MapLines = new MapOverlay(renderer, survey);
                 Loading = false;
                 LayersChanged?.Invoke();
             });
         });
     }
 
+    static Bitmap DrawGround(TerrainMapRenderer renderer, TerrainSurvey survey, SKSizeI size)
+    {
+        var bitmap = new WriteableBitmap(new PixelSize(size.Width, size.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using var fb = bitmap.Lock();
+        using var surface = SKSurface.Create(new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Premul), fb.Address, fb.RowBytes);
+        renderer.DrawGround(surface.Canvas, survey);
+        return bitmap;
+    }
 
+    static Bitmap DrawHome(TerrainMapRenderer renderer, TerrainSurvey survey, SKRect map)
+    {
+        const int Width = 480;
+        float scale = Width / map.Width;
+        var size = new PixelSize(Width, Math.Max(1, (int)(map.Height * scale)));
+        var bitmap = new WriteableBitmap(size, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using var fb = bitmap.Lock();
+        using var surface = SKSurface.Create(new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Premul), fb.Address, fb.RowBytes);
+        surface.Canvas.Scale(scale);
+        surface.Canvas.Translate(-map.Left, -map.Top);
+        renderer.Draw(surface.Canvas, survey);
+        return bitmap;
+    }
+
+    partial void OnHoleViewChanged(bool value) => OnPropertyChanged(nameof(MapView));
     partial void OnShadingChanged(string value) { SaveToolbar(); Render(); }
     partial void OnShowSurfacesChanged(bool value) { SaveToolbar(); Render(); }
     partial void OnShowGridChanged(bool value) { SaveToolbar(); Render(); }
@@ -219,6 +256,7 @@ public partial class WorkspaceViewModel : ObservableObject
         TeeFeet = $"{h.TeeFeet:0} ft";
         GreenFeet = $"{h.GreenFeet:0} ft";
         ChangeFeet = Math.Abs(h.ChangeFeet) < 0.5 ? "level" : $"{(h.ChangeFeet > 0 ? "+" : "−")}{Math.Abs(h.ChangeFeet):0} ft";
+        OnPropertyChanged(nameof(HoleLine));
         SiteText = $"{h.GreenSiteGradePct:0.0} % tilt · ±{h.GreenSiteReliefFeet:0.0} ft";
         TiltBarWidth = Math.Min(1, h.GreenSiteGradePct / 15) * 240;
         TiltBarBrush = Brush.Parse(h.GreenSiteGradePct > 8 ? "#B87514" : "#2D6A42");
@@ -282,9 +320,9 @@ public partial class WorkspaceViewModel : ObservableObject
     [ObservableProperty] private string? _terrainImage;
     public bool HasTerrainPdf => TerrainPdf is not null;
     public bool HasTerrainImage => TerrainImage is not null;
-    public bool TerrainNotBuilt => TerrainPdf is null && TerrainImage is null;
-    partial void OnTerrainPdfChanged(string? value) { OnPropertyChanged(nameof(HasTerrainPdf)); OnPropertyChanged(nameof(TerrainNotBuilt)); }
-    partial void OnTerrainImageChanged(string? value) { OnPropertyChanged(nameof(HasTerrainImage)); OnPropertyChanged(nameof(TerrainNotBuilt)); }
+    public string BuildTerrainLabel => TerrainPdf is null && TerrainImage is null ? "Build" : "Rebuild";
+    partial void OnTerrainPdfChanged(string? value) { OnPropertyChanged(nameof(HasTerrainPdf)); OnPropertyChanged(nameof(BuildTerrainLabel)); }
+    partial void OnTerrainImageChanged(string? value) { OnPropertyChanged(nameof(HasTerrainImage)); OnPropertyChanged(nameof(BuildTerrainLabel)); }
 
     [RelayCommand] private void OpenTerrainPdf() { if (TerrainPdf is { } f) OpenPath(f); }
     [RelayCommand] private void OpenTerrainImage() { if (TerrainImage is { } f) OpenPath(f); }
@@ -336,5 +374,5 @@ public sealed class LegRowViewModel(string label, double game, double model)
     public string Game { get; } = Signed(game);
     public string Model { get; } = Signed(model);
     public string Diff { get; } = Signed(model - game) + " ft";
-    public IBrush DiffBrush { get; } = Brush.Parse(Math.Abs(model - game) > 4 ? "#8A5300" : "#1F4D30");
+    public IBrush DiffBrush { get; } = Brush.Parse(Math.Abs(model - game) > 4 ? "#7A4A0E" : "#1F4D30");
 }

@@ -44,9 +44,9 @@ public sealed class FlagChipViewModel
         (Fill, Ink, Edge) = deliberate ? (Brush.Parse("#E3EDF5"), Brush.Parse("#1E4A70"), Brush.Parse("#E3EDF5"))
             : kind switch
             {
-                Kind.Worse => (Brush.Parse("#F6E0DA"), Brush.Parse("#8E2F1E"), Brush.Parse("#F6E0DA")),
-                Kind.Provisional => (Brushes.White, Brush.Parse("#7A4A00"), Brush.Parse("#B07A1E")),
-                _ => (Brush.Parse("#FBEFD9"), Brush.Parse("#7A4A00"), Brush.Parse("#FBEFD9")),
+                Kind.Worse => (Brush.Parse("#F6E0DA"), Brush.Parse("#A32D2D"), Brush.Parse("#F6E0DA")),
+                Kind.Provisional => (Brushes.White, Brush.Parse("#7A4A0E"), Brush.Parse("#D9A033")),
+                _ => (Brush.Parse("#FAEEDA"), Brush.Parse("#7A4A0E"), Brush.Parse("#FAEEDA")),
             };
         Dashes = kind == Kind.Provisional && !deliberate ? [3, 2] : null;
     }
@@ -101,7 +101,7 @@ public sealed class FlagChipViewModel
 public partial class QaCellViewModel : ObservableObject
 {
     static readonly IBrush OpenFill = Brushes.White, OpenEdge = Brush.Parse("#8C958E"), DoneFill = Brush.Parse("#2D6A42"),
-        DelibFill = Brush.Parse("#3D6E9A"), NaFill = Brush.Parse("#E6E8E3");
+        DelibFill = Brush.Parse("#3D6E9A"), NaFill = Brush.Parse("#EEF0EA");
     static readonly AvaloniaList<double> Dashed = [2, 1.5];
 
     readonly HoleCheck _check;
@@ -206,7 +206,7 @@ public partial class HoleQaRowViewModel : ObservableObject
 /// <summary>One figure on the hole card, shaded when outside a limit (dashed when the limit is provisional, green on target).</summary>
 public sealed class MeasureBoxViewModel
 {
-    static readonly IBrush Plain = Brush.Parse("#F7F8F5"), Shade = Brush.Parse("#FBEFD9"), Amber = Brush.Parse("#B07A1E"), Target = Brush.Parse("#E4EFE6");
+    static readonly IBrush Plain = Brush.Parse("#F3F4F0"), Shade = Brush.Parse("#FAEEDA"), Amber = Brush.Parse("#D9A033"), Target = Brush.Parse("#E4EFE6");
 
     public string Label { get; }
     public string Value { get; }
@@ -225,7 +225,7 @@ public sealed class MeasureBoxViewModel
 
 public sealed class PinLineViewModel(PinPlacement p, ReadinessLimits L)
 {
-    static readonly IBrush Shade = Brush.Parse("#FBEFD9"), None = Brushes.Transparent;
+    static readonly IBrush Shade = Brush.Parse("#FAEEDA"), None = Brushes.Transparent;
     public string Number { get; } = p.Number.ToString(CultureInfo.InvariantCulture);
     public string Where { get; } = $"{p.Depth}{p.Side}";
     public string Edge { get; } = p.EdgeYards is double e ? $"{e:0.0} yds" : "—";

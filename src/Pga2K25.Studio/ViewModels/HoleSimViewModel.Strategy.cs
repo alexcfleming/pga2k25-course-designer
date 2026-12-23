@@ -228,10 +228,10 @@ public partial class HoleSimViewModel
         StrategyFlagText = StrategyCell.FlagText(grade);
         (StrategyFlagInk, StrategyFlagBack) = flag switch
         {
-            StrategyFlag.SingleLine => (Brush.Parse("#B4471F"), Brush.Parse("#FBE6DC")),
-            StrategyFlag.OneLine => (Brush.Parse("#6E5A1E"), Brush.Parse("#F4EBCF")),
-            StrategyFlag.Choice => (Brush.Parse("#1F4D30"), Brush.Parse("#DCEFDF")),
-            _ => (Brush.Parse("#5D665F"), Brush.Parse("#EEF1EA")),
+            StrategyFlag.SingleLine => (Brush.Parse("#A32D2D"), Brush.Parse("#F6E0DA")),
+            StrategyFlag.OneLine => (Brush.Parse("#7A4A0E"), Brush.Parse("#FAEEDA")),
+            StrategyFlag.Choice => (Brush.Parse("#1F4D30"), Brush.Parse("#E4EFE6")),
+            _ => (Brush.Parse("#56605A"), Brush.Parse("#EEF0EA")),
         };
         (StrategyVerdict, StrategyVerdictNote) = StrategyVerdicts.For(cell, grade, played);
 
@@ -278,8 +278,8 @@ public partial class HoleSimViewModel
     IEnumerable<string> StrategyBadgeTexts()
     {
         int ph = _sheet.Rows.Count(r => r.IsPlaceholder);
-        if (ph > 0) yield return $"PLACEHOLDER: {ph} rows";
-        if (_sheet.Rows.Any(r => r.Group == "Strategy" && r.IsPlaceholder)) yield return "Shot-type thresholds: PLACEHOLDER";
+        if (ph > 0) yield return $"{ph} estimated values";
+        if (_sheet.Rows.Any(r => r.Group == "Strategy" && r.IsPlaceholder)) yield return "Shot-type thresholds are estimated";
         yield return _greenGate is null || _greenGate.Band == GateBand.Check ? "Green contours unverified" : $"Green contours {_greenGate.BandText}";
         yield return CurrentTerrain() is { } tu ? $"Terrain: {tu.Label}" : "Terrain: geometry only";
         yield return $"Baseline {_sheet.BaselineId}";
@@ -301,7 +301,7 @@ public partial class HoleSimViewModel
 
     void ShowStrategyWind(int pin, double mph)
     {
-        StrategyWindTitle = $"Pin {pin} · Power Drive · the game's wind at H ({mph:0} mph{(_sheet["wind.game"].IsPlaceholder ? ", PLACEHOLDER" : "")}) blowing toward each direction";
+        StrategyWindTitle = $"Pin {pin} · Power Drive · the game's wind at H ({mph:0} mph{(_sheet["wind.game"].IsPlaceholder ? ", estimated" : "")}) blowing toward each direction";
         StrategyWindCells.Clear();
         foreach (var c in _strategyWindGrid) StrategyWindCells.Add(new StrategyGridCellViewModel(c, _strategyPricing, c.Condition.Label.Replace("Power · ", "")));
         HasStrategyWind = true;
@@ -378,14 +378,14 @@ public sealed class StrategyEvidenceRowViewModel(string mark, string text, bool 
     public string Mark { get; } = mark;
     public string Text { get; } = text;
     public FontWeight Weight { get; } = heading ? FontWeight.SemiBold : FontWeight.Normal;
-    public IBrush MarkInk { get; } = mark switch { "✓" => Brush.Parse("#1F4D30"), "✗" => Brush.Parse("#B4471F"), "!" => Brush.Parse("#B4471F"), _ => Brush.Parse("#6B7069") };
+    public IBrush MarkInk { get; } = mark switch { "✓" => Brush.Parse("#1F4D30"), "✗" => Brush.Parse("#A32D2D"), "!" => Brush.Parse("#A32D2D"), _ => Brush.Parse("#56605A") };
 }
 
 public sealed class StrategyGridRowViewModel(string name, bool bar, IReadOnlyList<StrategyGridCellViewModel> cells)
 {
     public string Name { get; } = name;
     public IReadOnlyList<StrategyGridCellViewModel> Cells { get; } = cells;
-    public IBrush Outline { get; } = bar ? Brush.Parse("#1F2A24") : Brushes.Transparent;
+    public IBrush Outline { get; } = bar ? Brush.Parse("#18211C") : Brushes.Transparent;
     public FontWeight Weight { get; } = bar ? FontWeight.SemiBold : FontWeight.Normal;
 }
 
@@ -398,16 +398,16 @@ public sealed class StrategyGridCellViewModel(StrategyCell? c, LinePricing prici
     public string Flag { get; } = c is null ? "" : StrategyCell.FlagText(c.TeeGrade(pricing));
     public IBrush Back { get; } = c is null ? Brushes.Transparent : c.Flag(pricing) switch
     {
-        StrategyFlag.Choice => Brush.Parse("#CFE8D4"),
-        StrategyFlag.SingleLine => Brush.Parse("#FBE6DC"),
-        StrategyFlag.OneLine => Brush.Parse("#F4EBCF"),
-        _ => Brush.Parse("#F1F2EE"),
+        StrategyFlag.Choice => Brush.Parse("#E4EFE6"),
+        StrategyFlag.SingleLine => Brush.Parse("#F6E0DA"),
+        StrategyFlag.OneLine => Brush.Parse("#FAEEDA"),
+        _ => Brush.Parse("#EEF0EA"),
     };
-    public IBrush Ink { get; } = c is null ? Brush.Parse("#6B7069") : c.Flag(pricing) switch
+    public IBrush Ink { get; } = c is null ? Brush.Parse("#56605A") : c.Flag(pricing) switch
     {
         StrategyFlag.Choice => Brush.Parse("#1F4D30"),
-        StrategyFlag.SingleLine => Brush.Parse("#B4471F"),
-        StrategyFlag.OneLine => Brush.Parse("#6E5A1E"),
-        _ => Brush.Parse("#5D665F"),
+        StrategyFlag.SingleLine => Brush.Parse("#A32D2D"),
+        StrategyFlag.OneLine => Brush.Parse("#7A4A0E"),
+        _ => Brush.Parse("#56605A"),
     };
 }

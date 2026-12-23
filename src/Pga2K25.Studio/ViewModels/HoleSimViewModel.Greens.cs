@@ -77,7 +77,7 @@ public partial class HoleSimViewModel
     public ObservableCollection<GateCheckRowViewModel> GreenChecks { get; } = [];
     [ObservableProperty] private string _greenGateTitle = "";
     [ObservableProperty] private string _greenGateDetail = "";
-    [ObservableProperty] private IBrush _greenGateBrush = Brush.Parse("#B4471F");
+    [ObservableProperty] private IBrush _greenGateBrush = Brush.Parse("#A32D2D");
 
     /// <summary>After the terrain is built: the green surface, its spots and the green gate.</summary>
     void BuildGreen()
@@ -135,7 +135,7 @@ public partial class HoleSimViewModel
         _greenGate = chosen.Gate;
         GreenGateTitle = $"{chosen.Gate.BandText}: {chosen.Model.Name}";
         GreenGateDetail = chosen.Gate.Reason + (chosen.Gate.Band == GateBand.Check ? " Putting maps still draw, labelled \"contours unverified\"." : "");
-        GreenGateBrush = Brush.Parse(chosen.Gate.Band switch { GateBand.Trustworthy => "#2D6A42", GateBand.Indicative => "#B08A2E", _ => "#B4471F" });
+        GreenGateBrush = Brush.Parse(chosen.Gate.Band switch { GateBand.Trustworthy => "#2D6A42", GateBand.Indicative => "#D9A033", _ => "#A32D2D" });
         if (_greenTerrain?.Id != chosen.Model.Id || (chosen.Model is ScaledGreenTerrain s && _greenTerrain is ScaledGreenTerrain old && Math.Abs(s.K - old.K) > 1e-6))
         {
             _greenTerrain = chosen.Model;
@@ -288,5 +288,5 @@ public sealed class GreenPinRowViewModel(int pin, string where, string average, 
     public string Hard { get; } = hard;
     public string AboveBelow { get; } = aboveBelow;
     public string CupSlope { get; } = cupSlope;
-    public IBrush CupInk { get; } = Brush.Parse(tooSteep ? "#B4471F" : "#18211C");
+    public IBrush CupInk { get; } = Brush.Parse(tooSteep ? "#A32D2D" : "#18211C");
 }

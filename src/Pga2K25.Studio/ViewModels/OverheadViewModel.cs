@@ -75,6 +75,14 @@ public partial class OverheadViewModel : ObservableObject
     partial void OnFirstHoleChanged(int value) { if (LastHole < value) LastHole = value; }
     partial void OnLastHoleChanged(int value) { if (FirstHole > value) FirstHole = value; }
 
+    /// <summary>Starts the page on the hole the other tools are on, unless a run or a clip is already set up.</summary>
+    public void GoToHole(int hole)
+    {
+        if (Busy || HasPage || FirstHole != LastHole || !Holes.Contains(hole)) return;
+        LastHole = Math.Max(LastHole, hole);
+        FirstHole = LastHole = hole;
+    }
+
     /// <summary>The choices as the builder takes them, for the holes the course has in the run.</summary>
     public OverheadOptions Options() => new()
     {

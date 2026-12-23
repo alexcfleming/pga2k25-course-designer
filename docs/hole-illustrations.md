@@ -37,7 +37,7 @@ The hole analysis is the yardage book's, with 30 m behind the tee and 45 m past 
 
 ## Coore & Crenshaw look
 
-Added in 3.6.0: graphite pencil on cream, after Coore & Crenshaw's hand-drawn hole sketches (`SketchPlateRenderer`, `IllustrationLook.CooreCrenshaw`, CLI `--look coore`). In Studio the Hole illustrations page has a **Styles to build** tick for each look, like the scorecard maps (none ticked to start with, saved per course in `CourseExtras.IllustrationLooks`; with none ticked a build skips hole illustrations and says so in the log). Each look writes its own files: `<course> - Hole Illustrations (Coore & Crenshaw).pdf` and `<course> - Hole Illustrations (Coore & Crenshaw)/Hole_NN (Coore & Crenshaw).png`, so a course can have both. Same page size, scale and geometry as the watercolour plate.
+Added in 3.6.0: graphite pencil on cream, after Coore & Crenshaw's hand-drawn hole sketches (`SketchPlateRenderer`, `IllustrationLook.CooreCrenshaw`, CLI `--look coore`). In Studio the Artwork page has a tick for each look, like the scorecard maps (none ticked to start with, saved per course in `CourseExtras.IllustrationLooks`; with none ticked a build skips hole illustrations and says so in the log). Each look writes its own files: `<course> - Hole Illustrations (Coore & Crenshaw).pdf` and `<course> - Hole Illustrations (Coore & Crenshaw)/Hole_NN (Coore & Crenshaw).png`, so a course can have both. Same page size, scale and geometry as the watercolour plate.
 
 - **Fairway:** one heavy wobbling pencil outline round graphite shading (a tile of slanted strokes). **Green:** drawn over everything else, on fresh paper so no fairway line or shading shows through it; denser graphite, the heaviest outline, a flag on the first pin.
 - **Bunkers:** paper inside with a light stipple and a heavy lip on the face the player looks into (toward the green within 45 yds of it, else toward the tee). A sandy expanse over 1,500 sq yd is drawn lightly as waste: sparse stipple and a soft line.
@@ -52,7 +52,7 @@ Added in 3.6.0: graphite pencil on cream, after Coore & Crenshaw's hand-drawn ho
 
 ## Fried Egg look
 
-Added in 4.3.0: ink and flat washes on yellow paper, inspired by Fried Egg Golf's hole sketches (`FriedEggPlateRenderer`, `IllustrationLook.FriedEgg`, CLI `--look fried-egg`; a **Fried Egg** tick under **Styles to build**). It writes `<course> - Hole Illustrations (Fried Egg).pdf` and `<course> - Hole Illustrations (Fried Egg)/Hole_NN (Fried Egg).png`.
+Added in 4.3.0: ink and flat washes on yellow paper, inspired by Fried Egg Golf's hole sketches (`FriedEggPlateRenderer`, `IllustrationLook.FriedEgg`, CLI `--look fried-egg`; a **Fried Egg** tick in the Artwork gallery). It writes `<course> - Hole Illustrations (Fried Egg).pdf` and `<course> - Hole Illustrations (Fried Egg)/Hole_NN (Fried Egg).png`.
 
 - **Page:** landscape, 15 × 10 in for every hole (4500 × 3000 px). Play runs left to right: the hole is turned a quarter turn from the yardage book's rotation, so the player's right is down the page. Each hole is fitted to the page (its length plus 75 m across, its lateral spread plus 110 m down; since 6.1.0 into a 450-unit-tall band, to leave room for the profile), so holes don't share a scale.
 - **Profile (6.1.0):** under the art, the hole's height along its line of play as a pencil line over a fairway wash, with "tee 0 ft", the green's height, and the low and high points where they stand apart from the ends. It is on the art's own yard scale, so each rise sits under its place on the hole (the line of play's length is stretched evenly to end under the green), with faint lines under the yardages along the top. Heights are feet from the back tee, drawn taller than true; the caption says how much ("height drawn ×4"). A hole with less than 20 ft of rise and fall is drawn on a 20 ft range, so small ripples stay small (`HoleProfile`, the same heights as the hole facts file).
@@ -66,7 +66,7 @@ Added in 4.3.0: ink and flat washes on yellow paper, inspired by Fried Egg Golf'
 
 ## Charcoal look
 
-A mixed-media plate, illustration style inspired by Charcoal Golf (@charcoalgolf) (`CharcoalPlateRenderer`, `IllustrationLook.Charcoal`, CLI `--look charcoal`; a **Charcoal** tick under **Styles to build**). It writes `<course> - Hole Illustrations (Charcoal).pdf` and `<course> - Hole Illustrations (Charcoal)/Hole_NN (Charcoal).png`. The look is built procedurally from the hole data: no Charcoal Golf artwork or lettering is traced, sampled or embedded, and no signature is drawn.
+A mixed-media plate, illustration style inspired by Charcoal Golf (@charcoalgolf) (`CharcoalPlateRenderer`, `IllustrationLook.Charcoal`, CLI `--look charcoal`; a **Charcoal** tick in the Artwork gallery). It writes `<course> - Hole Illustrations (Charcoal).pdf` and `<course> - Hole Illustrations (Charcoal)/Hole_NN (Charcoal).png`. The look is built procedurally from the hole data: no Charcoal Golf artwork or lettering is traced, sampled or embedded, and no signature is drawn.
 
 - **Page:** portrait 18 × 24 in (5400 × 7200 px at 300 dpi). Green at the top, tees at the bottom, the turf set a little left of centre and fitted to about 68% of the page height, so plates don't share a scale. The right side is left open for the title.
 - **Turf:** reworked in 5.7 after more Charcoal Golf plates (a Prairie Dunes sheet): the fairway reads inside the rough, as on the originals.
@@ -85,7 +85,7 @@ A mixed-media plate, illustration style inspired by Charcoal Golf (@charcoalgolf
 
 ## Engraved look
 
-Added in 4.4.0, brought to the Charcoal plate's true shapes in 5.0: flow-hatched pen work on sandy dune ground, inspired by engraved hole maps (`EngravedPlateRenderer`, `IllustrationLook.Engraved`, CLI `--look engraved`; an **Engraved** tick under **Styles to build**). It writes `<course> - Hole Illustrations (Engraved).pdf` and `<course> - Hole Illustrations (Engraved)/Hole_NN (Engraved).png`.
+Added in 4.4.0, brought to the Charcoal plate's true shapes in 5.0: flow-hatched pen work on sandy dune ground, inspired by engraved hole maps (`EngravedPlateRenderer`, `IllustrationLook.Engraved`, CLI `--look engraved`; an **Engraved** tick in the Artwork gallery). It writes `<course> - Hole Illustrations (Engraved).pdf` and `<course> - Hole Illustrations (Engraved)/Hole_NN (Engraved).png`.
 
 - **Page:** portrait 11 × 14 in (3300 × 4200 px). Green at the top, the hole fitted to about 86% of the page height, a little right of centre, so plates don't share a scale.
 - **Ground:** a sandy paper, mottled, covered in fine specks and short dry strokes. Dark scrub clumps built from many small dabs stand round the course's trees and bushes and are scattered over the dunes, a few in blue-black.
@@ -103,7 +103,7 @@ Added in 4.4.0, brought to the Charcoal plate's true shapes in 5.0: flow-hatched
 
 ## Raynor look
 
-Added in 5.5 (spec: Raynor hole plate template, 11 Dec 2026): coloured pencil on faint grid paper, after Seth Raynor's drawing of holes 3 to 7 at Ocean Links, Newport (Beinecke Library, Yale), the only known Raynor sheet of single holes on grid paper (`RaynorPlateRenderer`, `IllustrationLook.Raynor`, CLI `--look raynor`; a **Raynor** tick under **Styles to build**). It writes `<course> - Hole Illustrations (Raynor).pdf` and `<course> - Hole Illustrations (Raynor)/Hole_NN (Raynor).png` (US Letter portrait, 2550 × 3300 px). What it copies is the restraint: three pencil colours, one straight line, a yardage and a template name.
+Added in 5.5 (spec: Raynor hole plate template, 11 Dec 2026): coloured pencil on faint grid paper, after Seth Raynor's drawing of holes 3 to 7 at Ocean Links, Newport (Beinecke Library, Yale), the only known Raynor sheet of single holes on grid paper (`RaynorPlateRenderer`, `IllustrationLook.Raynor`, CLI `--look raynor`; a **Raynor** tick in the Artwork gallery). It writes `<course> - Hole Illustrations (Raynor).pdf` and `<course> - Hole Illustrations (Raynor)/Hole_NN (Raynor).png` (US Letter portrait, 2550 × 3300 px). What it copies is the restraint: three pencil colours, one straight line, a yardage and a template name.
 
 - **Locked (11 Dec 2026):** one hole per plate; fixed 30-yd squares behind every hole; one pencil-script font for all text; the template name along the line and a "Designed by …" signature; the credit "Inspired by Seth Raynor drawings". **One scale for the whole course**: the longest hole, 40 yds past its green and two squares top and bottom fit the page height, so short holes sit small on their page, as Raynor's 120-yd No. 6 sits beside his 340-yd No. 5. Not carried over: his "For ___" dedication and strike-throughs.
 - **Orientation:** the back tee to the first pin runs straight up the centre of the page, whatever the true north; the line stays straight on a dogleg and the fairway bends away from it. A grid line runs through the tee, so the squares count up from it.
@@ -117,7 +117,7 @@ Added in 5.5 (spec: Raynor hole plate template, 11 Dec 2026): coloured pencil on
 
 ## Field Guide look
 
-Added in 5.5: a quiet topographic hole map, after the hole maps on GroundWorthKnowing, and every plate prints "Inspired by GroundWorthKnowing" (`FieldGuidePlateRenderer`, `IllustrationLook.FieldGuide`, CLI `--look field-guide`; a **Field Guide** tick under **Styles to build**). It goes with the Field Guide scorecard map. It writes `<course> - Hole Illustrations (Field Guide).pdf` and `<course> - Hole Illustrations (Field Guide)/Hole_NN (Field Guide).png` (US Letter portrait, 2550 × 3300 px).
+Added in 5.5: a quiet topographic hole map, after the hole maps on GroundWorthKnowing, and every plate prints "Inspired by GroundWorthKnowing" (`FieldGuidePlateRenderer`, `IllustrationLook.FieldGuide`, CLI `--look field-guide`; a **Field Guide** tick in the Artwork gallery). It goes with the Field Guide scorecard map. It writes `<course> - Hole Illustrations (Field Guide).pdf` and `<course> - Hole Illustrations (Field Guide)/Hole_NN (Field Guide).png` (US Letter portrait, 2550 × 3300 px).
 
 - **Orientation:** the back tee to the first pin runs straight up the page, the player's right on the right; the compass shows where north is. Each hole is fitted to its own page: 45 yds below the tee and to each side, 28 yds beyond the green.
 - **Ground:** tan contours from the terrain at 1, 2, 5 or 10 ft, whichever gives at most about 60 lines, every fifth darker. Neighbouring holes are drawn faintly.
@@ -130,7 +130,7 @@ Added in 5.5: a quiet topographic hole map, after the hole maps on GroundWorthKn
 
 ## Oblique look
 
-Mocked up and approved on 22 Dec 2026: the hole from above and to one side of the tee, painted like a printed yardage guide (`ObliquePlateRenderer` for the page, `ObliqueScene` for the ground and camera, `IllustrationLook.Oblique`, CLI `--look oblique`; an **Oblique** tick under **Styles to build**). It writes `<course> - Hole Illustrations (Oblique).pdf` and `<course> - Hole Illustrations (Oblique)/Hole_NN (Oblique).png`.
+Mocked up and approved on 22 Dec 2026: the hole from above and to one side of the tee, painted like a printed yardage guide (`ObliquePlateRenderer` for the page, `ObliqueScene` for the ground and camera, `IllustrationLook.Oblique`, CLI `--look oblique`; an **Oblique** tick in the Artwork gallery). It writes `<course> - Hole Illustrations (Oblique).pdf` and `<course> - Hole Illustrations (Oblique)/Hole_NN (Oblique).png`.
 
 - **Page:** landscape 15 × 10 in (4500 × 3000 px) on stone-coloured paper. The hole fills the page, so plates don't share a scale; there is no single scale on a plate either, since nearer ground is drawn bigger.
 - **Camera:** 33° off the line from the back tee to the green and 36° down, from the player's left or right. It stands on the side that shows more of the fairway, sand and green (the green counts five times, less what trees hide); a tie goes to the left.
@@ -146,7 +146,7 @@ Mocked up and approved on 22 Dec 2026: the hole from above and to one side of th
 
 ## Trent Jones look
 
-An overhead charcoal sketch on a tall strip of paper, after a hole sketch in a 1938 brochure by Robert Trent Jones Sr., and every plate prints "Style inspired by a 1938 brochure sketch by Robert Trent Jones Sr." (`TrentJonesPlateRenderer`, `IllustrationLook.TrentJones`, CLI `--look trent-jones`; a **Trent Jones** tick under **Styles to build**). It writes `<course> - Hole Illustrations (Trent Jones).pdf` and `<course> - Hole Illustrations (Trent Jones)/Hole_NN (Trent Jones).png` (5.5 × 11 in portrait, 1650 × 3300 px). The look is drawn from the hole's data; nothing of the original sketch is traced or embedded.
+An overhead charcoal sketch on a tall strip of paper, after a hole sketch in a 1938 brochure by Robert Trent Jones Sr., and every plate prints "Style inspired by a 1938 brochure sketch by Robert Trent Jones Sr." (`TrentJonesPlateRenderer`, `IllustrationLook.TrentJones`, CLI `--look trent-jones`; a **Trent Jones** tick in the Artwork gallery). It writes `<course> - Hole Illustrations (Trent Jones).pdf` and `<course> - Hole Illustrations (Trent Jones)/Hole_NN (Trent Jones).png` (5.5 × 11 in portrait, 1650 × 3300 px). The look is drawn from the hole's data; nothing of the original sketch is traced or embedded.
 
 - **Orientation:** the back tee to the green runs straight up the strip, the player's right on the right. Each hole is fitted to its own strip, with room for the scale on the right.
 - **Tone:** charcoal rough, blackest against the turf and dying away into the paper; the fairway a flat grey wash with no outline; the green, tees and bunkers bare paper with a thin ink edge. A bunker over 1,500 sq yd is open sand, which fades into the charcoal away from play. Rocks are a darker wash; bushes only darken the charcoal.

@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -24,7 +24,7 @@ public partial class HoleSimViewModel : ObservableObject
     public const string ReadBackStep = "Hole", AssumptionsStep = "Assumptions", LiveChecksStep = "Live checks",
         GateStep = "Terrain", RunStep = "Drive", SummaryStep = "Summary", ExperimentsStep = "Experiments";
 
-    static readonly IBrush Ok = Brush.Parse("#1F4D30"), Warn = Brush.Parse("#B4471F"), MutedBrush = Brush.Parse("#56605A");
+    static readonly IBrush Ok = Brush.Parse("#1F4D30"), Warn = Brush.Parse("#A32D2D"), MutedBrush = Brush.Parse("#56605A");
 
     readonly string _coursePath, _outputDir, _priorsPath;
     readonly DispatcherTimer _timer;
@@ -129,7 +129,7 @@ public partial class HoleSimViewModel : ObservableObject
                     _watcher = new CourseSaveWatcher(stamp);
                     UpdateFileText();
                     BuildHoleButtons();
-                    SelectHole(course.Holes.FirstOrDefault()?.Number ?? 1);
+                    SelectHole(course.Holes.FirstOrDefault(h => h.Number == _openOn)?.Number ?? course.Holes.FirstOrDefault()?.Number ?? 1);
                     BuildHoleNumbers();
                 });
             }
@@ -236,6 +236,15 @@ public partial class HoleSimViewModel : ObservableObject
         TeeIndex = tee, Treatments = treatments, Water = _water,
         Yardage = new YardageOptions { Holes = CourseHolesFile.Load(_outputDir) },
     };
+
+    int _openOn;   // the hole asked for before the course was read
+
+    /// <summary>Moves to the hole the other tools are on. The shots set up on a hole already open are kept.</summary>
+    public void GoToHole(int hole)
+    {
+        if (_course is null) { _openOn = hole; return; }
+        if (hole != _hole && _course.Holes.Any(h => h.Number == hole)) SelectHole(hole);
+    }
 
     void SelectHole(int hole)
     {
@@ -385,7 +394,7 @@ public partial class HoleSimViewModel : ObservableObject
         AssumptionRows.Clear();
         foreach (var r in _sheet.Rows.Where(r => r.Group == Group)) AssumptionRows.Add(new AssumptionRowViewModel(r, RowChanged));
         int ph = _sheet.Rows.Count(r => r.IsPlaceholder && r.Confirmed);
-        AssumptionProgress = $"{_sheet.ConfirmedCount} of {_sheet.Rows.Count} confirmed" + (ph > 0 ? $" · {ph} placeholders accepted as they are" : "")
+        AssumptionProgress = $"{_sheet.ConfirmedCount} of {_sheet.Rows.Count} confirmed" + (ph > 0 ? $" · {ph} estimates accepted as they are" : "")
             + (_sheet.AllConfirmed ? "." : ". The run stays locked until every row is confirmed.");
         UpdateRunState();
     }
@@ -412,7 +421,7 @@ public partial class HoleSimViewModel : ObservableObject
         if (rows.Count == 0) { ConfirmAllText = "Every row was already confirmed."; CanUndoConfirmAll = false; _confirmedByAll = null; return; }
         _confirmedByAll = rows;
         int ph = rows.Count(r => r.IsPlaceholder);
-        ConfirmAllText = $"All {_sheet.Rows.Count} confirmed: {rows.Count} by this click" + (ph > 0 ? $", {ph} of them placeholders accepted as they are" : "")
+        ConfirmAllText = $"All {_sheet.Rows.Count} confirmed: {rows.Count} by this click" + (ph > 0 ? $", {ph} of them estimates accepted as they are" : "")
             + ". No value was changed; rows you edited keep your values.";
         CanUndoConfirmAll = true;
         RefreshAssumptions();
@@ -486,7 +495,7 @@ public partial class HoleSimViewModel : ObservableObject
                 var profile = sheet.Profile(player);
                 var run = GeometryRun.Run(m, profile, pin, sheet.GroundRules(greenFriction, m), sheet.Lies(), baseline, settings, terrain: terrain, wind: wind);
                 var best = run.Best;
-                var colours = new[] { SKColor.Parse("#E06A3A"), SKColor.Parse("#1F1D1A"), SKColor.Parse("#3A6EA5") };
+                var colours = new[] { SKColor.Parse("#E06A3A"), SKColor.Parse("#18211C"), SKColor.Parse("#3A6EA5") };
                 var picks = new[] { best.Aim - 20, best.Aim, best.Aim + 20 }
                     .Select((x, j) => (Aim: run.Aims.FirstOrDefault(a => Math.Abs(a.Aim - x) < 1e-6), Colour: colours[j])).Where(t => t.Aim is not null).ToList();
                 var dir = m.AimFrame * (1 / Math.Max(m.AimFrame.Length, 1e-6)); var right = new FramePoint(dir.Along, -dir.Lat);
@@ -521,16 +530,16 @@ public partial class HoleSimViewModel : ObservableObject
         AimRows.Clear();
         foreach (var a in run.Aims) AimRows.Add(new AimRowViewModel(a, a == run.Best));
         ResultTitle = $"{run.Player.Name} · {m.TeeLabel} · pin {run.Pin} · {run.Settings.SamplesPerAim:#,0} drives per aim · seed {run.Settings.Seed} · {_stamp!.ModifiedUtc.ToLocalTime():d MMM HH:mm} save" + (run.Wind.IsCalm ? "" : $" · wind {run.Wind.Label}");
-        ResultBadge = run.Terrain is null ? "Geometry only · placeholder physics and a sparse secondary baseline"
-            : run.Terrain.Label == "terrain unverified" ? "TERRAIN UNVERIFIED (override) · placeholder physics and a sparse secondary baseline"
-            : $"Terrain {run.Terrain.Label} · placeholder physics and a sparse secondary baseline";
+        ResultBadge = run.Terrain is null ? "Geometry only · estimated physics and a sparse secondary baseline"
+            : run.Terrain.Label == "terrain unverified" ? "TERRAIN UNVERIFIED (override) · estimated physics and a sparse secondary baseline"
+            : $"Terrain {run.Terrain.Label} · estimated physics and a sparse secondary baseline";
         var b = run.Best;
         BestText = $"Best line {b.Aim:+0;-0;0} yds {(b.Aim >= 0 ? "right" : "left")} of the aim marker: {b.Share(Ground.Fairway):P0} fairway, {b.MeanYardsLeft:0} yds left on average, "
             + $"{b.MeanSg:+0.000;-0.000} strokes gained off the tee (± {b.SgCi95:0.000}), {b.ExpectedStrokes:0.00} expected strokes for the hole.";
         RunNotes.Clear();
         foreach (var n in run.Notes) RunNotes.Add(n);
         var ph = _sheet.PlaceholdersFor(run.Player.Id, run.Terrain is not null, !run.Wind.IsCalm).Select(r => r.Label).ToList();
-        DependsText = ph.Count == 0 ? "" : $"Depends on {ph.Count} placeholder values: {string.Join("; ", ph)}.";
+        DependsText = ph.Count == 0 ? "" : $"Depends on {ph.Count} estimated values: {string.Join("; ", ph)}.";
         HasResults = true;
         LogDrive(run);
     }
@@ -556,7 +565,7 @@ public sealed class SourcedRowViewModel(string item, string value, SourceTag sou
     public string Value { get; } = value;
     public string Note { get; } = note;
     public bool HasNote => Note.Length > 0;
-    public string Tag { get; } = AssumptionRow.Tag(source);
+    public string Tag { get; } = TagBrushes.Label(source);
     public IBrush TagInk { get; } = TagBrushes.Ink(source);
     public IBrush TagFill { get; } = TagBrushes.Fill(source);
     public IBrush ValueInk { get; } = source == SourceTag.Placeholder ? TagBrushes.Ink(source) : Brush.Parse("#18211C");
@@ -564,13 +573,16 @@ public sealed class SourcedRowViewModel(string item, string value, SourceTag sou
 
 static class TagBrushes
 {
+    /// <summary>The tag as the screens show it: a value nobody has checked in the game reads "estimated", quietly.</summary>
+    public static string Label(SourceTag s) => s == SourceTag.Placeholder ? "estimated" : AssumptionRow.Tag(s);
+
     public static IBrush Ink(SourceTag s) => Brush.Parse(s switch
     {
-        SourceTag.File => "#18211C", SourceTag.Measured => "#1F6E55", SourceTag.Prior => "#5B52A8", SourceTag.Alex => "#7A6640", _ => "#B4471F",
+        SourceTag.File => "#18211C", SourceTag.Measured => "#1F6E55", SourceTag.Prior => "#5B52A8", SourceTag.Alex => "#7A6640", _ => "#56605A",
     });
     public static IBrush Fill(SourceTag s) => Brush.Parse(s switch
     {
-        SourceTag.File => "#EEF0EA", SourceTag.Measured => "#E1F2EB", SourceTag.Prior => "#ECEAF8", SourceTag.Alex => "#F3EDE0", _ => "#FBE6DC",
+        SourceTag.File => "#EEF0EA", SourceTag.Measured => "#E1F2EB", SourceTag.Prior => "#ECEAF8", SourceTag.Alex => "#F3EDE0", _ => "#FAEEDA",
     });
 }
 
@@ -613,7 +625,7 @@ public sealed partial class AssumptionRowViewModel : ObservableObject
     public string Value => _row.Value + (_row.Unit.Length > 0 && _row.Kind != RowKind.Choice ? $"  {_row.Unit}" : "");
     public string Note => _row.Note + (_row.PriorConfirmed is { } d && _row.Source != SourceTag.Prior ? $" Last confirmed {d:d MMM yyyy}." : "");
     public bool HasNote => Note.Trim().Length > 0;
-    public string Tag => AssumptionRow.Tag(_row.Source);
+    public string Tag => TagBrushes.Label(_row.Source);
     public IBrush TagInk => TagBrushes.Ink(_row.Source);
     public IBrush TagFill => TagBrushes.Fill(_row.Source);
     public IBrush ValueInk => _row.IsPlaceholder ? TagBrushes.Ink(SourceTag.Placeholder) : Brush.Parse("#18211C");

@@ -1,12 +1,12 @@
-# Routing test
+# Quick routing
 
 A quick way to try out a routing on the terrain map in [Course Designer Studio](studio.md). Drop par 3, par 4 and par 5 arrows, aim them, bend the par 4s and 5s, and read off the total par and approximate yards. Landing zones show where drives and layups finish, and corridors warn when two holes crowd each other. It works on blank plots and routed courses alike. On a routed course the real holes stay on the map underneath, for comparison.
 
-The routing test lives only in Studio: no product draws it, and the course file is never touched.
+Quick routing (called Routing test before 7.0) lives only in Studio: no product draws it, and the course file is never touched.
 
 ## Using it
 
-1. Turn on **Routing test** in the map toolbar. A second toolbar row and a Routing test panel appear.
+1. Pick **Tools > Quick routing** on the map. A second toolbar row and the Quick routing card appear.
 2. Pick **Par 3**, **Par 4** or **Par 5**. Press on the map where the tee goes, drag toward the green and let go. A plain click drops the arrow pointing north. Every arrow starts straight. The par stays picked, so you can drop several in a row; click it again to stop.
 3. Click an arrow to select it. It shows a dashed circle at the end of each leg.
    - **Move:** drag one of its legs or its numbered badge.
@@ -57,4 +57,4 @@ Each warning gets a dashed line between the two closest points, a marker and the
 
 ## Saving
 
-There is one routing test per course, saved as `RoutingTest.json` beside the products (with `Notes.json` and `NotWater.json`) after every change. It holds each arrow's par, tee (world X/Z, metres), bearing and bends (the turn at each bend point, in degrees), in hole order. A file saved by Studio 1.7 has no bends, so its holes load straight. **Clear routing test** asks to confirm, then deletes every arrow and the file. There are no versions.
+There is one quick routing per course, saved as `RoutingTest.json` beside the products (with `Notes.json` and `NotWater.json`) after every change. It holds each arrow's par, tee (world X/Z, metres), bearing and bends (the turn at each bend point, in degrees), in hole order. A file saved by Studio 1.7 has no bends, so its holes load straight. **Clear quick routing** asks to confirm, then deletes every arrow and the file. There are no versions.

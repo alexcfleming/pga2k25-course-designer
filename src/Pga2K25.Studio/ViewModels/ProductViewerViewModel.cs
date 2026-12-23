@@ -9,8 +9,8 @@ namespace Pga2K25.Studio.ViewModels;
 
 /// <summary>
 /// A built product's pages: thumbnails down the side, the selected page large, and open / rebuild actions. A product
-/// that comes in several styles (hole illustrations, scorecard maps) opens on a gallery, one card per built style,
-/// newest first; a card opens that style's pages alone (5.0).
+/// that comes in several styles (hole illustrations, scorecard maps) opens on a gallery of every style by picture (7.0),
+/// where they are ticked and built; a built style's picture opens its pages alone.
 /// </summary>
 public partial class ProductViewerViewModel : ObservableObject
 {
@@ -19,6 +19,9 @@ public partial class ProductViewerViewModel : ObservableObject
     const int ThumbWidth = 180, CoverWidth = 360;
 
     readonly Func<Task> _build;
+    readonly Func<IReadOnlyCollection<string>, Task>? _buildStyles;
+    readonly ProductPlace _place;
+    readonly DateTime _saved;
     readonly List<string> _pdfs;
     readonly int _pageCount;
     int _loadVersion;
@@ -41,8 +44,13 @@ public partial class ProductViewerViewModel : ObservableObject
     /// <summary>A text product's contents (the course book), shown in place of pages; null otherwise or when not built.</summary>
     public string? DocumentText { get; }
     public bool HasDocument => DocumentText is not null;
-    public bool NotBuilt => !Built;
-    public bool ShowGallery => IsGrouped && OpenGroup is null;
+    public bool NotBuilt => !Built && !ShowGallery;
+    public string NotBuiltText => $"{Name} {(Name is "Hole sheets" or "Course cards" ? "aren't" : "isn't")} built yet";
+    /// <summary>A product that comes in styles is picked by picture, built or not.</summary>
+    public bool HasGallery => Tiles.Count > 0;
+    /// <summary>The gallery: every style there is, in the product's own order.</summary>
+    public IReadOnlyList<StyleTileViewModel> Tiles { get; } = [];
+    public bool ShowGallery => HasGallery && OpenGroup is null;
     public bool ShowPage => _pageCount > 0 && !ShowGallery;
     public bool HasPages => ShowPage;
     public bool ManyPages => ShowPage && Pages.Count > 1;
@@ -59,13 +67,15 @@ public partial class ProductViewerViewModel : ObservableObject
     public string OthersLabel => SelectedPage is { } p ? $"{p.Title} in other styles:" : "";
 
     /// <summary>The toolbar's bold text: the product in the gallery, "product · style" in a style, else the page.</summary>
-    public string Heading => OpenGroup is { } g ? $"{Name} · {g.Name}" : IsGrouped ? Name : HasDocument ? Name : SelectedPage?.Title ?? "";
+    public string Heading => OpenGroup is { } g ? $"{Name} · {g.Name}" : ShowGallery ? $"{Tiles.Count} styles" : HasDocument ? Name : SelectedPage?.Title ?? "";
 
     /// <summary>The toolbar's grey text.</summary>
     public string Summary
     {
         get
         {
+            if (ShowGallery)
+                return Built ? "Click a built style's picture to see its pages." : "The pictures are samples. A style you build shows your own course.";
             if (!Built) return "Not built yet";
             if (HasDocument) return $"built {File.GetLastWriteTime(_pdfs[0]):d MMM HH:mm}";
             if (OpenGroup is { } g)
@@ -73,8 +83,6 @@ public partial class ProductViewerViewModel : ObservableObject
                 int at = SelectedPage is { } p ? Pages.IndexOf(p) + 1 : 0;
                 return (Pages.Count > 1 && at > 0 ? $"{SelectedPage!.Title} · page {at} of {Pages.Count} · " : "") + $"built {g.BuiltText}";
             }
-            if (IsGrouped)
-                return $"{Groups.Count} style{(Groups.Count == 1 ? "" : "s")} · {_pageCount} pages · newest built {Groups[0].BuiltText}";
             return $"{_pageCount} page{(_pageCount == 1 ? "" : "s")} · built {File.GetLastWriteTime(Pages[0].Page.Path):d MMM HH:mm}" + (_pdfs.Count > 0 ? " · PDF" : "");
         }
     }
@@ -88,7 +96,8 @@ public partial class ProductViewerViewModel : ObservableObject
 
     /// <summary>Which styles Build makes (the scorecard maps' and hole illustrations' ticks); empty for a product with one look.</summary>
     public IReadOnlyList<StyleChoiceViewModel> Styles { get; }
-    public bool HasStyles => Styles.Count > 0;
+    /// <summary>The row of ticks: a product's extras. Styles are ticked on their pictures instead.</summary>
+    public bool HasStyles => Styles.Count > 0 && !HasGallery;
 
     /// <summary>The label before the ticks: "Styles to build:" for looks, something else for a product's extras.</summary>
     public string StylesLabel { get; }
@@ -101,8 +110,11 @@ public partial class ProductViewerViewModel : ObservableObject
 
     public ProductViewerViewModel(ProductDefinition product, ProductPlace place, Func<Task> build,
         IReadOnlyList<StyleChoiceViewModel>? styles = null, Green3DChoicesViewModel? green3D = null, string stylesLabel = "Styles to build:",
-        TeeChoiceViewModel? tee = null)
+        TeeChoiceViewModel? tee = null, DateTime saved = default, Func<IReadOnlyCollection<string>, Task>? buildStyles = null)
     {
+        _place = place;
+        _saved = saved;
+        _buildStyles = buildStyles;
         Product = product;
         Tee = tee;
         StylesLabel = stylesLabel;
@@ -112,8 +124,7 @@ public partial class ProductViewerViewModel : ObservableObject
             s.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName != nameof(StyleChoiceViewModel.IsChecked)) return;
-                OnPropertyChanged(nameof(NeedsStyle));
-                OnPropertyChanged(nameof(NeedsStyleToRebuild));
+                TicksChanged();
                 BuildCommand.NotifyCanExecuteChanged();
             };
         Green3D = green3D;
@@ -129,8 +140,12 @@ public partial class ProductViewerViewModel : ObservableObject
                 Groups.Add(new StyleGroupViewModel(built[i], newest: i == 0 && built.Count > 1, Open, PickPage));
             _pageCount = built.Sum(s => s.Pages.Count);
             LoadThumbnails(Groups.Select(g => g.Cover), CoverWidth);
-            // One style built: no gallery to choose from, so straight into its pages ("All styles" still shows the card).
-            if (Groups.Count == 1) Open(Groups[0]);
+        }
+        if (product.StyleNames.Count > 0)
+        {
+            var groups = Groups.ToDictionary(g => g.Name);
+            Tiles = product.StyleNames.Select(n => new StyleTileViewModel(product, n, Styles.FirstOrDefault(c => c.Label == n), groups.GetValueOrDefault(n), Open)).ToList();
+            TicksChanged();
         }
         else
         {
@@ -172,6 +187,15 @@ public partial class ProductViewerViewModel : ObservableObject
         RaiseLayout();
     }
 
+    /// <summary>Raised with the hole when a hole's page is picked, so the other tools open on it.</summary>
+    public event Action<int>? HolePicked;
+
+    /// <summary>Turns to a hole's page, where the product has one.</summary>
+    public void GoToHole(int hole)
+    {
+        if (Pages.FirstOrDefault(p => p.Title == $"Hole {hole}") is { } page) SelectedPage = page;
+    }
+
     void PickPage(PageItemViewModel page)
     {
         if (Pages.Contains(page)) SelectedPage = page;
@@ -179,7 +203,7 @@ public partial class ProductViewerViewModel : ObservableObject
 
     [RelayCommand] private void ShowAllStyles()
     {
-        if (!IsGrouped) return;
+        if (!HasGallery || OpenGroup is null) return;
         OpenGroup = null;
         Pages.Clear();
         SelectedPage = null;
@@ -220,7 +244,7 @@ public partial class ProductViewerViewModel : ObservableObject
     void RaiseLayout()
     {
         foreach (var name in new[] { nameof(ShowGallery), nameof(ShowPage), nameof(HasPages), nameof(ManyPages), nameof(ShowNumbers), nameof(ShowOthers),
-                     nameof(HasPdf), nameof(OpenPdfLabel), nameof(HasPrevGroup), nameof(HasNextGroup), nameof(PrevGroupLabel), nameof(NextGroupLabel),
+                     nameof(HasPdf), nameof(NotBuilt), nameof(ShowsBuild), nameof(BuildLeads), nameof(OpenPdfLabel), nameof(HasPrevGroup), nameof(HasNextGroup), nameof(PrevGroupLabel), nameof(NextGroupLabel),
                      nameof(Heading), nameof(Summary), nameof(OthersLabel) })
             OnPropertyChanged(name);
     }
@@ -231,6 +255,7 @@ public partial class ProductViewerViewModel : ObservableObject
         RefreshOthers();
         RaiseLayout();
         if (value is null) return;
+        if (value.Hole > 0) HolePicked?.Invoke(value.Hole);
         int version = ++_loadVersion;
         LoadingPage = true;
         Task.Run(() =>
@@ -294,12 +319,105 @@ public partial class ProductViewerViewModel : ObservableObject
         if (path is not null) Message = ShellOpen.Reveal(path) ?? "";
     }
 
-    /// <summary>A product that comes in styles, with none ticked: there is nothing to build until one is.</summary>
-    public bool NeedsStyle => Product.StyleNames.Count > 0 && Styles.Count > 0 && !Styles.Any(s => s.IsChecked);
-    public bool NeedsStyleToRebuild => NeedsStyle && Built;
-    bool CanBuild => !NeedsStyle;
+    // ───────────────────────── choosing styles ─────────────────────────
 
-    [RelayCommand(CanExecute = nameof(CanBuild))] private Task Build() => _build();
+    IReadOnlyList<string> _toBuild = [];
+    List<string> Ticked => Styles.Where(s => s.IsChecked).Select(s => s.Label).ToList();
+    public bool HasTicks => HasGallery && Styles.Any(s => s.IsChecked);
+    public string TickedText => HasGallery && Ticked.Count is > 0 and var n ? $"{n} ticked" : "";
+
+    /// <summary>"Build 2 new styles" when some ticked style is missing or older than the save; else a rebuild of them all.</summary>
+    public string BuildLabel
+    {
+        get
+        {
+            if (!HasGallery) return "Rebuild";
+            int ticked = Ticked.Count;
+            if (ticked == 0) return "Tick a style to build";
+            if (_toBuild.Count == 0) return ticked == 1 ? "Rebuild it" : $"Rebuild all {ticked}";
+            string kind = _toBuild.Any(t => Groups.Any(g => g.Name == t)) ? "" : "new ";
+            return $"Build {_toBuild.Count} {kind}style{(_toBuild.Count == 1 ? "" : "s")}";
+        }
+    }
+
+    /// <summary>The build button's place in the bar: always in the gallery, else once there is something to rebuild.</summary>
+    public bool ShowsBuild => ShowGallery || (Built && !HasGallery);
+    /// <summary>The bar's build button leads in the gallery, where it is the thing to do next.</summary>
+    public bool BuildLeads => ShowGallery;
+
+    void TicksChanged()
+    {
+        if (HasGallery)
+        {
+            _toBuild = Products.StylesToBuild(Product, _place, _saved, Ticked);
+            foreach (var t in Tiles) t.Note(_toBuild.Contains(t.Name));
+        }
+        foreach (var name in new[] { nameof(HasTicks), nameof(TickedText), nameof(BuildLabel) }) OnPropertyChanged(name);
+    }
+
+    [RelayCommand] private void ClearTicks()
+    {
+        foreach (var s in Styles) s.IsChecked = false;
+    }
+
+    bool CanBuild => !HasGallery || Styles.Count == 0 || HasTicks;
+
+    [RelayCommand(CanExecute = nameof(CanBuild))] private Task Build() =>
+        _buildStyles is { } some && _toBuild.Count > 0 ? some(_toBuild) : _build();
+}
+
+/// <summary>
+/// One style in the gallery: a picture of it (this course's own first page once built, else the sample that comes with
+/// Studio), its tick, and whether it is built.
+/// </summary>
+public partial class StyleTileViewModel : ObservableObject
+{
+    static readonly Dictionary<string, Bitmap?> Samples = [];
+    readonly StyleGroupViewModel? _group;
+
+    public string Name { get; }
+    public StyleChoiceViewModel? Choice { get; }
+    public Bitmap? Sample { get; }
+    public PageItemViewModel? Own => _group?.Cover;
+    public bool IsBuilt => _group is not null;
+    [ObservableProperty] private string _noteText = "";
+    public IRelayCommand OpenCommand { get; }
+    public string Tip => IsBuilt ? $"See {Name}'s pages" : $"Tick {Name}";
+
+    public StyleTileViewModel(ProductDefinition product, string name, StyleChoiceViewModel? choice, StyleGroupViewModel? group, Action<StyleGroupViewModel> open)
+    {
+        Name = name;
+        Choice = choice;
+        _group = group;
+        Sample = SampleOf(SampleName(product, name));
+        OpenCommand = new RelayCommand(() =>
+        {
+            if (_group is { } g) open(g);
+            else if (Choice is { } c) c.IsChecked = !c.IsChecked;
+        });
+        Note(false);
+    }
+
+    public void Note(bool toBuild) =>
+        NoteText = _group is { } g ? (toBuild ? $"Built {g.BuiltText}, before the last save" : $"Built {g.BuiltText}") : Choice?.IsChecked == true ? "Ticked, not built" : "";
+
+    /// <summary>The sample's file name, without its folder: "map-ocm-style.jpg", "hole-coore-crenshaw.jpg".</summary>
+    public static string SampleName(ProductDefinition product, string style)
+    {
+        var words = new string(style.ToLowerInvariant().Select(ch => char.IsAsciiLetterOrDigit(ch) ? ch : ' ').ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return (product.Name == "Scorecard map" ? "map-" : "hole-") + string.Join('-', words) + ".jpg";
+    }
+
+    static Bitmap? SampleOf(string file)
+    {
+        if (Samples.TryGetValue(file, out var known)) return known;
+        try
+        {
+            using var s = Avalonia.Platform.AssetLoader.Open(new Uri($"avares://CourseDesignerStudio/Assets/Styles/{file}"));
+            return Samples[file] = new Bitmap(s);
+        }
+        catch (Exception) { return null; }   // no picture: the tile still has its name and tick (and tests run without a window)
+    }
 }
 
 /// <summary>A gallery card: one built style, its cover (first page), page count and build time.</summary>
@@ -357,6 +475,8 @@ public partial class PageItemViewModel(ProductPage page, Action<PageItemViewMode
     public string Title => Page.Title;
     /// <summary>The page button's label: the hole number for "Hole 7", else the page's place in its style.</summary>
     public string Number => Title.StartsWith("Hole ", StringComparison.Ordinal) ? Title[5..] : Title;
+    /// <summary>The hole a page is about, or 0.</summary>
+    public int Hole => int.TryParse(Number, out int n) && Title == $"Hole {n}" ? n : 0;
     [ObservableProperty] private Bitmap? _thumbnail;
     /// <summary>The page shown large (its page button is filled).</summary>
     [ObservableProperty] private bool _isCurrent;

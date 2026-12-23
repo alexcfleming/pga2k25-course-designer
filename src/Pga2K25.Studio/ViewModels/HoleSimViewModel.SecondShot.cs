@@ -59,7 +59,7 @@ public partial class HoleSimViewModel
         double reach = _sheet.Reach(_player);
         string player = _player == "power" ? "Power Drive" : "Normal";
         SecondIntro = _model.Par == 5
-            ? $"{player}'s longest club off the fairway: {reach:0} yds, carry and roll [{AssumptionRow.Tag(_sheet[_player == "power" ? "player.power.reach" : "player.normal.reach"].Source)}]. Change the player in step 6 and the club in the assumptions."
+            ? $"{player}'s longest club off the fairway: {reach:0} yds, carry and roll [{TagBrushes.Label(_sheet[_player == "power" ? "player.power.reach" : "player.normal.reach"].Source)}]. Change the player in step 6 and the club in the assumptions."
             : $"Hole {_model.Number} is a par {_model.Par}: the second-shot choice is for par 5s. It still runs from any spot you give it.";
         OnPropertyChanged(nameof(SecondIsPar5)); OnPropertyChanged(nameof(ShowSecondYards));
         UpdateSecondFrom();
@@ -166,12 +166,12 @@ public partial class HoleSimViewModel
         SecondTitle = $"Hole {m.Number} · pin {_secondPin} · {player} · {plan.Yards:0} yds from the {Grounds.Name(plan.Lie).ToLowerInvariant()} · longest club {plan.Reach:0}"
             + (Math.Abs(skill - 1) > 1e-9 ? $" · spreads ×{skill:0.##}" : "") + WindTitle();
         SecondBadge = (_greenGate is null || _greenGate.Band == GateBand.Check ? "Green contours unverified" : $"Green contours {_greenGate.BandText}")
-            + (CurrentTerrain() is { } tu ? $" · terrain {tu.Label}" : " · flat outside the green") + " · placeholder club distance and physics";
+            + (CurrentTerrain() is { } tu ? $" · terrain {tu.Label}" : " · flat outside the green") + " · estimated club distance and physics";
         var b = plan.BestLayup!;
         double gain = Math.Abs(plan.GoGain);
         SecondVerdict = (plan.ShouldGo ? (plan.Go.InReach ? "Go for the green" : "Hit it as close as it goes") : $"Lay up to {b.TargetYards:0} yds")
             + $": {gain:0.00} strokes better" + (gain < 0.03 ? " — a coin toss within the run's noise." : ".");
-        SecondVerdictBrush = Brush.Parse(gain < 0.03 ? "#B08A2E" : plan.ShouldGo ? "#2D6A42" : "#3A6EA5");
+        SecondVerdictBrush = Brush.Parse(gain < 0.03 ? "#D9A033" : plan.ShouldGo ? "#2D6A42" : "#3A6EA5");
         SecondGo = (plan.Go.InReach ? $"Going for it (best of nine aims round the pin): " : $"The green is {plan.Yards - plan.Reach:0} yds out of reach; the longest club at it: ")
             + $"{plan.Go.Expected:0.00} expected, {plan.Go.GreenHit:P0} on the green, {plan.Go.HazardShare:P0} in bunkers, water or scrub.";
         SecondLayup = $"Best lay-up: to {b.TargetYards:0} yds, {Math.Abs(b.Target.Lat):0} yds {(b.Target.Lat < 0 ? "left" : "right")} of the tee line: {b.Expected:0.00} expected, {b.FairwayShare:P0} find the fairway, {b.HazardShare:P0} hazards. "
@@ -180,7 +180,7 @@ public partial class HoleSimViewModel
         foreach (var l in plan.ByDistance()) LayupRows.Add(new LayupRowViewModel(l, plan.Go.Expected, ReferenceEquals(l, b) || (l.Target == b.Target)));
         SecondFromText = fromText;
         var ph = _sheet.Rows.Where(x => x.IsPlaceholder && (x.Id == (playerId == "power" ? "player.power.reach" : "player.normal.reach") || x.Group is "Approach" or "Greens")).Select(x => x.Label).ToList();
-        SecondDepends = ph.Count == 0 ? "" : $"Depends on {ph.Count} placeholder values, the longest club first: {string.Join("; ", ph)}.";
+        SecondDepends = ph.Count == 0 ? "" : $"Depends on {ph.Count} estimated values, the longest club first: {string.Join("; ", ph)}.";
         HasSecond = true;
         LogSecond(plan, playerId);
     }
@@ -192,7 +192,7 @@ public sealed class LayupRowViewModel(LayupOption l, double go, bool best)
     public string Where { get; } = Math.Abs(l.Target.Lat) < 2.5 ? "centre" : $"{Math.Abs(l.Target.Lat):0} {(l.Target.Lat < 0 ? "L" : "R")}";
     public string Expected { get; } = $"{l.Expected:0.00}";
     public string VsGo { get; } = $"{go - l.Expected:+0.00;-0.00;0.00}";
-    public IBrush VsGoInk { get; } = Brush.Parse(go - l.Expected > 0 ? "#2D6A42" : "#B4471F");
+    public IBrush VsGoInk { get; } = Brush.Parse(go - l.Expected > 0 ? "#2D6A42" : "#A32D2D");
     public string Fairway { get; } = $"{l.FairwayShare:P0}";
     public FontWeight Weight { get; } = best ? FontWeight.SemiBold : FontWeight.Normal;
 }

@@ -136,7 +136,7 @@ public partial class WorkspaceViewModel
                 using var surface = SKSurface.Create(new SKImageInfo(w, h));
                 surface.Canvas.Clear(paper);
                 using var face = SKTypeface.FromFamilyName("Georgia");
-                WindRoseDrawing.Draw(surface.Canvas, new SKRect(6, 6, w - 6, h - 6), rose, face, SKColor.Parse("#1f1d1a"), paper, 2f);
+                WindRoseDrawing.Draw(surface.Canvas, new SKRect(6, 6, w - 6, h - 6), rose, face, SKColor.Parse("#18211C"), paper, 2f);
                 using var image = surface.Snapshot();
                 using var data = Pga2K25.GreensBook.PngFile.Encode(image);
                 var bitmap = new Bitmap(new MemoryStream(data.ToArray()));

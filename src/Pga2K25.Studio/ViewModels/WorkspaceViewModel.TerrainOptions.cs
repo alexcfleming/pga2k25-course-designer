@@ -6,8 +6,7 @@ using Pga2K25.Studio.Services;
 namespace Pga2K25.Studio.ViewModels;
 
 /// <summary>
-/// The terrain map's options panel. The fields are edited freely and take effect on Apply, which saves them with
-/// the course and redraws the live map (re-surveying when the area, contours or water change). Builds of the
+/// The terrain map's options panel. A change is saved with the course a moment after it is made, and redraws the live map (re-surveying when the area, contours or water change). Builds of the
 /// terrain map and hole sheets use the saved values.
 /// </summary>
 public partial class WorkspaceViewModel
@@ -45,6 +44,22 @@ public partial class WorkspaceViewModel
 
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
+    SaveSoon? _optSave;
+    bool _loadingOptions;
+
+    /// <summary>Map options fields: a change to any of them saves itself.</summary>
+    static readonly HashSet<string> OptionFields =
+    [
+        nameof(OptArea), nameof(OptMargin), nameof(OptInterval), nameof(OptIndex), nameof(OptGrid), nameof(OptWater),
+        nameof(OptWaterFootprints), nameof(OptDrawnGreenSites), nameof(OptSunLight), nameof(OptPrintPpm),
+    ];
+
+    void WatchOptions()
+    {
+        _optSave = new SaveSoon(ApplyOptions);
+        PropertyChanged += (_, e) => { if (!_loadingOptions && e.PropertyName is { } n && OptionFields.Contains(n)) _optSave.Touch(); };
+    }
+
     /// <summary>Toolbar state and panel fields from the course's saved options (no redraw).</summary>
     void LoadTerrainOptions()
     {
@@ -59,6 +74,7 @@ public partial class WorkspaceViewModel
         OnPropertyChanged(nameof(ShowSurfaces));
         OnPropertyChanged(nameof(ShowGrid));
         OnPropertyChanged(nameof(ShowHilltops));
+        _loadingOptions = true;
         OptArea = t.Area;
         OptMargin = t.MarginMetres.ToString("0.##", Inv);
         OptInterval = t.IntervalFeet is double ft ? ft.ToString("0.##", Inv) : "";
@@ -70,6 +86,7 @@ public partial class WorkspaceViewModel
         OptSunLight = t.SunLight;
         OptPrintPpm = t.PrintPixelsPerMetre.ToString("0.##", Inv);
         OptError = "";
+        _loadingOptions = false;
         UpdateOptSummary();
         RaisePlanting();
     }
@@ -94,7 +111,7 @@ public partial class WorkspaceViewModel
         UpdateOptSummary();
     }
 
-    [RelayCommand] private void ApplyOptions()
+    void ApplyOptions()
     {
         OptError = "";
         if (!TryNumber(OptMargin, 0, 2000, out double margin)) { OptError = "Margin should be 0–2000 m."; return; }

@@ -226,7 +226,7 @@ public sealed partial class FindingRowViewModel : ObservableObject
         foreach (var v in Verdicts.All) { string vv = v; VerdictButtons.Add(new TabViewModel(v, v == f.Verdict, () => SetVerdict(vv))); }
     }
 
-    public IBrush MetaInk => Brush.Parse(Stale ? "#B4471F" : "#56605A");
+    public IBrush MetaInk => Brush.Parse(Stale ? "#A32D2D" : "#56605A");
 
     void SetVerdict(string v)
     {

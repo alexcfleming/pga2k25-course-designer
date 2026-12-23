@@ -78,7 +78,7 @@ public partial class HoleSimViewModel
         LinesIntro = par3
             ? "A grid of aims round the pin from the tee, 5 yds apart. Each aim is played with the same shots and costed against the best aim."
             : _linesShot == "tee"
-                ? "Driver, 3-wood and 5-iron across the aim sweep, each costed against the best play from the tee. The 3-wood and 5-iron use placeholder distances (the Player rows) until measured. "
+                ? "Driver, 3-wood and 5-iron across the aim sweep, each costed against the best play from the tee. The 3-wood and 5-iron use estimated distances (the Player rows) until measured. "
                   + (_linesPricing == LinePricing.ThroughHole ? "Through the hole: each drive is valued by what the rest of the hole costs from where it finishes, so angle into the pin counts." : "Drive only: each drive is valued by its distance and lie alone, as before 5.3.")
                 : "A grid of aims round the pin from the spot below, 5 yds apart. Each aim is played with the same shots and costed against the best aim.";
     }
@@ -218,17 +218,17 @@ public partial class HoleSimViewModel
         LinesHeadline = sel.Lines.Count == 1 ? "line worth taking" : "lines worth taking";
         if (sel.SingleIdealLine)
         {
-            LinesFlag = "Single ideal line"; LinesFlagInk = Brush.Parse("#8E3324"); LinesFlagBack = Brush.Parse("#F6E0D9");
+            LinesFlag = "Single ideal line"; LinesFlagInk = Brush.Parse("#A32D2D"); LinesFlagBack = Brush.Parse("#F6E0DA");
             LinesNote = $"One line, and every other play costs {sel.NextBestCost:0.00} strokes or more.";
         }
         else if (sel.Lines.Count > 1)
         {
-            LinesFlag = "Real choice"; LinesFlagInk = Brush.Parse("#1F4D30"); LinesFlagBack = Brush.Parse("#DCEFDF");
+            LinesFlag = "Real choice"; LinesFlagInk = Brush.Parse("#1F4D30"); LinesFlagBack = Brush.Parse("#E4EFE6");
             LinesNote = $"{sel.Lines.Count} lines within {LineBands.Good:0.00} strokes of each other" + (sel.NextBestCost is { } nb ? $"; the next play costs {nb:0.00}." : ".");
         }
         else
         {
-            LinesFlag = sel.NextBestCost is null ? "Forgiving" : "One line"; LinesFlagInk = Brush.Parse("#5D665F"); LinesFlagBack = Brush.Parse("#EEF1EA");
+            LinesFlag = sel.NextBestCost is null ? "Forgiving" : "One line"; LinesFlagInk = Brush.Parse("#56605A"); LinesFlagBack = Brush.Parse("#EEF0EA");
             LinesNote = sel.NextBestCost is { } nb ? $"One line, but the next play is only {nb:0.00} behind: not a single ideal line." : "Every aim tried is within reach of the best: a forgiving spot.";
         }
         if (sel.BestAtEdge) LinesNote += " The best play is at the edge of the aims tried, so the true best may lie further out.";
@@ -238,14 +238,14 @@ public partial class HoleSimViewModel
         LinePinRows.Clear();
         foreach (var (pin, g) in grades.OrderBy(kv => kv.Key)) LinePinRows.Add(new LineConditionRowViewModel($"Pin {pin}", g, tee, pin == sel.Pin));
         var ph = _sheet.Rows.Where(r => r.IsPlaceholder && (tee ? r.Id.StartsWith($"player.{playerId}.") || r.Group is "Ground" or "Scoring" : r.Group is "Approach" or "Greens" or "Scoring")).Select(r => r.Label).ToList();
-        LinesDepends = ph.Count == 0 ? "" : $"Depends on {ph.Count} placeholder values: {string.Join("; ", ph)}.";
+        LinesDepends = ph.Count == 0 ? "" : $"Depends on {ph.Count} estimated values: {string.Join("; ", ph)}.";
         HasLines = true;
         LogLines(sel, tee);
     }
 
     void ShowLineWind(List<LineGrade> rows, int pin, double mph, bool tee)
     {
-        LinesWindTitle = $"Pin {pin} · the game's wind at H ({mph:0} mph{(_sheet["wind.game"].IsPlaceholder ? ", PLACEHOLDER" : "")}) blowing toward each direction";
+        LinesWindTitle = $"Pin {pin} · the game's wind at H ({mph:0} mph{(_sheet["wind.game"].IsPlaceholder ? ", estimated" : "")}) blowing toward each direction";
         LineWindRows.Clear();
         foreach (var g in rows) LineWindRows.Add(new LineConditionRowViewModel(g.Condition.Split(',')[0], g, tee, false));
         HasLineWind = true;
@@ -288,6 +288,6 @@ public sealed class LineConditionRowViewModel(string name, LineGrade g, bool tee
     public string Best { get; } = g.Lines.Count == 0 ? "—" : LineGrading.Describe(g.Lines[0], tee);
     public string Expected { get; } = g.BestExpected.ToString("0.00");
     public string Flag { get; } = g.SingleIdealLine ? "single ideal line" : g.Lines.Count > 1 ? "real choice" : g.NextBestCost is null ? "forgiving" : "";
-    public IBrush FlagInk { get; } = g.SingleIdealLine ? Brush.Parse("#8E3324") : Brush.Parse("#1F4D30");
+    public IBrush FlagInk { get; } = g.SingleIdealLine ? Brush.Parse("#A32D2D") : Brush.Parse("#1F4D30");
     public FontWeight Weight { get; } = selected ? FontWeight.SemiBold : FontWeight.Normal;
 }

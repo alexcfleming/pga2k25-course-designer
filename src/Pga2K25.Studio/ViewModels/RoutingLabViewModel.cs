@@ -21,7 +21,7 @@ namespace Pga2K25.Studio.ViewModels;
 /// </summary>
 public partial class RoutingLabViewModel : ObservableObject
 {
-    static readonly IBrush Gold = Brush.Parse("#B09766"), GreenChip = Brush.Parse("#2f7a46"), GreyChip = Brush.Parse("#8a867e"), Warn = Brush.Parse("#B4471F");
+    static readonly IBrush Gold = Brush.Parse("#D9A033"), GreenChip = Brush.Parse("#2D6A42"), GreyChip = Brush.Parse("#56605A"), Warn = Brush.Parse("#A32D2D");
 
     readonly string _coursePath, _outputDir, _credit;
     CourseModel? _course;
@@ -562,7 +562,7 @@ public sealed class RoutingCardViewModel(CourseRouting r, RoutingReport rep, str
     public string OutOfPlay { get; } = r.OutOfPlay.Count == 0 ? "All holes play" : "Out of play: " + string.Join(", ", r.OutOfPlay.Select(o => $"{RoutingMap.Ordinal(o.Id)} ({o.Kind})"));
     public string Problem { get; } = problem ?? "";
     public bool HasProblem => Problem.Length > 0;
-    public IBrush Border { get; } = selected ? Brush.Parse("#1f1d1a") : Brush.Parse("#E1E4DC");
+    public IBrush Border { get; } = selected ? Brush.Parse("#18211C") : Brush.Parse("#DDE1DA");
     public Thickness BorderWidth { get; } = new(selected ? 2 : 1);
     public IRelayCommand SelectCommand { get; } = new RelayCommand(select);
 }
@@ -614,7 +614,7 @@ public sealed partial class SequenceCardViewModel(SlotInfo s, int yards, SkiaSha
     public string Walk { get; } = s.WalkAfter is { } w ? $"walk ≈{w}" + (w > RoutingMetrics.LongWalkYards ? " !" : "") : "";
     /// <summary>"Tee shot" and the hole's letters from the hole simulator, "—" when not analysed (D6).</summary>
     public string TeeShot { get; init; } = "Tee shot —";
-    public IBrush Edge { get; } = s.Moved ? Brush.Parse("#B09766") : Brush.Parse("#D6D3CB");
+    public IBrush Edge { get; } = s.Moved ? Brush.Parse("#D9A033") : Brush.Parse("#DDE1DA");
     public Thickness EdgeWidth { get; } = new(s.Moved ? 2 : 1);
     /// <summary>The turn: a gap under the 9th slot.</summary>
     public Thickness Gap { get; } = new(0, 0, 0, turnAfter ? 14 : 0);

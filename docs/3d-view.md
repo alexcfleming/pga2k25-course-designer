@@ -6,19 +6,19 @@ It is one web page. Studio shows it in place of the terrain map; the command lin
 
 ## In Studio
 
-On the **Terrain map** page, **3D view** swaps the map for the model. The first time takes a few seconds while the page is built.
+On the **Map** page, **3D** swaps the map for the model. The first time takes a few seconds while the page is built.
 
 - **Drag** to orbit, **right-drag** (or Shift + drag) to move, **scroll** to zoom, **double-click** the ground to centre on it. Let go of a drag while still moving and the view carries on briefly and slows to a stop; stop first and it stays put.
 - Every move eases: picking another hole, or scrolling, part-way through a move carries on from the camera's current speed instead of starting again from a standstill. With Windows' "show animations" turned off, the view jumps straight to each place.
 - **Pick a hole** in the Holes strip to stand behind its back tee. The box at the top left then offers **From the tee**, **At the green** and **Fly the hole**.
 - **Walk the course** walks the routing about 2.4 m above the ground: each hole from its back tee along the line of play to the green, then straight on to the next tee (at twice the pace between holes). It starts from the selected hole, or hole 1. Contour lines switch on at 1 ft (every fifth heavier) for the walk and go back to how they were when it ends. **Space** pauses and carries on; while paused you can drag and zoom to look round, and Space walks on from where it stopped. **+** and **−** change the pace (18 mph to start), picking a hole walks on from its tee, and **Esc** or **Stop walking** ends it. At the 18th green it backs out to the whole course.
-- **Hole view** goes to the selected hole's tee again; **Whole map** backs out to the whole course.
+- **Hole** goes to the selected hole's tee again; **Whole course** backs out to the whole course.
 - **Greens up close.** Within about 80 m of a green, the map's green gives way to the greens book's own: its 0.25 m ground at true scale, coloured as the course's greens book is (elevation or slope, from its 3D green choices), with its contours, slope arrows and each pin's cup and height against the green's centre. A key at the bottom right names the hole and gives the colour range. The greens book's ground is finer than the map's, so the green is lifted just clear of the map's ground (about 0.1 m on Cassimbo) with a grey skirt down to it. **Greens book greens up close** in the panel turns it off.
 - The panel at the top right turns trees, contour lines, routing lines, hole numbers, shadows and the close-up greens on and off, and moves the sun through the day. **Moving waves** (only when there is a sea, off to start with) sets the sea's swell and foam moving; the page then draws all the time instead of on demand, about 30 pictures a second.
 - The readout at the bottom left gives the height and slope under the pointer.
 - **Open in browser** opens the same page in your web browser.
 
-The model covers the same area as the map (Map options: routing with its margin, whole plot or buildable ground) and is rebuilt whenever the map is surveyed again, for instance after a "not water" mark. The map's own layers (shading, grid, notes, sketches, routing test) aren't shown in 3D yet.
+The model covers the same area as the map (Map options: routing with its margin, whole plot or buildable ground) and is rebuilt whenever the map is surveyed again, for instance after a "not water" mark. The map's own layers (shading, grid, notes, sketches, quick routing) aren't shown in 3D yet.
 
 ## From the command line
 

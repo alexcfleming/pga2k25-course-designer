@@ -31,9 +31,6 @@ public sealed class StudioSettings
     /// <summary>The workspace menu folded to its icon rail (the terrain map gets the width).</summary>
     public bool MenuCollapsed { get; set; }
 
-    /// <summary>The workspace menu's groups that are folded shut, by title. Course setup and Recent start folded.</summary>
-    public List<string> ClosedMenuGroups { get; set; } = ["Course setup", "Recent"];
-
     /// <summary>Course files added by hand from outside the courses folder (e.g. a published course's saved copy).</summary>
     public List<string> ExtraCourses { get; set; } = [];
 
@@ -65,6 +62,10 @@ public sealed class StudioSettings
 
     /// <summary>Per course file: course-card settings and terrain map options.</summary>
     public Dictionary<string, CourseExtras> Courses { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The designer's own mark for a course, without making it an entry (the library asks for every course).</summary>
+    public string StageOf(string coursePath, string id) =>
+        Courses.TryGetValue(coursePath, out var x) && (x.Id == id || x.Id.Length == 0 || id.Length == 0) ? x.Stage : "";
 
     /// <summary>
     /// The course's saved choices, made on first use. With the course's <paramref name="id"/> (from the file) they follow a
@@ -130,6 +131,9 @@ public sealed class CourseExtras
 {
     /// <summary>The course's id from its file, so its choices follow the file when it moves; blank until it is next opened (7.0).</summary>
     public string Id { get; set; } = "";
+
+    /// <summary>How far along the designer says the course is (<see cref="CourseStage"/>); blank while it is in progress (7.0).</summary>
+    public string Stage { get; set; } = "";
 
     public string? CardConfig { get; set; }
     public TerrainSettings Terrain { get; set; } = new();
@@ -201,6 +205,15 @@ public sealed class CourseExtras
         if (on) picked.Add(kind); else picked.Remove(kind);
         ScorecardThemes = picked.Count == 0 ? null : Enum.GetValues<Pga2K25.Maps.MapThemeKind>().Where(picked.Contains).Select(k => k.ToString()).ToList();
     }
+}
+
+/// <summary>The stage a designer gives a course on its home page. Studio's own note: nothing is written to the course file.</summary>
+public static class CourseStage
+{
+    public const string Finished = "finished", Published = "published";
+    public static readonly IReadOnlyList<string> Labels = ["In progress", "Finished", "Published"];
+    public static string Label(string stage) => stage switch { Finished => Labels[1], Published => Labels[2], _ => Labels[0] };
+    public static string FromLabel(string label) => label == Labels[1] ? Finished : label == Labels[2] ? Published : "";
 }
 
 /// <summary>A course hidden from the library: its id and the file and name it had when archived, and when.</summary>

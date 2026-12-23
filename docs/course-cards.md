@@ -41,7 +41,7 @@ A dogleg the validation warns about (over 45° between the two bearings) has its
 dotnet run --project src/Pga2K25.Cli -- cards "<file.course>" -o out --config samples/data/sagan-khushun-card.json
 ```
 
-[Course Designer Studio](studio.md) builds them from the course's card settings file, set on its Course settings page, and the Place and Holes cards on the same page.
+[Course Designer Studio](studio.md) builds them from the course's card settings file, set on its Course setup page, and the Place and Holes cards on the same page.
 
 Options: `--formats png,pdf,svg`, `--dpi 300`, `--wind 225`, `--ocean WEST|none`, `--no-auto-notes` and `--force`. Tee names, hole names and hand-written hazards and green notes come from `Holes.json` in the output folder (`-o`), which the Studio's Holes card writes.
 

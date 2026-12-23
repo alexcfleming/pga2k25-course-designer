@@ -18,7 +18,7 @@ A custom Windows desktop application that analyses PGA TOUR 2K25 Course Designer
 - [3D view](docs/3d-view.md): the terrain map's ground as a 3D model in Studio, or as one web page from the command line; what it shows and what it can't.
 - [Overhead playthrough](docs/overhead-playthrough.md): one hole or a run of holes played from straight above on a topographic map, in Studio or as one web page, with an MP4.
 - [Course Designer Studio](docs/studio.md): the desktop app, with a course library, a live terrain map, measurements, product viewers and builds.
-- [Routing test](docs/routing-test.md): sketch a routing in Studio with par 3, 4 and 5 arrows and add up par and approximate yards.
+- [Quick routing](docs/routing-test.md): sketch a routing in Studio with par 3, 4 and 5 arrows and add up par and approximate yards.
 - [Course cards](docs/course-cards.md): compass rose, hole data card (hazards and green notes read from the course file), course data card, green size card, wind card and shot variety card; validation rules, settings, the 180° blind spot.
 - [Course logo](docs/course-logo.md): a course's logo set (seal, mark and lockup, in colour, ink and light) and where each product prints it.
 - [Publish readiness](docs/readiness.md): QA checks from the course file (length and width from a 300–350 yd design tee shot, corridors, elevation, green relief, speed, fringe, lighting, TGC Tours' minimums) with editable limits, and Hole QA with hole design notes for every hole.

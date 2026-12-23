@@ -56,6 +56,13 @@ public abstract class TerrainInk : IDisposable
 
     protected readonly TerrainMapOptions _o;
     protected readonly float _u;
+
+    /// <summary>
+    /// How far (degrees clockwise) the sheet will be turned when it is looked at, for Studio's live map: every label is
+    /// written turned back by as much, about its own middle, so it reads upright. 0 for anything printed.
+    /// </summary>
+    protected float _turn;
+
     protected readonly SKTypeface _serif, _serifBold, _serifItalic, _sans, _sansBold, _sansItalic, _sansBoldItalic;
 
     /// <param name="pixelsPerPoint">Output pixels per typographic point; every size below is in points.</param>
@@ -580,7 +587,9 @@ public abstract class TerrainInk : IDisposable
         foreach (var lab in labels)
         {
             canvas.Save();
-            canvas.RotateDegrees(lab.Degrees, lab.At.X, lab.At.Y);
+            // Along its line either way up: whichever reads upright once the sheet is turned.
+            bool over = _turn != 0 && Math.Abs(Math.IEEERemainder(lab.Degrees + _turn, 360)) > 90;
+            canvas.RotateDegrees(over ? lab.Degrees + 180 : lab.Degrees, lab.At.X, lab.At.Y);
             canvas.DrawText(lab.Text, lab.At.X, lab.At.Y + size * 0.36f, SKTextAlign.Center, font, ink);
             canvas.Restore();
         }
@@ -802,6 +811,13 @@ public abstract class TerrainInk : IDisposable
             // Box edge sits `offset` from the anchor along d.
             float cx = anchor.X + d.X * (offset + w / 2 * Math.Abs(d.X)), cy = anchor.Y + d.Y * (offset + hgt / 2 * Math.Abs(d.Y));
             var box = SKRect.Create(cx - w / 2, cy - hgt / 2, w, hgt);
+            if (_turn != 0)
+            {
+                // The label keeps its place as seen on the turned sheet; its box here is the turned label's bounds.
+                var back = SKMatrix.CreateRotationDegrees(-_turn, anchor.X, anchor.Y);
+                box = back.MapRect(box);
+                (d.X, d.Y) = (d.X * back.ScaleX + d.Y * back.SkewX, d.X * back.SkewY + d.Y * back.ScaleY);
+            }
             double clear = routes.Min(r => DistanceToPolyline(new SKPoint(box.MidX, box.MidY), r)) - Math.Max(w, hgt) / 2;
             double score = Math.Min(clear, 12 * _u) + 4 * _u * (d.X * preferred.X + d.Y * preferred.Y)
                            - (obstacles.Any(o => o.IntersectsWith(box)) ? 1000 * _u : 0);
@@ -872,28 +888,42 @@ public abstract class TerrainInk : IDisposable
 
     protected static SKPaint Fill(SKColor c) => new() { Color = c, IsAntialias = true, Style = SKPaintStyle.Fill };
 
-    protected static void Text(SKCanvas canvas, string text, float x, float y, float size, SKTypeface face, SKColor color,
+    protected void Text(SKCanvas canvas, string text, float x, float y, float size, SKTypeface face, SKColor color,
         SKTextAlign align = SKTextAlign.Left, SKColor? halo = null, float tracking = 0)
     {
         using var font = new SKFont(face, size) { Subpixel = true };
-        using var paint = new SKPaint { Color = color, IsAntialias = true };
-        if (tracking > 0)
+        if (_turn != 0)
         {
-            var widths = text.Select(ch => font.MeasureText(ch.ToString())).ToArray();
-            float total = widths.Sum() + tracking * (text.Length - 1);
-            float cx = align switch { SKTextAlign.Right => x - total, SKTextAlign.Center => x - total / 2, _ => x };
-            for (int i = 0; i < text.Length; i++)
+            float width = font.MeasureText(text);
+            float middle = align switch { SKTextAlign.Right => x - width / 2, SKTextAlign.Center => x, _ => x + width / 2 };
+            canvas.Save();
+            canvas.RotateDegrees(-_turn, middle, y - size * 0.36f);
+            Write();
+            canvas.Restore();
+        }
+        else Write();
+
+        void Write()
+        {
+            using var paint = new SKPaint { Color = color, IsAntialias = true };
+            if (tracking > 0)
             {
-                canvas.DrawText(text[i].ToString(), cx, y, SKTextAlign.Left, font, paint);
-                cx += widths[i] + tracking;
+                var widths = text.Select(ch => font.MeasureText(ch.ToString())).ToArray();
+                float total = widths.Sum() + tracking * (text.Length - 1);
+                float cx = align switch { SKTextAlign.Right => x - total, SKTextAlign.Center => x - total / 2, _ => x };
+                for (int i = 0; i < text.Length; i++)
+                {
+                    canvas.DrawText(text[i].ToString(), cx, y, SKTextAlign.Left, font, paint);
+                    cx += widths[i] + tracking;
+                }
+                return;
             }
-            return;
+            if (halo is { } hc)
+            {
+                using var h = new SKPaint { Color = hc.WithAlpha(235), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = size * 0.36f, StrokeJoin = SKStrokeJoin.Round };
+                canvas.DrawText(text, x, y, align, font, h);
+            }
+            canvas.DrawText(text, x, y, align, font, paint);
         }
-        if (halo is { } hc)
-        {
-            using var h = new SKPaint { Color = hc.WithAlpha(235), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = size * 0.36f, StrokeJoin = SKStrokeJoin.Round };
-            canvas.DrawText(text, x, y, align, font, h);
-        }
-        canvas.DrawText(text, x, y, align, font, paint);
     }
 }

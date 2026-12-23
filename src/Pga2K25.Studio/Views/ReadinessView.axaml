@@ -1,0 +1,686 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Pga2K25.Studio.ViewModels"
+             x:Class="Pga2K25.Studio.Views.ReadinessView"
+             x:DataType="vm:WorkspaceViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="ChecklistItemTemplate" x:DataType="vm:ChecklistItemViewModel">
+      <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,8">
+        <Grid ColumnDefinitions="128,*,Auto" ColumnSpacing="12">
+          <Button MinHeight="30" Padding="8,0" CornerRadius="999" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalAlignment="Top" FontSize="12"
+                  Content="{Binding Status}" Background="{Binding Fill}" Foreground="{Binding Ink}" BorderBrush="{Binding Edge}" Command="{Binding CycleCommand}"
+                  ToolTip.Tip="Click to cycle Open, Done, Deliberate, N/A" AutomationProperties.Name="{Binding Text}"/>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+            <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
+              <Border Classes="chip" BorderBrush="{StaticResource Control}" BorderThickness="1" Padding="8,1"><TextBlock Text="{Binding Source}" FontSize="12" Foreground="{StaticResource Muted}"/></Border>
+              <Border Classes="chip" Background="{StaticResource InfoTint}" Padding="8,1" IsVisible="{Binding HasEvidence}"><TextBlock Text="{Binding Evidence}" FontSize="12" Foreground="{StaticResource InfoInk}" TextWrapping="Wrap"/></Border>
+            </WrapPanel>
+            <TextBox Text="{Binding Note}" PlaceholderText="Note" MinHeight="30"/>
+          </StackPanel>
+          <Button Grid.Column="2" Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding IsCustom}" MinHeight="28" Padding="10,0" VerticalAlignment="Top"/>
+        </Grid>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="ToggleTemplate" x:DataType="vm:ToggleItemViewModel">
+      <ToggleButton Classes="pill" Content="{Binding Label}" IsChecked="{Binding IsOn}" MinHeight="30" Padding="10,0"/>
+    </DataTemplate>
+    <DataTemplate x:Key="FindingTemplate" x:DataType="vm:FindingViewModel">
+      <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,10">
+        <Grid ColumnDefinitions="96,*,Auto" ColumnSpacing="12">
+          <Border Background="{Binding Fill}" CornerRadius="6" Padding="0,3" VerticalAlignment="Top">
+            <TextBlock Text="{Binding Level}" Foreground="{Binding Ink}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="3">
+            <TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Detail}" Classes="muted" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Rule}" Classes="muted small"/>
+            <TextBox Text="{Binding Reason}" PlaceholderText="Why it's deliberate (kept with the mark)" IsVisible="{Binding IsDeliberate}" Margin="0,4,0,0"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Top">
+            <Button Content="{Binding ShowLabel}" Command="{Binding ShowHoleCommand}" IsVisible="{Binding HasHole}" MinHeight="30" Padding="10,0"/>
+            <Button Content="{Binding MarkLabel}" Command="{Binding MarkCommand}" IsVisible="{Binding CanMark}" MinHeight="30" Padding="10,0"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+  <!-- Publish readiness -->
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="16" Margin="0,0,14,0" DataContext="{Binding Readiness}" x:DataType="vm:ReadinessViewModel"
+                IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+
+      <!-- What the file says, and the few things to do with it -->
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="More ▾">
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="Read the course file again" Command="{Binding RerunCommand}" IsEnabled="{Binding !Busy}"/>
+                <MenuItem Header="Change the limits…" Command="{Binding OpenLimitsCommand}"/>
+                <MenuItem Header="Import a checklist backup…" Click="ImportReadiness_Click"/>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <Button Content="Export record" Command="{Binding ExportRecordCommand}" IsEnabled="{Binding HasReport}"/>
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsOverview}">
+            <TextBlock Classes="h1" Text="{Binding LookTitle}"/>
+            <TextBlock Classes="muted small" Text="{Binding PassText}" VerticalAlignment="Center"/>
+          </StackPanel>
+          <!-- The checklists' own tabs, away from the overview -->
+          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsOverview}">
+            <Button Content="‹ Back" Command="{Binding BackToOverviewCommand}" Margin="0,0,6,0" ToolTip.Tip="Back to what the course file shows"/>
+            <ItemsControl ItemsSource="{Binding TabButtons}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TabViewModel">
+                  <Button Classes="pill" Classes.selected="{Binding IsSelected}" Content="{Binding Label}" Command="{Binding SelectCommand}"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <TextBlock Text="{Binding SourceText}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding IsOverview}"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ProgressBar IsIndeterminate="True" Width="120" IsVisible="{Binding Busy}" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Message}" Foreground="{Binding MessageBrush}" TextWrapping="Wrap" MaxWidth="900"
+                       IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ChoosingImport}">
+            <ComboBox ItemsSource="{Binding ImportChoices}" SelectedItem="{Binding ImportChoice}" Width="280"/>
+            <Button Classes="primary" Content="Import this course" Command="{Binding ImportChosenCommand}"/>
+            <Button Content="Cancel" Command="{Binding CancelImportCommand}"/>
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
+
+      <!-- Where the submission stands -->
+      <Border Classes="card" Padding="16" IsVisible="{Binding IsGate}">
+        <StackPanel Spacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Ellipse Width="12" Height="12" Fill="{Binding GateBrush}" VerticalAlignment="Center"/>
+            <TextBlock Classes="h2" Text="{Binding GateTitle}"/>
+          </StackPanel>
+          <TextBlock Text="{Binding GateDetail}" Classes="muted" TextWrapping="Wrap"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Border Width="320" Height="8" CornerRadius="4" Background="{StaticResource Tint}" HorizontalAlignment="Left">
+              <Border Width="{Binding OverallWidth}" HorizontalAlignment="Left" CornerRadius="4" Background="{StaticResource Accent}"/>
+            </Border>
+            <TextBlock Text="{Binding OverallText}" Classes="mono small" VerticalAlignment="Center"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Overview -->
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding IsOverview}">
+        <StackPanel Spacing="16" VerticalAlignment="Top">
+        <Border Classes="card" Padding="16,6,16,10" VerticalAlignment="Top" IsVisible="{Binding HasReport}">
+          <StackPanel>
+            <TextBlock Classes="muted" Text="Everything the course file can answer passes, or you have marked it deliberate." TextWrapping="Wrap" Margin="0,10" IsVisible="{Binding !OpenChecks}"/>
+            <ItemsControl ItemsSource="{Binding Findings}" ItemTemplate="{StaticResource FindingTemplate}"/>
+            <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,4,0,0">
+              <StackPanel>
+                <Button Classes="link" Content="{Binding PassesLabel}" Command="{Binding TogglePassesCommand}" HorizontalAlignment="Right"/>
+                <StackPanel IsVisible="{Binding ShowPasses}">
+                  <ItemsControl ItemsSource="{Binding Settled}" ItemTemplate="{StaticResource FindingTemplate}"/>
+                  <ItemsControl ItemsSource="{Binding Passes}" Margin="0,8,0,0">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="14" Margin="0,2"/>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <!-- Macdonald score: the course on C.B. Macdonald's ideal course table (Info only) -->
+        <Border Classes="card" Padding="16" IsVisible="{Binding HasMacdonald}">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
+              <Border Width="96" Height="96" CornerRadius="48" BorderThickness="8" BorderBrush="{StaticResource AccentInk}" VerticalAlignment="Top">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding MacdonaldScore}" FontSize="32" FontWeight="Bold" HorizontalAlignment="Center"/>
+                  <TextBlock Text="of 100" Classes="muted small" HorizontalAlignment="Center"/>
+                </StackPanel>
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="h2" Text="Macdonald score"/>
+                  <Border Classes="chip" Background="{StaticResource InfoTint}" VerticalAlignment="Center"><TextBlock Text="INFO" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource InfoInk}"/></Border>
+                </StackPanel>
+                <TextBlock Text="{Binding MacdonaldSummary}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding MacdonaldWeakest}" TextWrapping="Wrap" FontWeight="Medium" Foreground="{StaticResource WarnInk}"/>
+                <TextBlock Text="{Binding MacdonaldCredit}" Classes="muted small" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding MacdonaldRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MacdonaldRowViewModel">
+                  <Panel>
+                    <DockPanel IsVisible="{Binding IsHeader}" Margin="0,10,0,2">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Points}" FontWeight="SemiBold" Foreground="{StaticResource AccentInk}"/>
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource AccentInk}"/>
+                    </DockPanel>
+                    <Border IsVisible="{Binding IsLine}" BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,8">
+                      <Grid ColumnDefinitions="200,80,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                          <TextBlock Text="{Binding Name}" FontWeight="Medium" TextWrapping="Wrap" Foreground="{Binding TextBrush}"/>
+                          <Border Width="160" Height="6" CornerRadius="3" Background="{StaticResource Tint}" HorizontalAlignment="Left">
+                            <Border Width="{Binding BarWidth}" Height="6" CornerRadius="3" Background="{Binding BarBrush}" HorizontalAlignment="Left"/>
+                          </Border>
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Points}" HorizontalAlignment="Right" Foreground="{Binding TextBrush}"/>
+                        <StackPanel Grid.Column="2" Spacing="2">
+                          <TextBlock Text="{Binding Earned}" TextWrapping="Wrap" Foreground="{Binding TextBrush}"/>
+                          <TextBlock Text="{Binding Rule}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding HasRule}"/>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </Panel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Spacing="16" Width="292">
+          <Border Classes="card" Padding="16" IsVisible="{Binding !LimitsOpen}">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="h2" Text="Your own checks"/>
+              <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Optional. Work through these when you're getting ready to submit."/>
+              <ItemsControl ItemsSource="{Binding Stages}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StageRowViewModel">
+                    <StackPanel Spacing="3" Margin="0,0,0,10">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Classes="mono small"/>
+                        <TextBlock Text="{Binding Title}"/>
+                      </DockPanel>
+                      <Border Width="258" Height="6" CornerRadius="3" Background="{StaticResource Tint}" HorizontalAlignment="Left">
+                        <Border Width="{Binding BarWidth}" HorizontalAlignment="Left" CornerRadius="3" Background="{Binding BarBrush}"/>
+                      </Border>
+                      <TextBlock Text="{Binding Note}" Classes="muted small" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Content="Open the checklists" Command="{Binding OpenChecklistsCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="card" Padding="16" IsVisible="{Binding LimitsOpen}">
+            <StackPanel Spacing="10">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="close" Command="{Binding CloseLimitsCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
+                <TextBlock Classes="h2" Text="Limits"/>
+              </DockPanel>
+              <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Proposed values, not rules: change any for this course. Leave the test drive blank until it's measured. Saved as you type, and the checks run again. From Principles §9 and §11.4."/>
+              <ItemsControl ItemsSource="{Binding Limits}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LimitRowViewModel">
+                    <StackPanel Spacing="2" Margin="0,0,8,8">
+                      <TextBlock Text="{Binding Label}" Classes="muted small" TextWrapping="Wrap"/>
+                      <TextBox Text="{Binding Value}"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Content="Reset to defaults" Command="{Binding ResetLimitsCommand}" IsEnabled="{Binding !Busy}" HorizontalAlignment="Left"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+
+      <!-- Hole QA -->
+      <Grid ColumnDefinitions="*,400" ColumnSpacing="16" IsVisible="{Binding IsHoles}">
+        <Border Classes="card" Padding="16" VerticalAlignment="Top">
+          <StackPanel Spacing="10">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Spacing="6" HorizontalAlignment="Right">
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                  <Button Classes="pill" Classes.selected="{Binding !MinimumsOnly}" Content="All checks" Command="{Binding ShowAllChecksCommand}"/>
+                  <Button Classes="pill" Classes.selected="{Binding MinimumsOnly}" Content="TGC minimums" Command="{Binding ShowMinimumsCommand}"/>
+                  <Border Width="8"/>
+                  <Button Classes="pill" Classes.selected="{Binding !OpenHolesOnly}" Content="All holes" Command="{Binding ShowAllHolesCommand}"/>
+                  <Button Classes="pill" Classes.selected="{Binding OpenHolesOnly}" Content="Holes with open checks" Command="{Binding ShowOpenHolesCommand}"/>
+                </StackPanel>
+                <TextBlock Classes="mono small" Text="{Binding HoleQaTotals}" HorizontalAlignment="Right"/>
+              </StackPanel>
+              <TextBlock Classes="h2" Text="Hole QA" VerticalAlignment="Top"/>
+            </DockPanel>
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding HoleQaLede}"/>
+            <WrapPanel ItemSpacing="14" LineSpacing="4">
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="14" Height="14" CornerRadius="4" Background="White" BorderBrush="#8C958E" BorderThickness="1"/><TextBlock Classes="small" Text="Open" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="14" Height="14" CornerRadius="4" Background="{StaticResource Accent}"/><TextBlock Classes="small" Text="Done" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="14" Height="14" CornerRadius="4" Background="#3D6E9A"/><TextBlock Classes="small" Text="Deliberate" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="14" Height="14" CornerRadius="4" Background="{StaticResource Tint}" BorderBrush="#8C958E" BorderThickness="1"/><TextBlock Classes="small" Text="N/A" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Rectangle Width="14" Height="14" RadiusX="3" RadiusY="3" Fill="White" Stroke="{StaticResource Accent}" StrokeThickness="1.2" StrokeDashArray="2,1.5"/><TextBlock Classes="small" Text="note to write" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="6" Height="6" Fill="{StaticResource WarnInk}"/><TextBlock Classes="small" Text="TGC minimum" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border CornerRadius="4" Background="{StaticResource WarnTint}" Padding="6,1"><TextBlock Classes="small" Foreground="{StaticResource WarnInk}" Text="Relief 0.5 ft"/></Border><TextBlock Classes="small" Text="outside a limit" VerticalAlignment="Center"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Panel><Rectangle RadiusX="4" RadiusY="4" Fill="White" Stroke="{StaticResource Warn}" StrokeThickness="1" StrokeDashArray="3,2"/><TextBlock Classes="small" Foreground="{StaticResource WarnInk}" Text="Width 115" Margin="6,1"/></Panel>
+                <TextBlock Classes="small" Text="provisional: a warning only" VerticalAlignment="Center"/>
+              </StackPanel>
+            </WrapPanel>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+              <StackPanel Grid.IsSharedSizeScope="True">
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="6,0,6,6">
+                  <TextBlock Width="30" Text="Hole" Classes="muted small" VerticalAlignment="Bottom"/>
+                  <TextBlock Width="64" Text="Par · yds" Classes="muted small" VerticalAlignment="Bottom"/>
+                  <TextBlock Width="206" Text="Course file" Classes="muted small" VerticalAlignment="Bottom"/>
+                  <ItemsControl ItemsSource="{Binding HoleQaHeader}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="9"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HoleGroupHeaderViewModel">
+                        <Grid VerticalAlignment="Bottom">
+                          <Grid.ColumnDefinitions><ColumnDefinition SharedSizeGroup="{Binding SizeGroup}"/></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4">
+                          <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentInk}"/>
+                          <ItemsControl ItemsSource="{Binding Columns}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:HoleColumnViewModel">
+                                <StackPanel Width="14" Spacing="3" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                                  <LayoutTransformControl Height="84">
+                                    <LayoutTransformControl.LayoutTransform><RotateTransform Angle="-90"/></LayoutTransformControl.LayoutTransform>
+                                    <TextBlock Text="{Binding Label}" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                  </LayoutTransformControl>
+                                  <Ellipse Width="6" Height="6" Fill="{StaticResource WarnInk}" IsVisible="{Binding Minimum}" HorizontalAlignment="Center"/>
+                                  <Border Height="6" IsVisible="{Binding !Minimum}"/>
+                                </StackPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Width="44" Text="Done" Classes="muted small" TextAlignment="Right" VerticalAlignment="Bottom"/>
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding HoleQaRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HoleQaRowViewModel">
+                      <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="6,4" CornerRadius="6"
+                              Background="{Binding IsSelected, Converter={x:Static vm:HoleQaLook.RowFill}}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                          <Button Width="30" Padding="0" Background="Transparent" BorderThickness="0" Content="{Binding Hole}" FontWeight="Bold" FontSize="14"
+                                  Command="{Binding SelectCommand}" ToolTip.Tip="{Binding SelectTip}" AutomationProperties.Name="{Binding SelectTip}" VerticalAlignment="Center"/>
+                          <TextBlock Width="64" Text="{Binding ParYards}" Classes="mono small" VerticalAlignment="Center"/>
+                          <Panel Width="206" VerticalAlignment="Center">
+                            <ItemsControl ItemsSource="{Binding Flags}">
+                              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="3" LineSpacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FlagChipViewModel">
+                                  <Panel>
+                                    <Rectangle RadiusX="4" RadiusY="4" Fill="{Binding Fill}" Stroke="{Binding Edge}" StrokeThickness="1" StrokeDashArray="{Binding Dashes}"/>
+                                    <TextBlock Text="{Binding Text}" FontSize="11" Foreground="{Binding Ink}" Margin="6,1"/>
+                                  </Panel>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="all within limits" FontSize="11" Classes="muted" IsVisible="{Binding Clean}"/>
+                          </Panel>
+                          <ItemsControl ItemsSource="{Binding Groups}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="9"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:QaCellGroupViewModel">
+                                <Grid>
+                                  <Grid.ColumnDefinitions><ColumnDefinition SharedSizeGroup="{Binding SizeGroup}"/></Grid.ColumnDefinitions>
+                                <ItemsControl ItemsSource="{Binding Cells}" HorizontalAlignment="Left">
+                                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:QaCellViewModel">
+                                      <Button Width="14" Height="14" MinHeight="0" MinWidth="0" Padding="0" Background="Transparent" BorderThickness="0"
+                                              Opacity="{Binding Asked, Converter={x:Static vm:HoleQaLook.Shown}}" IsHitTestVisible="{Binding Asked}"
+                                              Command="{Binding CycleCommand}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}">
+                                        <Rectangle Width="14" Height="14" RadiusX="3" RadiusY="3" Fill="{Binding Fill}" Stroke="{Binding Edge}" StrokeThickness="1.2" StrokeDashArray="{Binding Dashes}"/>
+                                      </Button>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBlock Width="44" Text="{Binding Count}" Classes="mono small" TextAlignment="Right" VerticalAlignment="Center"/>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="muted small" Margin="0,8,0,0" TextWrapping="Wrap" Text="Relief, tee to green and pin slopes come from the terrain model: confirm in game. Provisional figures come from a small sample of reviewed courses and only ever warn."/>
+              </StackPanel>
+            </ScrollViewer>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="card" Padding="16" VerticalAlignment="Top" IsVisible="{Binding Card, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Spacing="12" DataContext="{Binding Card}" x:DataType="vm:HoleCardViewModel">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding Sub}" VerticalAlignment="Bottom"/>
+              <TextBlock Classes="h2" FontSize="17" Text="{Binding Title}"/>
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Measures}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" ColumnSpacing="6" RowSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MeasureBoxViewModel">
+                  <Panel>
+                    <Rectangle RadiusX="6" RadiusY="6" Fill="{Binding Fill}" Stroke="{Binding Edge}" StrokeThickness="1" StrokeDashArray="{Binding Dashes}"/>
+                    <StackPanel Margin="8,6" Spacing="1">
+                      <TextBlock Text="{Binding Label}" FontSize="11" Classes="muted" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Value}" Classes="mono small"/>
+                    </StackPanel>
+                  </Panel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Spacing="6" IsVisible="{Binding IsLong}">
+              <TextBlock Text="Landing zone" FontWeight="SemiBold"/>
+              <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding WidthLimits}"/>
+              <ItemsControl ItemsSource="{Binding Stations}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" ColumnSpacing="6" RowSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MeasureBoxViewModel">
+                    <Panel>
+                      <Rectangle RadiusX="6" RadiusY="6" Fill="{Binding Fill}" Stroke="{Binding Edge}" StrokeThickness="1" StrokeDashArray="{Binding Dashes}"/>
+                      <StackPanel Margin="8,6" Spacing="1">
+                        <TextBlock Text="{Binding Label}" FontSize="11" Classes="muted" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Value}" Classes="mono" FontWeight="SemiBold"/>
+                      </StackPanel>
+                    </Panel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding Pattern}"/>
+              <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding StartFromFile}"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Your fairway start (yds)" VerticalAlignment="Center" Classes="small"/>
+                <TextBox Width="64" Text="{Binding OverrideText}" PlaceholderText="from file">
+                  <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ApplyOverrideCommand}"/></TextBox.KeyBindings>
+                </TextBox>
+                <Button Content="Apply and re-check" Command="{Binding ApplyOverrideCommand}"/>
+              </StackPanel>
+              <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding HazardsLabel}"/>
+              <ItemsControl ItemsSource="{Binding Hazards}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String"><TextBlock Classes="mono small" Text="{Binding}"/></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="muted small" Text="None near the line." IsVisible="{Binding NoHazards}"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <CheckBox Content="Shared fairway" IsChecked="{Binding Shared}"/>
+                <TextBlock Text="with holes" VerticalAlignment="Center" Classes="small"/>
+                <TextBox Width="90" Text="{Binding SharedWith}" PlaceholderText="e.g. 6, 9"/>
+              </StackPanel>
+              <TextBlock Classes="muted small" TextWrapping="Wrap" Text="A shared fairway still counts in the width checks; it's left out of the fairway-start median."/>
+            </StackPanel>
+
+            <Panel IsVisible="{Binding IsLong}">
+              <Rectangle RadiusX="8" RadiusY="8" Stroke="{StaticResource Accent}" StrokeThickness="1" StrokeDashArray="3,2"/>
+              <StackPanel Margin="12,10" Spacing="8">
+                <StackPanel Spacing="1">
+                  <TextBlock Text="Hole design notes" FontWeight="SemiBold"/>
+                  <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Required: an empty note keeps the hole open."/>
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Notes}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:NoteBoxViewModel">
+                      <StackPanel Spacing="3" Margin="0,0,0,6">
+                        <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding Label}"/>
+                        <TextBox Text="{Binding Text}" PlaceholderText="{Binding Hint}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44"/>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Panel>
+
+            <StackPanel Spacing="4" IsVisible="{Binding HasPins}">
+              <TextBlock Text="Pins" FontWeight="SemiBold"/>
+              <Grid ColumnDefinitions="40,60,*,*">
+                <TextBlock Classes="muted" FontSize="11" Text="Pin"/>
+                <TextBlock Grid.Column="1" Classes="muted" FontSize="11" Text="Where"/>
+                <TextBlock Grid.Column="2" Classes="muted" FontSize="11" Text="From edge"/>
+                <TextBlock Grid.Column="3" Classes="muted" FontSize="11" Text="Slope at cup"/>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Pins}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PinLineViewModel">
+                    <Grid ColumnDefinitions="40,60,*,*" Margin="0,1">
+                      <TextBlock FontWeight="SemiBold" Text="{Binding Number}"/>
+                      <TextBlock Grid.Column="1" Classes="mono small" Text="{Binding Where}"/>
+                      <Border Grid.Column="2" Background="{Binding EdgeFill}" CornerRadius="4" Padding="4,1" HorizontalAlignment="Left"><TextBlock Classes="mono small" Text="{Binding Edge}"/></Border>
+                      <Border Grid.Column="3" Background="{Binding SlopeFill}" CornerRadius="4" Padding="4,1" HorizontalAlignment="Left"><TextBlock Classes="mono small" Text="{Binding Slope}"/></Border>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding Groups}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CardGroupViewModel">
+                  <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,8,0,4">
+                    <StackPanel Spacing="2">
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Mark the rest done" Command="{Binding FinishCommand}" Background="Transparent" BorderThickness="0"
+                                Foreground="{StaticResource Accent}" FontSize="12" Padding="2,0"/>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource AccentInk}"/>
+                          <TextBlock Text="{Binding Count}" Classes="mono small muted" VerticalAlignment="Center"/>
+                        </StackPanel>
+                      </DockPanel>
+                      <ItemsControl ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:CardItemViewModel">
+                            <DockPanel Margin="0,1" MinHeight="28">
+                              <Button DockPanel.Dock="Right" Width="88" MinHeight="26" Padding="4,0" CornerRadius="999" HorizontalContentAlignment="Center" FontSize="12"
+                                      Content="{Binding Label}" Background="{Binding Fill}" Foreground="{Binding Ink}" BorderBrush="{Binding Edge}"
+                                      Command="{Binding CycleCommand}" AutomationProperties.Name="{Binding Text}"/>
+                              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}" Background="Transparent">
+                                <Ellipse Width="6" Height="6" Fill="{StaticResource WarnInk}" Opacity="{Binding Minimum, Converter={x:Static vm:HoleQaLook.Shown}}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="260"/>
+                              </StackPanel>
+                            </DockPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Spacing="4">
+              <TextBlock Classes="muted small" Text="Note on this hole"/>
+              <TextBox Text="{Binding Note}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Checklists -->
+      <Grid ColumnDefinitions="240,*" ColumnSpacing="16" IsVisible="{Binding IsChecklists}">
+        <Border Classes="card" Padding="10" VerticalAlignment="Top">
+          <ItemsControl ItemsSource="{Binding StageNav}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StageNavViewModel">
+                <Button Classes="nav" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}" Margin="0,1">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="mono small" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Title}"/>
+                  </DockPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <Border Grid.Column="1" Classes="card" Padding="16">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h2" Text="{Binding StageTitle}"/>
+            <TextBlock Classes="muted small" Text="{Binding StageLede}" TextWrapping="Wrap"/>
+            <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource ChecklistItemTemplate}"/>
+            <DockPanel Margin="0,8,0,0">
+              <Button DockPanel.Dock="Right" Content="Add check" Command="{Binding AddItemCommand}" Margin="8,0,0,0"/>
+              <TextBox Text="{Binding NewItemText}" PlaceholderText="Add your own check to this stage"/>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Pins and playtest -->
+      <StackPanel Spacing="16" IsVisible="{Binding IsPins}">
+        <Border Classes="card" Padding="16">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Pins"/>
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Where each pin sits comes from the file: front, centre or back along the approach, then left, centre or right. Click to set its difficulty: hard, medium, easy. Mix them up."/>
+            <DockPanel>
+              <Button DockPanel.Dock="Left" Classes="primary" Content="Rate pins from the greens" Command="{Binding RatePinsCommand}" IsEnabled="{Binding !Busy}" Margin="0,0,12,0" VerticalAlignment="Top"/>
+              <TextBlock Text="{Binding PinRatingText}" Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBlock Text="{Binding PinTally}" Classes="mono small" TextWrapping="Wrap"/>
+            <ItemsControl ItemsSource="{Binding PinRows}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="18" LineSpacing="6"/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PinRowViewModel">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Width="26" Text="{Binding Hole}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <ItemsControl ItemsSource="{Binding Pins}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PinCellViewModel">
+                          <Button Width="68" MinHeight="40" Padding="2" HorizontalContentAlignment="Center" Background="{Binding Fill}" Foreground="{Binding Ink}"
+                                  Command="{Binding CycleCommand}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}">
+                            <StackPanel>
+                              <TextBlock Text="{Binding Position}" Classes="mono" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                              <TextBlock Text="{Binding Difficulty}" FontSize="11" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Padding="16">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Playtest coverage"/>
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Goal: every wind direction at high intensity at least once with each player profile, and every tee set and pin played. Directions are the in-game setting: N blows from the south towards the north."/>
+            <ItemsControl ItemsSource="{Binding Profiles}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="16" LineSpacing="16"/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProfileViewModel">
+                  <Border BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="8" Padding="12" Width="440">
+                    <StackPanel Spacing="8">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding PrevailingText}" Classes="muted small" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                      </DockPanel>
+                      <UniformGrid Columns="3">
+                        <StackPanel Spacing="2" Margin="0,0,6,0"><TextBlock Text="Style" Classes="muted small"/><TextBox Text="{Binding Style}"/></StackPanel>
+                        <StackPanel Spacing="2" Margin="0,0,6,0"><TextBlock Text="Wind intensity" Classes="muted small"/><TextBox Text="{Binding Wind}"/></StackPanel>
+                        <StackPanel Spacing="2"><TextBlock Text="Player profile" Classes="muted small"/><TextBox Text="{Binding Player}"/></StackPanel>
+                      </UniformGrid>
+                      <TextBlock Text="Winds played" Classes="muted small"/>
+                      <ItemsControl ItemsSource="{Binding Winds}" ItemTemplate="{StaticResource ToggleTemplate}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      </ItemsControl>
+                      <TextBlock Text="Tee sets played" Classes="muted small"/>
+                      <ItemsControl ItemsSource="{Binding Tees}" ItemTemplate="{StaticResource ToggleTemplate}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      </ItemsControl>
+                      <TextBlock Text="Pins played" Classes="muted small"/>
+                      <ItemsControl ItemsSource="{Binding PinsPlayed}" ItemTemplate="{StaticResource ToggleTemplate}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Publish gate -->
+      <Grid ColumnDefinitions="*,380" ColumnSpacing="16" IsVisible="{Binding IsGate}">
+        <Border Classes="card" Padding="16" VerticalAlignment="Top">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h2" Text="Publish gate"/>
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Nothing goes out until every box here is done, the course-file checks are cleared or marked deliberate, and the sign-off is filled in."/>
+            <ItemsControl ItemsSource="{Binding GateItems}" ItemTemplate="{StaticResource ChecklistItemTemplate}"/>
+            <TextBlock Text="Still to do" Classes="muted small" Margin="0,10,0,0" IsVisible="{Binding !!Blockers.Count}"/>
+            <ItemsControl ItemsSource="{Binding Blockers}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Foreground="{StaticResource Bad}" Margin="0,2"/></DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="16">
+          <Border Classes="card" Padding="16">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Sign-off"/>
+              <StackPanel Spacing="2"><TextBlock Text="Designer" Classes="muted small"/><TextBox Text="{Binding Designer}"/></StackPanel>
+              <StackPanel Spacing="2"><TextBlock Text="Version" Classes="muted small"/><TextBox Text="{Binding Version}"/></StackPanel>
+              <StackPanel Spacing="2"><TextBlock Text="Tee set names, front to back" Classes="muted small"/><TextBox Text="{Binding TeeNames}" PlaceholderText="Red, Green, White, Blue"/></StackPanel>
+              <StackPanel Spacing="2">
+                <TextBlock Text="The designer's meters as read in the game (%)" Classes="muted small"
+                           ToolTip.Tip="Type what the designer shows. Readings win over Studio's estimates; the terrain meter has no estimate, so it needs a reading."/>
+                <Grid ColumnDefinitions="*,6,*,6,*,6,*">
+                  <TextBox Grid.Column="0" Text="{Binding MeterObjects, UpdateSourceTrigger=LostFocus}" PlaceholderText="Objects" AutomationProperties.Name="Objects meter"/>
+                  <TextBox Grid.Column="2" Text="{Binding MeterMemory, UpdateSourceTrigger=LostFocus}" PlaceholderText="Memory" AutomationProperties.Name="Memory meter"/>
+                  <TextBox Grid.Column="4" Text="{Binding MeterFile, UpdateSourceTrigger=LostFocus}" PlaceholderText="File" AutomationProperties.Name="File size meter"/>
+                  <TextBox Grid.Column="6" Text="{Binding MeterTerrain, UpdateSourceTrigger=LostFocus}" PlaceholderText="Terrain" AutomationProperties.Name="Terrain meter"/>
+                </Grid>
+                <TextBox Text="{Binding MetersReadOn, UpdateSourceTrigger=LostFocus}" PlaceholderText="Read on (date)" AutomationProperties.Name="Meters read on"/>
+              </StackPanel>
+              <StackPanel Spacing="2"><TextBlock Text="Signed off by" Classes="muted small"/><TextBox Text="{Binding SignName}"/></StackPanel>
+              <StackPanel Spacing="2"><TextBlock Text="Date" Classes="muted small"/><TextBox Text="{Binding SignDate}" PlaceholderText="Year-month-day"/></StackPanel>
+              <StackPanel Spacing="2"><TextBlock Text="Notes and known issues going out with this version" Classes="muted small"/>
+                <TextBox Text="{Binding SignNotes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80"/></StackPanel>
+              <Button Classes="primary" Content="Sign off this version" Command="{Binding SignOffCommand}" IsEnabled="{Binding HasReport}"/>
+              <TextBlock Text="{Binding SignedStampText}" Classes="muted small" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="card" Padding="16">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="h2" Text="Lighting from the file"/>
+              <TextBlock Text="{Binding LightingText}" TextWrapping="Wrap"/>
+              <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Recorded each time the file is read, so the published course can be matched against it."/>
+            </StackPanel>
+          </Border>
+          <Border Classes="card" Padding="16">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="h2" Text="Files"/>
+              <TextBlock Text="Progress (saved as you go)" Classes="muted small"/>
+              <TextBlock Text="{Binding StatePath}" Classes="mono small" TextWrapping="Wrap"/>
+              <Button Content="Show in folder" Command="{Binding OpenStateFileCommand}" HorizontalAlignment="Left"/>
+              <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Export record writes a dated HTML page and JSON of everything here into the output folder, as the record of the course."/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

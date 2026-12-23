@@ -23,20 +23,30 @@ public partial class SettingsViewModel : ObservableObject
         _outputRoot = main.Settings.OutputRoot;
         _credit = main.Settings.Credit;
         _allowOnlineWind = main.Settings.AllowOnlineWind;
+        _save = new Services.SaveSoon(Save);
+        PropertyChanged += (_, e) => { if (e.PropertyName != nameof(Error)) _save.Touch(); };
     }
 
-    [RelayCommand] private void Save()
+    readonly Services.SaveSoon _save;
+
+    /// <summary>Saves what is typed. A folder that isn't there yet is left as it was, and said so.</summary>
+    void Save()
     {
-        if (!Directory.Exists(CoursesFolder.Trim())) { Error = "The courses folder doesn't exist."; return; }
-        if (string.IsNullOrWhiteSpace(OutputRoot)) { Error = "Choose an output folder."; return; }
         var s = _main.Settings;
-        s.CoursesFolder = CoursesFolder.Trim();
-        s.OutputRoot = OutputRoot.Trim();
+        bool folder = Directory.Exists(CoursesFolder.Trim()), output = !string.IsNullOrWhiteSpace(OutputRoot);
+        Error = !folder ? "That courses folder doesn't exist, so the one before is still used." : !output ? "Choose an output folder. The one before is still used." : "";
+        if (folder) s.CoursesFolder = CoursesFolder.Trim();
+        if (output) s.OutputRoot = OutputRoot.Trim();
         s.Credit = Credit.Trim();
         s.AllowOnlineWind = AllowOnlineWind;
         s.Save();
-        _main.ShowLibrary();
     }
 
-    [RelayCommand] private void Cancel() => _main.ShowLibrary();
+    public void Flush() => _save.Flush();
+
+    [RelayCommand] private void Back()
+    {
+        Flush();
+        _main.ShowLibrary();
+    }
 }

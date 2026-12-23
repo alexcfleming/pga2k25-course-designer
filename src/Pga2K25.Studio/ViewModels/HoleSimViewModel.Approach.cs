@@ -240,7 +240,7 @@ public partial class HoleSimViewModel
         });
     }
 
-    static readonly SKColor OnGreenInk = SKColor.Parse("#1F1D1A"), MissInk = SKColor.Parse("#B5473A"), FromInk = SKColor.Parse("#E06A3A"), AimInk = SKColor.Parse("#3A6EA5");
+    static readonly SKColor OnGreenInk = SKColor.Parse("#18211C"), MissInk = SKColor.Parse("#B5473A"), FromInk = SKColor.Parse("#E06A3A"), AimInk = SKColor.Parse("#3A6EA5");
 
     static byte[] RenderApproach(HoleModel m, ShotContext c, ApproachResult res, FramePoint from, FramePoint aim, int pin)
     {
@@ -287,7 +287,7 @@ public partial class HoleSimViewModel
         string lie = r.Lie == Ground.Fairway && _fromMode == "tee" ? "tee" : Grounds.Name(r.Lie).ToLowerInvariant();
         ApproachTitle = $"Hole {m.Number} · pin {r.Pin} · {r.Yards:0} yds from the {lie} · plays like {r.PlaysLike:0} · {r.Samples} shots · aim {aimText}" + WindTitle() + (Math.Abs(skill - 1) > 1e-9 ? $" · spreads ×{skill:0.##}" : "");
         ApproachBadge = (_greenGate is null || _greenGate.Band == GateBand.Check ? "Green contours unverified" : $"Green contours {_greenGate.BandText}")
-            + (CurrentTerrain() is { } t ? $" · terrain {t.Label}" : " · flat outside the green") + " · placeholder physics, sparse secondary baseline";
+            + (CurrentTerrain() is { } t ? $" · terrain {t.Label}" : " · flat outside the green") + " · estimated physics, sparse secondary baseline";
         ApproachHeadline = $"{r.GreenHit:P0} finish on the green, {(double.IsNaN(r.ProximityFt) ? "—" : $"{r.ProximityFt:0} ft")} from the hole on average when they do. Expected strokes to hole out from here: {r.Expected:0.00} (± {r.SgCi95:0.00}).";
         double hazards = r.Share(Ground.Bunker) + r.Share(Ground.Water) + r.Share(Ground.Scrub);
         ApproachShape = $"Misses: short {r.Short:P0}, long {r.Long:P0}, left {r.Left:P0}, right {r.Right:P0}."
@@ -314,7 +314,7 @@ public partial class HoleSimViewModel
                 + $"Rough ×{golfer.RoughMult:0.00}, sand ×{golfer.SandMult:0.00}, scrub (recovery) ×{golfer.RecoveryMult:0.00}, tee ×{golfer.TeeMult:0.00}. Longest shot {golfer.MaxCarry:0} yds, out of scrub {golfer.RecoveryCarry:0}.";
         }
         var ph = _sheet.Rows.Where(x => x.IsPlaceholder && x.Group is "Approach" or "Greens" or "Ground" or "Scoring" && !x.Id.StartsWith("ground.landingSpeed")).Select(x => x.Label).ToList();
-        ApproachDepends = ph.Count == 0 ? "" : $"Depends on {ph.Count} placeholder values: {string.Join("; ", ph)}.";
+        ApproachDepends = ph.Count == 0 ? "" : $"Depends on {ph.Count} estimated values: {string.Join("; ", ph)}.";
         HasApproach = true;
         LogApproach(r, aimMode);
     }
@@ -339,5 +339,5 @@ public sealed class CalibrationRowViewModel(CalibrationRow r)
     public string Anchor { get; } = $"{r.Anchor:0.00}";
     public string Model { get; } = $"{r.Model:0.00}";
     public string Error { get; } = $"{r.Error:+0.00;-0.00;0.00}";
-    public IBrush ErrorInk { get; } = Brush.Parse(Math.Abs(r.Error) > 0.15 ? "#B4471F" : "#18211C");
+    public IBrush ErrorInk { get; } = Brush.Parse(Math.Abs(r.Error) > 0.15 ? "#A32D2D" : "#18211C");
 }

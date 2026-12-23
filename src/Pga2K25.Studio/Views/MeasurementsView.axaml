@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Pga2K25.Studio.ViewModels"
+             x:Class="Pga2K25.Studio.Views.MeasurementsView"
+             x:DataType="vm:WorkspaceViewModel">
+  <!-- Measurements -->
+  <ScrollViewer>
+    <StackPanel Spacing="16" MaxWidth="980" HorizontalAlignment="Left">
+      <Border Classes="card" Padding="16">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h2" Text="Read from the course file"/>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Draw measure lines in the designer and save: each tee → aim → green leg is read here with the game's own heights."/>
+          <ToggleButton Name="HowMeasureFile" Classes="howto" Content="How this works"/>
+          <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding #HowMeasureFile.IsChecked}" Text="Nothing to type: in the designer, draw a measure line on each hole from the tee marker to the aim-point marker and on to the green circle (one line with three clicks, or two lines), then save the course. The course file keeps every measure point with the game's own height, so each leg whose ends sit within 5 yds of the markers is read here when the course is opened again. These replace a typed reading for the same leg. Every other measure line in the file is listed too, with the game's height change along it against the model's, so a line laid anywhere checks the terrain. Leave the lines in place while you want them checked; delete them in the game to drop them."/>
+        </StackPanel>
+      </Border>
+      <Border Classes="card" Padding="16">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="h2" Text="Add a reading"/>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Or type one from the in-game measure tool."/>
+          <ToggleButton Name="HowMeasureType" Classes="howto" Content="How this works"/>
+          <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding #HowMeasureType.IsChecked}" Text="Use the in-game measure tool from the back tee square to the aim-point marker, or from the aim point to the green circle. Yards are filled in from the course file, so you can check the click landed on the marker."/>
+          <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="10">
+            <StackPanel Spacing="4">
+              <TextBlock Text="Hole" Classes="muted small"/>
+              <ComboBox ItemsSource="{Binding HoleNumbers}" SelectedItem="{Binding NewHole}" Width="90"/>
+            </StackPanel>
+            <StackPanel Spacing="4">
+              <TextBlock Text="Leg" Classes="muted small"/>
+              <ComboBox ItemsSource="{Binding LegChoices}" SelectedItem="{Binding NewLeg}" Width="150"/>
+            </StackPanel>
+            <StackPanel Spacing="4">
+              <TextBlock Text="Yards" Classes="muted small"/>
+              <TextBox Text="{Binding NewYards}" Width="90"/>
+            </StackPanel>
+            <StackPanel Spacing="4">
+              <TextBlock Text="Height change" Classes="muted small"/>
+              <TextBox Text="{Binding NewFeet}" Width="160" PlaceholderText="e.g. +13 ft 6 in"/>
+            </StackPanel>
+            <Button Classes="primary" Content="Add reading" Command="{Binding AddMeasurementCommand}" VerticalAlignment="Bottom"/>
+          </WrapPanel>
+          <TextBlock Text="{Binding MeasureError}" Foreground="{StaticResource Bad}" IsVisible="{Binding MeasureError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" Padding="16">
+        <StackPanel Spacing="8">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Open file" Command="{Binding OpenMeasurementsFileCommand}"/>
+            <StackPanel>
+              <TextBlock Classes="h2" Text="Readings"/>
+              <TextBlock Text="{Binding MeasurementSummary}" Classes="muted small"/>
+            </StackPanel>
+          </DockPanel>
+          <Grid ColumnDefinitions="60,130,90,100,100,100,*" Margin="0,6,0,0">
+            <TextBlock Text="Hole" Classes="muted small"/>
+            <TextBlock Grid.Column="1" Text="Leg" Classes="muted small"/>
+            <TextBlock Grid.Column="2" Text="Yards" Classes="muted small" TextAlignment="Right"/>
+            <TextBlock Grid.Column="3" Text="Game" Classes="muted small" TextAlignment="Right"/>
+            <TextBlock Grid.Column="4" Text="Model" Classes="muted small" TextAlignment="Right"/>
+            <TextBlock Grid.Column="5" Text="Off by" Classes="muted small" TextAlignment="Right"/>
+            <TextBlock Grid.Column="6" Text="From" Classes="muted small" Margin="16,0,0,0"/>
+          </Grid>
+          <ItemsControl ItemsSource="{Binding MeasurementRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MeasurementRowViewModel">
+                <Border Classes="readingrow" BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,4">
+                  <Grid ColumnDefinitions="60,130,90,100,100,100,*">
+                    <TextBlock Text="{Binding Hole}" FontWeight="Medium" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Leg}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Yards}" Classes="mono" TextAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Game}" Classes="mono" TextAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="4" Text="{Binding Model}" Classes="mono" TextAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="5" Text="{Binding Diff}" Classes="mono" TextAlignment="Right" Foreground="{Binding DiffBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="6" Text="{Binding Source}" Classes="muted small" Margin="16,0,0,0" VerticalAlignment="Center"/>
+                    <Button Grid.Column="6" Classes="rowremove" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" HorizontalAlignment="Right"
+                            ToolTip.Tip="Remove this reading" AutomationProperties.Name="Remove reading">
+                      <TextBlock Classes="icon" Text="&#xE711;"/>
+                    </Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="muted small" TextWrapping="Wrap">
+            <Run Text="Saved to "/>
+            <Run Text="{Binding MeasurementsFile}"/>
+            <Run Text=". The course file is never changed."/>
+          </TextBlock>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
