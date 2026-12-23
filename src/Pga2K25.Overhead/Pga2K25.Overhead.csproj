@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Pga2K25.CourseFormat\Pga2K25.CourseFormat.csproj" />
+    <ProjectReference Include="..\Pga2K25.Maps\Pga2K25.Maps.csproj" />
+    <ProjectReference Include="..\Pga2K25.GreensBook\Pga2K25.GreensBook.csproj" />
+    <ProjectReference Include="..\Pga2K25.TerrainMap\Pga2K25.TerrainMap.csproj" />
+    <ProjectReference Include="..\Pga2K25.HoleSim\Pga2K25.HoleSim.csproj" />
+    <ProjectReference Include="..\Pga2K25.View3D\Pga2K25.View3D.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="4.152.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The page and its type travel inside the assembly, so the built page is one file that needs no network. -->
+    <EmbeddedResource Include="Web\overhead.html" LogicalName="overhead.html" />
+    <EmbeddedResource Include="Web\overhead.js" LogicalName="overhead.js" />
+    <EmbeddedResource Include="..\..\assets\fonts\sketches\OldStandard-Regular.ttf" LogicalName="font.regular" />
+    <EmbeddedResource Include="..\..\assets\fonts\sketches\OldStandard-Italic.ttf" LogicalName="font.italic" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
