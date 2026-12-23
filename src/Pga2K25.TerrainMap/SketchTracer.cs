@@ -306,6 +306,17 @@ public static class SketchTracer
         return true;
     }
 
+    /// <summary>A thinned mask's lines, each carried on through junctions the straightest way, as pixels in order.</summary>
+    internal static List<List<int>> Strokes(bool[] thinned, int w, int h)
+    {
+        var edges = TracePaths(thinned, w, h);
+        var incident = new Dictionary<int, List<int>>();
+        for (int k = 0; k < edges.Count; k++)
+            foreach (int node in edges[k].Nodes())
+                (incident.TryGetValue(node, out var list) ? list : incident[node] = []).Add(k);
+        return Chain(edges, incident, w).Select(c => c.Pixels).ToList();
+    }
+
     /// <summary>
     /// Joins pieces into long strokes: from each unused piece, carry on through junctions along the piece that turns
     /// least (within 70°), at both ends. A stroke's end is free (open to bridging) when no other piece meets it there.
@@ -434,7 +445,7 @@ public static class SketchTracer
     }
 
     /// <summary>Morphological closing with a 3 × 3 square: fills pinholes and one-pixel breaks.</summary>
-    static void Close(bool[] m, int w, int h)
+    internal static void Close(bool[] m, int w, int h)
     {
         var grown = new bool[m.Length];
         for (int y = 0; y < h; y++)
@@ -463,7 +474,7 @@ public static class SketchTracer
     }
 
     /// <summary>Zhang–Suen thinning to one-pixel centre lines.</summary>
-    static void Thin(bool[] m, int w, int h)
+    internal static void Thin(bool[] m, int w, int h)
     {
         var candidates = new List<int>();
         for (int y = 1; y < h - 1; y++)
@@ -670,7 +681,7 @@ public static class SketchTracer
     }
 
     /// <summary>Douglas–Peucker to 0.7 px, then two rounds of Chaikin corner cutting (ends kept).</summary>
-    static List<(float X, float Y)> Smooth(List<int> pixels, int w)
+    internal static List<(float X, float Y)> Smooth(List<int> pixels, int w)
     {
         var pts = pixels.Select(i => ((double)(i % w), (double)(i / w))).ToList();
         bool closed = pixels.Count > 3 && pixels[0] == pixels[^1];

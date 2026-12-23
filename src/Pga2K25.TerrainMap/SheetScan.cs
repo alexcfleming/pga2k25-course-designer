@@ -3,8 +3,11 @@ using UglyToad.PdfPig;
 
 namespace Pga2K25.TerrainMap;
 
-/// <summary>A scanned page: the file it came from, its page number (1 for an image file) and the picture.</summary>
-public sealed record ScanPage(string File, int Page, SKBitmap Bitmap);
+/// <summary>
+/// A scanned page: the file it came from, its page number (1 for an image file), the picture, and the picture as
+/// it is stored (<see cref="Encoded"/>), so it can be read again at full size without keeping every page unpacked.
+/// </summary>
+public sealed record ScanPage(string File, int Page, SKBitmap Bitmap, byte[] Encoded);
 
 public static class ScanPages
 {
@@ -18,7 +21,8 @@ public static class ScanPages
     {
         if (!Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
         {
-            if (SKBitmap.Decode(path) is { } single) yield return new ScanPage(path, 1, single);
+            byte[] file = File.ReadAllBytes(path);
+            if (SKBitmap.Decode(file) is { } single) yield return new ScanPage(path, 1, single, file);
             yield break;
         }
         using var doc = PdfDocument.Open(path);
@@ -28,7 +32,7 @@ public static class ScanPages
             if (picture is null) continue;
             // JPEG (DCT) pictures are stored as the file itself; anything else PdfPig converts to PNG.
             byte[] bytes = picture.TryGetPng(out var png) ? png : picture.RawBytes.ToArray();
-            if (SKBitmap.Decode(bytes) is { } bmp) yield return new ScanPage(path, page.Number, bmp);
+            if (SKBitmap.Decode(bytes) is { } bmp) yield return new ScanPage(path, page.Number, bmp, bytes);
         }
     }
 }
@@ -459,6 +463,27 @@ public static class SheetScan
         int n = Math.Min(a.Length, b.Length);
         for (int i = 0; i < n; i++) sum += (flip ? a[a.Length - 1 - i] : a[i]) * b[i];
         return sum;
+    }
+
+    /// <summary>
+    /// Correlation of only the left part of two thumbnails <paramref name="width"/> wide, the first <paramref name="columns"/>
+    /// columns (each re-centred there). On a strip sheet that is the map: the notes column beside it holds handwriting
+    /// and headings that change with the hole's par, which say nothing about which hole the page is.
+    /// </summary>
+    public static double CorrelationLeft(float[] a, float[] b, int width, int columns, bool flip = false)
+    {
+        int n = Math.Min(a.Length, b.Length) / width * width;
+        columns = Math.Clamp(columns, 1, width);
+        double sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+        int count = 0;
+        for (int row = 0; row < n; row += width)
+        for (int i = row; i < row + columns; i++)
+        {
+            double x = flip ? a[n - 1 - i] : a[i], y = b[i];
+            sa += x; sb += y; saa += x * x; sbb += y * y; sab += x * y; count++;
+        }
+        double va = saa - sa * sa / count, vb = sbb - sb * sb / count;
+        return va <= 1e-12 || vb <= 1e-12 ? 0 : (sab - sa * sb / count) / Math.Sqrt(va * vb);
     }
 
     // ───────────────────────────── pixels ─────────────────────────────

@@ -92,6 +92,7 @@ public partial class TerrainView : UserControl
     {
         if (_vm is null) return;
         _map.Sketches = _vm.CurrentSketchLayers();
+        _map.Shapes = _vm.CurrentShapeLayers();
         _map.Lines = _vm.CurrentLineLayers();
         _map.Pins = _vm.CurrentPins();
         _map.SelectedPin = _vm.SelectedPinId;

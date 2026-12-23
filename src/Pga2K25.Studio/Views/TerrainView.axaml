@@ -747,8 +747,42 @@
                   <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
               </ListBox>
-              <CheckBox Content="Colour each hole" IsChecked="{Binding SketchColours}"/>
-              <CheckBox Content="Shot lines and aim points" IsChecked="{Binding SketchConstruction}" IsVisible="{Binding HasTracedLines}"
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Left" Text="Colour" Classes="muted small" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ListBox Classes="segmented" ItemsSource="{Binding SketchColourings}" SelectedItem="{Binding SketchColouring}" AutomationProperties.Name="Sketch colours">
+                  <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                  </ListBox.ItemsPanel>
+                </ListBox>
+              </DockPanel>
+              <StackPanel Spacing="8" IsVisible="{Binding ShowSketchKey}">
+                <ItemsControl ItemsSource="{Binding SketchKey}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SketchKeyEntry">
+                      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,14,4">
+                        <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Brush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Name}" Classes="small" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding !HasSelectedShape}"
+                           Text="Shapes are read from the drawing. If one is wrong, click it on the map and pick what it is."/>
+                <Border Background="{StaticResource Tint}" CornerRadius="8" Padding="12" IsVisible="{Binding HasSelectedShape}">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="{Binding SelectedShapeText}" FontWeight="Medium" FontSize="14" TextWrapping="Wrap"/>
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Left" Text="This is" Classes="muted small" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                      <ComboBox ItemsSource="{Binding ShapeKinds}" SelectedItem="{Binding SelectedShapeKind}" HorizontalAlignment="Stretch" AutomationProperties.Name="What the shape is"/>
+                    </DockPanel>
+                    <Button Content="Done" Command="{Binding DoneShapeCommand}"/>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+              <CheckBox Content="Shot lines and aim points" IsChecked="{Binding SketchConstruction}" IsVisible="{Binding HasShotLines}"
                         ToolTip.Tip="The construction lines from the tee through the lettered aim points, the aim dots and hatching, dashed"/>
               <CheckBox Content="Raw pencil instead of traced lines" IsChecked="{Binding SketchRawPencil}" IsVisible="{Binding HasTracedLines}"/>
               <CheckBox Content="Whole scan for the selected hole" IsChecked="{Binding SketchScan}"/>
@@ -792,7 +826,7 @@
               </ItemsControl>
             </StackPanel>
             <TextBlock Classes="muted small" TextWrapping="Wrap"
-                       Text="Scan the hole sheets printed from this app; a PDF of many pages is fine. Each page is matched to its hole, and the pencil is lifted off the print and laid on the ground where it was drawn."/>
+                       Text="Scan the hole sheets printed from this app; a PDF of many pages is fine. Each page is matched to its hole, and the drawing is lifted off the print and laid on the ground where it was drawn, the green detail too. Black pen on a colour scan reads best."/>
           </StackPanel>
         </Border>
 

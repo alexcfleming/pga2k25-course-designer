@@ -13,9 +13,13 @@ public sealed record SketchLayer(Bitmap Image, Matrix ToMap, double Opacity);
 
 /// <summary>
 /// Traced sketch lines in map-bitmap pixels, stroked at a steady width on screen whatever the zoom;
-/// <see cref="Construction"/> lines (shot lines, aim points) thinner and dashed.
+/// <see cref="Construction"/> lines (shot lines, aim points) thinner and dashed;
+/// <see cref="Fine"/> work (the green detail, drawn several times larger) never thicker than it is on the ground.
 /// </summary>
-public sealed record LineLayer(Geometry Geometry, Color Colour, double Opacity, bool Construction);
+public sealed record LineLayer(Geometry Geometry, Color Colour, double Opacity, bool Construction, bool Fine = false);
+
+/// <summary>Filled sketch shapes of one kind in map-bitmap pixels, under the lines; the selected one is also outlined.</summary>
+public sealed record ShapeLayer(Geometry Geometry, Color Colour, double Opacity, bool Selected = false);
 
 /// <summary>A note pin at a map-bitmap pixel. <see cref="Callout"/> shows beside it when selected or hovered.</summary>
 public sealed record MapPin(string Id, Point At, string Label, Color Colour, string Callout);
@@ -135,6 +139,7 @@ public sealed class MapSurface : Control
     Bitmap? _source;
     IReadOnlyList<SketchLayer> _sketches = [];
     IReadOnlyList<LineLayer> _lines = [];
+    IReadOnlyList<ShapeLayer> _shapes = [];
     IReadOnlyList<MapPin> _pins = [];
     string? _selectedPin, _hoverPin;
     bool _placing;
@@ -279,6 +284,7 @@ public sealed class MapSurface : Control
 
     public IReadOnlyList<SketchLayer> Sketches { get => _sketches; set { _sketches = value; InvalidateVisual(); } }
     public IReadOnlyList<LineLayer> Lines { get => _lines; set { _lines = value; InvalidateVisual(); } }
+    public IReadOnlyList<ShapeLayer> Shapes { get => _shapes; set { _shapes = value; InvalidateVisual(); } }
     public IReadOnlyList<MapPin> Pins { get => _pins; set { _pins = value; InvalidateVisual(); } }
     public string? SelectedPin { get => _selectedPin; set { _selectedPin = value; InvalidateVisual(); } }
     public IReadOnlyList<MapArrow> Arrows { get => _arrows; set { _arrows = value; InvalidateVisual(); } }
@@ -320,6 +326,9 @@ public sealed class MapSurface : Control
 
     // ───────────────────────────── drawing ─────────────────────────────
 
+    /// <summary>Widest a green-detail line gets, in map pixels, so the detail stays readable zoomed out.</summary>
+    const double FineLine = 1.6;
+
     public override void Render(DrawingContext ctx)
     {
         if (_source is null) return;
@@ -334,6 +343,11 @@ public sealed class MapSurface : Control
             using (ctx.PushOpacity(layer.Opacity))
                 ctx.DrawImage(layer.Image, new Rect(layer.Image.Size), new Rect(0, 0, layer.Image.PixelSize.Width, layer.Image.PixelSize.Height));
         }
+        if (_shapes.Count > 0)
+            using (ctx.PushTransform(view))
+                foreach (var layer in _shapes)
+                    ctx.DrawGeometry(layer.Selected ? null : new SolidColorBrush(layer.Colour, layer.Opacity),
+                        layer.Selected ? new Pen(new SolidColorBrush(layer.Colour, layer.Opacity), 4 / _scale, null, PenLineCap.Round, PenLineJoin.Round) : null, layer.Geometry);
         if (_lines.Count > 0)
         {
             // Pens are in map pixels under the view transform, so divide by the zoom for a steady width on screen;
@@ -345,7 +359,7 @@ public sealed class MapSurface : Control
                     var brush = new SolidColorBrush(layer.Colour, layer.Opacity);
                     var pen = layer.Construction
                         ? new Pen(brush, screen * 0.6 / _scale, new DashStyle([4, 3], 0), PenLineCap.Round, PenLineJoin.Round)
-                        : new Pen(brush, screen / _scale, null, PenLineCap.Round, PenLineJoin.Round);
+                        : new Pen(brush, layer.Fine ? Math.Min(FineLine, screen / _scale) : screen / _scale, null, PenLineCap.Round, PenLineJoin.Round);
                     ctx.DrawGeometry(null, pen, layer.Geometry);
                 }
         }
