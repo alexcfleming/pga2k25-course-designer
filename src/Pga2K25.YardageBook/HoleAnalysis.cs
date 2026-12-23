@@ -125,6 +125,9 @@ public sealed class HoleAnalysis
     /// <summary>Bushes and trees fused into smooth vegetation masses (world outlines).</summary>
     public required IReadOnlyList<List<Vec2>> Vegetation { get; init; }
 
+    /// <summary>The trees alone (placed trees, tree groups and planted tree areas) fused the same way, leaving out the bushes.</summary>
+    public IReadOnlyList<List<Vec2>> Woods { get; init; } = [];
+
     /// <summary>Rocks fused into outcrop shapes (world outlines).</summary>
     public required IReadOnlyList<List<Vec2>> Outcrops { get; init; }
 
@@ -218,6 +221,15 @@ public sealed class HoleAnalysis
         var conifers = trees.Where(t => PlantSpecies.Of(t.AssetPath)?.Form == TreeForm.Conifer)
             .Select(t => new Disc(t.Position, 2.5 * o.BushRadiusMetres * Math.Max(0.5, t.Scale))).ToList();
         var vegetation = canopies.Count == 0 && areas.Count == 0 ? [] : ShapeMerger.Merge(areas, [], canopies,
+            closeRadius: o.VegetationMergeMetres / 2, smooth: 1.0,
+            keepOut: fairways.Concat(greens).Select(g => (IReadOnlyList<Vec2>)g).ToList(), keepOutReach: 2.5)
+            .Where(v => Geometry.Area(v) >= o.MinVegetationArea).ToList();
+
+        static bool IsTree(string path) => PlantSpecies.Of(path)?.Kind == PlantKind.Tree;
+        var treeDiscs = trees.Select(t => new Disc(t.Position, 2.5 * o.BushRadiusMetres * Math.Max(0.5, t.Scale)))
+            .Concat(groups.Where(g => IsTree(g.AssetPath)).Select(g => new Disc(g.Centre, Math.Max(g.Radius, o.BushRadiusMetres)))).ToList();
+        var treeAreas = course.PlacedAreas.Where(a => IsTree(a.AssetPath) && AnyInView(a.Outline)).Select(a => (IReadOnlyList<Vec2>)a.Outline).ToList();
+        var woods = treeDiscs.Count == 0 && treeAreas.Count == 0 ? [] : ShapeMerger.Merge(treeAreas, [], treeDiscs,
             closeRadius: o.VegetationMergeMetres / 2, smooth: 1.0,
             keepOut: fairways.Concat(greens).Select(g => (IReadOnlyList<Vec2>)g).ToList(), keepOutReach: 2.5)
             .Where(v => Geometry.Area(v) >= o.MinVegetationArea).ToList();
@@ -451,7 +463,7 @@ public sealed class HoleAnalysis
             Scrub = scrub, Trees = trees, Rocks = rocks, Vegetation = vegetation, Outcrops = outcrops,
             InPlay = inPlay, Foreign = foreign, AimPoints = aims, BunkerLabels = labels, Diagnostics = diagnostics, Widths = widths, Spots = spots,
             GreenDepthYards = depth, GreenFrontYards = front, GreenBackYards = backYards,
-            Conifers = conifers, Field = field, GreenHeightMetres = greenH,
+            Conifers = conifers, Woods = woods, Field = field, GreenHeightMetres = greenH,
             WidthArea = widthArea, WidthStationsYards = o.WidthStationsYards,
         };
     }
