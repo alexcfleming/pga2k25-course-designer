@@ -153,7 +153,7 @@ public static class View3DBuilder
     /// The playthrough's four recorded sounds as data addresses, so the page stays one offline file. Cut from Freesound
     /// recordings (see docs/3d-view.md): driver, iron and putt CC0; the cup CC BY 4.0, credited to AGFX on the page.
     /// </summary>
-    static string Sounds()
+    public static string Sounds()
     {
         var list = new[] { "driver", "iron", "putt", "cup" }.Select(n =>
         {

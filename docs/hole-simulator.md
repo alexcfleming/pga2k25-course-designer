@@ -409,6 +409,8 @@ On Cassimbo hole 1 in Studio, the grid (4 pins × 2 calm columns) took about 3 m
 
 ## Drone playthrough (6.0)
 
+The same plays are also drawn from straight above, for one hole or a run of holes, by the [overhead playthrough](overhead-playthrough.md).
+
 **Hole › Drone playthrough** films the Strategy tab's best plan for the bar's hole, tee, pin, player and wind in 3D, as a clip of about half a minute that starts as soon as it's built (about 10 seconds on Nodens Estate hole 3).
 
 - **The plan, played once with no spread.**

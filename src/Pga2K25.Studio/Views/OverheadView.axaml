@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Pga2K25.Studio.ViewModels"
+             x:Class="Pga2K25.Studio.Views.OverheadView"
+             x:DataType="vm:OverheadViewModel">
+  <Grid RowDefinitions="Auto,*" RowSpacing="12">
+    <Border Classes="card" Padding="16">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="muted small" TextWrapping="Wrap"
+                   Text="Play one hole, or a run of holes, from straight above on a topographic map. The shots are the hole design simulator's typical ones along the lines it grades from the tee, in calm air. How high and how long a shot flies is only a picture (PLACEHOLDER)."/>
+        <WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="8">
+          <StackPanel Spacing="2"><TextBlock Text="From hole" Classes="muted small"/>
+            <ComboBox ItemsSource="{Binding Holes}" SelectedItem="{Binding FirstHole}" MinWidth="72" AutomationProperties.Name="From hole"/></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Text="To hole" Classes="muted small"/>
+            <ComboBox ItemsSource="{Binding Holes}" SelectedItem="{Binding LastHole}" MinWidth="72" AutomationProperties.Name="To hole"/></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Text="Tee" Classes="muted small"/>
+            <ComboBox ItemsSource="{Binding Tees}" SelectedItem="{Binding Tee}" MinWidth="110" AutomationProperties.Name="Tee"/></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Text="Pin" Classes="muted small"/>
+            <ComboBox ItemsSource="{Binding Pins}" SelectedItem="{Binding Pin}" MinWidth="64" AutomationProperties.Name="Pin"/></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Text="Player" Classes="muted small"/>
+            <ComboBox ItemsSource="{Binding Players}" SelectedItem="{Binding Player}" MinWidth="130" AutomationProperties.Name="Player"/></StackPanel>
+          <Button Classes="primary" Content="Build playthrough" Command="{Binding BuildCommand}" IsEnabled="{Binding CanBuild}" VerticalAlignment="Bottom"/>
+          <Button Content="Cancel" Command="{Binding CancelBuildCommand}" IsVisible="{Binding Busy}" VerticalAlignment="Bottom"/>
+          <Button Content="Play again" Command="{Binding ReplayCommand}" IsVisible="{Binding HasPage}" VerticalAlignment="Bottom"/>
+          <Button Content="Open in browser" Command="{Binding OpenInBrowserCommand}" IsVisible="{Binding HasPage}" VerticalAlignment="Bottom"/>
+        </WrapPanel>
+        <TextBlock Text="{Binding Summary}" Classes="small" TextWrapping="Wrap" IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <ProgressBar IsIndeterminate="True" Width="90" IsVisible="{Binding Busy}" VerticalAlignment="Center"/>
+          <TextBlock Text="{Binding Status}" Classes="muted small" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="900"/>
+        </StackPanel>
+        <WrapPanel Orientation="Horizontal" ItemSpacing="12" LineSpacing="8" IsVisible="{Binding HasPage}">
+          <ComboBox ItemsSource="{Binding Shapes}" SelectedItem="{Binding Shape}" MinWidth="200" AutomationProperties.Name="Video shape"/>
+          <ComboBox ItemsSource="{Binding Ways}" SelectedItem="{Binding Way}" MinWidth="150" AutomationProperties.Name="Way to film"
+                    ToolTip.Tip="A hole with only one way plays that one"/>
+          <Button Content="Save MP4" Command="{Binding SaveVideoCommand}" IsEnabled="{Binding CanSaveVideo}"
+                  ToolTip.Tip="This playthrough as an MP4 with sound, in the products folder's Overhead playthroughs folder"/>
+          <Button Content="Cancel" Command="{Binding CancelVideoCommand}" IsVisible="{Binding VideoBusy}"/>
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding VideoPercent}" Width="160" IsVisible="{Binding VideoBusy}" VerticalAlignment="Center"/>
+          <TextBlock Text="{Binding VideoStatus}" Classes="muted small" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560"/>
+          <Button Content="Show file" Command="{Binding ShowVideoCommand}" IsVisible="{Binding VideoFile, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+    <Border Grid.Row="1" Classes="card" Padding="0" ClipToBounds="True">
+      <Panel x:Name="PageHost" Background="#F3EBDA" MinHeight="320">
+        <TextBlock Text="Pick the holes and press Build playthrough. It takes about 5 to 15 seconds a hole." IsVisible="{Binding !HasPage}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"/>
+      </Panel>
+    </Border>
+  </Grid>
+</UserControl>
