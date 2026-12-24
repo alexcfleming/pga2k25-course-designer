@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.1.0
+COURSE DESIGNER STUDIO - release 7.2.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -64,8 +64,9 @@ USING IT
 - Build all products from Course home, or build each one from its page.
 - Hole sketches: draw on the printed hole sheets, scan them (a phone
   scanner PDF or photos) and click "Import..." on the map's Hole sketches
-  card (Tools menu). Each page is matched to its hole and your pencil is laid on the
-  map where you drew it. Show one hole or all holes (a colour per hole)
+  card (Tools menu). Each page is placed by the code printed on it (or, on
+  sheets from before 7.2.0, matched to its hole) and your drawing is laid
+  on the map where you drew it. Show one hole or all holes (a colour per hole)
   to spot overlaps between holes.
   Your sketch is traced into clean lines (tee, fairway, hazard and green
   edges). Straight shot lines through lettered aim points are set aside;
@@ -244,6 +245,26 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.2.0
+- Coded hole sheets: every hole sheet now prints a small square code at
+  the bottom right, beside the north arrow. When you import a scan, the
+  code says which hole the sheet is and exactly where on the course it
+  was printed from, so the page always lands on its own hole. Pages can
+  be in any order and either way up. It still works after you renumber
+  the holes, and after you move a hole: the drawing stays on the ground
+  you drew it on.
+- Build your hole sheets again to get the code. Sheets you have already
+  printed have none and are matched by their looks, as before. If a
+  code can't be read (torn, smudged or cropped off), its page is matched
+  by its looks too. Try not to draw over the code.
+- Smarter sketch shapes: an outline crossed with an X is read as a
+  bunker even when the X touches or runs past the edge, so fewer bunkers
+  come through as trees. Small gaps in an outline are closed so the
+  shape fills. Trees drawn in a row are read alike.
+  Import your scans again to get the new shapes; types you set by hand
+  are kept. Shapes are still a reading of a drawing: click any that are
+  wrong and pick what they are.
 
 NEW IN 7.1.0
 A more natural 3D view and drone clip:

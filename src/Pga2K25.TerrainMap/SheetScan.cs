@@ -79,7 +79,9 @@ public static class SheetScan
             float narrow = 0.008f * h;
             float topY = (le.Top.Y + re.Top.Y) / 2, botY = (le.Bottom.Y + re.Bottom.Y) / 2;
             top = Side(lum, w, h, false, topY, hx0, hx1, Math.Abs(le.Top.Y - re.Top.Y) / 2 + narrow, tol) ?? Through(le.Top, re.Top);
+            top = Surer(lum, w, h, top.Value, le.Top, re.Top);
             bottom = Side(lum, w, h, false, botY, hx0, hx1, Math.Abs(le.Bottom.Y - re.Bottom.Y) / 2 + narrow, tol) ?? Through(le.Bottom, re.Bottom);
+            bottom = Surer(lum, w, h, bottom.Value, le.Bottom, re.Bottom);
         }
         top ??= Side(lum, w, h, false, y0, hx0, hx1, by, tol);
         bottom ??= Side(lum, w, h, false, y1, hx0, hx1, by, tol);
@@ -164,6 +166,32 @@ public static class SheetScan
         }
         double angle = 0.5 * Math.Atan2(2 * sxy, sxx - syy);
         return new Line(mx, my, Math.Cos(angle), Math.Sin(angle), (double)bestCount / pts.Count);
+    }
+
+    /// <summary>
+    /// The top or bottom found, or the line between the sides' ends when that is the more unbroken: on a wide, short hole the
+    /// map strip stops just short of the frame, and its edge, as dark and nearly as long, gets mixed up with the frame's.
+    /// </summary>
+    static Line Surer(float[] lum, int w, int h, Line found, SKPoint a, SKPoint b)
+    {
+        if (found.Fit > 0.9) return found;
+        const int samples = 160;
+        int dark = 0;
+        for (int s = 0; s < samples; s++)
+        {
+            float t = 0.05f + 0.9f * s / (samples - 1);
+            int x = Math.Clamp((int)Math.Round(a.X + (b.X - a.X) * t), 0, w - 1), y = (int)Math.Round(a.Y + (b.Y - a.Y) * t);
+            float line = float.MaxValue, beside = 0;
+            for (int d = -8; d <= 8; d++)
+            {
+                if (y + d < 0 || y + d >= h) continue;
+                float v = lum[(y + d) * w + x];
+                if (Math.Abs(d) <= 2) line = Math.Min(line, v); else beside = Math.Max(beside, v);
+            }
+            if (line < beside - 40) dark++;
+        }
+        double fit = (double)dark / samples;
+        return fit > found.Fit && fit > 0.8 ? Through(a, b) with { Fit = fit } : found;
     }
 
     static Line Through(SKPoint a, SKPoint b)

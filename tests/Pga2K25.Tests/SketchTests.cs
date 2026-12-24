@@ -262,6 +262,240 @@ public class SketchTests
         }
     }
 
+    // ───────────────────────────── shapes on a pen sheet ─────────────────────────────
+
+    /// <summary>A strip of a sheet, 5 pixels to the yard, with these pen strokes on it (in yards), read for its shapes.</summary>
+    static List<PenShape> Shapes(params Vec2[][] strokes)
+    {
+        const int k = 5, w = 100 * k, h = 160 * k;
+        using var bmp = new SKBitmap(new SKImageInfo(w, h, SKColorType.Gray8, SKAlphaType.Opaque));
+        using (var c = new SKCanvas(bmp))
+        using (var pen = new SKPaint { Color = SKColors.Black, StrokeWidth = 5, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round })
+        {
+            c.Clear(SKColors.White);
+            foreach (var s in strokes)
+                for (int i = 0; i + 1 < s.Length; i++) c.DrawLine((float)s[i].X * k, (float)s[i].Z * k, (float)s[i + 1].X * k, (float)s[i + 1].Z * k, pen);
+        }
+        var ink = bmp.GetPixelSpan().ToArray().Select(v => v < 128).ToArray();
+        // The tee and the green are well away from anything drawn here.
+        var place = new PenPlace(k, new SKPoint(50 * k, 155 * k), new SKPoint(50 * k, 5 * k), [], []);
+        return new PenSheet.Part(new SKRectI(0, 0, w, h), ink, ink).StripShapes(place, findGreen: false);
+    }
+
+    static readonly Vec2 Middle = new(50, 80);
+    /// <summary>An outline about <see cref="Middle"/>, from one angle to another (degrees), its radii given by the angle.</summary>
+    static Vec2[] Around(double from, double to, Func<double, (double X, double Z)> radii) => Enumerable.Range(0, 121)
+        .Select(i => (from + (to - from) * i / 120) * Math.PI / 180).Select(a => Middle + new Vec2(radii(a).X * Math.Cos(a), radii(a).Z * Math.Sin(a))).ToArray();
+    static Vec2[] Stroke(double x0, double z0, double x1, double z1) => [Middle + new Vec2(x0, z0), Middle + new Vec2(x1, z1)];
+
+    /// <summary>A crossed outline is a bunker: with its cross clear of the edge, touching it all round, or running past it.</summary>
+    [Theory]
+    [InlineData(0.4)]
+    [InlineData(0.72)]
+    [InlineData(0.85)]
+    public void PenShapes_ACrossedOutlineIsABunker(double reach)
+    {
+        double x = 12 * reach, z = 8 * reach;
+        var shape = Assert.Single(Shapes(Around(0, 360, _ => (12, 8)), Stroke(-x, -z, x, z), Stroke(-x, z, x, -z)), s => s.Kind != SketchKinds.Dot);
+        Assert.Equal(SketchKinds.Bunker, shape.Kind);
+        Assert.InRange(shape.SquareYards, 0.8 * Math.PI * 96, 1.2 * Math.PI * 96);
+    }
+
+    /// <summary>An outline the pen didn't quite close still fills, and only as far as its edge.</summary>
+    [Fact]
+    public void PenShapes_ASmallGapInTheOutlineIsClosed()
+    {
+        var shape = Assert.Single(Shapes(Around(10, 350, _ => (12, 8)), Stroke(-5, -3, 5, 3), Stroke(-5, 3, 5, -3)), s => s.Kind != SketchKinds.Dot);
+        Assert.Equal(SketchKinds.Bunker, shape.Kind);
+        Assert.InRange(shape.SquareYards, 0.8 * Math.PI * 96, 1.2 * Math.PI * 96);
+    }
+
+    /// <summary>A scalloped outline is trees, closed or not quite.</summary>
+    [Theory]
+    [InlineData(360)]
+    [InlineData(352)]
+    public void PenShapes_AScallopedOutlineIsTrees(double to)
+    {
+        var shape = Assert.Single(Shapes(Around(0, to, a => (10 + 2.2 * Math.Abs(Math.Sin(4 * a)), 10 + 2.2 * Math.Abs(Math.Sin(4 * a))))), s => s.Kind != SketchKinds.Dot);
+        Assert.Equal(SketchKinds.Tree, shape.Kind);
+    }
+
+    // ───────────────────────────── the code on a sheet ─────────────────────────────
+
+    /// <summary>The course with other holes, as <see cref="WithStamps"/> does for height stamps.</summary>
+    static CourseModel WithHoles(CourseModel course, IReadOnlyList<Hole> holes)
+    {
+        var copy = WithStamps(course, course.HeightStamps);
+        typeof(CourseModel).GetProperty(nameof(CourseModel.Holes))!.SetValue(copy, holes);
+        return copy;
+    }
+
+    static readonly HoleSheetOptions CodedOptions = new() { Dpi = 200, CellMetres = 1, Pdf = false };
+
+    /// <summary>A hole's sheet as printed, at 200 dpi.</summary>
+    static (SKBitmap Page, HoleSheet Sheet) Printed(CourseModel course, int hole)
+    {
+        var (datum, sea) = HoleSheetBuilder.PlotDatum(course, CodedOptions);
+        var sheet = HoleSheet.Build(course, Pga2K25.Maps.CourseLayers.From(course), course.Holes.Single(h => h.Number == hole), CodedOptions, datum, sea);
+        using var renderer = new HoleSheetRenderer(CodedOptions);
+        using var surface = SKSurface.Create(new SKImageInfo(renderer.PixelSize.Width, renderer.PixelSize.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        renderer.Draw(surface.Canvas, course.Name, sheet);
+        using var image = surface.Snapshot();
+        return (SKBitmap.FromImage(image), sheet);
+    }
+
+    /// <summary>The page on a darker desk, turned a little (and the other way up), as a phone would have it.</summary>
+    static SKBitmap Scanned(SKBitmap page, float turn, bool upsideDown, int quality = 85)
+    {
+        using var scan = new SKBitmap(new SKImageInfo(page.Width + 10, page.Height + 10, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var c = new SKCanvas(scan))
+        {
+            c.Clear(new SKColor(70, 70, 75));
+            c.RotateDegrees(turn + (upsideDown ? 180 : 0), scan.Width / 2f, scan.Height / 2f);
+            c.DrawBitmap(page, 5, 5);
+        }
+        using var data = SKImage.FromBitmap(scan).Encode(SKEncodedImageFormat.Jpeg, quality);
+        using var back = SKBitmap.Decode(data);
+        return back.Copy(SKColorType.Rgba8888);
+    }
+
+    static SheetCode SomeCode(int seed)
+    {
+        var r = new Random(seed);
+        short S(int from, int to) => (short)r.Next(from, to);
+        return new SheetCode
+        {
+            Hole = r.Next(1, 19), Course = (ushort)r.Next(65536), SeaLevel = r.Next(2) == 1, TeeX = S(-32000, 32000), TeeZ = S(-32000, 32000),
+            Turn = (ushort)r.Next(65536), AlongFrom = S(-900, -100), AlongTo = S(1000, 9000), AcrossFrom = S(-3000, -500), AcrossTo = S(500, 3000),
+            StripWidth = (ushort)r.Next(1000, 9000), InsetYards = 50, GreenX = S(-32000, 32000), GreenZ = S(-32000, 32000), Datum = S(-32000, 32000),
+        };
+    }
+
+    /// <summary>A code reads back with cells misread, ten bytes of them at most, and past that it reads as nothing, never as another sheet's.</summary>
+    [Fact]
+    public void Code_ReadsBack_WithCellsMisread()
+    {
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var code = SomeCode(seed);
+            var cells = code.ToCells();
+            Assert.Equal(code, SheetCode.FromCells(cells));
+            // A pen stroke through two rows and more: every cell of the first four rows, black.
+            var struck = (bool[])cells.Clone();
+            Array.Fill(struck, true, 0, 4 * SheetCode.Cells);
+            Assert.Equal(code, SheetCode.FromCells(struck));
+            var r = new Random(seed + 1000);
+            var noise = cells.Select(c => r.Next(4) == 0 ? !c : c).ToArray();
+            Assert.Null(SheetCode.FromCells(noise));
+        }
+    }
+
+    /// <summary>
+    /// A printed sheet's code reads off its scan, either way up, and says where on the ground the sheet is to within a
+    /// few centimetres. Sheets without one read as having none.
+    /// </summary>
+    [Fact]
+    public void Code_ReadsOffAScan_AndSaysWhereTheSheetIs()
+    {
+        var course = Course.Value;
+        var (page, sheet) = Printed(course, 7);
+        using var printed = page;
+        var corners = HoleSheet.LayoutFor(Pga2K25.Maps.CourseLayers.From(course), sheet.Routing.Hole, CodedOptions).FrameCorners();
+        foreach (bool upsideDown in new[] { false, true })
+        {
+            using var scan = Scanned(printed, 1.2f, upsideDown, 60);
+            var fit = SheetScan.FindFrame(scan, new SKSize(HoleSheet.PageWidth, HoleSheet.PageHeight), HoleSheet.MapRectPoints);
+            Assert.NotNull(fit);
+            var read = SheetCode.Read(scan, fit);
+            Assert.NotNull(read);
+            Assert.Equal(upsideDown, read.Value.UpsideDown);
+            var code = read.Value.Code;
+            Assert.Equal((7, SheetCode.HashOf(course.Name)), (code.Hole, code.Course));
+            Assert.Equal(sheet.Survey.DatumMetres, code.DatumMetres, 0.05);
+            var said = code.Layout().FrameCorners();
+            for (int i = 0; i < 4; i++) Assert.True(Vec2.Distance(corners[i], said[i]) < 0.3, $"corner {i} is {Vec2.Distance(corners[i], said[i]):0.00} m off");
+        }
+        // The code painted out, as on a sheet printed before 7.2.
+        using (var c = new SKCanvas(printed))
+        using (var paper = new SKPaint { Color = SKColors.White })
+        {
+            float u = (float)(CodedOptions.Dpi / 72);
+            var r = SheetCode.Points;
+            c.DrawRect(new SKRect(r.Left * u - 4, r.Top * u - 4, r.Right * u + 4, r.Bottom * u + 4), paper);
+        }
+        using var bare = Scanned(printed, 1.2f, false);
+        Assert.Null(SheetCode.Read(bare, SheetScan.FindFrame(bare, new SKSize(HoleSheet.PageWidth, HoleSheet.PageHeight), HoleSheet.MapRectPoints)!));
+    }
+
+    /// <summary>
+    /// Sheets printed before the holes were renumbered and one was rerouted. The first goes to the hole that is there
+    /// now, whatever its number; the second to its own hole, with the drawing on the ground it was drawn on.
+    /// </summary>
+    [Trait("Area", "Products")]
+    public class SaganCoded
+    {
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Import_PlacesSheetsByTheirCode_AfterRenumberingAndRerouting()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "pga2k25-coded-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(dir);
+                var today = Course.Value;
+                // As it was printed: 7 and 12 the other way round, and hole 3 played 70 m to one side.
+                static Hole Moved(Hole h, Vec2 by) => h with { Route = h.Route.Select(p => p + by).ToList(), Tees = h.Tees.Select(p => p + by).ToList(), Pins = h.Pins.Select(p => p + by).ToList() };
+                var then = WithHoles(today, today.Holes.Select(h => h.Number switch
+                {
+                    7 => h with { Number = 12 }, 12 => h with { Number = 7 }, 3 => Moved(h, new Vec2(70, 0)), _ => h,
+                }).OrderBy(h => h.Number).ToList());
+                Vec2 BunkerOn(HoleSheet s) => (s.Routing.Route[0] + s.Routing.Route[^1]) * 0.5 + s.Side * 45;   // clear of the printed route
+                (string File, Vec2 Bunker) Scan(int printedAs, bool upsideDown)
+                {
+                    // The bunker needs the sheet to know where it goes, so the page is drawn on once printed.
+                    var (page, sheet) = Printed(then, printedAs);
+                    var at = BunkerOn(sheet);
+                    using (var c = new SKCanvas(page))
+                    using (var pen = new SKPaint { Color = new SKColor(20, 20, 22), StrokeWidth = 3.6f, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round })
+                    {
+                        float u = (float)(CodedOptions.Dpi / 72);
+                        var proj = sheet.Projection(HoleSheet.MapRectPoints);
+                        SKPoint P(double along, double side) { var q = proj.Map(at + sheet.Forward * along + sheet.Side * side); return new SKPoint(q.X * u, q.Y * u); }
+                        for (int i = 0; i < 40; i++)
+                            c.DrawLine(P(11 * Math.Sin(i * Math.PI / 20), 7 * Math.Cos(i * Math.PI / 20)), P(11 * Math.Sin((i + 1) * Math.PI / 20), 7 * Math.Cos((i + 1) * Math.PI / 20)), pen);
+                        c.DrawLine(P(3, 3), P(-3, -3), pen);
+                        c.DrawLine(P(3, -3), P(-3, 3), pen);
+                    }
+                    string file = Path.Combine(dir, $"scan {printedAs}.jpg");
+                    using (page)
+                    using (var scan = Scanned(page, -0.8f, upsideDown, 92))
+                    using (var f = File.Create(file)) scan.Encode(f, SKEncodedImageFormat.Jpeg, 92);
+                    return (file, at);
+                }
+                var renumbered = Scan(12, upsideDown: true);
+                var rerouted = Scan(3, upsideDown: false);
+
+                string folder = Path.Combine(dir, "Sketches");
+                var log = new List<string>();
+                var results = HoleSketches.Import(SaganPath, [renumbered.File, rerouted.File], folder, CodedOptions, new Collector(log));
+                Assert.All(results, r => Assert.True(r.Saved, r.Message));
+                Assert.Equal([3, 7], results.Select(r => r.Hole!.Value).Order());
+                Assert.Contains(log, l => l.Contains("printed as hole 12, and renumbered since"));
+                Assert.Contains(log, l => l.Contains("rerouted since it was printed"));
+                Assert.DoesNotContain(log, l => l.Contains("reshaped"));
+                Assert.DoesNotContain(log, l => l.Contains("Rendering"));   // nothing is matched by its looks
+
+                var set = HoleSketches.Load(folder);
+                foreach (var (hole, at) in new[] { (7, renumbered.Bunker), (3, rerouted.Bunker) })
+                {
+                    var lines = HoleSketches.LoadLines(Path.Combine(folder, set.Sheets.Single(s => s.Hole == hole).Lines))!;
+                    Assert.Contains(lines.Shapes, q => q.Kind == SketchKinds.Bunker && Vec2.Distance(q.Centre(), at) < 2);
+                }
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }
+        }
+    }
+
     /// <summary>
     /// A hole sheet "scanned" (printed sheet on a darker desk, turned 1.5°, with a grey pencil line drawn across
     /// it) is matched to its hole, and the pencil lands on the ground where it was drawn. Sheets printed before 2.5
@@ -330,7 +564,8 @@ public class SketchTests
             var course = CourseFile.Load(coursePath).ReadModel();
             var options = new HoleSheetOptions { Dpi = 150, CellMetres = 1 };
             // The sheet as printed: today's, or with every height read lower (the datum raised).
-            var printOptions = options with { Pdf = false, Layout = kind, GreenInsetYards = printedInsetYards };
+            // Without the code sheets have had since 7.2, so the page is matched by its looks.
+            var printOptions = options with { Pdf = false, Layout = kind, GreenInsetYards = printedInsetYards, Code = false };
             var (datum, sea) = HoleSheetBuilder.PlotDatum(course, printOptions);
             Assert.Equal(printedLowerFeet == 0, sea);
             // The ground as it was when the sheet was printed.

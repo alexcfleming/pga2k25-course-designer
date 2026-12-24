@@ -184,7 +184,7 @@ public static class HoleSketches
 
         // 1. Find and straighten each page's frame.
         var results = new List<ScanResult>();
-        var pages = new List<(ScanPage Page, SKBitmap Rect, FrameFit Fit)>();
+        var pages = new List<(ScanPage Page, SKBitmap Rect, FrameFit Fit, (SheetCode Code, bool UpsideDown)? Code)>();
         foreach (var file in scanFiles)
             foreach (var p in ScanPages.Load(file))
             {
@@ -196,12 +196,259 @@ public static class HoleSketches
                     log?.Report($"{Path.GetFileName(p.File)} p{p.Page}: no hole-sheet map frame found, skipped.");
                     continue;
                 }
-                pages.Add((p, SheetScan.Rectify(scan, fit.Corners, size), fit));
+                pages.Add((p, SheetScan.Rectify(scan, fit.Corners, size), fit, SheetCode.Read(scan, fit)));
             }
         if (pages.Count == 0) return results;
-        log?.Report($"Found the map frame on {pages.Count} page(s); rendering {course.Holes.Count} hole sheets to match them against…");
+        // 2. A page with a code on it says which hole it is and where its map sits; the rest are matched by their looks.
+        var matched = new List<Matched>();
+        var parallel = new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4) };
+        var codes = new (SheetCode Code, bool UpsideDown, int HoleIndex, string Note)?[pages.Count];
+        for (int pi = 0; pi < pages.Count; pi++)
+        {
+            if (pages[pi].Code is not { } c) continue;
+            var (index, note) = HoleOf(c.Code, course, layers, options);
+            if (index is { } at) codes[pi] = (c.Code, c.UpsideDown, at, note);
+            else log?.Report($"{Path.GetFileName(pages[pi].Page.File)} p{pages[pi].Page.Page}: {note}");
+        }
+        int coded = codes.Count(c => c is not null);
+        if (coded > 0) log?.Report($"Read the printed code on {coded} of {pages.Count} page(s).");
+        var byCode = new Matched?[pages.Count];
+        Parallel.For(0, pages.Count, parallel, pi =>
+        {
+            if (codes[pi] is { } c) byCode[pi] = MatchByCode(pi, pages[pi].Rect, c.Code, c.HoleIndex, c.UpsideDown, course, layers, options, size, printedSheets);
+        });
+        for (int pi = 0; pi < pages.Count; pi++)
+            if (byCode[pi] is { } m)
+            {
+                matched.Add(m);
+                log?.Report($"{Path.GetFileName(pages[pi].Page.File)} p{pages[pi].Page.Page}: hole {course.Holes[m.HoleIndex].Number}, by its printed code{(m.Flip ? ", upside down" : "")}{codes[pi]!.Value.Note}" +
+                            $"{(m.ByInk ? "; the ground has been reshaped since it was printed" : "")}.");
+            }
+        if (coded < pages.Count)
+            matched.AddRange(MatchByLooks(course, layers, options, size, pages, Enumerable.Range(0, pages.Count).Where(pi => byCode[pi] is null).ToList(),
+                matched.Select(m => m.HoleIndex).ToHashSet(), printedSheets, results, parallel, log));
 
-        // 2. Each hole's sheet as it would print now, normalised the same way as the scans; and, when the Hole sheets
+        // 3. Separate the pencil and save.
+        var set = Load(folder);
+        Directory.CreateDirectory(folder);
+        // Drawn in pen on a colour scan: read by its ink, at a finer scale, green detail and all. The slow part, so several at once.
+        var penned = new SketchLines?[pages.Count];
+        Parallel.ForEach(matched.GroupBy(m => m.HoleIndex).Select(g => g.MaxBy(m => m.Score)!), parallel, m =>
+            penned[m.Page] = ReadIfPen(pages[m.Page].Page, pages[m.Page].Fit, m, course, layers, folder, printedSheets));
+        var saved = new HashSet<int>();
+        foreach (var m in matched.OrderByDescending(m => m.Score))
+        {
+            var (p, rect, _, _) = pages[m.Page];
+            var hole = course.Holes[m.HoleIndex];
+            if (!saved.Add(hole.Number))
+            {
+                results.Add(new ScanResult(p.File, p.Page, hole.Number, m.Score, $"another page matched hole {hole.Number} better; skipped"));
+                continue;
+            }
+            string stem = $"Hole_{hole.Number:00}";
+            var layout = HoleSheet.LayoutFor(layers, hole, m.Options);
+            var corners = layout.FrameCorners();
+            var scanRect = rect;
+            var norm = m.Norm;
+            var before = set.Sheets.FirstOrDefault(s => s.Hole == hole.Number) is { Lines.Length: > 0 } old ? LoadLines(Path.Combine(folder, old.Lines)) : null;
+            void Keep(SketchLines lines, string message)
+            {
+                lines = lines with { Shapes = KeepPicked(lines.Shapes, before?.Shapes) };
+                WriteLines(Path.Combine(folder, stem + " lines.json"), lines);
+                set.Sheets.RemoveAll(s => s.Hole == hole.Number);
+                set.Sheets.Add(new HoleSketch
+                {
+                    Hole = hole.Number, Pencil = stem + " pencil.png", Scan = stem + " scan.jpg", Lines = stem + " lines.json",
+                    Source = Path.GetFileName(p.File), Page = p.Page, Match = Math.Round(m.Score, 3),
+                    Frame = corners.Select(c => new[] { Math.Round(c.X, 3), Math.Round(c.Z, 3) }).ToArray(),
+                    Imported = DateTime.Now,
+                });
+                results.Add(new ScanResult(p.File, p.Page, hole.Number, m.Score, message, Saved: true));
+            }
+
+            if (penned[m.Page] is { } drawn)
+            {
+                Keep(drawn, $"hole {hole.Number}, {drawn.Lines.Count} lines");
+                log?.Report($"Hole {hole.Number}: read as pen.");
+                continue;
+            }
+            if (m.Flip)
+            {
+                scanRect = Rotate180(rect);
+                norm = SheetScan.PaperNormalised(scanRect);
+            }
+            // The print moved onto the scan's, tile by tile, where the paper wasn't flat.
+            // A page that matches its sheet poorly was printed from ground that has been reshaped since: today's
+            // contours can't explain the printed ones (and would cut the pencil where they cross it), so the sheet is
+            // compared without its contours and strokes are told from print by their ink instead.
+            bool byInk = m.ByInk;
+            var rgbaPixels = scanRect.GetPixelSpan().ToArray();
+            // Without its contours a sheet is lined up with the scan's black ink alone (its brown taken out too).
+            byte[] AlignedBare() => SheetScan.AlignTo(WithoutBrown(scanRect, 20), m.Sheet.Bare, size.Width, size.Height);
+            var reference = byInk ? AlignedBare() : SheetScan.AlignTo(norm, m.Sheet.Norm, size.Width, size.Height);
+            var score = SheetScan.PencilScore(scanRect, norm, reference);
+            if (!byInk)
+            {
+                double left = SketchTracer.BrownShare(score, norm, rgbaPixels, size.Width, size.Height);
+                if (left > PrintLeftAsPencil)
+                {
+                    byInk = true;
+                    log?.Report($"Hole {course.Holes[m.HoleIndex].Number}: its printed contours aren't today's (the ground has been reshaped since it was printed), so pencil is told from print by its ink.");
+                    reference = AlignedBare();
+                    score = SheetScan.PencilScore(scanRect, norm, reference);
+                }
+            }
+            // Only pencil on the map strip is on the ground; writing in the notes column stays on the paper. The
+            // frame line itself is kept out: the alignment can move it.
+            var strip = m.Sheet.Kind == HoleSheetLayout.Strip ? HoleSheet.Within(layout.StripPoints, new SKRect(0, 0, size.Width, size.Height))
+                : new SKRect(0, 0, size.Width, size.Height);
+            strip.Inflate(-SheetScan.AlignReach, -SheetScan.AlignReach);
+            MaskOutside(score, size, strip);
+            var traced = SketchTracer.Trace(score, norm, size.Width, size.Height, out double? faintBelow, byInk ? rgbaPixels : null,
+                ((int)strip.Left, (int)strip.Top, (int)strip.Right - 1, (int)strip.Bottom - 1));
+            if (byInk)
+            {
+                // What is left of the printed route (black, so its ink doesn't give it away) runs along the route.
+                var onPage = layout.Projection(new SKRect(0, 0, size.Width, size.Height));
+                var route = layers.Holes.Single(h => h.Hole.Number == hole.Number).Route.Prepend(layout.BackTee).Select(q => onPage.Map(q)).ToList();
+                traced.RemoveAll(t => ShareNear(route, t.Points, 2 * SheetScan.PixelsPerPoint) >= 0.7);
+                KeepNear(score, size, traced);
+            }
+            var alpha = SheetScan.PencilAlpha(score, size.Width, size.Height);
+            SavePencil(Path.Combine(folder, stem + " pencil.png"), alpha, size, k);
+            SaveScan(Path.Combine(folder, stem + " scan.jpg"), scanRect, k);
+            if (m.Flip) scanRect.Dispose();
+
+            int firm = traced.Count(t => !t.Construction), faint = traced.Count - firm;
+            Keep(OnGround(traced, faintBelow, corners, size),
+                $"hole {hole.Number}, {firm} line{(firm == 1 ? "" : "s")}" + (faint > 0 ? $" and {faint} construction mark{(faint == 1 ? "" : "s")} (shot lines, aim points, hatching)" : ""));
+        }
+        foreach (var (_, rect, _, _) in pages) rect.Dispose();
+        // The fairways, from every sheet together. A hole with one of these doesn't need the one closed on its own sheet.
+        var onGround = set.Sheets.Where(s => s.Lines.Length > 0).Select(s => (s.Hole, File: Path.Combine(folder, s.Lines), Lines: LoadLines(Path.Combine(folder, s.Lines))))
+            .Where(s => s.Lines is not null).ToList();
+        var play = layers.Holes.GroupBy(o => o.Hole.Number).ToDictionary(g => g.Key, g => (IReadOnlyList<Vec2>)[g.First().BackTee, .. g.First().Route]);
+        set = set with { Fairways = KeepPicked(SketchFairways.Find(onGround.ToDictionary(s => s.Hole, s => s.Lines!), play), set.Fairways) };
+        foreach (var (hole, file, lines) in onGround)
+            if (set.Fairways.Any(f => f.Holes!.Contains(hole)) && lines!.Shapes.RemoveAll(s => s is { Kind: SketchKinds.Fairway, Picked: false, SquareYards: >= PenSheet.FairwayYards }) > 0)
+                WriteLines(file, lines);
+        for (int i = 0; i < results.Count; i++)
+            if (results[i] is { Saved: true, Hole: { } hole } r && onGround.FirstOrDefault(s => s.Hole == hole).Lines is { Shapes.Count: > 0 } lines)
+                results[i] = r with { Message = $"hole {hole}: {Describe(lines, set.Fairways.Where(f => f.Holes!.Contains(hole)), hole)}" };
+        Save(folder, set);
+        log?.Report($"Sketches for {saved.Count} hole(s) saved: {folder}");
+        return results.OrderBy(r => r.Source, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Page).ToList();
+    }
+
+    /// <summary>The page's drawing, its pencil and scan pictures saved, when it was drawn in pen; null for pencil, which is read another way.</summary>
+    static SketchLines? ReadIfPen(ScanPage page, FrameFit fit, Matched m, CourseModel course, Maps.CourseLayers layers, string folder, string? printedSheets)
+    {
+        var hole = course.Holes[m.HoleIndex];
+        string stem = $"Hole_{hole.Number:00}";
+        const int fine = PenSheet.PixelsPerPoint;
+        var fineSize = FrameSize(fine);
+        var (print, sheet) = RenderFrame(course, layers, hole, m.Options, m.Datum, m.Sea, fine);
+        using var fresh = print;
+        using var built = m.Sheet.Built ? BuiltFrame(Path.Combine(printedSheets!, $"Hole_{m.Options.AsPrinted?.Hole ?? hole.Number:00}.png"), fineSize) : null;
+        using var whole = SKBitmap.Decode(page.Encoded);
+        using var straight = SheetScan.Rectify(whole, fit.Corners, fineSize);
+        using var turned = m.Flip ? Rotate180(straight) : null;
+        var pen = PenSheet.Read(turned ?? straight, built ?? fresh, contoursAsPrinted: !m.ByInk);
+        if (!pen.IsPen) return null;
+        var corners = HoleSheet.LayoutFor(layers, hole, m.Options).FrameCorners();
+        var lines = ReadPen(pen, sheet, corners, layers.Holes.Where(o => o.Route.Count > 0).Select(o => o.Route[^1]), course.Holes.SelectMany(o => o.Tees));
+        SavePencil(Path.Combine(folder, stem + " pencil.png"), pen.Ink.Select(i => i ? (byte)255 : (byte)0).ToArray(), fineSize, fine,
+            HoleSheet.Within(sheet.StripPoints, new SKRect(0, 0, fineSize.Width, fineSize.Height)));
+        SaveScan(Path.Combine(folder, stem + " scan.jpg"), turned ?? straight, fine);
+        return lines;
+    }
+
+    /// <summary>A page and the hole it is, with the sheet it is read against: that sheet's options, 0 ft and whether that is the sea.</summary>
+    sealed record Matched(int Page, int HoleIndex, double Score, bool Flip, byte[] Norm, bool ByInk, Candidate Sheet, HoleSheetOptions Options, double Datum, bool Sea);
+
+    /// <summary>
+    /// The hole a printed code belongs to now, and what to say about it: the hole it names; or, when the holes have been
+    /// renumbered since, the one whose tee and green are where the sheet has them; or none, when the sheet is another course's.
+    /// </summary>
+    static (int? HoleIndex, string Note) HoleOf(SheetCode code, CourseModel course, Maps.CourseLayers layers, HoleSheetOptions options)
+    {
+        // The green as the sheet had it: straight up the page, short of the ground shown beyond it.
+        var printed = code.Layout();
+        var green = printed.BackTee + printed.Forward * (printed.Along.To - options.MetresBeyondGreen);
+        var play = Enumerable.Range(0, course.Holes.Count).Select(i =>
+        {
+            var hole = course.Holes[i];
+            return (Index: i, hole.Number, Off: Math.Max(Vec2.Distance(layers.Holes.Single(h => h.Hole.Number == hole.Number).BackTee, code.BackTee),
+                Vec2.Distance(hole.GreenAnchor, green)));
+        }).ToList();
+        var named = play.Where(h => h.Number == code.Hole).Select(h => ((int Index, int Number, double Off)?)h).FirstOrDefault();
+        if (named is { Off: < SameHoleWithin } same)
+            return (same.Index, same.Off < MovedBeyond ? "" : "; its tee or green has moved a little since it was printed, so the drawing is where it was drawn");
+        var near = play.MinBy(h => h.Off);
+        if (near.Off < SameHoleWithin) return (near.Index, $" (printed as hole {code.Hole}, and renumbered since)");
+        if (named is { } moved && code.Course == SheetCode.HashOf(course.Name))
+            return (moved.Index, "; the hole has been rerouted since it was printed, so the drawing is where it was drawn, and some of the printed route may show in it");
+        return (null, "its printed code is for another course, or a hole this one no longer has; matching it by its looks instead.");
+    }
+
+    /// <summary>A hole within this (m) of where a printed code has its tee and green is the same hole.</summary>
+    const double SameHoleWithin = 40;
+    /// <summary>… and beyond this it is worth saying that it moved.</summary>
+    const double MovedBeyond = 2;
+
+    /// <summary>A page placed by its code: its sheet drawn again as it was printed, to tell the drawing from the print.</summary>
+    static Matched MatchByCode(int page, SKBitmap rect, SheetCode code, int holeIndex, bool upsideDown, CourseModel course, Maps.CourseLayers layers,
+        HoleSheetOptions options, SKSizeI size, string? printedSheets)
+    {
+        var hole = course.Holes[holeIndex];
+        var asPrinted = options with { Layout = HoleSheetLayout.Strip, GreenInsetYards = code.InsetYards, AsPrinted = code };
+        using var turned = upsideDown ? Rotate180(rect) : null;
+        var norm = SheetScan.PaperNormalised(turned ?? rect);
+        var thumb = SheetScan.Thumbnail(norm, size.Width, size.Height);
+        double Alike(float[] sheet, double share) => SheetScan.CorrelationLeft(thumb, sheet, size.Width / 6, (int)(share * (size.Width / 6)));
+
+        var (fresh, _) = Render(course, layers, hole, asPrinted, code.DatumMetres, code.SeaLevel, size, null);
+        var sheet = new Candidate(fresh.Norm, fresh.Thumb, false, HoleSheetLayout.Strip, 0, code.InsetYards, fresh.Bare, fresh.InkThumb, fresh.StripShare);
+        double score = Alike(fresh.Thumb, fresh.StripShare);
+        // The build's own picture of the sheet, when its code is the same, shows the ground as it was then.
+        string built = printedSheets is null ? "" : Path.Combine(printedSheets, $"Hole_{code.Hole:00}.png");
+        if (File.Exists(built) && CodeOfBuilt(built) == code && BuiltSheet(built, size) is { } b && Alike(b.Thumb, fresh.StripShare) is var asBuilt && asBuilt > score)
+        {
+            score = asBuilt;
+            sheet = sheet with { Norm = b.Norm, Thumb = b.Thumb, Built = true, Bare = b.Bare, InkThumb = b.InkThumb };
+        }
+        // Do the printed contours still fit the ground? The sheet then matches better with its contours than without them.
+        // A little is enough: contours that don't fit are caught again by the brown ink they leave.
+        bool byInk = score < InkBelowMatch
+            && score < Alike(SheetScan.Thumbnail(sheet.Bare, size.Width, size.Height), fresh.StripShare) + ContoursFitBy;
+        // The page's own (unturned) norm, as the other way of matching leaves it.
+        return new Matched(page, holeIndex, score, upsideDown, upsideDown ? SheetScan.PaperNormalised(rect) : norm, byInk, sheet, asPrinted, code.DatumMetres, code.SeaLevel);
+    }
+
+    /// <summary>A coded page that matches its sheet poorly still fits its contours when the sheet without them matches worse by this.</summary>
+    const double ContoursFitBy = 0.03;
+
+    /// <summary>The code on a sheet picture from the Hole sheets build.</summary>
+    static SheetCode? CodeOfBuilt(string png)
+    {
+        using var bmp = SKBitmap.Decode(png);
+        if (bmp is null) return null;
+        float s = bmp.Width / HoleSheet.PageWidth;
+        var r = HoleSheet.MapRectPoints;
+        return SheetCode.Read(bmp, new FrameFit([new(r.Left * s, r.Top * s), new(r.Right * s, r.Top * s), new(r.Right * s, r.Bottom * s), new(r.Left * s, r.Bottom * s)], 1))?.Code;
+    }
+
+    /// <summary>
+    /// Matches pages without a code (<paramref name="mine"/>: which of <paramref name="pages"/>), such as sheets printed before 7.2,
+    /// to the holes not yet <paramref name="taken"/>, by comparing each with every hole's sheet.
+    /// </summary>
+    static List<Matched> MatchByLooks(CourseModel course, Maps.CourseLayers layers, HoleSheetOptions options, SKSizeI size,
+        List<(ScanPage Page, SKBitmap Rect, FrameFit Fit, (SheetCode Code, bool UpsideDown)? Code)> pages, List<int> mine, HashSet<int> taken,
+        string? printedSheets, List<ScanResult> results, ParallelOptions parallel, IProgress<string>? log)
+    {
+        log?.Report($"Rendering {course.Holes.Count} hole sheets to match {mine.Count} page(s) against…");
+
+        // 1. Each hole's sheet as it would print now, normalised the same way as the scans; and, when the Hole sheets
         //    build's PNGs are given, the sheet as last built, which is usually what was printed. Where the ground has
         //    changed since, only the built sheet still explains the printed contours.
         //    Sheets printed before 2.5 used the full-width layout, and strip sheets printed before 3.2 have no green
@@ -213,7 +460,6 @@ public static class HoleSketches
         }.Distinct().ToArray();
         HoleSheetOptions As((HoleSheetLayout Kind, double Inset) k) => options with { Layout = k.Kind, GreenInsetYards = k.Inset };
         int n = course.Holes.Count;
-        var parallel = new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4) };
         var references = new Reference[n * kinds.Length];
         Parallel.For(0, references.Length, parallel, j =>
         {
@@ -235,7 +481,7 @@ public static class HoleSketches
         var pageNorms = new byte[pages.Count][];
         var pageThumbs = new float[pages.Count][];
         var pageInk = new float[pages.Count][];
-        for (int pi = 0; pi < pages.Count; pi++)
+        foreach (int pi in mine)
         {
             pageNorms[pi] = SheetScan.PaperNormalised(pages[pi].Rect);
             pageThumbs[pi] = SheetScan.Thumbnail(pageNorms[pi], size.Width, size.Height);
@@ -264,23 +510,23 @@ public static class HoleSketches
         // A page's best sheet per hole, best hole first.
         List<(int Hole, double Score, bool Flip, Candidate Sheet)> Ranked(int pi, bool byInk)
         {
-            var mine = byInk ? pageInk[pi] : pageThumbs[pi];
+            var look = byInk ? pageInk[pi] : pageThumbs[pi];
             return Enumerable.Range(0, n).Select(i => candidates[i].SelectMany(c => new[]
                 {
-                    (Hole: i, Score: Alike(mine, c, byInk, false), Flip: false, Sheet: c),
-                    (Hole: i, Score: Alike(mine, c, byInk, true), Flip: true, Sheet: c),
+                    (Hole: i, Score: Alike(look, c, byInk, false), Flip: false, Sheet: c),
+                    (Hole: i, Score: Alike(look, c, byInk, true), Flip: true, Sheet: c),
                 }).MaxBy(x => x.Score))
                 .OrderByDescending(x => x.Score).ToList();
         }
 
-        // 3. The heights on a sheet are measured from the plot's lowest point, which moves when the ground there is
+        // 2. The heights on a sheet are measured from the plot's lowest point, which moves when the ground there is
         //    reworked (or the terrain model improves), shifting every printed contour off today's. Per scan file, the
         //    best-matched page finds how far its print's heights are off, within one index-contour period, and every
         //    hole is rendered that way too. Sea-level heights don't move.
         if (!sea)
-            foreach (var file in pages.Select(p => p.Page.File).Distinct())
+            foreach (var file in mine.Select(pi => pages[pi].Page.File).Distinct())
             {
-                var filePages = Enumerable.Range(0, pages.Count).Where(pi => pages[pi].Page.File == file).ToList();
+                var filePages = mine.Where(pi => pages[pi].Page.File == file).ToList();
                 var (lead, leadBest) = filePages.Select(pi => (pi, Closest(pi).Best)).MaxBy(x => x.Best.Score);
                 using var upright = leadBest.Flip ? Rotate180(pages[lead].Rect) : null;
                 var leadScan = upright ?? pages[lead].Rect;
@@ -298,14 +544,14 @@ public static class HoleSketches
                     candidates[j % n].Add(new Candidate(shifted[j].Norm, shifted[j].Thumb, false, used[j / n].Item1, fit.Shift, used[j / n].Item2, shifted[j].Bare, shifted[j].InkThumb, shifted[j].StripShare));
             }
 
-        // 4. Match each page to a hole (either way up). A page that matches nothing well was printed from ground that
+        // 3. Match each page to a hole (either way up). A page that matches nothing well was printed from ground that
         //    has been reshaped since, so it is matched again on what a sheet shows whatever its ground: the route, its
         //    ticks and numbers and the grid's labels. Each hole takes its best page; a page that loses its hole to a
         //    better one takes its next choice only when that was nearly as good (two holes that look alike).
-        var matched = new List<(int Page, int HoleIndex, double Score, bool Flip, byte[] Norm, byte[] Reference, bool Built, HoleSheetLayout Kind, byte[] Bare, bool ByInk, Candidate Sheet)>();
+        var matched = new List<Matched>();
         var byInkPage = new bool[pages.Count];
         var ranked = new List<(int Hole, double Score, bool Flip, Candidate Sheet)>[pages.Count];
-        for (int pi = 0; pi < pages.Count; pi++)
+        foreach (int pi in mine)
         {
             var (near, runner) = Closest(pi);
             byInkPage[pi] = near.Score < InkBelowMatch && near.Score < runner + InkUnlessAheadBy;
@@ -313,36 +559,35 @@ public static class HoleSketches
         }
         var holeOf = Enumerable.Repeat(-1, pages.Count).ToArray();
         var byOrder = new bool[pages.Count];
-        var taken = new HashSet<int>();
         // Matched on route and grid alone, two straight holes of a length look alike: such a page must beat its
         // next hole clearly.
         bool Matches(int pi, int r) => ranked[pi][r].Score >= MinMatch || ranked[pi][r].Score >= PaleMatch
             && ranked[pi].Where((_, o) => o != r).All(o => o.Score <= ranked[pi][r].Score - StandsOutBy);
         bool Clear(int pi, int r) => !byInkPage[pi] || ranked[pi].Where((_, o) => o != r).All(o => o.Score <= ranked[pi][r].Score - ClearBy);
-        foreach (var (pi, r) in Enumerable.Range(0, pages.Count)
+        foreach (var (pi, r) in mine
                      .SelectMany(pi => ranked[pi].Select((x, r) => (pi, r, x.Score)))
                      .Where(x => Matches(x.pi, x.r) && x.Score >= ranked[x.pi][0].Score - NearTie && Clear(x.pi, x.r))
                      .OrderByDescending(x => x.Score).Select(x => (x.pi, x.r)))
             if (holeOf[pi] < 0 && taken.Add(ranked[pi][r].Hole)) holeOf[pi] = r;
         // Sheets are usually scanned as a stack. Where a file's matched pages run in hole order, a page still without
         // a hole takes the one its place gives, when that hole is free and matched it nearly as well as any.
-        foreach (var file in pages.Select(p => p.Page.File).Distinct())
+        foreach (var file in mine.Select(pi => pages[pi].Page.File).Distinct())
         {
-            var mine = Enumerable.Range(0, pages.Count).Where(pi => pages[pi].Page.File == file).ToList();
-            var steps = mine.Where(pi => holeOf[pi] >= 0).GroupBy(pi => course.Holes[ranked[pi][holeOf[pi]].Hole].Number - pages[pi].Page.Page)
+            var stack = mine.Where(pi => pages[pi].Page.File == file).ToList();
+            var steps = stack.Where(pi => holeOf[pi] >= 0).GroupBy(pi => course.Holes[ranked[pi][holeOf[pi]].Hole].Number - pages[pi].Page.Page)
                 .OrderByDescending(g => g.Count()).FirstOrDefault();
-            int known = mine.Count(pi => holeOf[pi] >= 0);
+            int known = stack.Count(pi => holeOf[pi] >= 0);
             if (steps is null || steps.Count() < 3 || steps.Count() < 0.8 * known) continue;
-            foreach (int pi in mine.Where(pi => holeOf[pi] < 0))
+            foreach (int pi in stack.Where(pi => holeOf[pi] < 0))
             {
                 int r = ranked[pi].FindIndex(x => course.Holes[x.Hole].Number == pages[pi].Page.Page + steps.Key);
                 if (r < 0 || !Matches(pi, r) || ranked[pi][r].Score < ranked[pi][0].Score - OrderWithin) continue;
                 if (taken.Add(ranked[pi][r].Hole)) { holeOf[pi] = r; byOrder[pi] = true; }
             }
         }
-        for (int pi = 0; pi < pages.Count; pi++)
+        foreach (int pi in mine)
         {
-            var (p, _, _) = pages[pi];
+            var p = pages[pi].Page;
             var first = ranked[pi][0];
             int number = course.Holes[first.Hole].Number;
             if (!Matches(pi, 0))
@@ -373,132 +618,10 @@ public static class HoleSketches
                         $"{(best.Sheet.ShiftFeet != 0 ? $", contours as printed {Math.Abs(best.Sheet.ShiftFeet):0.0} ft {(best.Sheet.ShiftFeet > 0 ? "lower" : "higher")}" : "")}" +
                         $"{(byInkPage[pi] ? ", matched on its route and grid: the ground has been reshaped since it was printed" : "")}" +
                         $"{(byOrder[pi] ? "; placed by its position in the scan, so check its fit: the hole's routing may have changed since it was printed" : "")}).");
-            matched.Add((pi, best.Hole, best.Score, best.Flip, pageNorms[pi], best.Sheet.Norm, best.Sheet.Built, best.Sheet.Kind, best.Sheet.Bare, byInkPage[pi], best.Sheet));
+            matched.Add(new Matched(pi, best.Hole, best.Score, best.Flip, pageNorms[pi], byInkPage[pi], best.Sheet,
+                As((best.Sheet.Kind, best.Sheet.InsetYards)), datum + best.Sheet.ShiftFeet / TerrainSurvey.FeetPerMetre, sea));
         }
-
-        // 5. Separate the pencil and save.
-        var set = Load(folder);
-        Directory.CreateDirectory(folder);
-        var saved = new HashSet<int>();
-        foreach (var m in matched.OrderByDescending(m => m.Score))
-        {
-            var (p, rect, fit) = pages[m.Page];
-            var hole = course.Holes[m.HoleIndex];
-            if (!saved.Add(hole.Number))
-            {
-                results.Add(new ScanResult(p.File, p.Page, hole.Number, m.Score, $"another page matched hole {hole.Number} better; skipped"));
-                continue;
-            }
-            var scanRect = rect;
-            var norm = m.Norm;
-            if (m.Flip)
-            {
-                scanRect = Rotate180(rect);
-                norm = SheetScan.PaperNormalised(scanRect);
-            }
-            string stem = $"Hole_{hole.Number:00}";
-            var layout = HoleSheet.LayoutFor(layers, hole, options with { Layout = m.Kind });
-            var corners = layout.FrameCorners();
-            var before = set.Sheets.FirstOrDefault(s => s.Hole == hole.Number) is { Lines.Length: > 0 } old ? LoadLines(Path.Combine(folder, old.Lines)) : null;
-            void Keep(SketchLines lines, string message)
-            {
-                lines = lines with { Shapes = KeepPicked(lines.Shapes, before?.Shapes) };
-                WriteLines(Path.Combine(folder, stem + " lines.json"), lines);
-                set.Sheets.RemoveAll(s => s.Hole == hole.Number);
-                set.Sheets.Add(new HoleSketch
-                {
-                    Hole = hole.Number, Pencil = stem + " pencil.png", Scan = stem + " scan.jpg", Lines = stem + " lines.json",
-                    Source = Path.GetFileName(p.File), Page = p.Page, Match = Math.Round(m.Score, 3),
-                    Frame = corners.Select(c => new[] { Math.Round(c.X, 3), Math.Round(c.Z, 3) }).ToArray(),
-                    Imported = DateTime.Now,
-                });
-                results.Add(new ScanResult(p.File, p.Page, hole.Number, m.Score, message, Saved: true));
-            }
-
-            // Drawn in pen on a colour scan: read by its ink, at a finer scale, green detail and all.
-            {
-                int fine = PenSheet.PixelsPerPoint;
-                var fineSize = FrameSize(fine);
-                var (print, sheet) = RenderFrame(course, layers, hole, As((m.Kind, m.Sheet.InsetYards)), datum + m.Sheet.ShiftFeet / TerrainSurvey.FeetPerMetre, sea, fine);
-                using var fresh = print;
-                using var built = m.Built ? BuiltFrame(Path.Combine(printedSheets!, $"Hole_{hole.Number:00}.png"), fineSize) : null;
-                using var whole = SKBitmap.Decode(p.Encoded);
-                using var straight = SheetScan.Rectify(whole, fit.Corners, fineSize);
-                using var turned = m.Flip ? Rotate180(straight) : null;
-                var pen = PenSheet.Read(turned ?? straight, built ?? fresh, contoursAsPrinted: !m.ByInk);
-                if (pen.IsPen)
-                {
-                    var lines = ReadPen(pen, sheet, corners, layers.Holes.Where(o => o.Route.Count > 0).Select(o => o.Route[^1]));
-                    SavePencil(Path.Combine(folder, stem + " pencil.png"), pen.Ink.Select(i => i ? (byte)255 : (byte)0).ToArray(), fineSize, fine,
-                        HoleSheet.Within(sheet.StripPoints, new SKRect(0, 0, fineSize.Width, fineSize.Height)));
-                    SaveScan(Path.Combine(folder, stem + " scan.jpg"), turned ?? straight, fine);
-                    if (m.Flip) scanRect.Dispose();
-                    Keep(lines, $"hole {hole.Number}, {lines.Lines.Count} lines");
-                    log?.Report($"Hole {hole.Number}: read as pen.");
-                    continue;
-                }
-            }
-            // The print moved onto the scan's, tile by tile, where the paper wasn't flat.
-            // A page that matches its sheet poorly was printed from ground that has been reshaped since: today's
-            // contours can't explain the printed ones (and would cut the pencil where they cross it), so the sheet is
-            // compared without its contours and strokes are told from print by their ink instead.
-            bool byInk = m.ByInk;
-            var rgbaPixels = scanRect.GetPixelSpan().ToArray();
-            // Without its contours a sheet is lined up with the scan's black ink alone (its brown taken out too).
-            byte[] AlignedBare() => SheetScan.AlignTo(WithoutBrown(scanRect, 20), m.Bare, size.Width, size.Height);
-            var reference = byInk ? AlignedBare() : SheetScan.AlignTo(norm, m.Reference, size.Width, size.Height);
-            var score = SheetScan.PencilScore(scanRect, norm, reference);
-            if (!byInk)
-            {
-                double left = SketchTracer.BrownShare(score, norm, rgbaPixels, size.Width, size.Height);
-                if (left > PrintLeftAsPencil)
-                {
-                    byInk = true;
-                    log?.Report($"Hole {course.Holes[m.HoleIndex].Number}: its printed contours aren't today's (the ground has been reshaped since it was printed), so pencil is told from print by its ink.");
-                    reference = AlignedBare();
-                    score = SheetScan.PencilScore(scanRect, norm, reference);
-                }
-            }
-            // Only pencil on the map strip is on the ground; writing in the notes column stays on the paper. The
-            // frame line itself is kept out: the alignment can move it.
-            var strip = m.Kind == HoleSheetLayout.Strip ? HoleSheet.Within(layout.StripPoints, new SKRect(0, 0, size.Width, size.Height))
-                : new SKRect(0, 0, size.Width, size.Height);
-            strip.Inflate(-SheetScan.AlignReach, -SheetScan.AlignReach);
-            MaskOutside(score, size, strip);
-            var traced = SketchTracer.Trace(score, norm, size.Width, size.Height, out double? faintBelow, byInk ? rgbaPixels : null,
-                ((int)strip.Left, (int)strip.Top, (int)strip.Right - 1, (int)strip.Bottom - 1));
-            if (byInk)
-            {
-                // What is left of the printed route (black, so its ink doesn't give it away) runs along the route.
-                var onPage = layout.Projection(new SKRect(0, 0, size.Width, size.Height));
-                var route = layers.Holes.Single(h => h.Hole.Number == hole.Number).Route.Prepend(layout.BackTee).Select(q => onPage.Map(q)).ToList();
-                traced.RemoveAll(t => ShareNear(route, t.Points, 2 * SheetScan.PixelsPerPoint) >= 0.7);
-                KeepNear(score, size, traced);
-            }
-            var alpha = SheetScan.PencilAlpha(score, size.Width, size.Height);
-            SavePencil(Path.Combine(folder, stem + " pencil.png"), alpha, size, k);
-            SaveScan(Path.Combine(folder, stem + " scan.jpg"), scanRect, k);
-            if (m.Flip) scanRect.Dispose();
-
-            int firm = traced.Count(t => !t.Construction), faint = traced.Count - firm;
-            Keep(OnGround(traced, faintBelow, corners, size),
-                $"hole {hole.Number}, {firm} line{(firm == 1 ? "" : "s")}" + (faint > 0 ? $" and {faint} construction mark{(faint == 1 ? "" : "s")} (shot lines, aim points, hatching)" : ""));
-        }
-        foreach (var (p, rect, _) in pages) rect.Dispose();
-        // The fairways, from every sheet together. A hole with one of these doesn't need the one closed on its own sheet.
-        var onGround = set.Sheets.Where(s => s.Lines.Length > 0).Select(s => (s.Hole, File: Path.Combine(folder, s.Lines), Lines: LoadLines(Path.Combine(folder, s.Lines))))
-            .Where(s => s.Lines is not null).ToList();
-        var play = layers.Holes.GroupBy(o => o.Hole.Number).ToDictionary(g => g.Key, g => (IReadOnlyList<Vec2>)[g.First().BackTee, .. g.First().Route]);
-        set = set with { Fairways = KeepPicked(SketchFairways.Find(onGround.ToDictionary(s => s.Hole, s => s.Lines!), play), set.Fairways) };
-        foreach (var (hole, file, lines) in onGround)
-            if (set.Fairways.Any(f => f.Holes!.Contains(hole)) && lines!.Shapes.RemoveAll(s => s is { Kind: SketchKinds.Fairway, Picked: false, SquareYards: >= PenSheet.FairwayYards }) > 0)
-                WriteLines(file, lines);
-        for (int i = 0; i < results.Count; i++)
-            if (results[i] is { Saved: true, Hole: { } hole } r && onGround.FirstOrDefault(s => s.Hole == hole).Lines is { Shapes.Count: > 0 } lines)
-                results[i] = r with { Message = $"hole {hole}: {Describe(lines, set.Fairways.Where(f => f.Holes!.Contains(hole)), hole)}" };
-        Save(folder, set);
-        log?.Report($"Sketches for {saved.Count} hole(s) saved: {folder}");
-        return results.OrderBy(r => r.Source, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Page).ToList();
+        return matched;
     }
 
     /// <summary>A sheet rendered to compare pages with: its map frame normalised, and a thumbnail of that.</summary>
@@ -677,7 +800,7 @@ public static class HoleSketches
     /// shows there (the detail is the same ground drawn several times larger). The strip's shapes are judged with the
     /// detail's lines in place, so a fairway that runs into the green closes.
     /// </summary>
-    static SketchLines ReadPen(PenSheet pen, HoleSheet sheet, Vec2[] frameCorners, IEnumerable<Vec2> greens)
+    static SketchLines ReadPen(PenSheet pen, HoleSheet sheet, Vec2[] frameCorners, IEnumerable<Vec2> greens, IEnumerable<Vec2> tees)
     {
         var frame = new SKRect(0, 0, pen.Width, pen.Height);
         var ground = new Ground(frameCorners, frame);
@@ -699,21 +822,28 @@ public static class HoleSketches
             if (detail.Where(l => !l.Mark).Sum(l => l.Points.Count) >= 12)
             {
                 lines.AddRange(detail.Select(l => new SketchLine(false, close.Xz(l.Points), Fine: true)));
-                shapes.AddRange(dots.Concat(part.GreenShapes(new PenPlace(close.PixelsPerYard, default, P(close.Pixel(sheet.Routing.GreenSiteCentre)), [])))
+                shapes.AddRange(dots.Concat(part.GreenShapes(new PenPlace(close.PixelsPerYard, default, P(close.Pixel(sheet.Routing.GreenSiteCentre)), [], [])))
                     .Select(s => new SketchShape(s.Kind, close.Xz(s.Outline), Math.Round(s.SquareYards))));
                 var a = ground.Pixel(g.Window[3]); var b = ground.Pixel(g.Window[1]);
                 onDetail = (x, y) => x > a.X && x < b.X && y > a.Y && y < b.Y;
                 stripped = strip.With(detail.Where(l => !l.Mark).SelectMany(l => Dense(l.Points.Select(q => ground.Pixel(close.World(q.X, q.Y))).ToList())), onDetail);
             }
         }
-        var place = new PenPlace(ground.PixelsPerYard, P(ground.Pixel(sheet.BackTee)), P(ground.Pixel(sheet.Routing.GreenSiteCentre)), greens.Select(g => P(ground.Pixel(g))).ToList());
+        var place = new PenPlace(ground.PixelsPerYard, P(ground.Pixel(sheet.BackTee)), P(ground.Pixel(sheet.Routing.GreenSiteCentre)), greens.Select(g => P(ground.Pixel(g))).ToList(), tees.Select(t => P(ground.Pixel(t))).ToList());
         var (drawn, stripDots) = strip.Lines(onDetail, tidy: true);
         lines.AddRange(drawn.Select(l => new SketchLine(false, ground.Xz(l.Points))));
-        foreach (var s in stripDots.Concat(stripped.StripShapes(place, findGreen: !shapes.Any(q => q.Kind == SketchKinds.Green))))
+        double OnDetail(PenShape s) => onDetail is null ? 0 : (double)s.Outline.Count(q => onDetail(q.X, q.Y)) / s.Outline.Count;
+        var fromStrip = stripDots.Concat(stripped.StripShapes(place, findGreen: !shapes.Any(q => q.Kind == SketchKinds.Green)))
+            .Where(s => s.Kind == SketchKinds.Fairway || OnDetail(s) < 0.5).ToList();
+        // A bunker or tree on the ground the detail shows, but not drawn again there, is still on the strip.
+        if (onDetail is not null)
+            fromStrip.AddRange(strip.StripShapes(place, findGreen: false, onlySure: true).Where(s => OnDetail(s) > 0));
+        foreach (var s in fromStrip)
         {
-            var centre = (X: s.Outline.Average(q => q.X), Y: s.Outline.Average(q => q.Y));
-            if (s.Kind != SketchKinds.Fairway && onDetail?.Invoke(centre.X, centre.Y) == true) continue;
-            shapes.Add(new SketchShape(s.Kind, ground.Xz(s.Outline), Math.Round(s.SquareYards)));
+            var shape = new SketchShape(s.Kind, ground.Xz(s.Outline), Math.Round(s.SquareYards));
+            if (OnDetail(s) > 0 && s.Kind is SketchKinds.Bunker or SketchKinds.Tree
+                && shapes.Any(o => o.Kind is SketchKinds.Bunker or SketchKinds.Tree && (Vec2.Distance(o.Centre(), shape.Centre()) < 8 || o.Contains(shape.Centre()) || shape.Contains(o.Centre())))) continue;
+            shapes.Add(shape);
         }
         return new SketchLines { Lines = lines, Shapes = shapes.OrderByDescending(s => s.SquareYards).ToList() };
     }

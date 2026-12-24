@@ -75,6 +75,12 @@ public sealed record HoleSheetOptions
     public double GreenInsetIntervalFeet { get; init; } = 1;
     public double GreenInsetCellMetres { get; init; } = 0.25;
 
+    /// <summary>Strip layout: print the sheet's code (<see cref="SheetCode"/>), so a scan of it needs no matching. Sheets had none before 7.2.</summary>
+    public bool Code { get; init; } = true;
+
+    /// <summary>Lays the sheet out as one already printed, by its code, wherever the hole has gone since.</summary>
+    internal SheetCode? AsPrinted { get; init; }
+
     public bool Png { get; init; } = true;
     public bool Pdf { get; init; } = true;
 }
@@ -211,6 +217,7 @@ public sealed class HoleSheet
 
     public static Layout LayoutFor(CourseLayers layers, Hole hole, HoleSheetOptions o)
     {
+        if (o.AsPrinted is { } printed) return printed.Layout();
         var layout = layers.Holes.Single(h => h.Hole.Number == hole.Number);
         var back = layout.BackTee;
         var green = hole.GreenAnchor;
@@ -294,7 +301,7 @@ public sealed class HoleSheet
         if (kind == HoleSheetLayout.Strip && o.GreenInsetYards > 0)
         {
             var column = new SKRect(strip.Right + NotesGutterPoints, MapRectPoints.Top, MapRectPoints.Right, MapRectPoints.Bottom);
-            green = BuildInset(course, layers, o, routing.GreenSiteCentre, fwd, side, rotation, InsetSquare(column), survey.DatumMetres,
+            green = BuildInset(course, layers, o, o.AsPrinted?.GreenCentre ?? routing.GreenSiteCentre, fwd, side, rotation, InsetSquare(column), survey.DatumMetres,
                 sameGround?.Green);
         }
         return new HoleSheet
