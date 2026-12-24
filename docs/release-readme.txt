@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.2.0
+COURSE DESIGNER STUDIO - release 7.3.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -246,17 +246,35 @@ USING IT
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
 
-NEW SINCE 7.2.0
-- 3D view: "Fly the hole", "Walk the hole" and "Walk the course" now sit
-  side by side, and a data card under them keeps up as you move. It
-  gives your view height, the yards from every tee set and how far the
-  ground below you is above or below each tee, and the yards and
-  elevation change to the front and center of the green. Yards are
-  straight lines, like a rangefinder. A small strip shows the hole's
-  ground and where you are on it.
+NEW IN 7.3.0
+A better looking 3D view, with sound:
+- Finished light: a warmer sun and cooler shade, soft shading where
+  trees, banks and bunkers meet the ground, and gentler highlights. It
+  changes the look only: heights, edges and the greens book's colours
+  stay the same. "Finished light" in the panel at the top right turns it
+  off. A computer that draws the view slowly turns off the native grass
+  first, then this, by itself.
+- Wind and sea sound while you walk or fly a hole. The sea grows louder
+  near the shore and can't be heard far inland. It stops when you pause,
+  finish or leave the 3D view, and "Wind and sea sound" in the panel
+  turns it off. The sound is made up, for feel: it isn't the course's
+  own wind.
+- A walk or flight now pauses when you leave the 3D view.
+- Drone clips keep the look they had.
+Walking and flying:
+- "Fly the hole", "Walk the hole" and "Walk the course" now sit side by
+  side, and a data card under them keeps up as you move. It gives your
+  view height, the yards from every tee set and how far the ground below
+  you is above or below each tee, and the yards and elevation change to
+  the front and center of the green. Yards are straight lines, like a
+  rangefinder. A small strip shows the hole's ground and where you are
+  on it.
 - Walking is now 6 ft above the ground (it was about 8). Flying keeps its
   own height and can be paused and sped up or slowed down like a walk.
 - Tee markers in the 3D view have the colours saved with the course.
+Layered Wood, the twenty-fourth scorecard map style:
+- The course as stacked, laser-cut wood in a grey frame, 14 x 11 in,
+  with its hole-by-hole card. Inspired by @thegolfprojectco.
 
 NEW IN 7.2.0
 - Coded hole sheets: every hole sheet now prints a small square code at

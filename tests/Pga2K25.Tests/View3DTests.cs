@@ -114,6 +114,8 @@ public class View3DTests
 
         Assert.DoesNotContain("{{", html[..html.IndexOf("<script>", StringComparison.Ordinal)]);
         Assert.Contains("function startPlaythrough", html);
+        Assert.DoesNotMatch(@"/\*\{\{\w+\}\}\*/", html);
+        Assert.Contains("$('tFinish').checked = false", html);   // 7.3: the clip keeps its own light
         // The four recorded sounds travel inside the page, each a whole WAV, with the cup recording's credit.
         foreach (var name in new[] { "driver", "iron", "putt", "cup" })
         {
@@ -186,9 +188,15 @@ public class View3DTests
 
             // Nothing left to fill in, and nothing fetched: no script, style sheet or image from anywhere else.
             Assert.DoesNotContain("{{", html[..html.IndexOf("<script>", StringComparison.Ordinal)]);
+            Assert.DoesNotMatch(@"/\*\{\{\w+\}\}\*/", html);
             Assert.DoesNotContain("<script src", html);
             Assert.DoesNotContain("<link", html);
             Assert.Contains("Three.js Authors", html);
+            // 7.3: the finished light and the wind and sea sound are both inside, each with its box in the panel.
+            Assert.Contains("const finish = (() =>", html);
+            Assert.Contains("const air = (() =>", html);
+            Assert.Contains("id=\"tFinish\" checked", html);
+            Assert.Contains("id=\"tAir\" checked", html);
             // three.js without its deprecation warning, still one expression (a bare "function(…)" would not parse).
             Assert.DoesNotContain("console.warn('Scripts \"build/three.js\"", html);
             Assert.Contains("<script>0,/**", html);

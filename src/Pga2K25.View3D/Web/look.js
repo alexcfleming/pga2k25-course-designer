@@ -11,9 +11,9 @@
   function skyMaterial() {
     return new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color(0x81b3df) }, haze: { value: HAZE }, low: { value: new THREE.Color(0xb7c6c4) }, sunAt: { value: new THREE.Vector3(0, 1, 0) } },
+      uniforms: { top: { value: new THREE.Color(0x81b3df) }, haze: { value: HAZE }, low: { value: new THREE.Color(0xb7c6c4) }, sunAt: { value: new THREE.Vector3(0, 1, 0) }, finishOn },
       vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform vec3 top, haze, low, sunAt; varying vec3 d;\n' + HASH2 + `
+      fragmentShader: 'uniform vec3 top, haze, low, sunAt; uniform float finishOn; varying vec3 d;\n' + HASH2 + `
         float lCloud(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 6; i++) { s += a * lNoise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return s; }
         void main() {
           vec3 v = normalize(d), to = normalize(sunAt); float y = v.y, s = max(dot(v, to), 0.0);
@@ -25,7 +25,7 @@
             float cover = smoothstep(0.50, 0.74, k) * smoothstep(0.015, 0.16, y);
             c = mix(c, mix(vec3(0.72, 0.77, 0.83), vec3(1.0, 0.99, 0.96), clamp(0.55 + lit * 4.0, 0.0, 1.0)), cover * 0.86);
           }
-          gl_FragColor = vec4(c, 1.0);
+          gl_FragColor = vec4(finishOn > 0.5 ? pow(c, vec3(2.2)) : c, 1.0);
         }`,
     });
   }

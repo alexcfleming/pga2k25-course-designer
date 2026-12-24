@@ -21,6 +21,8 @@ On the **Map** page, **3D** swaps the map for the model. The first time takes a 
 - **Hole** goes to the selected hole's tee again; **Whole course** backs out to the whole course.
 - **Greens up close.** Within about 80 m of a green, the map's green gives way to the greens book's own: its 0.25 m ground at true scale, coloured as the course's greens book is (elevation or slope, from its 3D green choices), with its contours, slope arrows and each pin's cup and height against the green's centre. A key at the bottom right names the hole and gives the colour range. The greens book's ground is finer than the map's, so the green is lifted just clear of the map's ground (about 0.1 m on Cassimbo) with a grey skirt down to it. **Greens book greens up close** in the panel turns it off.
 - **Native grass up close** (7.1): within about 75 m of the eye, native ground grows tufts of grass. They are made up, for looks: the course file holds no grass. They stand in the same spots every time, only on native ground, and the box in the panel turns them off. A computer that draws the view slowly (under about 14 pictures a second for a while) turns them off by itself, once.
+- **Finished light** (7.3, on to start with): a warmer sun and cooler shade, soft shading where things meet the ground, a slight glow and gentler highlights. It changes the look only: heights, edges and the greens book's own colours stay as they are. If the view is still slow after the native grass has turned itself off, this turns itself off too, once.
+- **Wind and sea sound** (7.3, on to start with) plays while a walk or flight is moving, and stops when it is paused, ended or out of sight. The sea is loudest at the shore and silent from about 450 m inland.
 - The panel at the top right turns trees, contour lines, routing lines, hole numbers, shadows and the close-up greens on and off, and moves the sun through the day. **Moving waves** (only when there is a sea, off to start with) sets the sea's swell and foam moving; the page then draws all the time instead of on demand, about 30 pictures a second.
 - The readout at the bottom left gives the height and slope under the pointer.
 - **Open in browser** opens the same page in your web browser.
@@ -67,6 +69,8 @@ The clip's four sounds are recordings from Freesound, cut to one hit each (32 kH
 | Surfaces | Rough, fairway (with mowing stripes), green and fringe, bunkers, waste, paths and roads, from the same layers the scorecard maps use. |
 | Surface texture | Turf, sand, native ground and bare rock on steep native faces have their own fine detail, and the sand just inside a bunker's edge is shaded as a lip. All of it is light and colour on the same ground: heights and surface edges are unchanged. |
 | Sky | Clouds and a sun, standing where the light comes from. For looks: not the course's weather. |
+| Light | With **Finished light**, the shading near the ground and the glow are worked out from the picture itself, for looks: not the game's lighting. |
+| Sound | Wind and sea made from noise in the page, with no recordings. For feel: the course's own wind isn't used. |
 | Trees and bushes | Every one placed singly, where the file puts it. Scatter groups and planted areas get the right number, at made-up spots (the game scatters them from a seed the file doesn't hold). The spots are the same every time, and are the ones the hole simulator's shots meet. |
 | Holes | Routing line, tee markers, a flag at the first pin, and numbers at tee and green. |
 | Contours | Drawn from each pixel's height at the terrain map's interval, every fifth one heavier. |
@@ -88,6 +92,9 @@ Not shown, or only roughly:
 - **`GroundPicture`** draws the draped picture with SkiaSharp, looking straight down: flat colour only, the page does the lighting. It also draws a second, plain picture of what each spot is (red sand, green mown grass, blue bare ground, black native; red and blue together waste), which tells the page's shader where each texture goes and where grass may grow.
 - **`View3DBuilder`** packs everything into `Web/view3d.html`: the scene as JSON, the heights as gzipped 16-bit steps, the picture as a JPEG, the surface picture as a PNG, and three.js itself.
 - **`Web/look.js`** (7.1) is the natural look: the sky, the ground's detail, the leafy plants and the native grass. It is put inside the page's own script. Whatever draws a picture must call `dress(eye, look)` first: it sorts the plants into near and far and fills in the grass round the eye.
+- **`Web/finish.js`** (7.3) is the finished light. The view is drawn into a picture that can hold brighter-than-white light, then shading near the ground, glow, exposure and colour are added in one last pass. Both the shading and the exposure fade with distance, so the whole-course view stays clear. Pixels drawn with alpha 0 (the greens book's greens) keep their own colours. Shaders that write their own colours ask `finishOn`.
+- **`Web/air.js`** (7.3) is the wind and sea sound. `air.tell()` is called on every drawn frame; if the page stops drawing for a second and a half, the sound stops by itself.
+- The **drone playthrough** starts with the finished light off, so its clips look as they did.
 - **three.js r159** (MIT) is bundled as `Web/three.min.js`. It is the last release with a classic, non-module build, which is what lets the page be one file.
 
 Two things to know when changing it:

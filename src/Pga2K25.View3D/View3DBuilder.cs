@@ -79,6 +79,8 @@ public static class View3DBuilder
         log?.Report($"Ground picture: {picture.Width:N0} × {picture.Height:N0} px ({picture.PixelsPerMetre:0.##} px/m), {picture.Jpeg.Length / 1024.0 / 1024:0.0} MB.");
         return Resource("view3d.html")
             .Replace("/*{{LOOK}}*/", Resource("look.js"))
+            .Replace("/*{{FINISH}}*/", Resource("finish.js"))
+            .Replace("/*{{AIR}}*/", Resource("air.js"))
             .Replace("{{TITLE}}", System.Net.WebUtility.HtmlEncode(name))
             .Replace("{{GREENS}}", greens ?? "null")
             .Replace("{{PLAY}}", (play ?? "null").Replace("</", "<\\/"))
