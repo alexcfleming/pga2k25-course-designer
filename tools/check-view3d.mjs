@@ -4,6 +4,7 @@
 //
 //   node tools/check-view3d.mjs "<course> - 3D View.html" [--out <folder>] [--browser <path>] [--software] [--keep]
 //
+// --pictures takes the same six views each time instead, with and without the finished light, on one sheet to score.
 // It draws on the graphics card; --software draws on the processor instead (much slower: a second or so a frame).
 //
 // The page is built first with the CLI:  dotnet run --project src/Pga2K25.Cli -- view3d <file.course> -o <folder>
@@ -19,7 +20,7 @@ const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
 const page = args.find((a, i) => !a.startsWith("--") && !["--out", "--browser"].includes(args[i - 1]));
 if (!page || !existsSync(page)) {
-  console.log("usage: node tools/check-view3d.mjs <page.html> [--out folder] [--browser path] [--keep]");
+  console.log("usage: node tools/check-view3d.mjs <page.html> [--out folder] [--browser path] [--pictures] [--keep]");
   process.exit(2);
 }
 const out = resolve(opt("--out", join(tmpdir(), "view3d-check")));
@@ -80,6 +81,36 @@ try {
   await js("__step(5)");
   check("page loads with no errors", errors.length === 0, errors.slice(0, 2).join(" | "));
   await shot("1 overview.png");
+
+  // --pictures: the same six views every time, with and without the finished light, on one sheet with a score table to
+  // fill in. For judging by eye before a release; it says nothing about whether the page works, so the checks don't run.
+  if (args.includes("--pictures")) {
+    await js("window.__draw = view3d.finish.draw");
+    const holes = await js("view3d.holes.map(h => ({ n: h.n, par: h.par }))"), last = holes[holes.length - 1].n;
+    const short = (holes.find(h => h.par === 3) || holes[0]).n, long = (holes.find(h => h.par === 5) || holes[holes.length - 1]).n, mid = (holes.find(h => h.par === 4) || holes[0]).n;
+    const views = [["Whole course", "v.choose(null)"], [`Hole ${last} tee`, `v.showHole(${last}, 'tee')`], [`Hole ${short} green`, `v.showHole(${short}, 'green')`],
+      [`Walking hole ${mid}`, `v.startTour('walk', true, v.holes.find(h => h.n === ${mid}))`, 1200], [`Flying hole ${long}`, `v.startTour('fly', true, v.holes.find(h => h.n === ${long}))`, 300], [`Hole ${mid} green`, `v.showHole(${mid}, 'green')`]];
+    const cells = [];
+    for (const [i, [name, go, frames = 420]] of views.entries()) {
+      const marks = [];
+      for (const on of [0, 1]) {
+        marks.push(await js(`(() => { const v = view3d, b = document.getElementById('tFinish'), c = document.getElementById('view'); v.finish.draw = () => {}; if (v.walking() && ${on} === 0) v.endWalk(false);
+          if (${on} === 0) { ${go}; __step(${frames}); if (v.walking()) { v.pauseWalk(true); __step(60); } }
+          b.checked = !!${on}; b.onchange(); v.finish.draw = window.__draw; __step(2); v.finish.draw();
+          const k = document.createElement('canvas'); k.width = 480; k.height = 300; const x = k.getContext('2d'); x.drawImage(c, 0, 0, 480, 300); const a = x.getImageData(0, 0, 480, 300).data;
+          let white = 0, black = 0; for (let j = 0; j < a.length; j += 4) { const l = 0.2126 * a[j] + 0.7152 * a[j + 1] + 0.0722 * a[j + 2]; if (l > 250) white++; if (l < 8) black++; }
+          return { white: 400 * white / a.length, black: 400 * black / a.length }; })()`));
+        await shot(`view ${i + 1} ${on ? "finished" : "plain"}.png`);
+      }
+      cells.push({ name, marks, i: i + 1 });
+      check(`${name}: nothing burnt out or lost in the dark`, marks[1].white < 2 && marks[1].black < 2, `${marks[1].white.toFixed(2)}% white, ${marks[1].black.toFixed(2)}% black`);
+    }
+    const judged = ["Light and depth", "Colours look natural", "Shapes read clearly", "Labels easy to read", "Ground cover detail"];
+    writeFileSync(join(out, "picture check.html"), `<!doctype html><meta charset="utf-8"><title>Picture check</title><style>body{font:16px Georgia,serif;background:#f4f1ea;color:#1f1d1a;margin:24px}section{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:20px}h2{grid-column:1/-1;font-size:18px;margin:0}img{width:100%}td,th{text-align:left;border-top:1px solid #b09766;padding:8px 20px 8px 0}</style><h1>Picture check: ${basename(page).replace(/[<&]/g, "")}</h1><p>Plain on the left, finished light on the right. Score each row out of 5; anything under 3 needs work.</p>${cells.map(c => `<section><h2>${c.name}</h2><img src="view ${c.i} plain.png"><img src="view ${c.i} finished.png"></section>`).join("")}<table><tr><th>What is judged<th>Plain<th>Finished<th>Why</tr>${judged.map(j => `<tr><td>${j}<td contenteditable><td contenteditable><td contenteditable></tr>`).join("")}</table>`);
+    check("no console errors during the pictures", errors.length === 0, errors.slice(0, 2).join(" | "));
+    console.log(`\nSheet to score: ${join(out, "picture check.html")}`);
+    cdp.close(); throw null;
+  }
 
   // A glide redirected part-way keeps its speed instead of restarting from a standstill.
   const speeds = await js(`(() => {
@@ -234,13 +265,45 @@ try {
     check("unticking it stops the drawing", waves.off);
   }
 
+  // The finished light: on to start with, changes the picture and nothing else, keeps the greens book's own colours, and unticking it gives the plain view back.
+  const light = await js(`(() => { const v = view3d, b = document.getElementById('tFinish'), tick = on => { b.checked = on; b.onchange(); __step(2); }, c = document.getElementById('view');
+    const g = document.createElement('canvas'); g.width = 320; g.height = 200; const x = g.getContext('2d', { willReadFrequently: true });
+    const look = () => { v.finish.draw(); x.drawImage(c, 0, 0, 320, 200); return x.getImageData(0, 0, 320, 200).data; };
+    const apart = (p, q) => { let s = 0; for (let i = 0; i < p.length; i++) s += Math.abs(p[i] - q[i]); return s / p.length; };
+    if (!v.finish.able) return { none: true };
+    v.showHole(v.holes[0].n, 'green'); __step(400); const started = b.checked && v.finish.on; tick(true); const on = look();   // ticking redraws the shadows round this view, so do it once first
+    tick(false); const off = look(); tick(true); const again = look();
+    let far = []; const hue = (r, g, b) => { const M = Math.max(r, g, b), d = M - Math.min(r, g, b); return d < 90 ? null : 60 * (M === r ? (g - b) / d + 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4) % 360; };
+    for (let i = 0; i < on.length; i += 4) { const a = hue(on[i], on[i + 1], on[i + 2]), z = hue(off[i], off[i + 1], off[i + 2]); if (a === null || z === null || !(z > 190 && z < 250 || z < 40) || off[i + 2] > 235) continue; const d = Math.abs(a - z); far.push(Math.min(d, 360 - d)); }
+    far.sort((a, b) => a - b); let mean = 0; for (let i = 0; i < on.length; i += 4) mean += on[i + 1]; mean /= on.length / 4;
+    return { started, changed: apart(on, off), back: apart(on, again), mean, inks: far.length, shift: far[far.length >> 1] || 0 }; })()`);
+  if (!light.none) {
+    check("the finished light is on to start with and changes the picture", light.started && light.changed > 1 && light.mean > 40, `${light.changed.toFixed(1)} of 255 on average`);
+    check("ticking it off and on gives the same picture", light.back < 0.5, light.back.toFixed(2));
+    check("the greens book's colours still match their key", light.shift < 6, `${light.shift.toFixed(1)}° of hue over ${light.inks} points`);
+  }
+
+  // Wind and sea: only while a walk or flight is moving, and not when its box is unticked. Sea by the shore only.
+  const air = await js(`(() => { const v = view3d, b = document.getElementById('tAir'), h = v.holes[0], out = { still: v.air.state().playing };
+    const draw = v.renderer.render; v.renderer.render = () => {};
+    v.startTour('walk', true, h); __step(10); out.walking = v.air.state().playing; v.pauseWalk(true); __step(3); out.paused = v.air.state().playing;
+    v.pauseWalk(false); __step(3); out.on = v.air.state().playing; b.checked = false; b.onchange(); __step(3); out.off = v.air.state().playing; b.checked = true; b.onchange(); v.endWalk(false); __step(3); out.ended = v.air.state().playing;
+    out.near = v.air.levels(0, 2).surf; out.far = v.air.levels(500, 2).surf; v.renderer.render = draw; return out; })()`);
+  // The clock above has stopped, as when Studio puts the page away: the sound notices by itself.
+  await js("view3d.startTour('walk', true, view3d.holes[0]), __step(3)");
+  const before = await js("view3d.air.state().playing"); await new Promise(r => setTimeout(r, 2600));
+  check("the sound stops when the page stops drawing", before && !(await js("view3d.air.state().playing")));
+  await js("view3d.endWalk(false), __step(3)");
+  check("wind and sea sound only while moving", !air.still && air.walking && !air.paused && air.on && !air.ended);
+  check("its box turns the sound off", !air.off);
+  check("the sea is heard near the shore only", air.near > 0.5 && air.far === 0);
+
   check("no console errors during the checks", errors.length === 0, errors.slice(0, 2).join(" | "));
   writeFileSync(join(out, "results.json"), JSON.stringify({ page: basename(page), failures, results }, null, 2));
   console.log(`\n${results.length - failures} of ${results.length} checks passed. Screenshots in ${out}`);
   cdp.close();
 } catch (e) {
-  console.log(`FAIL  ${e.message}`);
-  failures++;
+  if (e) { console.log(`FAIL  ${e.message}`); failures++; }   // null: the pictures were all that was asked for
 } finally {
   browser.kill();
   if (!args.includes("--keep")) setTimeout(() => { try { rmSync(profile, { recursive: true, force: true }); } catch {} }, 500);

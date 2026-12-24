@@ -146,8 +146,23 @@ public partial class TerrainView : UserControl
             }
         }
         if (_web is null) return;
+        if (!show) PauseTourIn3D();
         _web.IsVisible = show;
         if (show && _vm!.View3DPage != _webPage) _web.Source = _webPage = _vm.View3DPage!;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && !IsVisible) PauseTourIn3D();
+    }
+
+    /// <summary>A walk or flight waits, with its wind and sea sound, while the 3D view is out of sight (another page, or back to the map).</summary>
+    async void PauseTourIn3D()
+    {
+        if (_web is not { IsVisible: true } web || !_webStarted) return;
+        try { await web.InvokeScript("window.view3d && view3d.pauseWalk(true)"); }
+        catch (Exception ex) { Program.LogCrash(ex); }
     }
 
     async void ShowHoleIn3D(int number)

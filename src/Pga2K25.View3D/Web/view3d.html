@@ -108,6 +108,8 @@
   <label title="Within about 80 m of a green, show the greens book's own green there: its surface colours, contours, slope arrows and pins."><input type="checkbox" id="tGreens" checked> Greens book greens up close</label>
   <label title="Made-up grass on native ground within about 75 m of the eye. The course file holds no grass, so it is for looks only."><input type="checkbox" id="tGrass" checked> Native grass up close</label>
   <label id="wavesRow" style="display:none" title="The sea's swell and foam move. The page then draws all the time, so it uses more power. Ponds stay still."><input type="checkbox" id="tWaves"> Moving waves</label>
+  <label title="Warmer sun, cooler shade, shading where things meet the ground and softer highlights. Looks only: heights, edges and the greens book's colours stay the same."><input type="checkbox" id="tFinish" checked> Finished light</label>
+  <label title="Quiet wind, and the sea when it is near, while walking or flying. Made up for feel: it isn't the course's wind."><input type="checkbox" id="tAir" checked> Wind and sea sound</label>
   <div class="sun"><div><span>Sun</span><span id="clock"></span></div><input type="range" id="sun" min="5.5" max="20.5" step="0.25"></div>
 </div>
 <div id="holes" class="glass"></div>
@@ -169,6 +171,7 @@
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
 /*{{LOOK}}*/
+  const finishOn = { value: 0 };   // 1 while the finished light (finish.js) is on: shaders that write their own colours ask it
   const scene = new THREE.Scene();
   const HAZE = new THREE.Color(0xe7f0f5), FAR = new THREE.Color(0xc4d6e0);   // the sky at the horizon, and what far ground fades to
   scene.fog = new THREE.FogExp2(FAR, 0.42 / span);
@@ -554,7 +557,14 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(g.tris); geo.computeVertexNormals();
-    const surface = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const inkMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // With the finish on, the key's own colours are kept: only their brightness follows the light, and alpha 0 tells the finish to leave them be.
+    inkMat.onBeforeCompile = sh => {
+      sh.uniforms.finishOn = finishOn;
+      sh.fragmentShader = 'uniform float finishOn;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        if (finishOn > 0.5) { vec3 w = vec3(0.2126, 0.7152, 0.0722); gl_FragColor = vec4(diffuseColor.rgb * dot(outgoingLight, w) / max(dot(diffuseColor.rgb, w), 0.001) * 0.82, 0.0); }`);
+    };
+    const surface = new THREE.Mesh(geo, inkMat);
     surface.receiveShadow = true;
     group.add(surface);
     // The skirt from the green's edge down to the map's ground, and the outline (dashed when estimated).
@@ -984,7 +994,7 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
   $('shotsClear').onclick = () => clearShots();
 
   let waves = false, waveDue = 0;
-  let slowFrames = 0, eased = false;
+  let slowFrames = 0, eased = false, easedLight = false;
   function frame(now) {
     raf = 0;
     const gap = last ? now - last : 0;
@@ -1006,9 +1016,11 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
       P.y += (ground(P.x, -P.z) + EYE - P.y) * walk.level;
     }
     if (walk) dataCard(now);
-    // A computer that draws fewer than about 14 pictures a second for a while loses the made-up grass, once.
+    // A computer that draws fewer than about 14 pictures a second for a while loses the made-up grass, once, and
+    // if that isn't enough the finished light, once.
     slowFrames = moving && gap > 70 ? slowFrames + 1 : 0;
-    if (slowFrames > 25 && !eased) { eased = true; $('tGrass').checked = false; $('tGrass').dispatchEvent(new Event('change')); }
+    if (slowFrames > 25 && eased && !easedLight) { slowFrames = 0; easedLight = true; $('tFinish').checked = false; $('tFinish').dispatchEvent(new Event('change')); }
+    if (slowFrames > 25 && !eased) { slowFrames = 0; eased = true; $('tGrass').checked = false; $('tGrass').dispatchEvent(new Event('change')); }
     // Moving waves: about 30 pictures a second is plenty for a slow swell.
     if (waves) { waveClock.value += dt; waveDue += dt; if (waveDue > 0.03) dirty = true; }
     if (moving || dirty) {
@@ -1019,11 +1031,14 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
       greensNear();
       dress(P, L);
       shade();
-      renderer.render(scene, camera);
+      finish.draw();
     }
+    air.tell();
     if (anim || coast || moving || (walk && !walk.paused) || (shots && shots.clock < shots.end) || waves) raf = requestAnimationFrame(frame);
   }
 
+/*{{FINISH}}*/
+/*{{AIR}}*/
   // ---- sun and shadows ----
   const sunDir = new THREE.Vector3();
   function setSun(hour) {
@@ -1056,6 +1071,8 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
     sun.color.setRGB(1, 0.91 * (1 - 0.2 * low), 0.74 * (1 - 0.42 * low));
     sun.intensity = 3.3 - 0.7 * low;
     hemi.intensity = 1.05 - 0.3 * low;
+    hemi.color.set(0xcfe2ff);
+    if (finish.on) { sun.color.setRGB(1, 0.86 * (1 - 0.2 * low), 0.64 * (1 - 0.42 * low)); sun.intensity *= 1.38; hemi.color.setRGB(0.62, 0.76, 1); hemi.intensity *= 0.95; }
     $('clock').textContent = label;
     shadowKey = '';
     invalidate();
@@ -1196,7 +1213,7 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
   toggle('tGreens', () => { keyShown = undefined; });
   const hour0 = S.timeOfDay != null && S.timeOfDay * 24 >= 6.5 && S.timeOfDay * 24 <= 19.5 ? S.timeOfDay * 24 : 10.5;
   $('sun').value = hour0;
-  $('sun').oninput = () => setSun(parseFloat($('sun').value));
+  $('sun').oninput = () => { sunFrom = () => setSun(parseFloat($('sun').value)); sunFrom(); };
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -1208,13 +1225,19 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
   const start = overview();
   P.copy(start.p); L.copy(start.l); TP.copy(P); TL.copy(L);
   // Opens lit by the course's own sun when the file has one; the slider then moves it through the day.
-  if (S.sun) setGameSun(S.sun[0], S.sun[1]); else setSun(hour0);
+  let sunFrom = S.sun ? () => setGameSun(S.sun[0], S.sun[1]) : () => setSun(hour0);
+  sunFrom();
+  if ($('play').textContent.trim() !== 'null') $('tFinish').checked = false;   // the drone clip keeps the look it was tuned in
+  toggle('tFinish', on => { finish.on = on = on && finish.able; finishOn.value = on ? 1 : 0;
+    scene.fog.color.copy(FAR); if (on) scene.fog.color.setRGB(FAR.r ** 2.2, FAR.g ** 2.2, FAR.b ** 2.2);   // three.js mixes fog in after its colour conversion, which the finish does later
+    sunFrom(); });
+  toggle('tAir', on => air.set(on));
   resize();
   $('wait').remove();
   // A host (Studio's web view) hides the page's own course heading and picks holes from outside.
   if (new URLSearchParams(location.search).get('host')) document.body.classList.add('hosted');
   const showHole = (n, view) => { const h = S.holes.find(x => x.n === n); if (h) choose(h, view || 'tee'); else choose(null); };
-  window.view3d = { ground, startTour, scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { mode: walk.mode, only: walk.only, s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, greens: () => greenSets.map(m => ({ hole: m.g.hole, shown: m.group.visible, lift: m.lift })), state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, waves: waveClock.value, plants: S.plants.length / 4, plantsDrawn: trees.userData.counts(), grass: grass.userData.count(), tris: renderer.info.render.triangles }) };
+  window.view3d = { finish, air, ground, startTour, scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { mode: walk.mode, only: walk.only, s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, greens: () => greenSets.map(m => ({ hole: m.g.hole, shown: m.group.visible, lift: m.lift })), state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, waves: waveClock.value, plants: S.plants.length / 4, plantsDrawn: trees.userData.counts(), grass: grass.userData.count(), tris: renderer.info.render.triangles }) };
 /*{{PLAYTHROUGH}}*/
 })();
 </script>
