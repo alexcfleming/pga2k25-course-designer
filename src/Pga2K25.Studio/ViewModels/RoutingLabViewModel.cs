@@ -122,6 +122,10 @@ public partial class RoutingLabViewModel : ObservableObject
     public ObservableCollection<TabViewModel> RoutingPills { get; } = [];
     public ObservableCollection<TabViewModel> TeePills { get; } = [];
     public ObservableCollection<string> CompareNames { get; } = [];
+    /// <summary>There is another routing to put beside the one shown.</summary>
+    [ObservableProperty] private bool _canCompare;
+    /// <summary>The map's key: the marks that can be on it now, drawn as the map draws them.</summary>
+    public ObservableCollection<MapKeyViewModel> MapKey { get; } = [];
     public ObservableCollection<PoolRowViewModel> Pool { get; } = [];
     /// <summary>The pool's holes not played in the selected routing, listed under the sequence to drag in.</summary>
     public ObservableCollection<PoolRowViewModel> OutOfPlayHoles { get; } = [];
@@ -206,7 +210,10 @@ public partial class RoutingLabViewModel : ObservableObject
     {
         if (_course is null || _pool is null || _layers is null) return;
         _selected = Math.Clamp(_selected, 0, _file.Routings.Count - 1);
+        // A routing is never compared with itself: another stands in while the one picked is the one open.
         _compare = Math.Clamp(_compare, 0, _file.Routings.Count - 1);
+        if (_preview is null && _compare == _selected && _file.Routings.Count > 1) _compare = _selected == 0 ? 1 : 0;
+        CanCompare = _preview is not null || _file.Routings.Count > 1;
         var cur = Current;
         TeeTypes = ReadTeeTypes();
         var report = RoutingMetrics.Report(_course, _pool, cur, _teeSet, _exposure, TeeTypes);
@@ -222,7 +229,8 @@ public partial class RoutingLabViewModel : ObservableObject
             RoutingPills.Add(new TabViewModel(r.Name, i == _selected && _preview is null, () => Select(idx)));
         }
         CompareNames.Clear();
-        foreach (var r in _file.Routings) CompareNames.Add(r.Name);
+        for (int i = 0; i < _file.Routings.Count; i++)
+            if (_preview is not null || i != _selected) CompareNames.Add(_file.Routings[i].Name);
         _compareName = _file.Routings[_compare].Name; OnPropertyChanged(nameof(CompareName));
 
         _routingNameText = cur.Name; _routingTagText = cur.Tag;
@@ -245,16 +253,18 @@ public partial class RoutingLabViewModel : ObservableObject
 
         Checks.Clear();
         Issues.Clear();
+        // With nothing to compare with, the second column stays empty.
+        void Check(string label, string mineText, string theirsText, bool head) => Checks.Add(new CheckRowViewModel(label, mineText, CanCompare ? theirsText : "", head));
         var mine = RoutingCardExport.Checks(report).ToList();
         var theirs = RoutingCardExport.Checks(other).ToList();
-        Checks.Add(new CheckRowViewModel("", cur.Name, _file.Routings[_compare].Name, true));
-        Checks.Add(new CheckRowViewModel($"Yards from {TeeName(_teeSet)}", report.YardsTotal[_teeSet].ToString("N0", CultureInfo.InvariantCulture), other.YardsTotal[_teeSet].ToString("N0", CultureInfo.InvariantCulture), false));
-        for (int i = 0; i < mine.Count - 1; i++) Checks.Add(new CheckRowViewModel(mine[i].Label, mine[i].Value, theirs[i].Value, false));
+        Check("", cur.Name, _file.Routings[_compare].Name, true);
+        Check($"Yards from {TeeName(_teeSet)}", report.YardsTotal[_teeSet].ToString("N0", CultureInfo.InvariantCulture), other.YardsTotal[_teeSet].ToString("N0", CultureInfo.InvariantCulture), false);
+        for (int i = 0; i < mine.Count - 1; i++) Check(mine[i].Label, mine[i].Value, theirs[i].Value, false);
         if (report.Exposure is { } me && other.Exposure is { } them)
         {
-            Checks.Add(new CheckRowViewModel("Exposure", "", "", true));
+            Check("Exposure", "", "", true);
             var a = RoutingExposure.Rows(me).ToList(); var b = RoutingExposure.Rows(them).ToList();
-            for (int i = 0; i < a.Count; i++) Checks.Add(new CheckRowViewModel(a[i].Label, a[i].Value, i < b.Count ? b[i].Value : "", false));
+            for (int i = 0; i < a.Count; i++) Check(a[i].Label, a[i].Value, i < b.Count ? b[i].Value : "", false);
             ExposureNote = RoutingExposure.SunNote(me) + " Corridors and crossings use the lines of play, tee to green; walks run green to the next back tee.";
             BuildIssues(me);
         }
@@ -282,6 +292,8 @@ public partial class RoutingLabViewModel : ObservableObject
         var show = new ExposureLayers(ShowSun, ShowWind, ShowCrossings, ShowBuffers, _highlight);
         Map = new Bitmap(new MemoryStream(RoutingMap.RenderPng(_layers, _pool, _shown, MapWidth, MapHeight, show)));
         Badges = RoutingMap.Badges(_layers, _pool, _shown, MapWidth, MapHeight);
+        MapKey.Clear();
+        foreach (var (mark, text) in RoutingMapKey.For(show, HasOutOfPlay)) MapKey.Add(new MapKeyViewModel(mark, text));
     }
 
     partial void OnShowSunChanged(bool value) => RenderMap();
@@ -602,6 +614,13 @@ public sealed partial class ExposureIssueViewModel(string text, IBrush ink, bool
 }
 
 /// <summary>One slot in the sequence strip. Moved cards (playing another club number) get a gold edge.</summary>
+public sealed class MapKeyViewModel(RoutingMark mark, string text)
+{
+    static readonly Dictionary<RoutingMark, Bitmap> Drawn = [];
+    public string Text { get; } = text;
+    public Bitmap Picture { get; } = Drawn.TryGetValue(mark, out var known) ? known : Drawn[mark] = new Bitmap(new MemoryStream(RoutingMapKey.RenderPng(mark)));
+}
+
 public sealed partial class SequenceCardViewModel(SlotInfo s, int yards, SkiaSharp.SKColor par, bool turnAfter, RoutingLabViewModel lab) : ObservableObject
 {
     public int Slot { get; } = s.Slot;

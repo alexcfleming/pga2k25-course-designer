@@ -35,6 +35,26 @@
       <Setter Property="Foreground" Value="{StaticResource Bad}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
+    <Style Selector="Border.resultbadge">
+      <Setter Property="Background" Value="{StaticResource Tint}"/>
+      <Setter Property="TextElement.Foreground" Value="{StaticResource Muted}"/>
+    </Style>
+    <Style Selector="Border.resultbadge.estimated">
+      <Setter Property="Background" Value="{StaticResource WarnTint}"/>
+      <Setter Property="TextElement.Foreground" Value="{StaticResource WarnInk}"/>
+    </Style>
+    <!-- An assumption is one line of four; in a small window its value and note go under the name, the width of the page -->
+    <Style Selector="Grid.assumption > StackPanel.value">
+      <Setter Property="Grid.Column" Value="1"/>
+    </Style>
+    <Style Selector=":is(UserControl).narrow Grid.assumption > TextBlock.name">
+      <Setter Property="Grid.ColumnSpan" Value="2"/>
+    </Style>
+    <Style Selector=":is(UserControl).narrow Grid.assumption > StackPanel.value">
+      <Setter Property="Grid.Column" Value="0"/>
+      <Setter Property="Grid.Row" Value="1"/>
+      <Setter Property="Grid.ColumnSpan" Value="4"/>
+    </Style>
     <Style Selector="Button.rail">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
@@ -154,6 +174,7 @@
             <TextBlock Text="{Binding FileText}" Classes="muted small" TextWrapping="Wrap"/>
             <TextBlock Text="{Binding WatchText}" Classes="muted small" TextWrapping="Wrap"/>
             <TextBlock Text="{Binding TerrainStatus}" Classes="muted small" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding SeedText}" Classes="muted small" TextWrapping="Wrap"/>
           </StackPanel>
           <TextBlock Text="{Binding Message}" Foreground="{Binding MessageBrush}" TextWrapping="Wrap"
                      IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
@@ -215,7 +236,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:UnknownSurfaceViewModel">
                       <Grid ColumnDefinitions="*,200" ColumnSpacing="12" Margin="0,2">
-                        <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Text}" ToolTip.Tip="{Binding Detail}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                         <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:UnknownSurfaceViewModel.Choices}" SelectedItem="{Binding Choice}" HorizontalAlignment="Stretch"/>
                       </Grid>
                     </DataTemplate>
@@ -245,9 +266,9 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:AssumptionRowViewModel">
                 <Border BorderBrush="{StaticResource Tint}" BorderThickness="0,1,0,0" Padding="0,8">
-                  <Grid ColumnDefinitions="260,*,Auto,190" ColumnSpacing="12">
-                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Top"/>
-                    <StackPanel Grid.Column="1" Spacing="4">
+                  <Grid Classes="assumption" ColumnDefinitions="260,*,Auto,190" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                    <TextBlock Classes="name" Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Top"/>
+                    <StackPanel Classes="value" Spacing="4">
                       <TextBlock Text="{Binding Value}" Foreground="{Binding ValueInk}" TextWrapping="Wrap" IsVisible="{Binding !Editing}"/>
                       <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Choice}" IsVisible="{Binding IsChoice}" MinWidth="200"/>
                       <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Editing}">
@@ -504,13 +525,23 @@
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="10">
             <TextBlock Text="Drive: tee shots" FontSize="17" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding TerrainStatus}" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding DriveIntro}" Classes="muted" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding TerrainStatus}" Classes="muted small" TextWrapping="Wrap"/>
             <Expander Classes="howto" Header="How to read">
               <TextBlock Text="Aims from 60 left to 60 right of the game's aim marker, every 5 yds, 2,000 drives each with the same random draws. Each finish is valued in strokes gained against the baseline."
                        Classes="muted small" TextWrapping="Wrap"/>
             </Expander>
             <TextBlock Text="{Binding RunBlockers}" Foreground="{StaticResource Bad}" TextWrapping="Wrap" IsVisible="{Binding RunBlockers, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <Button Classes="primary" Content="Run drives" Command="{Binding RunCommand}" IsEnabled="{Binding CanRun}" HorizontalAlignment="Left" MinWidth="120"/>
+            <Border Background="{StaticResource WarnTint}" CornerRadius="8" Padding="14,10" IsVisible="{Binding Gate.IsEstimate}">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding Gate.Title}" FontWeight="SemiBold" Foreground="{StaticResource WarnInk}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Gate.Text}" Foreground="{StaticResource WarnInk}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="primary" Content="{Binding Gate.RunLabel}" Command="{Binding RunCommand}" IsEnabled="{Binding CanRun}" MinWidth="120"/>
+              <Button Content="{Binding Gate.ReviewLabel}" Command="{Binding ReviewEstimatesCommand}" IsVisible="{Binding Gate.IsEstimate}"/>
+            </StackPanel>
             <TextBlock Text="{Binding PreviousResultText}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding PreviousResultText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           </StackPanel>
         </Border>
@@ -535,8 +566,8 @@
           <Border Grid.Column="1" Classes="card" Padding="16" VerticalAlignment="Top">
             <StackPanel Spacing="10">
               <TextBlock Text="{Binding ResultTitle}" Classes="mono small" TextWrapping="Wrap"/>
-              <Border Classes="chip" Background="{StaticResource Tint}" HorizontalAlignment="Left" Padding="10,2">
-                <TextBlock Text="{Binding ResultBadge}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Muted}"/>
+              <Border Classes="resultbadge" Classes.estimated="{Binding ResultEstimated}" CornerRadius="10" HorizontalAlignment="Left" Padding="10,2">
+                <TextBlock Text="{Binding ResultBadge}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
               </Border>
               <TextBlock Text="{Binding BestText}" TextWrapping="Wrap" FontWeight="SemiBold"/>
               <Button Content="⋯" MinWidth="40" ToolTip.Tip="More" AutomationProperties.Name="More" HorizontalAlignment="Left">

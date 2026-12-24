@@ -20,6 +20,8 @@
     <AvaloniaResource Include="Assets\app.ico" />
     <!-- A small picture of each scorecard map and hole illustration style, for the Artwork page. -->
     <AvaloniaResource Include="Assets\Styles\*.jpg" />
+    <!-- A sample page of each product, for its page before it is built and its greyed tile on Course home. -->
+    <AvaloniaResource Include="Assets\Products\*.jpg" />
   </ItemGroup>
 
   <ItemGroup>

@@ -81,7 +81,7 @@ public partial class HoleSimViewModel
             var todo = new[] { "Hole", "Assumptions", "Live checks", "Terrain" }.Where((_, i) => !SetupDone()[i]).ToList();
             SectionHint = section == SetupSection ? "Done once per hole. Shots and Hole stay open, but warn while anything here is unconfirmed."
                 + (todo.Count > 0 ? $" Still to do: {string.Join(", ", todo)}." : "") : "";
-            SetupChip = done < 4 && section != SetupSection ? $"Set up {done} of 4 · results carry warnings" : "";
+            SetupChip = done < 4 && section != SetupSection ? $"Set up {done} of 4, results are estimates" : "";
             if (HoleNumbers.Count > 0 && SelectedHoleNumber != _hole) SelectedHoleNumber = _hole;
         }
         finally { _updatingNav = false; }

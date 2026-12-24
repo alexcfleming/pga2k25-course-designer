@@ -316,7 +316,7 @@ public partial class HoleSimViewModel : ObservableObject
     {
         var m = _model!;
         TeeButtons.Clear();
-        foreach (var t in m.Tees) { int i = t.Index; TeeButtons.Add(new TabViewModel($"{t.Name}  {t.Yards}", i == m.TeeIndex, () => SelectTee(i))); }
+        foreach (var t in m.Tees) { int i = t.Index; TeeButtons.Add(new TabViewModel(TeeWords(t.Name, t.Yards), i == m.TeeIndex, () => SelectTee(i))); }
         if (_pin > m.Pins.Count) _pin = 1;
         PinButtons.Clear();
         foreach (var p in m.Pins) { int n = p.Number; PinButtons.Add(new TabViewModel($"{n}  {p.Where}", n == _pin, () => SelectPin(n))); }
@@ -335,6 +335,10 @@ public partial class HoleSimViewModel : ObservableObject
         UpdateContext();
     }
 
+    /// <summary>"T4", 374 → "Tee 4, 374 yds"; a tee with a name of its own keeps it: "Blue, 374 yds".</summary>
+    public static string TeeWords(string name, int yards) =>
+        $"{(name.Length > 1 && name[0] == 'T' && name[1..].All(char.IsDigit) ? $"Tee {name[1..]}" : name)}, {yards} yds";
+
     void SetTreatment(int id, Ground? g)
     {
         _treatments[id] = g;
@@ -347,10 +351,13 @@ public partial class HoleSimViewModel : ObservableObject
         ContextText = $"Hole {_model.Number} · {_model.TeeLabel} · pin {_pin} · {(_player == "power" ? "Power Drive" : "Normal")} · no wind · seed {RunSettingsNow.Seed} · "
             + (Mode switch { TerrainMode.On => "terrain on", TerrainMode.Override => "terrain UNVERIFIED", _ => "flat ground" });
         BarNote = (Mode switch { TerrainMode.On => "terrain on", TerrainMode.Override => "terrain UNVERIFIED", _ => "flat ground" })
-            + $" · seed {RunSettingsNow.Seed}" + (_stamp is null ? "" : $" · saved {_stamp.ModifiedUtc.ToLocalTime():d MMM, HH:mm}");
+            + (_stamp is null ? "" : $" · saved {_stamp.ModifiedUtc.ToLocalTime():d MMM, HH:mm}");
+        SeedText = $"Random draws: seed {RunSettingsNow.Seed}. The same seed gives the same drives every time.";
         UpdateRunState();
     }
 
+    /// <summary>For the bar's Details.</summary>
+    [ObservableProperty] private string _seedText = "";
     [ObservableProperty] private string _pickSummary = "";
 
     // ───────── read back ─────────
@@ -395,7 +402,7 @@ public partial class HoleSimViewModel : ObservableObject
         foreach (var r in _sheet.Rows.Where(r => r.Group == Group)) AssumptionRows.Add(new AssumptionRowViewModel(r, RowChanged));
         int ph = _sheet.Rows.Count(r => r.IsPlaceholder && r.Confirmed);
         AssumptionProgress = $"{_sheet.ConfirmedCount} of {_sheet.Rows.Count} confirmed" + (ph > 0 ? $" · {ph} estimates accepted as they are" : "")
-            + (_sheet.AllConfirmed ? "." : ". The run stays locked until every row is confirmed.");
+            + (_sheet.AllConfirmed ? "." : ". Drives can run before every row is confirmed; their results are marked estimated.");
         UpdateRunState();
     }
 
@@ -440,6 +447,12 @@ public partial class HoleSimViewModel : ObservableObject
     // ───────── run ─────────
     [ObservableProperty] private bool _canRun;
     [ObservableProperty] private string _runBlockers = "";
+    /// <summary>What a run would rest on now; the drive page's note and buttons say it.</summary>
+    [ObservableProperty] private DriveGate _gate = DriveGate.For(false, false, 0, false, false);
+    [ObservableProperty] private string _driveIntro = "";
+    /// <summary>The result shown was run with something unconfirmed.</summary>
+    [ObservableProperty] private bool _resultEstimated;
+    [RelayCommand] private void ReviewEstimates() => Step = _sheet.AllConfirmed ? ReadBackStep : AssumptionsStep;
     [ObservableProperty] private bool _hasResults;
     [ObservableProperty] private Bitmap? _patternMap;
     [ObservableProperty] private string _resultTitle = "";
@@ -455,14 +468,11 @@ public partial class HoleSimViewModel : ObservableObject
 
     void UpdateRunState()
     {
-        var blockers = new List<string>();
-        if (_model is null) blockers.Add("the hole is still loading");
-        if (!ReadBackAccepted) blockers.Add("confirm the read-back (Set up › Hole)");
-        if (!_sheet.AllConfirmed) blockers.Add($"confirm the assumptions (Set up › Assumptions, {_sheet.Rows.Count - _sheet.ConfirmedCount} left)");
-        if (HasNewSave) blockers.Add("reload or set aside the new save");
-        if (_model?.Par == 3) blockers.Add("this is a par 3: play it under Shots › Tee shot");
-        CanRun = blockers.Count == 0 && !Busy;
-        RunBlockers = blockers.Count == 0 ? "" : "Before running: " + string.Join("; ", blockers) + ".";
+        Gate = DriveGate.For(_model is not null, ReadBackAccepted, _sheet.Rows.Count - _sheet.ConfirmedCount, HasNewSave, _model?.Par == 3);
+        CanRun = Gate.Blockers.Length == 0 && !Busy;
+        RunBlockers = Gate.Blockers;
+        var player = _sheet.Profile(_player);
+        DriveIntro = $"See where {player.Name} tee shots finish on this hole, carrying about {player.Carry:0} yds.";
         UpdateNav();
     }
 
@@ -486,7 +496,7 @@ public partial class HoleSimViewModel : ObservableObject
         _sheet.SavePriors(_priorsPath);
         Busy = true;
         Show("Running…");
-        var m = _model; var sheet = _sheet; int pin = _pin; string player = _player; var settings = RunSettingsNow; var terrain = CurrentTerrain(); double greenFriction = GreenFriction; var wind = HoleWindFor(m);
+        var m = _model; var sheet = _sheet; int pin = _pin; string player = _player; var settings = RunSettingsNow; var terrain = CurrentTerrain(); double greenFriction = GreenFriction; var wind = HoleWindFor(m); string estimated = Gate.Badge;
         Task.Run(() =>
         {
             try
@@ -512,14 +522,14 @@ public partial class HoleSimViewModel : ObservableObject
                 {
                     if (!ReferenceEquals(m, _model)) return;   // another hole or tee was picked while the drives ran
                     Busy = false; Show("");
-                    ShowResults(run, png, picks.Select(t => (t.Aim!.Aim, t.Colour)).ToList());
+                    ShowResults(run, estimated, png, picks.Select(t => (t.Aim!.Aim, t.Colour)).ToList());
                 });
             }
             catch (Exception ex) { Dispatcher.UIThread.Post(() => { Busy = false; Show($"The run failed: {ex.Message}", error: true); }); }
         });
     }
 
-    void ShowResults(GeometryRunResult run, byte[] png, IReadOnlyList<(double Aim, SKColor Colour)> shown)
+    void ShowResults(GeometryRunResult run, string estimated, byte[] png, IReadOnlyList<(double Aim, SKColor Colour)> shown)
     {
         var m = _model!;
         _lastRun = run;
@@ -529,15 +539,18 @@ public partial class HoleSimViewModel : ObservableObject
             PatternLegend.Add(new LegendItemViewModel($"aim {aim:+0;-0;0}{(aim == run.Best.Aim ? " (best)" : "")}", new SolidColorBrush(Color.FromRgb(c.Red, c.Green, c.Blue))));
         AimRows.Clear();
         foreach (var a in run.Aims) AimRows.Add(new AimRowViewModel(a, a == run.Best));
-        ResultTitle = $"{run.Player.Name} · {m.TeeLabel} · pin {run.Pin} · {run.Settings.SamplesPerAim:#,0} drives per aim · seed {run.Settings.Seed} · {_stamp!.ModifiedUtc.ToLocalTime():d MMM HH:mm} save" + (run.Wind.IsCalm ? "" : $" · wind {run.Wind.Label}");
+        ResultTitle = $"{run.Player.Name} · {m.TeeLabel} · pin {run.Pin} · {run.Settings.SamplesPerAim:#,0} drives per aim · {_stamp!.ModifiedUtc.ToLocalTime():d MMM HH:mm} save" + (run.Wind.IsCalm ? "" : $" · wind {run.Wind.Label}");
         ResultBadge = run.Terrain is null ? "Geometry only · estimated physics and a sparse secondary baseline"
             : run.Terrain.Label == "terrain unverified" ? "TERRAIN UNVERIFIED (override) · estimated physics and a sparse secondary baseline"
             : $"Terrain {run.Terrain.Label} · estimated physics and a sparse secondary baseline";
+        ResultEstimated = estimated.Length > 0;
+        if (ResultEstimated) ResultBadge = $"{estimated} · {ResultBadge}";
         var b = run.Best;
-        BestText = $"Best line {b.Aim:+0;-0;0} yds {(b.Aim >= 0 ? "right" : "left")} of the aim marker: {b.Share(Ground.Fairway):P0} fairway, {b.MeanYardsLeft:0} yds left on average, "
+        BestText = $"Best line {Math.Abs(b.Aim):0} yds {(b.Aim >= 0 ? "right" : "left")} of the aim marker: {b.Share(Ground.Fairway):P0} fairway, {b.MeanYardsLeft:0} yds left on average, "
             + $"{b.MeanSg:+0.000;-0.000} strokes gained off the tee (± {b.SgCi95:0.000}), {b.ExpectedStrokes:0.00} expected strokes for the hole.";
         RunNotes.Clear();
         foreach (var n in run.Notes) RunNotes.Add(n);
+        RunNotes.Add($"Random draws: seed {run.Settings.Seed}.");
         var ph = _sheet.PlaceholdersFor(run.Player.Id, run.Terrain is not null, !run.Wind.IsCalm).Select(r => r.Label).ToList();
         DependsText = ph.Count == 0 ? "" : $"Depends on {ph.Count} estimated values: {string.Join("; ", ph)}.";
         HasResults = true;
@@ -594,7 +607,8 @@ public sealed partial class UnknownSurfaceViewModel : ObservableObject
     public UnknownSurfaceViewModel(UnknownSurface u, Ground? current, Action<Ground?> set)
     {
         _set = set;
-        Text = u.Text;
+        Text = Words(u);
+        Detail = u.Text;
         _choice = current switch
         {
             Ground.HeavyRough => Choices[1], Ground.Rough => Choices[2], Ground.Bunker => Choices[3], Ground.Scrub => Choices[4], null => Choices[5], _ => Choices[0],
@@ -602,6 +616,10 @@ public sealed partial class UnknownSurfaceViewModel : ObservableObject
     }
 
     public string Text { get; }
+    /// <summary>The surface as the course file has it, for the tooltip.</summary>
+    public string Detail { get; }
+    /// <summary>What it is to a designer: the waste area by name, any other by its number in the file.</summary>
+    public static string Words(UnknownSurface u) => u.SurfaceId == Surfaces.Waste ? "Waste area near the line" : $"Surface {u.SurfaceId} near the line";
     [ObservableProperty] private string _choice;
     partial void OnChoiceChanged(string value) => _set(Array.IndexOf(Choices.ToArray(), value) switch
     {

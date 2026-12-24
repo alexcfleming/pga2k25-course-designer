@@ -55,11 +55,13 @@
   #hole .row { margin-top: 6px; display: flex; gap: 6px; }
   #panel { right: 14px; top: 14px; padding: 10px 12px; width: 190px; }
   #panel label { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; user-select: none; }
-  #panel input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; margin: 0; }
-  #panel .sun { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  #panel input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; margin: 0; flex: none; }
+  #panel h2 { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--gold); }
+  #panel [role=group] + [role=group] { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); }
+  #panel .sun { margin-top: 5px; }
   #panel .sun div { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; }
   #panel input[type=range] { width: 100%; accent-color: var(--gold); margin: 4px 0 0; }
-  #holes { left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: calc(100vw - 28px); }
+  #holes { left: 14px; right: 14px; bottom: 14px; width: fit-content; margin: 0 auto; padding: 6px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
   button { font: inherit; color: var(--ink); background: rgba(255, 255, 255, .08); border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; min-width: 32px; cursor: pointer; }
   button:hover { background: rgba(255, 255, 255, .18); }
   button.on { background: var(--gold); border-color: var(--gold); color: #1d2420; font-weight: 600; }
@@ -100,17 +102,23 @@
 </div>
 </div>
 <div id="panel" class="glass">
-  <label><input type="checkbox" id="tTrees" checked> Trees and bushes</label>
-  <label><input type="checkbox" id="tContours"> Contour lines</label>
-  <label><input type="checkbox" id="tRoutes" checked> Routing lines</label>
-  <label><input type="checkbox" id="tLabels" checked> Hole numbers</label>
-  <label><input type="checkbox" id="tShadows" checked> Shadows</label>
-  <label title="Within about 80 m of a green, show the greens book's own green there: its surface colours, contours, slope arrows and pins."><input type="checkbox" id="tGreens" checked> Greens book greens up close</label>
-  <label title="Made-up grass on native ground within about 75 m of the eye. The course file holds no grass, so it is for looks only."><input type="checkbox" id="tGrass" checked> Native grass up close</label>
-  <label id="wavesRow" style="display:none" title="The sea's swell and foam move. The page then draws all the time, so it uses more power. Ponds stay still."><input type="checkbox" id="tWaves"> Moving waves</label>
-  <label title="Warmer sun, cooler shade, shading where things meet the ground and softer highlights. Looks only: heights, edges and the greens book's colours stay the same."><input type="checkbox" id="tFinish" checked> Finished light</label>
-  <label title="Quiet wind, and the sea when it is near, while walking or flying. Made up for feel: it isn't the course's wind."><input type="checkbox" id="tAir" checked> Wind and sea sound</label>
-  <div class="sun"><div><span>Sun</span><span id="clock"></span></div><input type="range" id="sun" min="5.5" max="20.5" step="0.25"></div>
+  <div role="group" aria-labelledby="gCourse"><h2 id="gCourse">On the course</h2>
+    <label><input type="checkbox" id="tTrees" checked> Trees and bushes</label>
+    <label title="Made-up grass on native ground within about 75 m of the eye. The course file holds no grass, so it is for looks only."><input type="checkbox" id="tGrass" checked> Native grass up close</label>
+    <label title="Within about 80 m of a green, show the greens book's own green there: its surface colours, contours, slope arrows and pins."><input type="checkbox" id="tGreens" checked> Greens book greens up close</label>
+    <label id="wavesRow" style="display:none" title="The sea's swell and foam move. The page then draws all the time, so it uses more power. Ponds stay still."><input type="checkbox" id="tWaves"> Moving waves</label>
+  </div>
+  <div role="group" aria-labelledby="gGuides"><h2 id="gGuides">Guides</h2>
+    <label><input type="checkbox" id="tContours"> Contour lines</label>
+    <label><input type="checkbox" id="tRoutes" checked> Routing lines</label>
+    <label><input type="checkbox" id="tLabels" checked> Hole numbers</label>
+  </div>
+  <div role="group" aria-labelledby="gLight"><h2 id="gLight">Light and sound</h2>
+    <label><input type="checkbox" id="tShadows" checked> Shadows</label>
+    <label title="Warmer sun, cooler shade, shading where things meet the ground and softer highlights. Looks only: heights, edges and the greens book's colours stay the same."><input type="checkbox" id="tFinish" checked> Finished light</label>
+    <label title="Quiet wind, and the sea when it is near, while walking or flying. Made up for feel: it isn't the course's wind."><input type="checkbox" id="tAir" checked> Wind and sea sound</label>
+    <div class="sun"><div><span>Sun</span><span id="clock"></span></div><input type="range" id="sun" min="5.5" max="20.5" step="0.25"></div>
+  </div>
 </div>
 <div id="holes" class="glass"></div>
 <div id="read" class="glass"></div>

@@ -214,6 +214,44 @@ public class RoutingLabTests
         Assert.Equal(step, Pga2K25.Studio.Views.RoutingLabView.EdgeScrollStep(y, 800), 6);
 
     [Trait("Area", "Core")]
+    public class KeyAndComparison
+    {
+        [Fact]
+        public void Checks_compare_only_once_there_is_another_routing()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), $"routings-compare-{Guid.NewGuid():N}");
+            try
+            {
+                var lab = new Pga2K25.Studio.ViewModels.RoutingLabViewModel(CassimboPath, "Cassimbo", folder, "", folder);
+                Assert.False(lab.CanCompare);
+                Assert.NotEmpty(lab.Checks);
+                Assert.All(lab.Checks, c => Assert.Equal("", c.Theirs));
+
+                lab.MoveSlot(5, 2);   // starts Routing 1, now open beside the course order
+                Assert.True(lab.CanCompare);
+                Assert.Equal(["Course order"], lab.CompareNames);
+                Assert.Equal(("Routing 1", "Course order"), (lab.Checks[0].Mine, lab.Checks[0].Theirs));
+
+                lab.RoutingPills[0].SelectCommand.Execute(null);   // the course order: compared with the other, not itself
+                Assert.Equal(["Routing 1"], lab.CompareNames);
+                Assert.Equal(("Course order", "Routing 1"), (lab.Checks[0].Mine, lab.Checks[0].Theirs));
+            }
+            finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+        }
+
+        [Fact]
+        public void The_key_lists_the_marks_on_the_map_and_draws_each()
+        {
+            var all = RoutingMapKey.For(new ExposureLayers(true, true, true, true), anyOutOfPlay: true);
+            Assert.Equal(Enum.GetValues<RoutingMark>().Order(), all.Select(k => k.Mark).Order());
+            var bare = RoutingMapKey.For(ExposureLayers.None, anyOutOfPlay: false).Select(k => k.Mark);
+            Assert.Equal([RoutingMark.Par3, RoutingMark.Par4, RoutingMark.Par5, RoutingMark.Walk, RoutingMark.Clubhouse], bare);
+            var pictures = all.Select(k => Convert.ToBase64String(RoutingMapKey.RenderPng(k.Mark))).ToList();
+            Assert.Equal(pictures.Count, pictures.Distinct().Count());   // none blank, no two alike
+        }
+    }
+
+    [Trait("Area", "Core")]
     public class Undo
     {
         [Fact]

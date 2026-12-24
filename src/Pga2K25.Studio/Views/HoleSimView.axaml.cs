@@ -15,6 +15,7 @@ public partial class HoleSimView : UserControl
     public HoleSimView()
     {
         AvaloniaXamlLoader.Load(this);
+        SizeChanged += (_, e) => Classes.Set("narrow", e.NewSize.Width < 1000);
         // The bar's chips: picking a choice closes the chip's list.
         foreach (var chip in this.GetLogicalDescendants().OfType<Button>())
             if (chip.Flyout is Flyout { Content: Control list } fly)

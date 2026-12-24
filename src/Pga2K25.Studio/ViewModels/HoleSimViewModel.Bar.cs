@@ -18,8 +18,8 @@ public partial class HoleSimViewModel
     [ObservableProperty] private string _setupChip = "";
     [ObservableProperty] private bool _showBarDetails;
 
-    public string TeeChip => Chip(TeeButtons)?.Replace("  ", " · ") ?? "Tee";
-    public string PinChip => Chip(PinButtons) is { } p ? "Pin " + p.Replace("  ", " · ") : "Pin";
+    public string TeeChip => Chip(TeeButtons) ?? "Tee";
+    public string PinChip => Chip(PinButtons) is { } p ? "Pin " + p.Replace("  ", ", ") : "Pin";
     public string PlayerChip => Chip(PlayerButtons) ?? "Player";
     public string WindChip => Chip(WindButtons) ?? "Wind";
     public bool HasSetupChip => SetupChip.Length > 0;

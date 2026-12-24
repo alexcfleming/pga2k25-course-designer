@@ -48,13 +48,13 @@ public static class RoutingMap
         // Out-of-play holes: dashed grey corridors.
         using (var dash = Stroke(Grey, 1.4f * textScale))
         {
-            dash.PathEffect = SKPathEffect.CreateDash([5 * textScale, 4 * textScale], 0);
+            dash.PathEffect = OutOfPlayDash(textScale);
             foreach (var h in pool.Holes.Where(h => !playing.Contains(h.Id))) { using var path = p.Path(h.Route, false); canvas.DrawPath(path, dash); }
         }
         // Walks: dotted gold, green to next tee.
         using (var walk = Stroke(Gold, 1.6f * textScale))
         {
-            walk.PathEffect = SKPathEffect.CreateDash([1.5f * textScale, 3.5f * textScale], 0);
+            walk.PathEffect = WalkDots(textScale);
             for (int i = 0; i + 1 < report.Slots.Count; i++) canvas.DrawLine(p.Map(report.Slots[i].Hole.Green), p.Map(report.Slots[i + 1].Hole.BackTee), walk);
         }
         // Corridors in ink, greens as dots.
@@ -74,15 +74,8 @@ public static class RoutingMap
         if (e is not null) DrawExposure(canvas, rect, p, report, e, show, textScale);
         // Clubhouse.
         var club = p.Map(report.Clubhouse.At);
-        using (var house = new SKPaint { Color = Ink, IsAntialias = true })
-        {
-            float r = 6 * textScale;
-            using var glyph = new SKPath();
-            glyph.MoveTo(club.X - r, club.Y); glyph.LineTo(club.X, club.Y - r); glyph.LineTo(club.X + r, club.Y);
-            glyph.LineTo(club.X + r, club.Y + r); glyph.LineTo(club.X - r, club.Y + r); glyph.Close();
-            canvas.DrawPath(glyph, house);
-            Label(canvas, report.Clubhouse.Label, club.X + r + 3 * textScale, club.Y + r, 9 * textScale, Ink, SKTextAlign.Left, halo: true);
-        }
+        House(canvas, club, 6 * textScale);
+        Label(canvas, report.Clubhouse.Label, club.X + 9 * textScale, club.Y + 6 * textScale, 9 * textScale, Ink, SKTextAlign.Left, halo: true);
         // Badges: the routing's slot numbers, ringed by par; out-of-play holes by their club ordinal.
         foreach (var s in report.Slots) Badge(canvas, BadgeAt(p, s.Hole), s.Slot.ToString(), ParColour(s.Hole.Par), textScale, false);
         foreach (var h in pool.Holes.Where(h => !playing.Contains(h.Id))) Badge(canvas, BadgeAt(p, h), Ordinal(h.Id), Grey, textScale, true);
@@ -100,7 +93,7 @@ public static class RoutingMap
                 var col = b.Overlap ? Red : Amber;
                 bool on = On(ExposureLayers.Key(b));
                 using var dash = Stroke(col, (on ? 3.2f : 1.8f) * k);
-                dash.PathEffect = SKPathEffect.CreateDash([6 * k, 4 * k], 0);
+                dash.PathEffect = BufferDash(k);
                 canvas.DrawLine(a, c, dash);
                 Label(canvas, $"{b.Yards} yd", (a.X + c.X) / 2, (a.Y + c.Y) / 2 - 3 * k, (on ? 10 : 8.5f) * k, col, SKTextAlign.Center, bold: true, halo: true);
             }
@@ -143,6 +136,48 @@ public static class RoutingMap
             using (var f = new SKPaint { Color = WindAcross, IsAntialias = true }) canvas.DrawPath(tip, f);
             Label(canvas, $"wind from {from}°", centre.X, centre.Y + 38 * k, 8.5f * k, WindAcross, SKTextAlign.Center, halo: true);
         }
+    }
+
+    static SKPathEffect OutOfPlayDash(float k) => SKPathEffect.CreateDash([5 * k, 4 * k], 0);
+    static SKPathEffect WalkDots(float k) => SKPathEffect.CreateDash([1.5f * k, 3.5f * k], 0);
+    static SKPathEffect BufferDash(float k) => SKPathEffect.CreateDash([6 * k, 4 * k], 0);
+
+    /// <summary>One of the map's marks alone, for its key (<see cref="RoutingMapKey"/>): the same pens and glyphs as on the map.</summary>
+    internal static void DrawMark(SKCanvas canvas, RoutingMark mark, SKRect box)
+    {
+        var mid = new SKPoint(box.MidX, box.MidY);
+        void Line(SKColor colour, float width, SKPathEffect? dash)
+        {
+            using var pen = Stroke(colour, width);
+            pen.PathEffect = dash;
+            canvas.DrawLine(box.Left + 3, mid.Y, box.Right - 3, mid.Y, pen);
+        }
+        switch (mark)
+        {
+            case RoutingMark.Par3: Badge(canvas, mid, "", Par3, 1, false); break;
+            case RoutingMark.Par4: Badge(canvas, mid, "", Par4, 1, false); break;
+            case RoutingMark.Par5: Badge(canvas, mid, "", Par5, 1, false); break;
+            case RoutingMark.OutOfPlay: Line(Grey, 1.4f, OutOfPlayDash(1)); break;
+            case RoutingMark.Walk: Line(Gold, 1.6f, WalkDots(1)); break;
+            case RoutingMark.Clubhouse: House(canvas, mid, 6); break;
+            case RoutingMark.Sun: SunGlyph(canvas, mid, 5); break;
+            case RoutingMark.PlayCrossing: Cross(canvas, mid, Red, 6, 1); break;
+            case RoutingMark.WalkCrossing: Cross(canvas, mid, Amber, 6, 1); break;
+            case RoutingMark.Overlap: Line(Red, 1.8f, BufferDash(1)); break;
+            case RoutingMark.Tight: Line(Amber, 1.8f, BufferDash(1)); break;
+            case RoutingMark.WindInto: Line(WindInto, 2.6f, null); break;
+            case RoutingMark.WindDown: Line(WindDown, 2.6f, null); break;
+            case RoutingMark.WindAcross: Line(WindAcross, 2.6f, null); break;
+        }
+    }
+
+    static void House(SKCanvas canvas, SKPoint at, float r)
+    {
+        using var house = new SKPaint { Color = Ink, IsAntialias = true };
+        using var glyph = new SKPath();
+        glyph.MoveTo(at.X - r, at.Y); glyph.LineTo(at.X, at.Y - r); glyph.LineTo(at.X + r, at.Y);
+        glyph.LineTo(at.X + r, at.Y + r); glyph.LineTo(at.X - r, at.Y + r); glyph.Close();
+        canvas.DrawPath(glyph, house);
     }
 
     static void Cross(SKCanvas canvas, SKPoint at, SKColor col, float r, float k)

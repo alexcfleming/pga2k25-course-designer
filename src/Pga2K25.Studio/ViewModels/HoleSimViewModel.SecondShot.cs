@@ -88,7 +88,7 @@ public partial class HoleSimViewModel
         var m = _model!; var pinAt = m.Pins[_secondPin - 1].Frame;
         if (_secondFrom == "drive")
         {
-            if (_lastRun is null) return (null, "Run the tee shots in step 6 first; this plays from where the best line's drives typically finish.");
+            if (_lastRun is null) return (null, "Run drives first, under Shots › Drive; this plays from where the best line's drives typically finish.");
             var fins = _lastRun.Best.Samples.Where(s => s.Ground == Ground.Fairway).Select(s => s.Finish).ToList();
             if (fins.Count == 0) fins = _lastRun.Best.Samples.Select(s => s.Finish).ToList();
             var mid = fins.OrderBy(f => f.DistanceTo(pinAt)).ToList()[fins.Count / 2];

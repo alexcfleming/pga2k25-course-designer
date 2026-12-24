@@ -6,6 +6,8 @@
     <SolidColorBrush x:Key="Ground" Color="#F3F4F0"/>
     <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="Ink" Color="#18211C"/>
+    <!-- Placeholder text at full strength: the theme fades it below the 4.5 to 1 that reads easily -->
+    <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
     <SolidColorBrush x:Key="Muted" Color="#56605A"/>
     <SolidColorBrush x:Key="Hairline" Color="#DDE1DA"/>
     <SolidColorBrush x:Key="Control" Color="#C9CFC6"/>
@@ -152,6 +154,10 @@
       <Setter Property="Foreground" Value="{StaticResource AccentInk}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
+    <Style Selector="Button.nav.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentTint}"/>
+      <Setter Property="Foreground" Value="{StaticResource AccentInk}"/>
+    </Style>
 
     <Style Selector="TextBlock.icon">
       <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
@@ -203,6 +209,12 @@
     <Style Selector="TextBox, ComboBox">
       <Setter Property="BorderBrush" Value="{StaticResource Control}"/>
       <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="PlaceholderForeground" Value="{StaticResource Muted}"/>
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="PlaceholderForeground" Value="{StaticResource Muted}"/>
     </Style>
     <!-- A style in the gallery; ticked ones wear the accent -->
     <Style Selector="Border.styletile">

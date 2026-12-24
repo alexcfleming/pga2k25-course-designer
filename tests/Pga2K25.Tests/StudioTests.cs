@@ -271,6 +271,124 @@ public class StudioTests
     }
 
     [Fact]
+    public void Home_TheRowsStayPutWhileTheChecksRunAndWhateverTheyFind()
+    {
+        List<NextStep> With(int? open, bool failed = false) =>
+            NextStep.For(Home(new CourseExtras(), open: open, states: [("Hole sheets", ProductState.OlderThanSave), ("Yardage book", ProductState.NotBuilt)]) with { ChecksFailed = failed });
+        var waiting = With(null);
+        Assert.Equal("Checking the course…", waiting[1].Title);
+        Assert.False(waiting[1].Ready);
+        foreach (var after in new[] { With(7), With(1), With(0), With(null, failed: true) })
+        {
+            Assert.Equal(waiting.Count, after.Count);
+            Assert.All(waiting.Zip(after).Where((_, i) => i != 1), t => Assert.Equal(t.First.Title, t.Second.Title));
+            Assert.True(after[1].Ready);
+            Assert.Equal(WorkspaceViewModel.ReadinessSection, after[1].Section);
+        }
+        Assert.Equal("Review 7 checks", With(7)[1].Action);
+        Assert.Equal("Review 1 check", With(1)[1].Action);
+    }
+
+    [Fact]
+    public void Home_ArtworkWithNothingPickedIsOneRow()
+    {
+        (string, ProductState)[] none = [("Scorecard map", ProductState.NotBuilt), ("Hole illustrations", ProductState.NotBuilt)];
+        var row = NextStep.For(Home(new CourseExtras(), states: none))[^1];
+        Assert.Equal("No scorecard map or hole illustration styles picked", row.Title);
+        Assert.Equal($"{Products.ScorecardNames.Count} map styles and {Products.IllustrationNames.Count} illustration styles to choose from.", row.Detail);
+        Assert.Equal("Scorecard map", row.Section);
+        var one = NextStep.For(Home(new CourseExtras(), states: none[1]))[^1];
+        Assert.Equal("No hole illustration styles picked", one.Title);
+        Assert.Equal($"{Products.IllustrationNames.Count} styles to choose from.", one.Detail);
+    }
+
+    [Theory]
+    [InlineData(ProductState.Built, "18 pages", "18 pages")]
+    [InlineData(ProductState.OlderThanSave, "18 pages", "Older than save")]
+    [InlineData(ProductState.Unfinished, "", "Not finished")]
+    [InlineData(ProductState.NotBuilt, "", "Not built")]
+    [InlineData(ProductState.NotBuilt, "takes a few minutes", "Not built, takes a few minutes")]
+    public void Home_ATileSaysHowMuchIsBuiltOrWhyItIsNot(ProductState state, string detail, string line)
+    {
+        var tile = new ProductTileViewModel(Products.All[1], state, detail, () => { });
+        Assert.Equal(line, tile.Line);
+        Assert.Equal(state == ProductState.NotBuilt, tile.IsSample);
+    }
+
+    [Fact]
+    public void EveryProductHasASamplePicture_AndThoseWithOneLookSayWhatTheyAreFor()
+    {
+        string assets = Path.Combine(TestPaths.RepoRoot, "src", "Pga2K25.Studio", "Assets");
+        foreach (var p in Products.All)
+        {
+            string file = Path.Combine(assets, ProductSample.FileOf(p));
+            Assert.True(File.Exists(file), file);
+            Assert.Equal(p.StyleNames.Count == 0, ProductSample.For(p) is not null);
+        }
+        Assert.Equal(Products.All.Count(p => p.StyleNames.Count == 0), Directory.GetFiles(Path.Combine(assets, "Products")).Length);
+    }
+
+    [Fact]
+    public void AGreyedSampleHasNoColourLeft()
+    {
+        using var colour = File.OpenRead(Path.Combine(TestPaths.RepoRoot, "src", "Pga2K25.Studio", "Assets", "Products", "greens-book.jpg"));
+        using var grey = SkiaSharp.SKBitmap.Decode(ProductPictures.Greyed(colour));
+        for (int y = 0; y < grey.Height; y += 7)
+            for (int x = 0; x < grey.Width; x += 7)
+            {
+                var c = grey.GetPixel(x, y);
+                Assert.True(Math.Abs(c.Red - c.Green) <= 1 && Math.Abs(c.Green - c.Blue) <= 1, $"{x},{y}: {c}");
+                Assert.True(c.Green >= 100, "washed towards white");
+            }
+    }
+
+    [Theory]
+    [InlineData("[INFO] Drawn as DRAFT cards: 1 error(s) found.", "Drawn as DRAFT cards: 1 error found.")]
+    [InlineData("Hole sheet PDF (18 Letter page(s)): C:\\out\\Cassimbo\\Cassimbo - Hole Sheets.pdf", "Hole sheet PDF (18 Letter pages): Cassimbo - Hole Sheets.pdf")]
+    [InlineData("Read 3 page(s) of C:\\out\\Cassimbo", "Read 3 pages of the output folder")]
+    [InlineData("    layer contact sheet", "layer contact sheet")]
+    [InlineData("Hole 7: terrain and features", "Hole 7: terrain and features")]
+    public void BuildWords_ReadAsWordsAndNotAsALog(string line, string plain) => Assert.Equal(plain, BuildWords.Plain(line, "C:\\out\\Cassimbo"));
+
+    [Theory]
+    [InlineData("All", " links ", "No course has “links” in its name")]
+    [InlineData("In progress", "links", "No in progress course has “links” in its name")]
+    [InlineData("Blank", "", "No blank courses")]
+    public void Library_SaysWhatFoundNothing(string filter, string search, string words) => Assert.Equal(words, LibraryViewModel.NothingWords(filter, search));
+
+    [Fact]
+    public void Drives_RunOnEstimatesAndSaySo_ButNotWhenTheHoleCantBePlayed()
+    {
+        var fresh = DriveGate.For(loaded: true, holeChecked: false, unconfirmed: 83, newSave: false, par3: false);
+        Assert.Equal("", fresh.Blockers);
+        Assert.True(fresh.IsEstimate);
+        Assert.Equal("83 assumptions haven't been confirmed yet.", fresh.Title);
+        Assert.Equal(("Run drives with estimates", "Review 83 assumptions"), (fresh.RunLabel, fresh.ReviewLabel));
+        Assert.Equal("Estimated: 83 assumptions not confirmed, hole not checked in the game", fresh.Badge);
+
+        var hole = DriveGate.For(true, false, 0, false, false);
+        Assert.Equal(("Run drives", "Check the hole"), (hole.RunLabel, hole.ReviewLabel));
+        Assert.Contains("hole not checked", hole.Badge);
+        Assert.StartsWith("1 assumption hasn't", DriveGate.For(true, true, 1, false, false).Title);
+
+        var done = DriveGate.For(true, true, 0, false, false);
+        Assert.False(done.IsEstimate);
+        Assert.Equal("", done.Badge + done.Blockers + done.Title);
+        Assert.NotEqual("", DriveGate.For(false, true, 0, false, false).Blockers);
+        Assert.NotEqual("", DriveGate.For(true, true, 0, true, false).Blockers);
+        Assert.NotEqual("", DriveGate.For(true, true, 0, false, true).Blockers);
+    }
+
+    [Fact]
+    public void Simulator_NamesTeesAndSurfacesInWords()
+    {
+        Assert.Equal("Tee 4, 374 yds", HoleSimViewModel.TeeWords("T4", 374));
+        Assert.Equal("Blue, 374 yds", HoleSimViewModel.TeeWords("Blue", 374));
+        Assert.Equal("Waste area near the line", UnknownSurfaceViewModel.Words(new(Pga2K25.CourseFormat.Surfaces.Waste, "Waste", 25, 3)));
+        Assert.Equal("Surface 17 near the line", UnknownSurfaceViewModel.Words(new(17, "Unknown surface", 1, 0)));
+    }
+
+    [Fact]
     public void CourseStage_IsKeptWithTheCourse_AndStartsInProgress()
     {
         Assert.Equal("", new CourseExtras().Stage);

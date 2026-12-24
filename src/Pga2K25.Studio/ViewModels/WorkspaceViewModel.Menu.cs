@@ -133,7 +133,7 @@ public partial class WorkspaceViewModel
             }
             RefreshNextSteps();
         }
-        readiness.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ReadinessViewModel.OpenChecks) or nameof(ReadinessViewModel.HasReport)) Update(); };
+        readiness.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ReadinessViewModel.OpenChecks) or nameof(ReadinessViewModel.HasReport) or nameof(ReadinessViewModel.Busy)) Update(); };
         Update();
     }
 }
