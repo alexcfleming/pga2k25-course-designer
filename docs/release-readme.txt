@@ -246,6 +246,18 @@ USING IT
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
 
+NEW SINCE 7.2.0
+- 3D view: "Fly the hole", "Walk the hole" and "Walk the course" now sit
+  side by side, and a data card under them keeps up as you move. It
+  gives your view height, the yards from every tee set and how far the
+  ground below you is above or below each tee, and the yards and
+  elevation change to the front and center of the green. Yards are
+  straight lines, like a rangefinder. A small strip shows the hole's
+  ground and where you are on it.
+- Walking is now 6 ft above the ground (it was about 8). Flying keeps its
+  own height and can be paused and sped up or slowed down like a walk.
+- Tee markers in the 3D view have the colours saved with the course.
+
 NEW IN 7.2.0
 - Coded hole sheets: every hole sheet now prints a small square code at
   the bottom right, beside the north arrow. When you import a scan, the

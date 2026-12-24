@@ -29,7 +29,8 @@ public static class View3DBuilder
                     (scene.Plants.Count < scene.PlantsInFile ? $" (of about {scene.PlantsInFile:N0} in the file; thinned, or outside the model or in water)." : "."));
 
         string name = string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(coursePath) : course.Name;
-        string html = Html(scene, name, options, log, GreensJson(course, new GreensBookOptions(), name, log));
+        string html = Html(scene, name, options, log, GreensJson(course, new GreensBookOptions(), name, log),
+            teeNames: CourseHolesFile.Load(outputDir).Tees);
 
         Directory.CreateDirectory(outputDir);
         string baseName = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
@@ -69,8 +70,10 @@ public static class View3DBuilder
     /// <summary>
     /// The page for a scene already built, as text: Studio writes it where its web view can load it. With
     /// <paramref name="play"/> (a drone playthrough plan, as the hole sim writes it) the page opens as the playthrough.
+    /// <paramref name="teeNames"/> are the Holes card's, for the data card; without them the tees go by the game's saved colours.
     /// </summary>
-    public static string Html(Scene3D scene, string name, View3DOptions options, IProgress<string>? log = null, string? greens = null, string? play = null)
+    public static string Html(Scene3D scene, string name, View3DOptions options, IProgress<string>? log = null, string? greens = null, string? play = null,
+        IReadOnlyList<string>? teeNames = null)
     {
         var picture = GroundPicture.Build(scene, options);
         log?.Report($"Ground picture: {picture.Width:N0} × {picture.Height:N0} px ({picture.PixelsPerMetre:0.##} px/m), {picture.Jpeg.Length / 1024.0 / 1024:0.0} MB.");
@@ -80,7 +83,7 @@ public static class View3DBuilder
             .Replace("{{GREENS}}", greens ?? "null")
             .Replace("{{PLAY}}", (play ?? "null").Replace("</", "<\\/"))
             .Replace("/*{{PLAYTHROUGH}}*/", play is null ? "" : Resource("playthrough.js").Replace("/*{{SOUNDS}}*/", Sounds()))
-            .Replace("{{SCENE}}", SceneJson(scene, name))
+            .Replace("{{SCENE}}", SceneJson(scene, name, teeNames))
             .Replace("{{HEIGHTS}}", HeightsBase64(scene))
             .Replace("{{PICTURE}}", Convert.ToBase64String(picture.Jpeg))
             .Replace("{{KINDS}}", Convert.ToBase64String(picture.Kinds))
@@ -102,7 +105,19 @@ public static class View3DBuilder
         return Convert.ToBase64String(packed.GetBuffer(), 0, (int)packed.Length);
     }
 
-    static string SceneJson(Scene3D scene, string name)
+    /// <summary>Each tee set's name and marker colour, front to back; no colour where the file saved none, and the page picks one.</summary>
+    static IEnumerable<object> TeeSetInfo(CourseModel course, IReadOnlyList<string>? teeNames)
+    {
+        var colours = TeeSets.ColourNames(course);
+        return TeeSets.Names(course, teeNames).Select((name, i) => new { name, colour = i < colours.Count ? MarkerColour(colours[i]) : null });
+    }
+
+    static string? MarkerColour(string? name) => name switch
+    {
+        "Green" => "#3f8f52", "Black" => "#1d1d1d", "Blue" => "#2f62b5", "White" => "#f2f2f2", "Red" => "#c63d32", "Gold" => "#e2b93b", _ => null,
+    };
+
+    static string SceneJson(Scene3D scene, string name, IReadOnlyList<string>? teeNames)
     {
         var survey = scene.Survey;
         static double R(double v) => Math.Round(v, 2);
@@ -121,6 +136,7 @@ public static class View3DBuilder
             sun = TerrainMap.TerrainInk.SunDirection(survey.Course) is var (bearing, height) ? new[] { R(bearing), R(height) } : null,
             // Its path through the day (noon bearing, noon height), so the time slider moves the sun as the game would.
             sunPath = survey.Course.Atmosphere is { } atm ? new[] { R(atm.SunOrientation), R(atm.SunInclination) } : null,
+            teeSets = TeeSetInfo(survey.Course, teeNames),
             holes = survey.Holes.Select(h => new
             {
                 n = h.Hole.Number, par = h.Hole.Par, yards = h.Yards,
