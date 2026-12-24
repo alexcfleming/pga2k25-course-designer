@@ -81,6 +81,7 @@ public sealed class HoleSheetRenderer : TerrainInk
         if (sheet.Kind == HoleSheetLayout.Strip) DrawNotes(canvas, sheet, Scaled(sheet.NotesPoints));
         DrawHeader(canvas, courseName, sheet);
         DrawFooter(canvas, sheet, p, frameRect);
+        if (_sheet.Code && SheetCode.For(sheet, courseName) is { } code) DrawCode(canvas, code);
     }
 
     // ───────────────────────────── green inset ─────────────────────────────
@@ -561,7 +562,7 @@ public sealed class HoleSheetRenderer : TerrainInk
         double yardsPerInch = _u * 72 / p.PointsPerMetre * TerrainSurvey.YardsPerMetre;
         Text(canvas, $"1 in = {yardsPerInch:0} yds when printed at 100 %",
             bx, by + bh + 20 * u, 6 * u, _sansItalic, Grey);
-        DrawNorthArrow(canvas, new SKPoint(right - 14 * u, y0 + 14 * u), p.MapDirection(MapProjection.North));
+        DrawNorthArrow(canvas, new SKPoint(right - 11 * u, y0 + 14 * u), p.MapDirection(MapProjection.North));
 
         Text(canvas, $"Terrain from {s.Course.HeightStamps.Count:N0} height stamps; check critical grades in the game.",
             cols[2], y0 + 3 * rowH, 5.8f * u, _sansItalic, Grey);
@@ -569,6 +570,27 @@ public sealed class HoleSheetRenderer : TerrainInk
         if (credit)
             Text(canvas, _o.Credit.ToUpperInvariant(), cols[2], y0 + 4 * rowH, 6.2f * u, _serif, Grey, tracking: 1f * u);
         Text(canvas, Attribution.Text, cols[2], y0 + (credit ? 5 : 4) * rowH, 5.4f * u, _sans, Grey);
+    }
+
+    /// <summary>The sheet's code, for a scan of it to be placed by (<see cref="SheetCode"/>).</summary>
+    void DrawCode(SKCanvas canvas, SheetCode code)
+    {
+        const int n = SheetCode.Cells;
+        float cell = SheetCode.CellPoints * _u, left = SheetCode.Points.Left * _u, top = SheetCode.Points.Top * _u;
+        var cells = code.ToCells();
+        // Squares side by side are one bar, and bars overlap the next row a hair, so no pale seams show between them.
+        using var b = new SKPathBuilder();
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                if (!cells[y * n + x]) continue;
+                int from = x;
+                while (x + 1 < n && cells[y * n + x + 1]) x++;
+                b.AddRect(new SKRect(left + from * cell, top + y * cell, left + (x + 1) * cell, top + (y + 1.02f) * cell));
+            }
+        using var path = b.Detach();
+        using var ink = Fill(Ink);
+        canvas.DrawPath(path, ink);
     }
 
     void DrawNorthArrow(SKCanvas canvas, SKPoint c, SKPoint dir)
