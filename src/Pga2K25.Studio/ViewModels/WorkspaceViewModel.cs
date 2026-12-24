@@ -152,12 +152,13 @@ public partial class WorkspaceViewModel : ObservableObject
                 Render();
                 int keep = Holes.Any(h => h.Number == _selectedHole) ? _selectedHole : Holes.FirstOrDefault()?.Number ?? 0;
                 if (keep > 0) SelectHole(keep, centre: false);
-                if (survey.Holes.Count > 0 && Stage == CourseStage.Labels[0]) OpenReadiness();   // the home page says how many checks are open
+                if (survey.Holes.Count == 0) { _checksFailed = true; RefreshNextSteps(); }
+                else if (Stage == CourseStage.Labels[0]) OpenReadiness();   // the home page says how many checks are open
             });
         }
         catch (Exception ex)
         {
-            Dispatcher.UIThread.Post(() => { Loading = false; Status = $"Could not read the course: {ex.Message}"; });
+            Dispatcher.UIThread.Post(() => { Loading = false; Status = $"Could not read the course: {ex.Message}"; _checksFailed = true; RefreshNextSteps(); });
         }
     }
 

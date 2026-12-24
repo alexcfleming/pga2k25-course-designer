@@ -33,6 +33,11 @@ public partial class LibraryViewModel : ObservableObject
 
     public LibraryViewModel(MainViewModel main) => _main = main;
 
+    /// <summary>The search matches nothing under the filter picked: the page says so and offers the way back.</summary>
+    [ObservableProperty] private bool _nothingFound;
+    [ObservableProperty] private string _nothingFoundText = "";
+    [RelayCommand] private void ClearSearch() { _filter = "All"; Search = ""; BuildFilters(); Apply(); }
+
     partial void OnSearchChanged(string value) => Apply();
 
     public void Refresh()
@@ -95,6 +100,15 @@ public partial class LibraryViewModel : ObservableObject
         Courses.Clear();
         foreach (var c in _all)
             if (Shows(_filter, Search, c.KindLabel, c.Entry.Name, c.IsArchived)) Courses.Add(c);
+        NothingFound = Courses.Count == 0 && _all.Count > 0;
+        NothingFoundText = NothingWords(_filter, Search);
+    }
+
+    /// <summary>"No course has "links" in its name", with the filter named when one is picked.</summary>
+    public static string NothingWords(string filter, string search)
+    {
+        string kind = filter == "All" ? "" : filter.ToLowerInvariant() + " ";
+        return string.IsNullOrWhiteSpace(search) ? $"No {kind}courses" : $"No {kind}course has \u201c{search.Trim()}\u201d in its name";
     }
 
     /// <summary>Whether a card shows under a filter and search: archived courses only in the Archived view, the rest by kind.</summary>

@@ -9,7 +9,7 @@
     <!-- The views load their own XAML and look up named controls, so the name generator would only write a second copy. -->
     <AvaloniaNameGeneratorIsEnabled>false</AvaloniaNameGeneratorIsEnabled>
     <AssemblyName>CourseDesignerStudio</AssemblyName>
-    <Version>7.3.0</Version>
+    <Version>7.4.0</Version>
     <Product>Course Designer Studio</Product>
     <Authors>Alex C. Fleming</Authors>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
@@ -20,6 +20,8 @@
     <AvaloniaResource Include="Assets\app.ico" />
     <!-- A small picture of each scorecard map and hole illustration style, for the Artwork page. -->
     <AvaloniaResource Include="Assets\Styles\*.jpg" />
+    <!-- A sample page of each product, for its page before it is built and its greyed tile on Course home. -->
+    <AvaloniaResource Include="Assets\Products\*.jpg" />
   </ItemGroup>
 
   <ItemGroup>

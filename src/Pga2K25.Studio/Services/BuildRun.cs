@@ -121,7 +121,7 @@ public static class BuildRun
             catch (Exception ex)
             {
                 Program.LogCrash(ex);
-                results.Add(new(p.Name, BuildOutcome.Failed, Explain(ex), watch.Elapsed.TotalSeconds));
+                results.Add(new(p.Name, BuildOutcome.Failed, BuildWords.Plain(Explain(ex), context.OutputDir), watch.Elapsed.TotalSeconds));
             }
         }
         return new BuildSummary(results, all.Elapsed.TotalSeconds);

@@ -165,7 +165,17 @@
             <TextBlock Text="{Binding MapTitle}" Classes="mono small" TextWrapping="Wrap"/>
             <Image Name="MapImage" Source="{Binding Map}" Stretch="Uniform" MaxHeight="720" AutomationProperties.Name="Routing map" Cursor="Hand"/>
             <TextBlock Text="Drag a number onto another to swap those two holes in the order. Drag a grey hole onto a number to play it there instead." Classes="small" TextWrapping="Wrap"/>
-            <TextBlock Text="Numbers are the routing's slots, ringed by par (green 3, orange 4, violet 5). Dotted gold: the walk from each green to the next tee. Dashed grey: holes out of play. Sun marks: tee shots into a low sun. Red ✕: lines of play crossing; amber ✕: a walk across a line of play. Dashed red and amber: corridors under 70 and 100 yds apart. Wind colours each line red into the wind, green downwind, blue across." Classes="muted small" TextWrapping="Wrap"/>
+            <ItemsControl ItemsSource="{Binding MapKey}" AutomationProperties.Name="Map key">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MapKeyViewModel">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Image Source="{Binding Picture}" Width="34" Height="24"/>
+                    <TextBlock Text="{Binding Text}" Classes="small" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </Border>
 
@@ -209,7 +219,7 @@
         <Border Classes="card" Padding="12" VerticalAlignment="Top">
           <StackPanel Spacing="8">
             <TextBlock Text="Routing checks" FontWeight="SemiBold"/>
-            <StackPanel Orientation="Horizontal" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding CanCompare}">
               <TextBlock Text="Compare with" Classes="muted small" VerticalAlignment="Center"/>
               <ComboBox ItemsSource="{Binding CompareNames}" SelectedItem="{Binding CompareName}" MinWidth="160" AutomationProperties.Name="Compare with"/>
             </StackPanel>

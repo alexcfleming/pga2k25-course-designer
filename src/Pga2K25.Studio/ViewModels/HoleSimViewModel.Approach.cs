@@ -138,7 +138,7 @@ public partial class HoleSimViewModel
             case "tee":
                 return (new FramePoint(0, 0), true, $"From {m.Tee.Name}, {pinAt.Length:0} yds to pin {_approachPin}.");
             case "drive":
-                if (_lastRun is null) return (null, false, "Run the tee shots in step 6 first; this plays from where the best line's drives typically finish.");
+                if (_lastRun is null) return (null, false, "Run drives first, under Shots › Drive; this plays from where the best line's drives typically finish.");
                 var best = _lastRun.Best;
                 var finishes = best.Samples.Where(s => s.Ground == Ground.Fairway).Select(s => s.Finish).ToList();
                 if (finishes.Count == 0) finishes = best.Samples.Select(s => s.Finish).ToList();

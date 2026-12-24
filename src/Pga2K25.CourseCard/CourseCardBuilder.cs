@@ -106,7 +106,7 @@ public static class CourseCardBuilder
             throw new InvalidDataException($"Card build stopped: {errors.Count} error(s); see {report}. Nothing was corrected.");
         if (errors.Count > 0)
         {
-            log?.Report($"[INFO] Drawn as DRAFT cards: {errors.Count} error(s) are printed on every card. Nothing was corrected.");
+            log?.Report($"[INFO] Drawn as DRAFT cards: {(errors.Count == 1 ? "1 error is" : $"{errors.Count} errors are")} printed on every card. Nothing was corrected.");
             File.AppendAllLines(report, [$"[INFO] Drawn as DRAFT cards despite {errors.Count} error(s); each card carries a DRAFT line."]);
         }
 

@@ -91,11 +91,12 @@ Added in 5.0. Every figure comes from the course file and the Place card; nothin
   - Out-of-play holes dashed grey, with an ordinal badge ("19th").
   - The routing's slot numbers in badges ringed by par: green 3, orange 4, violet 5.
   - The clubhouse marker, with its source.
+  - **The key under the map** draws each mark as the map does, and lists only the marks the ticked layers can show (`RoutingMapKey`).
   - **Drag on the map:** drag a numbered badge onto another and the two holes swap places in the order. Drag a grey badge onto a number to play that hole in that slot. The target badge is ringed in gold while you drag.
 - **Right:**
   - **Routing cards:** name, tag, par, length, walks, and what's out of play.
   - **Selected routing:** rename, re-tag or delete it, and the two-tee start.
-  - **Routing checks:** the selected routing beside one other (the **Compare with** picker, course order to start), the same tee-shot runs, the exposure rows, then the same-par runs and the exposure **Issues**.
+  - **Routing checks:** the selected routing beside one other (the **Compare with** picker, course order to start; hidden when there is nothing else to compare with, since a routing is never compared with itself), the same tee-shot runs, the exposure rows, then the same-par runs and the exposure **Issues**.
 - **Suggest sequences…** opens the suggester (below). **Preview** shows a result on the map without saving; **Save as routing** names and saves it.
 - **Export routing card (PDF)** writes `<course> - Routing Card (<routing>).pdf` to the products folder and opens it.
 

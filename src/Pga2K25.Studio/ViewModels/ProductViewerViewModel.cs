@@ -45,7 +45,10 @@ public partial class ProductViewerViewModel : ObservableObject
     public string? DocumentText { get; }
     public bool HasDocument => DocumentText is not null;
     public bool NotBuilt => !Built && !ShowGallery;
-    public string NotBuiltText => $"{Name} {(Name is "Hole sheets" or "Course cards" ? "aren't" : "isn't")} built yet";
+    /// <summary>Before it is built, the page says what the product is for and shows a page of one.</summary>
+    public ProductSample? Sample => ProductSample.For(Product);
+    public Bitmap? SamplePicture => NotBuilt ? ProductPictures.Sample(ProductSample.FileOf(Product), grey: false) : null;
+    public string BuildNameLabel => $"Build {Name.ToLowerInvariant()}";
     /// <summary>A product that comes in styles is picked by picture, built or not.</summary>
     public bool HasGallery => Tiles.Count > 0;
     /// <summary>The gallery: every style there is, in the product's own order.</summary>

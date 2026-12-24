@@ -73,7 +73,7 @@ public partial class WorkspaceViewModel
                 if (_cancelBuild != cancel) return;   // a line that arrives after the build has ended
                 BuildCount = s.Total == 1 ? s.Product : $"{s.Number} of {s.Total} · {s.Product}";
                 BuildPercent = 100.0 * (s.Number - 1) / s.Total;
-                if (!cancel.IsCancellationRequested) Status = s.Line;
+                if (!cancel.IsCancellationRequested) Status = BuildWords.Plain(s.Line, OutputFolder);
                 if (s.Line.Length > 0) return;
                 Log.Add($"— {s.Product} —");   // a product is starting, so the one before it has its dot
                 RefreshProductSections(viewer: false);

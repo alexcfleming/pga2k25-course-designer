@@ -36,7 +36,7 @@
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Detail}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding HasDetail}"/>
                       </StackPanel>
-                      <Button Grid.Column="2" Content="{Binding Action}" Command="{Binding ActCommand}" VerticalAlignment="Center"/>
+                      <Button Grid.Column="2" Content="{Binding Action}" Command="{Binding ActCommand}" IsEnabled="{Binding Ready}" VerticalAlignment="Center"/>
                     </Grid>
                   </Border>
                 </DataTemplate>
@@ -67,15 +67,30 @@
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5" ColumnSpacing="10" RowSpacing="10"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:ProductTileViewModel">
-            <Button Classes="coursecard" Command="{Binding OpenCommand}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="{Binding Name}">
-              <StackPanel Margin="14,11" Spacing="3">
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                <StackPanel Orientation="Horizontal" Spacing="7">
-                  <Ellipse Width="9" Height="9" Fill="{Binding Fill}" Stroke="{Binding Edge}" StrokeThickness="1.5" VerticalAlignment="Center"/>
-                  <TextBlock Text="{Binding StateText}" Classes="muted small"/>
+            <Button Classes="coursecard" Command="{Binding OpenCommand}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="{Binding Tip}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="14,9,14,11" Spacing="3">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
+                    <Ellipse Width="9" Height="9" Fill="{Binding Fill}" Stroke="{Binding Edge}" StrokeThickness="1.5" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Line}" Classes="muted small" TextTrimming="CharacterEllipsis"/>
+                  </Grid>
                 </StackPanel>
-                <TextBlock Text="{Binding Detail}" Classes="muted small" TextTrimming="CharacterEllipsis"/>
-              </StackPanel>
+                <!-- The top of its first page; a greyed sample until it is built -->
+                <Border Height="128" Background="{StaticResource Tint}" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" ClipToBounds="True">
+                  <Panel>
+                    <Border>
+                      <Border.Background><ImageBrush Source="{Binding Picture}" Stretch="UniformToFill" AlignmentY="Top"/></Border.Background>
+                    </Border>
+                    <Border Background="{StaticResource Surface}" IsVisible="{Binding Words, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <TextBlock Text="{Binding Words}" FontSize="8" LineHeight="12" Foreground="{StaticResource Muted}" Margin="12,8,6,0" TextWrapping="NoWrap"/>
+                    </Border>
+                    <Border Classes="chip" Background="{StaticResource Surface}" Padding="8,1" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" IsVisible="{Binding IsSample}">
+                      <TextBlock Text="Sample" FontSize="11" Foreground="{StaticResource Muted}"/>
+                    </Border>
+                  </Panel>
+                </Border>
+              </DockPanel>
             </Button>
           </DataTemplate>
         </ItemsControl.ItemTemplate>

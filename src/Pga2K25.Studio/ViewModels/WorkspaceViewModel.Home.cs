@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Pga2K25.Studio.Services;
@@ -18,6 +20,8 @@ public partial class WorkspaceViewModel
     [ObservableProperty] private string _nothingNextText = "";
     [ObservableProperty] private string _productsSummary = "";
     Dictionary<string, ProductState> _states = [];
+    /// <summary>The course couldn't be read, so its checks will never run.</summary>
+    bool _checksFailed;
 
     public string HomeMeta => $"{CourseMeta.Replace(" · ", ", ")}. Last saved in the designer {CourseSaved:d MMM, h:mm tt}.";
 
@@ -35,6 +39,7 @@ public partial class WorkspaceViewModel
             extras.Stage = stage;
             Settings.Save();
             OnPropertyChanged();
+            if (stage.Length == 0 && _survey is { Holes.Count: > 0 }) OpenReadiness();   // a course back in progress is told about its checks
             RefreshNextSteps();
         }
     }
@@ -46,11 +51,48 @@ public partial class WorkspaceViewModel
         _states = states;
         ProductTiles.Clear();
         foreach (var p in Products.All)
-            ProductTiles.Add(new ProductTileViewModel(p.Name == ScorecardProduct ? "Scorecard maps" : p.Name, states[p.Name], TileDetail(p), () => Section = p.Name));
+            ProductTiles.Add(new ProductTileViewModel(p, states[p.Name], TileDetail(p), () => Section = p.Name));
+        PictureTiles();
         int built = states.Values.Count(s => s != ProductState.NotBuilt), stale = states.Values.Count(IsStale);
         ProductsSummary = $"{built} of {states.Count} built" + (stale > 0 ? $", {stale} older than the save" : "");
         OnPropertyChanged(nameof(HomeMeta));
         RefreshNextSteps();
+    }
+
+    int _pictureAsk;
+
+    /// <summary>
+    /// Puts each built product's own first page on its tile. A page not seen since it was written is read in the
+    /// background, one at a time (the sheets are large); one half written shows nothing until the build is done.
+    /// </summary>
+    void PictureTiles()
+    {
+        int ask = ++_pictureAsk;
+        var todo = new List<(ProductTileViewModel Tile, string Path)>();
+        foreach (var tile in ProductTiles.Where(t => t.IsBuilt))
+        {
+            // The newest style of a product with several, else its first page.
+            var page = Products.StylesOf(tile.Product, _place).FirstOrDefault()?.Pages[0] ?? Products.PagesOf(tile.Product, _place).FirstOrDefault();
+            if (page is null) { tile.Words = FirstLines(tile.Product); continue; }
+            tile.Picture = ProductPictures.Known(page.Path);
+            if (tile.Picture is null) todo.Add((tile, page.Path));
+        }
+        if (todo.Count == 0) return;
+        Task.Run(() =>
+        {
+            foreach (var (tile, path) in todo)
+            {
+                if (ask != _pictureAsk) return;   // the tiles have been made again since
+                if (ProductPictures.Read(path) is { } picture) Dispatcher.UIThread.Post(() => tile.Picture = picture);
+            }
+        });
+    }
+
+    /// <summary>The top of a text product (the course book), for its tile.</summary>
+    string FirstLines(ProductDefinition p)
+    {
+        try { return Products.PdfsOf(p, _place).FirstOrDefault() is { } file ? string.Join('\n', File.ReadLines(file).Where(l => l.Length > 0 && !l.StartsWith('|')).Take(14)) : ""; }
+        catch (IOException) { return ""; }
     }
 
     static bool IsStale(ProductState s) => s is ProductState.OlderThanSave or ProductState.Unfinished;
@@ -60,10 +102,9 @@ public partial class WorkspaceViewModel
         if (p.StyleNames.Count > 0)
         {
             int done = Products.StylesOf(p, _place).Count;
-            if (done > 0) return $"{done} of {p.StyleNames.Count} styles";
-            return p.CantBuild?.Invoke(Settings.ExtrasFor(Entry.Path, Entry.Id)) is null ? "Style picked" : "No style picked";
+            return done > 0 ? $"{done} of {p.StyleNames.Count} styles" : "";
         }
-        if (_states[p.Name] == ProductState.NotBuilt) return p.InBuildAll ? "" : "Takes a few minutes";
+        if (_states[p.Name] == ProductState.NotBuilt) return p.InBuildAll ? "" : "takes a few minutes";
         if (p.DocumentLabel is not null) return "Text";
         int pages = Products.PagesOf(p, _place).Count;
         return pages == 1 ? "1 page" : $"{pages} pages";
@@ -74,7 +115,7 @@ public partial class WorkspaceViewModel
         if (_states.Count == 0) return;
         NextSteps.Clear();
         foreach (var s in NextStep.For(new NextStepInputs(_states, Entry.Holes, Settings.ExtrasFor(Entry.Path, Entry.Id), CourseSaved,
-                     Readiness is { HasReport: true } r ? r.OpenChecks : null, Readiness?.PassText ?? "")))
+                     Readiness is { HasReport: true } r ? r.OpenChecks : null, Readiness?.PassText ?? "") { ChecksFailed = _checksFailed || Readiness is { HasReport: false, Busy: false } }))
             NextSteps.Add(new NextStepViewModel(s, () => Do(s)));
         NothingNext = NextSteps.Count == 0;
         NothingNextText = Stage == CourseStage.Labels[0] ? "Nothing is waiting: every product you've built matches the last save." : $"{Stage}. Every product you've built matches the last save.";
@@ -90,11 +131,18 @@ public partial class WorkspaceViewModel
 }
 
 /// <summary>What the home page's list goes by. <paramref name="OpenChecks"/> is null until the readiness checks have run.</summary>
-public sealed record NextStepInputs(IReadOnlyDictionary<string, ProductState> States, int Holes, CourseExtras Extras, DateTime Saved, int? OpenChecks, string Passing);
+public sealed record NextStepInputs(IReadOnlyDictionary<string, ProductState> States, int Holes, CourseExtras Extras, DateTime Saved, int? OpenChecks, string Passing)
+{
+    /// <summary>The checks stopped without a result, so there is nothing to wait for.</summary>
+    public bool ChecksFailed { get; init; }
+}
 
 /// <summary>One thing to do next: a set of products to <paramref name="Build"/>, or a <paramref name="Section"/> to open.</summary>
 public sealed record NextStep(ProductState Dot, string Title, string Detail, string Action, string Section, IReadOnlyList<string> Build)
 {
+    /// <summary>False for a row that is only holding its place: its button can't be used yet.</summary>
+    public bool Ready { get; init; } = true;
+
     /// <summary>
     /// What is waiting, most pressing first. A course marked finished or published is only told about products that have
     /// fallen behind its file; the nudges to pick, build and check are for a course still being worked on.
@@ -119,14 +167,25 @@ public sealed record NextStep(ProductState Dot, string Title, string Detail, str
             steps.Add(new(ProductState.OlderThanSave, "Course difficulty is older than this save", "It plays every hole and pin again, so it takes a few minutes.", "Open it", Products.DifficultyProduct, []));
         if (!working) return steps;
 
-        if (x.OpenChecks is > 0 and int open)
-            steps.Add(new(ProductState.OlderThanSave, $"{open} check{(open == 1 ? "" : "s")} to fix or mark deliberate", x.Passing, "Review them", WorkspaceViewModel.ReadinessSection, []));
+        // The checks take a while to run. Their row is there from the start and stays, whatever they find, so the rows
+        // under it don't move while the designer reaches for one.
+        steps.Add(x.OpenChecks switch
+        {
+            > 0 and int open => new(ProductState.OlderThanSave, $"{open} check{(open == 1 ? "" : "s")} to fix or mark deliberate", x.Passing, $"Review {open} check{(open == 1 ? "" : "s")}", WorkspaceViewModel.ReadinessSection, []),
+            0 => new(ProductState.Built, "No checks left to fix", x.Passing, "See the checks", WorkspaceViewModel.ReadinessSection, []),
+            _ when x.ChecksFailed => new(ProductState.NotBuilt, "The course couldn't be checked", "Publish readiness says why.", "See the checks", WorkspaceViewModel.ReadinessSection, []),
+            _ => new(ProductState.NotBuilt, "Checking the course…", "This row says what the checks find.", "See the checks", WorkspaceViewModel.ReadinessSection, []) { Ready = false },
+        });
         var missing = In(s => s == ProductState.NotBuilt);
         if (missing.Count > 0)
             steps.Add(new(ProductState.NotBuilt, missing.Count == 1 ? $"{missing[0]} isn't built yet" : $"{missing.Count} products aren't built yet",
                 missing.Count == 1 ? "" : string.Join(", ", missing) + ".", missing.Count == 1 ? "Build it" : $"Build these {missing.Count}", "", missing));
-        foreach (var p in Products.All.Where(p => p.StyleNames.Count > 0 && !Can(p) && x.States[p.Name] == ProductState.NotBuilt))
-            steps.Add(new(ProductState.NotBuilt, $"No {p.Name.ToLowerInvariant().TrimEnd('s')} styles picked", $"{p.StyleNames.Count} styles to choose from.", "Pick styles", p.Name, []));
+        // The two kinds of artwork share a page in the menu, so with neither picked they share a row.
+        var unpicked = Products.All.Where(p => p.StyleNames.Count > 0 && !Can(p) && x.States[p.Name] == ProductState.NotBuilt).OrderByDescending(p => p.StyleNames.Count).ToList();
+        if (unpicked.Count > 0)
+            steps.Add(new(ProductState.NotBuilt, $"No {string.Join(" or ", unpicked.Select(p => p.Name.ToLowerInvariant().TrimEnd('s')))} styles picked",
+                (unpicked.Count == 1 ? $"{unpicked[0].StyleNames.Count} styles" : string.Join(" and ", unpicked.Select(p => $"{p.StyleNames.Count} {p.Name.Split(' ')[^1].TrimEnd('s')} styles"))) + " to choose from.",
+                "Pick styles", unpicked[0].Name, []));
         return steps;
     }
 }
@@ -141,16 +200,34 @@ public sealed class NextStepViewModel(NextStep step, Action act)
     public IBrush Edge => StateLook.Edge(step.Dot);
     /// <summary>A build can't start while another runs; a page can always be opened.</summary>
     public bool Builds => step.Build.Count > 0;
+    public bool Ready => step.Ready;
     public IRelayCommand ActCommand { get; } = new RelayCommand(act);
 }
 
-/// <summary>A product on the home page: its state and how much of it there is. Clicking it opens its page.</summary>
-public sealed class ProductTileViewModel(string name, ProductState state, string detail, Action open)
+/// <summary>
+/// A product on the home page: its first page as a picture (a greyed sample until it is built), its state and how much of
+/// it there is. Clicking it opens its page.
+/// </summary>
+public sealed partial class ProductTileViewModel(ProductDefinition product, ProductState state, string detail, Action open) : ObservableObject
 {
-    public string Name { get; } = name;
-    public string Detail { get; } = detail;
-    public string StateText { get; } = state switch { ProductState.Built => "Up to date", ProductState.OlderThanSave => "Older than save", ProductState.Unfinished => "Not finished", _ => "Not built" };
+    public ProductDefinition Product { get; } = product;
+    public string Name { get; } = product.Name == "Scorecard map" ? "Scorecard maps" : product.Name;
+    public bool IsBuilt => state != ProductState.NotBuilt;
+    public bool IsSample => !IsBuilt;
+
+    /// <summary>What the dot stands for: how much is built, or in words why it isn't up to date.</summary>
+    public string Line { get; } = state switch
+    {
+        ProductState.OlderThanSave => "Older than save", ProductState.Unfinished => "Not finished",
+        ProductState.NotBuilt => detail.Length > 0 ? $"Not built, {detail}" : "Not built",
+        _ => detail.Length > 0 ? detail : "Up to date",
+    };
+    public string Tip { get; } = $"{product.Name}: {WorkspaceViewModel.Words(state)}";
     public IBrush Fill => StateLook.Fill(state);
     public IBrush Edge => StateLook.Edge(state);
+
+    [ObservableProperty] private Bitmap? _picture = state == ProductState.NotBuilt ? ProductPictures.Sample(ProductSample.FileOf(product), grey: true) : null;
+    /// <summary>The top of a text product, shown where the others have a picture.</summary>
+    [ObservableProperty] private string _words = "";
     public IRelayCommand OpenCommand { get; } = new RelayCommand(open);
 }
