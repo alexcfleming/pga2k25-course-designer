@@ -47,6 +47,7 @@ sealed class ScorecardSheet : IDisposable
         MapThemeKind.FieldGuide => FieldGuide(new(course, layers, options), scale),
         MapThemeKind.ArtisanPlan => ArtisanPlan(new(course, layers, options), scale),
         MapThemeKind.StrantzStyle => StrantzStyle(new(course, layers, options), scale),
+        MapThemeKind.LayeredWood => LayeredWood(new(course, layers, options), scale),
         MapThemeKind.OcmStyle => OcmStyle(new(course, layers, options), scale),
         MapThemeKind.HurdzanStyle => HurdzanStyle(new(course, layers, options), scale),
         MapThemeKind.Print1974 => Print1974(new(course, layers, options), scale),
@@ -118,6 +119,15 @@ sealed class ScorecardSheet : IDisposable
         DrawPdf = c => r.Draw(c, leatherAsImage: true),
         Draw = c => r.Draw(c),
         Summary = $"Strantz Style: rotated {r.Projection.RotationDegrees:0}°",
+    };
+
+    /// <summary>14 × 11 in landscape; the PDF is vector lettering over a picture of the wood.</summary>
+    static ScorecardSheet LayeredWood(LayeredWoodRenderer r, float scale) => new()
+    {
+        Renderer = r, Page = r.Page, Scale = scale, PdfTitle = "Layered Wood", PdfRasterDpi = 300,
+        DrawPdf = c => r.Draw(c, woodAsImage: true),
+        Draw = c => r.Draw(c),
+        Summary = $"Layered Wood: rotated {r.Projection.RotationDegrees:0}°, {r.CrownCount} tree crowns",
     };
 
     /// <summary>17 × 11 in landscape, with a vector PDF.</summary>

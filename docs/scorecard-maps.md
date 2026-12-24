@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -341,6 +341,22 @@ An ink routing plan in a tooled-leather frame (`MapThemeKind.StrantzStyle`, `Str
 - **Property line:** long dash and two dots, the same made-up outline round the holes as on the Course Portrait.
 - **Frame:** the title plate carries the course name (two lines when it is long), the club logo or a flag, and "GOLF COURSE" unless the name already says golf, links or club. The seal holds the designer credit, or the plan's month when there is none. The scorecard is stamped into the bottom rail: hole, yards from the back tees and par; out, in and total are summed from the holes, and up to nine holes print a total only. A course with no holes has a plain rail.
 - **Same every time:** the hand-drawn wander is seeded, so the same course always draws the same page.
+
+## Layered Wood
+
+The course as a laser-cut wooden wall map (`MapThemeKind.LayeredWood`, `LayeredWoodRenderer.cs` and `LayeredWoodRenderer.Sheet.cs`, CLI `--theme wood`). It follows the layered maps of The Golf Project Co., and every page prints "Inspired by @thegolfprojectco". Everything is drawn from the course file and in code; no reference artwork, club logo or lettering is used.
+
+- **Page:** 14 × 11 in landscape in a grey wooden frame. PNG at 300 dpi (4200 × 3300 px), and a PDF with vector lettering over a picture of the wood. The lettering is Quicksand (`fonts/wood`).
+- **The layers:** the land is bare birch. Each other board is seen down through a burnt-edged opening with a shadow from the upper left, in this order: sea (two depths), rough, fairway, ponds and creeks (two depths, cut through the turf), then bunkers in dark brown. The tree sheet lies on top. Lines of play, greens, tees, numbers and lettering are engraved.
+- **Wood:** the grain is made in code (`WoodGrain`) from fixed seeds, one board per layer.
+- **Placing:** the renderer tries turns up to 90° either way from north-up and keeps the largest scale at which no line of play, tee, green, fairway or bunker near play lies under the title or the facts corner (`IsOpen`). `--north-up` keeps north at the top. Scale stops at 1.5 page units to a metre, so a course of a few holes isn't blown up.
+- **Rough:** a dark green collar 10.5 to 26 m wide round the fairways, following drawn rough where there is some. It is a design choice, not the course's whole rough.
+- **Cut to size:** outlines are rounded like a cutter's path (`PageMask`). Gaps in rough and sand under 1,500 sq m are filled, unless fairway or green shows there. No bunker is left off.
+- **Trees:** a crown for each placed tree within 120 m of a line of play, unless it is already under another crown or has no room beside the turf, sand, water or tees. Crowns that touch join into one sheet. Bushes are never drawn as trees.
+- **Numbers:** on the hole's own fairway where there's room, else on bare birch beside the line of play.
+- **Lettering:** the course name, the place lines (or the subtitle), a north arrow, then length, par and the designer (left out when there is no credit). The original's rating and slope aren't in the course file, so neither prints. The scorecard along the foot adds up from the holes; a course with no holes has none.
+- **Clubhouse:** a plain symbol where the first clubhouse near play stands, left off if there's no room.
+- **Left off:** paths, waste areas, rocks and the club logo.
 
 ## Illustrated landscape
 
