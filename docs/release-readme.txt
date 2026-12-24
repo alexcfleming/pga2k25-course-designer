@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.3.0
+COURSE DESIGNER STUDIO - release 7.4.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -245,6 +245,33 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.4.0
+Course home:
+- Each product's tile shows its own first page. A product that isn't
+  built yet shows a grey page marked "Sample".
+- What's next stays still while the course is being checked, so the
+  button you reach for doesn't move.
+Products that aren't built yet show a sample page, what the product is
+for and what the build saves.
+Hole design simulator:
+- You can run drives before you confirm the assumptions: "Run drives
+  with estimates" does it, and "Review 83 assumptions" (or however many
+  are left) opens them. The results say "Estimated" and what wasn't
+  confirmed. Confirm and run again to clear it.
+- Plainer words in the bar ("Tee 4, 374 yds"). The random seed is now
+  under Details.
+- The notes beside the assumptions keep their width in a small window.
+Routing Lab: the map has a drawn key, and a routing is no longer
+compared with itself.
+3D view: the boxes in the panel are in three groups (On the course,
+Guides, Light and sound), and the hole buttons fit on one line.
+Small fixes:
+- The menu item you are on stays green when you point at it.
+- Hints inside boxes are darker and easier to read.
+- A library search that finds nothing says so, with "Show all courses"
+  to go back.
+- Build messages no longer show log text.
 
 NEW IN 7.3.0
 A better looking 3D view, with sound:
