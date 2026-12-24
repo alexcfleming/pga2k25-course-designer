@@ -183,7 +183,7 @@
     // ---- the heads-up display ----
     const css = document.createElement('style');
     css.textContent = `
-    .playing #title, .playing #panel, .playing #holes, .playing #read { display: none !important; }
+    .playing #left, .playing #panel, .playing #holes, .playing #read { display: none !important; }
     .hud { position: fixed; background: var(--glass); border: 1px solid var(--line); border-radius: 10px; backdrop-filter: blur(8px); color: var(--ink); }
     #hHead { left: 14px; top: 14px; padding: 10px 14px; max-width: 340px; }
     #hHead b { font-size: 17px; font-weight: 600; } #hHead div { color: var(--dim); font-size: 12px; margin-top: 2px; }

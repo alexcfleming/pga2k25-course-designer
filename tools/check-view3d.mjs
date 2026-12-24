@@ -111,27 +111,58 @@ try {
   check("a flick coasts and stops", Math.abs(drag.coast) > 2 && Math.abs(drag.coast) < 60 && drag.frames < 900, `${drag.coast.toFixed(1)}° in ${drag.frames} frames`);
   check("stopping before letting go doesn't coast", Math.abs(drag.still) < 1.5, `${drag.still.toFixed(2)}°`);
 
-  // Walk the course: starts, pauses on Space, carries on, ends on Esc and puts the contour setting back.
+  // Walk the course, with its data card: starts, pauses on Space, carries on, ends on Esc and puts the contour setting back.
   const walk = await js(`(() => {
     const v = view3d, key = k => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k === ' ' ? 'Space' : k, bubbles: true }));
     const contoursBefore = document.getElementById('tContours').checked;
     v.showHole(1); __step(200);
     document.getElementById('walk').click(); __step(360);
-    const w1 = v.walking(), st = v.state();
+    const w1 = v.walking(), st = v.state(), eye = document.getElementById('lvEye').textContent, card = getComputedStyle(document.getElementById('live')).display;
     key(' '); const sPaused = v.walking().s; __step(90); const w2 = v.walking();
-    const sayPaused = document.getElementById('walkSay').textContent;
+    const sayPaused = document.getElementById('lvMode').textContent;
     key(' '); __step(240); const w3 = v.walking();
-    return { sayPaused, started: !!w1, moved: w1 && w1.s, eye: st.p[1] - st.target.p[1], contoursOn: document.getElementById('tContours').checked,
-      paused: w2.paused, pausedMoved: w2.s - sPaused, resumedMoved: w3.s - sPaused, say: document.getElementById('walkSay').textContent, contoursBefore };
+    return { sayPaused, started: !!w1, moved: w1 && w1.s, eye, card, contoursOn: document.getElementById('tContours').checked,
+      paused: w2.paused, pausedMoved: w2.s - sPaused, resumedMoved: w3.s - sPaused, contoursBefore };
   })()`);
   check("walk starts and moves along the route", walk.started && walk.moved > 5, `${Math.round(walk.moved)} m in 6 s`);
+  check("the data card shows, with the eye 6 ft up", walk.card === "block" && walk.eye === "6 ft", walk.eye);
   check("walk turns 1 ft contours on", walk.contoursOn);
-  check("Space pauses the walk", walk.paused && walk.pausedMoved === 0, walk.sayPaused);
+  check("Space pauses the walk", walk.paused && walk.pausedMoved === 0 && walk.sayPaused.startsWith("Paused"), walk.sayPaused);
   check("Space carries the walk on", walk.resumedMoved > 5, `${Math.round(walk.resumedMoved)} m`);
   await shot("3 walking.png");
   const ended = await js(`(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); __step(30);
     return { walking: !!view3d.walking(), contours: document.getElementById('tContours').checked }; })()`);
   check("Esc ends the walk and restores contours", !ended.walking && ended.contours === walk.contoursBefore);
+
+  // The card's figures against the page's own ground and tees, worked out here, walking and flying; then a flight's
+  // pause, its height, moving to another hole part-way, and the stop at the green.
+  const tour = await js(`(() => {
+    const v = view3d, $ = id => document.getElementById(id), num = t => /level/.test(t) ? 0 : (/▼/.test(t) ? -1 : 1) * parseInt(t.replace(/[^0-9]/g, ''));
+    const draw = v.renderer.render; v.renderer.render = () => {};   // figures only: no pictures needed
+    const h = v.holes.find(x => x.par > 3) || v.holes[0], back = h.tees[h.tees.length - 1], out = { hole: h.n };
+    const rows = id => [...$(id).rows].map(r => ({ name: r.cells[0].innerText.trim(), yards: parseInt(r.cells[1].innerText), feet: num(r.cells[2].innerText) }));
+    const off = () => { const [x, y, z] = v.state().p, here = v.ground(x, -z), yd = p => Math.hypot(p[0] - x, p[1] + z) * 1.0936133, up = p => (v.ground(p[0], p[1]) - here) * 3.2808399;
+      const t = rows('lvTees'), g = rows('lvGreen'), c = g[g.length - 1];
+      return { rows: t.length === h.tees.length, name: t[0].name, worst: Math.max(Math.abs(t[0].yards - yd(back)), Math.abs(t[0].feet + up(back)), Math.abs(c.yards - yd(h.green)), Math.abs(c.feet - up(h.green)),
+        Math.abs(parseInt($('lvEye').textContent) - (y - here) * 3.2808399)), front: g.length === 2 ? g[0].yards < c.yards : null, eye: parseInt($('lvEye').textContent) }; };
+    const pause = () => { v.pauseWalk(true); __step(120); };
+    v.showHole(h.n); __step(200); $('walkHole').click(); __step(900); pause(); out.walk = off();
+    $('flyHole').click(); __step(200); pause(); out.fly = off(); out.contours = $('tContours').checked;
+    const s = v.walking().s; __step(60); out.held = v.walking().s === s; $('lvPause').click(); __step(30); out.on = v.walking().s > s;
+    const other = v.holes[v.holes.length - 1]; v.showHole(other.n); __step(5); out.moved = v.walking().mode === 'fly' && v.walking().hole === other.n;
+    $('walkHole').click(); out.buttons = ['flyHole', 'walkHole', 'walk'].map(id => $(id).textContent).join(' / ');
+    let n = 0; while (v.walking() && n < 9000) { __step(10); n += 10; }
+    out.ended = !v.walking() && getComputedStyle($('live')).display === 'none' && $('holeName').textContent.startsWith('Hole ' + other.n + ' ');
+    v.renderer.render = draw;
+    return out;
+  })()`);
+  check("the card's yards and feet are right, walking", tour.walk.rows && tour.walk.worst <= 1.1 && tour.walk.front !== false, `hole ${tour.hole}, ${tour.walk.name} tee, worst ${tour.walk.worst.toFixed(2)}`);
+  check("the card's yards and feet are right, flying", tour.fly.rows && tour.fly.worst <= 1.1, `worst ${tour.fly.worst.toFixed(2)}`);
+  check("flying is well above walking", tour.fly.eye > 20 && tour.walk.eye === 6, `${tour.fly.eye} ft and ${tour.walk.eye} ft`);
+  check("a flight pauses and carries on", tour.held && tour.on);
+  check("picking a hole flies on from it", tour.moved);
+  check("one button at a time says Stop", tour.buttons === "Fly the hole / Stop walking / Walk the course", tour.buttons);
+  check("Walk the hole stops at its own green", tour.ended);
 
   // Drives: made-up shots down the first hole's line replay to the end and clear.
   const drives = await js(`(() => {

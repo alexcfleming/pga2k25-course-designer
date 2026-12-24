@@ -69,6 +69,7 @@ public partial class WorkspaceViewModel
         OnPropertyChanged(nameof(ShowsHeightStrip));
         OnPropertyChanged(nameof(ShowsModelCheck));
         if (!Busy) Status = "";   // the last page's status line doesn't carry over
+        if (value == TerrainSection) RefreshView3D();   // tee names typed since the page was built
         if (value == HoleSimSection && HoleSim is null)
         {
             HoleSim = new HoleSimViewModel(Entry.Path, Entry.Name, OutputFolder) { Credit = Settings.Credit };

@@ -2,6 +2,7 @@ using System.Text;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Pga2K25.CourseFormat;
 using Pga2K25.TerrainMap;
 using Pga2K25.View3D;
 
@@ -25,6 +26,7 @@ public partial class WorkspaceViewModel
     [ObservableProperty] private Uri? _view3DPage;
 
     TerrainSurvey? _view3DSurvey;   // the survey the page was built from
+    IReadOnlyList<string> _view3DTees = [];   // and the tee names on its data card
     string? _view3DFile;
     int _view3DBuild;
 
@@ -58,8 +60,10 @@ public partial class WorkspaceViewModel
             View3DBuilding = true;
             return;
         }
-        if (ReferenceEquals(survey, _view3DSurvey)) return;
+        var teeNames = CourseHolesFile.Load(OutputFolder).Tees;
+        if (ReferenceEquals(survey, _view3DSurvey) && teeNames.SequenceEqual(_view3DTees)) return;
         _view3DSurvey = survey;
+        _view3DTees = teeNames;
         int build = ++_view3DBuild;
         string name = Entry.Name;
         // Close up, each green is the greens book's own, coloured as this course's greens book is.
@@ -78,7 +82,7 @@ public partial class WorkspaceViewModel
             {
                 var options = new View3DOptions();
                 string? greens = View3DBuilder.GreensJson(survey.Course, greensOptions, name);
-                string html = View3DBuilder.Html(Scene3D.From(survey, options), name, options, greens: greens);
+                string html = View3DBuilder.Html(Scene3D.From(survey, options), name, options, greens: greens, teeNames: teeNames);
                 Directory.CreateDirectory(View3DFolder);
                 string file = Path.Combine(View3DFolder, string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim() + ".html");
                 File.WriteAllText(file, html, new UTF8Encoding(false));

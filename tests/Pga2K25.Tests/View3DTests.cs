@@ -157,6 +157,22 @@ public class View3DTests
         Assert.InRange(PlantSpots.Of(course, singles + 20).Count, singles, singles + 40);
     }
 
+    [Fact]
+    public void Html_NamesTheTeesAsTheHolesCardDoesAndColoursThemAsTheGameSaved()
+    {
+        var scene = Scene3D.Build(Samples.Course("cassimbo.course"), Coarse());
+        List<(string?, string?)> Tees(IReadOnlyList<string>? names)
+        {
+            string html = View3DBuilder.Html(scene, "Cassimbo", Coarse(), teeNames: names);
+            using var doc = JsonDocument.Parse(Regex.Match(html, "<script id=\"scene\"[^>]*>(.*?)</script>", RegexOptions.Singleline).Groups[1].Value);
+            return doc.RootElement.GetProperty("teeSets").EnumerateArray().Select(t => (t.GetProperty("name").GetString(), t.GetProperty("colour").GetString())).ToList();
+        }
+        Assert.Equal([("Red", "#c63d32"), ("Green", "#3f8f52"), ("White", "#f2f2f2"), ("Blue", "#2f62b5")], Tees(null));
+        Assert.Equal([("Front", "#c63d32"), ("Club", "#3f8f52"), ("Medal", "#f2f2f2"), ("Tips", "#2f62b5")], Tees(["Front", "Club", "Medal", "Tips"]));
+        // Names for some of the sets can't be matched to them, so the colours stand.
+        Assert.Equal("Red", Tees(["Front", "Back"])[0].Item1);
+    }
+
     [Fact, Trait("Speed", "Slow")]
     public void Build_WritesOneSelfContainedPageWithTheGroundPackedInside()
     {
@@ -186,6 +202,11 @@ public class View3DTests
             Assert.Equal((result.Scene.Width, result.Scene.Depth), (nx, nz));
             Assert.Equal(result.Scene.Survey.Holes.Count, scene.RootElement.GetProperty("holes").GetArrayLength());
             Assert.Equal(result.Scene.Plants.Count * 4, scene.RootElement.GetProperty("plants").GetArrayLength());
+
+            // The data card's tee sets, front to back: one for each set the course has, all named.
+            var tees = scene.RootElement.GetProperty("teeSets");
+            Assert.Equal(result.Scene.Survey.Holes.Max(h => h.Hole.Tees.Count), tees.GetArrayLength());
+            Assert.All(tees.EnumerateArray(), t => Assert.NotEqual("", t.GetProperty("name").GetString()));
 
             // Heights: gzipped 16-bit steps between the lowest and highest ground, one per grid point.
             using var unpacked = new MemoryStream();

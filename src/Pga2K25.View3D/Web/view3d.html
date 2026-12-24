@@ -11,13 +11,40 @@
   canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
   canvas#view.dragging { cursor: grabbing; }
   .glass { position: fixed; background: var(--glass); border: 1px solid var(--line); border-radius: 10px; backdrop-filter: blur(8px); }
-  #title { left: 14px; top: 14px; padding: 10px 14px; max-width: min(420px, calc(100vw - 28px)); }
+  #left { position: fixed; left: 14px; top: 14px; bottom: 14px; width: min(400px, calc(100vw - 28px)); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+  #left .glass { position: static; pointer-events: auto; }
+  @media (max-width: 1540px), (max-height: 760px) { body:not(.hosted) #left { bottom: 104px; } }
+  #title { padding: 10px 14px; flex: none; }
+  #live { display: none; padding: 10px 14px 12px; min-height: 0; overflow-y: auto; font-variant-numeric: tabular-nums; }
+  #live.on { display: block; }
+  #live header { display: flex; justify-content: space-between; align-items: baseline; }
+  #live header b { font-size: 15px; }
+  #live header span { color: var(--dim); font-size: 12px; }
+  #live .stats { display: grid; grid-template-columns: 1fr 1.25fr 1fr; margin: 8px 0 2px; border: 1px solid var(--line); border-radius: 8px; }
+  #live .stats div { padding: 6px 10px; }
+  #live .stats div + div { border-left: 1px solid var(--line); }
+  #live .stats i { display: block; font-style: normal; color: var(--dim); font-size: 11.5px; }
+  #live .stats b { font-size: 17px; font-weight: 600; }
+  #live table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  #live th { text-align: right; font-weight: 400; color: var(--dim); font-size: 12px; padding: 9px 0 3px; }
+  #live th:first-child { text-align: left; color: var(--gold); font-weight: 600; font-size: 13px; }
+  #live td { padding: 3px 0; border-top: 1px solid rgba(255, 255, 255, .08); text-align: right; font-size: 14px; white-space: nowrap; }
+  #live td:first-child { text-align: left; }
+  #live td.y { font-weight: 600; font-size: 16px; }
+  #live td.y small, #live tr.off td { color: var(--dim); }
+  #live tr.off td.y { font-weight: 400; }
+  #live td.y small { font-weight: 400; font-size: 11.5px; margin-left: 3px; }
+  #live col.a { width: 31%; } #live col.b { width: 33%; } #live col.c { width: 36%; }
+  #live .dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); }
+  #live .up { color: #ffc27d; } #live .down { color: #8fd0ff; }
+  #live svg { display: block; width: 100%; height: 58px; margin-top: 10px; }
+  #live .keys { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--dim); font-size: 12px; }
+  #live .keys span { margin-left: auto; }
   #title h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .01em; }
   #title p { margin: 3px 0 0; color: var(--dim); font-size: 12px; }
   .hosted #title h1, .hosted #holes { display: none; }
-  .walkrow { margin-top: 8px; display: flex; gap: 10px; align-items: center; }
+  .walkrow { margin-top: 8px; display: flex; gap: 6px; align-items: center; }
   .walkrow button { flex: none; white-space: nowrap; }
-  #walkSay { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
   #shotsBox { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); display: none; }
   #shotsBox b { font-size: 14px; }
   #shotsBox .row { margin-top: 6px; display: flex; gap: 6px; }
@@ -43,14 +70,16 @@
   #read { left: 14px; bottom: 14px; padding: 6px 10px; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 150px; }
   #wait { position: fixed; inset: 0; display: grid; place-items: center; background: #dfe9ea; color: #24302b; font-size: 15px; z-index: 5; }
   @media (max-width: 760px) { #read { display: none; } #panel { width: 160px; } #title p { display: none; } }
+  #read:empty { display: none; }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
+<div id="left">
 <div id="title" class="glass">
   <h1>{{TITLE}}</h1>
   <p>Drag to orbit · right-drag to move · scroll to zoom · double-click to centre</p>
-  <div class="walkrow"><button id="walk" title="A walk of the routing near the ground, tee to green on every hole, with 1 ft contour lines. Space pauses and carries on, Esc stops, + and − change the pace.">Walk the course</button><span id="walkSay"></span></div>
+  <div class="walkrow"><button id="flyHole" title="Fly this hole from tee to green.">Fly the hole</button><button id="walkHole" title="Walk this hole from its back tee to the green at eye height, with 1 ft contour lines.">Walk the hole</button><button id="walk" title="Walk the whole routing at eye height, tee to green on every hole, with 1 ft contour lines.">Walk the course</button></div>
   <div id="shotsBox">
     <b id="shotsTitle"></b><div id="shotsFacts" style="color:var(--dim)"></div>
     <div id="shotsKey"></div>
@@ -58,8 +87,17 @@
   </div>
   <div id="hole">
     <b id="holeName"></b><div id="holeFacts" style="color:var(--dim)"></div>
-    <div class="row"><button data-view="tee">From the tee</button><button data-view="green">At the green</button><button data-view="fly">Fly the hole</button></div>
+    <div class="row"><button data-view="tee">From the tee</button><button data-view="green">At the green</button></div>
   </div>
+</div>
+<div id="live" class="glass">
+  <header><b id="lvMode"></b><span id="lvHole"></span></header>
+  <div class="stats"><div><i>View height</i><b id="lvEye"></b></div><div><i id="lvDatum">Ground below us</i><b id="lvGround"></b></div><div><i>Speed</i><b id="lvPace"></b></div></div>
+  <table><colgroup><col class="a"><col class="b"><col class="c"></colgroup><thead><tr><th>From the tees</th><th>yards</th><th>ground below us is</th></tr></thead><tbody id="lvTees"></tbody>
+  <thead><tr><th>To the green</th><th>yards</th><th>from ground below us</th></tr></thead><tbody id="lvGreen"></tbody></table>
+  <svg id="lvLine" viewBox="0 0 372 58" preserveAspectRatio="none"></svg>
+  <div class="keys"><button id="lvPause">Pause</button><button id="lvSlow" title="Slower (−)">−</button><button id="lvFast" title="Faster (+)">+</button><span>Space pauses · Esc stops</span></div>
+</div>
 </div>
 <div id="panel" class="glass">
   <label><input type="checkbox" id="tTrees" checked> Trees and bushes</label>
@@ -73,7 +111,7 @@
   <div class="sun"><div><span>Sun</span><span id="clock"></span></div><input type="range" id="sun" min="5.5" max="20.5" step="0.25"></div>
 </div>
 <div id="holes" class="glass"></div>
-<div id="read" class="glass">&nbsp;</div>
+<div id="read" class="glass"></div>
 <div id="greenKey" class="glass"><b id="greenKeyName"></b><div class="bar" id="greenKeyBar"></div><div class="ends"><span id="greenKeyLo"></span><span id="greenKeyHi"></span></div></div>
 <div id="wait">Building the model…</div>
 
@@ -443,6 +481,12 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
     out.push(pts[pts.length - 1]);
     return out;
   };
+  // A tee set's name and colour, front to back: the course's own, or the page's colours by place, back tee first.
+  const teeSets = Math.max(0, ...S.holes.map(h => h.tees.length));
+  const teeSet = (i, count) => {
+    const own = (S.teeSets || [])[i] || {};
+    return { name: own.name || (i === teeSets - 1 ? 'Back' : 'Tee ' + (i + 1)), colour: own.colour || '#' + TEES[(count - 1 - i) % TEES.length].toString(16).padStart(6, '0') };
+  };
   for (const h of S.holes) {
     const tee = h.tees.length ? h.tees[h.tees.length - 1] : h.route[0];
     h.line = [tee].concat(h.route.slice(1));
@@ -451,7 +495,7 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
     // One hole's model (the drone playthrough) holds only the markers standing on it: others would hang in the air.
     h.tees.forEach((t, i) => {
       if (!inside(t[0], t[1])) return;
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.7), new THREE.MeshLambertMaterial({ color: TEES[(h.tees.length - 1 - i) % TEES.length] }));
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.7), new THREE.MeshLambertMaterial({ color: teeSet(i, h.tees.length).colour }));
       box.position.copy(at(t[0], t[1], 0.17)); box.castShadow = true;
       furniture.add(box);
     });
@@ -643,33 +687,23 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
     const g = h.green, b = h.line[h.line.length - 2], dir = v3(g).sub(v3(b)).normalize();
     return { p: at(g[0], g[1], 0).addScaledVector(dir, -70).setY(ground(g[0], g[1]) + 16), l: at(g[0], g[1]) };
   }
-  function fly(h) {
-    const path = h.path, total = (path.length - 1) * 4, speed = 38, t0 = performance.now();
-    const pt = s => { const f = clamp(s / 4, 0, path.length - 1.001), i = f | 0, k = f - i; return [path[i][0] + (path[i + 1][0] - path[i][0]) * k, path[i][1] + (path[i + 1][1] - path[i][1]) * k]; };
-    hold(true);
-    const from = { p: TP.clone(), l: TL.clone() }, lead = 1200;
-    tau = FLIGHT;
-    anim = now => {
-      const ms = now - t0, s = Math.max(0, (ms - lead) / 1000 * speed);
-      const here = pt(s - 30), ahead = pt(Math.min(total, s + 70)), dir = v3(ahead).sub(v3(here));
-      if (dir.lengthSq() < 1) dir.copy(v3(path[path.length - 1]).sub(v3(path[path.length - 2])));
-      dir.normalize();
-      const p = at(here[0], here[1], 0).addScaledVector(dir, -18);
-      p.y = Math.max(ground(p.x, -p.z) + 7, ground(here[0], here[1]) + 13);
-      const l = at(ahead[0], ahead[1], 1);
-      const e = clamp(ms / lead, 0, 1), k = e * e * (3 - 2 * e);
-      TP.lerpVectors(from.p, p, k); TL.lerpVectors(from.l, l, k);
-      if (s >= total + 20) { glide(greenView(h), 1.6); return false; }
-      return false;
-    };
-    invalidate();
+  // Where the drone is and looks, s metres down the hole: the old Fly the hole path, unchanged.
+  function flyTargets(h, s) {
+    const path = h.path, total = (path.length - 1) * 4;
+    const pt = d => { const f = clamp(d / 4, 0, path.length - 1.001), i = f | 0, k = f - i; return [path[i][0] + (path[i + 1][0] - path[i][0]) * k, path[i][1] + (path[i + 1][1] - path[i][1]) * k]; };
+    const here = pt(s - 30), ahead = pt(Math.min(total, s + 70)), dir = v3(ahead).sub(v3(here));
+    if (dir.lengthSq() < 1) dir.copy(v3(path[path.length - 1]).sub(v3(path[path.length - 2])));
+    dir.normalize();
+    const p = at(here[0], here[1], 0).addScaledVector(dir, -18);
+    p.y = Math.max(ground(p.x, -p.z) + 7, ground(here[0], here[1]) + 13);
+    return { p, l: at(ahead[0], ahead[1], 1), end: total + 20 };
   }
 
-  // ---- walk the course: tee to green on every hole, near the ground, with 1 ft contour lines ----
+  // ---- walk a hole or the course: tee to green, 6 ft above the ground, with 1 ft contour lines ----
   // The route is each hole's line of play from its back tee, then a straight walk from the green to the next tee.
   // The walk moves the camera's target; the spring smooths the ground's bumps. Space pauses and carries on.
-  const EYE = 2.4, AHEAD = 38, LEAD = 1.6;   // metres above the ground, metres looked ahead, seconds to join the route
-  let walk = null, pace = 8;                 // metres a second on a hole; twice that between holes
+  const EYE = 6 / FT, AHEAD = 38, LEAD = 1.6;   // metres above the ground, metres looked ahead, seconds to join the route
+  let walk = null; const paces = { walk: 8, fly: 38 };                 // metres a second on a hole; twice that between holes
   const walkRoute = (() => {
     let pts = null, marks = null;
     return () => {
@@ -708,64 +742,137 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
     }
     return { p: at(here[0], here[1], EYE), l: at(ahead[0], ahead[1], EYE * 0.55) };
   }
-  const walkBtn = $('walk');
-  function startWalk(h) {
-    if (!S.holes.length) return;
-    const fine = { on: contour.on.value, step: contour.step.value, every: contour.every.value, ticked: $('tContours').checked };
-    contour.step.value = 1 / FT; contour.every.value = 5; contour.on.value = 1; $('tContours').checked = true;
-    hold(true); tau = 0.35;
-    walk = { s: 0, paused: false, lead: 0, from: { p: TP.clone(), l: TL.clone() }, fine, hole: null };
-    if (h) jumpWalk(h);
-    walkBtn.textContent = 'Stop walking'; walkBtn.classList.add('on');
-    invalidate();
+
+  // A tour is a walk or a flight, of one hole (`only`) or of the course. `s` is metres along the walk's route, or
+  // along the hole for a flight.
+  const BUTTONS = { flyHole: ['Fly the hole', 'Stop flying'], walkHole: ['Walk the hole', 'Stop walking'], walk: ['Walk the course', 'Stop walking'] };
+  const targetsOf = () => walk.mode === 'fly' ? flyTargets(walk.hole, walk.s) : walkTargets(walk.s);
+  const markOf = h => walkRoute().marks.find(x => x.h === h);
+  function setButtons() {
+    const on = walk && (walk.mode === 'fly' ? 'flyHole' : walk.only ? 'walkHole' : 'walk');
+    for (const id in BUTTONS) { $(id).textContent = BUTTONS[id][id === on ? 1 : 0]; $(id).classList.toggle('on', id === on); }
+    $('live').classList.toggle('on', !!walk);
+    if (walk) $('read').textContent = '';
   }
+  function startTour(mode, only, h) {
+    if (!S.holes.length) return;
+    if (walk) endWalk(false);
+    const fine = { on: contour.on.value, step: contour.step.value, every: contour.every.value, ticked: $('tContours').checked };
+    if (mode === 'walk') { contour.step.value = 1 / FT; contour.every.value = 5; contour.on.value = 1; $('tContours').checked = true; }
+    hold(true); tau = mode === 'fly' ? FLIGHT : 0.35;
+    walk = { mode, only, s: 0, paused: false, lead: 0, from: { p: TP.clone(), l: TL.clone() }, fine, hole: null };
+    if (h || only) jumpWalk(h || S.holes[0]);
+    setButtons(); invalidate();
+  }
+  const startWalk = h => startTour('walk', false, h);
   function jumpWalk(h) {
-    const m = walkRoute().marks.find(x => x.h === h);
-    if (!m) return;
-    walk.s = m.tee; walk.lead = 0; walk.from = { p: P.clone(), l: L.clone() }; walk.paused = false;
+    walk.hole = h; showHoleFacts(h);
+    walk.s = walk.mode === 'fly' ? 0 : markOf(h).tee; walk.lead = 0; walk.from = { p: P.clone(), l: L.clone() }; walk.paused = false;
+    hold(true); tau = walk.mode === 'fly' ? FLIGHT : 0.35;
     invalidate();
   }
   function endWalk(finished) {
     if (!walk) return;
-    const f = walk.fine;
+    const f = walk.fine, was = walk;
     contour.step.value = f.step; contour.every.value = f.every; contour.on.value = f.on; $('tContours').checked = f.ticked;
-    walk = null; tau = HAND;
-    walkBtn.textContent = 'Walk the course'; walkBtn.classList.remove('on');
-    $('walkSay').textContent = '';
-    if (finished) choose(null); else { hold(true); invalidate(); }
-  }
-  function sayWalk() {
-    const { marks } = walkRoute(), m = marks.filter(x => x.from <= walk.s).pop() || marks[0];
-    if (walk.hole !== m.h) { walk.hole = m.h; showHoleFacts(m.h); }
-    const yds = Math.max(0, Math.round((m.green - walk.s) * 1.0936));
-    const where = walk.s < m.tee ? 'walking to the ' + ordinal(m.h.n) + ' tee' : 'hole ' + m.h.n + ' · ' + yds + ' yds to the green';
-    $('walkSay').textContent = walk.paused ? 'Paused · ' + where + ' · Space to carry on, Esc to stop'
-      : where[0].toUpperCase() + where.slice(1) + ' · ' + Math.round(pace * 2.237) + ' mph · Space to pause';
+    walk = null; tau = HAND; setButtons();
+    if (finished) was.only ? glide(greenView(was.hole), 1.6) : choose(null); else { hold(true); invalidate(); }
   }
   const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   function walkStep(dt) {
-    const { pts } = walkRoute(), end = pts[pts.length - 1].s;
+    const pace = paces[walk.mode];
     if (!walk.paused) {
-      if (walk.lead < 1) walk.lead = Math.min(1, walk.lead + dt / LEAD);
-      else walk.s += dt * pace * (routeAt(walk.s).between ? 2 : 1);
+      if (walk.lead < 1) walk.lead = Math.min(1, walk.lead + dt / (walk.mode === 'fly' ? 1.2 : LEAD));
+      else walk.s += dt * pace * (walk.mode === 'walk' && routeAt(walk.s).between ? 2 : 1);
     }
-    const t = walkTargets(walk.s), k = walk.lead * walk.lead * (3 - 2 * walk.lead);
+    if (walk.mode === 'walk' && !walk.only) {
+      const { marks } = walkRoute(), m = marks.filter(x => x.from <= walk.s).pop() || marks[0];
+      if (walk.hole !== m.h) { walk.hole = m.h; showHoleFacts(m.h); }
+    }
+    const t = targetsOf(), k = walk.lead * walk.lead * (3 - 2 * walk.lead);
     if (!walk.paused) { TP.lerpVectors(walk.from.p, t.p, k); TL.lerpVectors(walk.from.l, t.l, k); }
-    sayWalk();
+    const end = walk.mode === 'fly' ? t.end : walk.only ? markOf(walk.hole).green : walkRoute().pts[walkRoute().pts.length - 1].s;
     if (walk.s >= end) endWalk(true);
   }
   function pauseWalk(paused) {
     if (!walk || walk.paused === paused) return;
     walk.paused = paused;
     if (!paused) {   // carry on: rejoin the route smoothly if the view was moved while paused
-      const t = walkTargets(walk.s);
+      const t = targetsOf();
       walk.from = { p: P.clone(), l: L.clone() };
       walk.lead = P.distanceTo(t.p) + L.distanceTo(t.l) > 4 ? 0 : 1;
-      hold(true); tau = 0.35;
+      hold(true); tau = walk.mode === 'fly' ? FLIGHT : 0.35;
     }
-    sayWalk(); invalidate();
+    invalidate();
   }
-  walkBtn.onclick = () => { walkBtn.blur(); walk ? endWalk(false) : startWalk(current); };
+  function setPace(up) { paces[walk.mode] = clamp(paces[walk.mode] * (up ? 1.4 : 1 / 1.4), 2, 60); invalidate(); }
+  const press = (id, fn) => { $(id).onclick = () => { $(id).blur(); $(id).classList.contains('on') ? endWalk(false) : fn(); }; };
+  press('walk', () => startTour('walk', false, current));
+  press('walkHole', () => startTour('walk', true, current));
+  press('flyHole', () => startTour('fly', true, current));
+  $('lvPause').onclick = () => { $('lvPause').blur(); pauseWalk(!walk.paused); };
+  $('lvSlow').onclick = () => { $('lvSlow').blur(); setPace(false); };
+  $('lvFast').onclick = () => { $('lvFast').blur(); setPace(true); };
+
+  // ---- the data card: everything is measured from the ground point straight below the eye ----
+  const YD = 1.0936133;
+  // How far down the hole a point is (m along the line of play; below zero behind the back tee).
+  function progress(h, x, z) {
+    let best = Infinity, out = 0, s = 0;
+    for (let i = 0; i + 1 < h.line.length; i++) {
+      const a = h.line[i], b = h.line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1e-6;
+      const raw = ((x - a[0]) * dx + (z - a[1]) * dz) / len, t = clamp(raw, i ? 0 : -1e4, i + 2 < h.line.length ? len : 1e4);
+      const d = Math.hypot(x - a[0] - dx / len * t, z - a[1] - dz / len * t);
+      if (d < best) { best = d; out = s + t; }
+      s += len;
+    }
+    return out;
+  }
+  // The green's front: where the line of play comes onto it, as in the yardage book; its centre is the hole's own.
+  const spots = new Map();
+  function spotsOf(h) {
+    if (spots.has(h)) return spots.get(h);
+    const c = h.green, b = h.line[h.line.length - 2], len = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1, d = [(c[0] - b[0]) / len, (c[1] - b[1]) / len];
+    const g = GB && GB.greens.find(q => q.hole === h.n);
+    let front = null;
+    if (g) {
+      const pl = g.place, lo = Math.min(...g.outline.map(([u, v]) => (pl.x + u * pl.rx + v * pl.fx - c[0]) * d[0] + (pl.z + u * pl.rz + v * pl.fz - c[1]) * d[1]));
+      front = [c[0] + d[0] * lo, c[1] + d[1] * lo];
+    }
+    const tees = h.tees.map((t, i) => ({ at: t, ...teeSet(i, h.tees.length), s: progress(h, t[0], t[1]) })).reverse();
+    const profile = h.path.map(p => ground(p[0], p[1]));
+    let total = 0;
+    for (let k = 0; k + 1 < h.line.length; k++) total += Math.hypot(h.line[k + 1][0] - h.line[k][0], h.line[k + 1][1] - h.line[k][1]);
+    const out = { front, centre: c, tees, profile, frontS: front && progress(h, front[0], front[1]), total };
+    spots.set(h, out);
+    return out;
+  }
+  const signed = (feet, up, down) => feet === 0 ? 'level' : '<span class="' + (feet > 0 ? 'up">▲ ' : 'down">▼ ') + Math.abs(feet) + ' ft ' + (feet > 0 ? up : down) + '</span>';
+  let cardDue = 0;
+  function dataCard(now) {
+    if (!walk || !walk.hole || now < cardDue) return;
+    cardDue = walk.paused ? 0 : now + 80;
+    const h = walk.hole, q = spotsOf(h), x = P.x, z = -P.z, here = ground(x, z), s = progress(h, x, z), feet = v => Math.round(v * FT);
+    const coming = walk.mode === 'walk' && !walk.only && walk.s < markOf(h).tee;
+    $('lvMode').textContent = (walk.paused ? 'Paused · ' : '') + (coming ? 'Walking to the ' + ordinal(h.n) + ' tee' : (walk.mode === 'fly' ? 'Flying' : 'Walking') + ' hole ' + h.n);
+    $('lvHole').textContent = 'par ' + h.par + ' · ' + h.yards + ' yds';
+    $('lvEye').textContent = feet(P.y - here) + ' ft';
+    $('lvGround').textContent = feet(here - S.datum) + ' ft';
+    $('lvPace').textContent = Math.round(paces[walk.mode] * 2.237 * (coming ? 2 : 1)) + ' mph';
+    $('lvPause').textContent = walk.paused ? 'Carry on' : 'Pause';
+    const row = (name, p, tag, off, text) => '<tr' + (off ? ' class="off"' : '') + '><td>' + name + '</td><td class="y">' + Math.round(Math.hypot(p[0] - x, p[1] - z) * YD) + (tag ? '<small>' + tag + '</small>' : '') + '</td><td>' + text + '</td></tr>';
+    $('lvTees').innerHTML = q.tees.map(t => { const ahead = s < t.s - 1; return row('<span class="dot" style="background:' + t.colour + '"></span>' + escape(t.name), t.at, ahead ? 'ahead' : '', ahead, signed(feet(here - ground(t.at[0], t.at[1])), 'above', 'below')); }).join('');
+    const past = q.front && s > q.frontS + 1;
+    $('lvGreen').innerHTML = (q.front ? row('Front', q.front, past ? 'behind' : '', past, signed(feet(ground(q.front[0], q.front[1]) - here), 'up', 'down')) : '')
+      + row('Center', q.centre, '', false, signed(feet(ground(q.centre[0], q.centre[1]) - here), 'up', 'down'));
+    // The hole's ground from the back tee to the green's centre, and where we are on it.
+    const W = 372, lo = Math.min(...q.profile), hi = Math.max(lo + 20 / FT, ...q.profile), X = d => 6 + clamp(d / q.total, 0, 1) * (W - 12), Y = v => 47 - clamp((v - lo) / (hi - lo), -.1, 1.1) * 30;
+    const pts = q.profile.map((v, i) => X(i / (q.profile.length - 1) * q.total).toFixed(1) + ',' + Y(v).toFixed(1)).join(' '), gx = X(q.frontS == null ? q.total : q.frontS), me = X(s);
+    $('lvLine').innerHTML = '<polygon points="6,57 ' + pts + ' ' + (W - 6) + ',57" fill="rgba(255,255,255,.13)"/><polyline points="' + pts + '" fill="none" stroke="#dfe7e1" stroke-width="1.5"/>'
+      + '<line x1="' + gx + '" x2="' + (W - 6) + '" y1="' + Y(q.profile[q.profile.length - 1]) + '" y2="' + Y(q.profile[q.profile.length - 1]) + '" stroke="#69c56f" stroke-width="4"/>'
+      + '<line x1="' + me + '" x2="' + me + '" y1="4" y2="57" stroke="#e8c468" stroke-width="1.5"/><circle cx="' + me + '" cy="' + Y(here) + '" r="4.5" fill="#e8c468" stroke="#1d2420"/>';
+  }
+  const escape = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   // ---- drives from the hole simulator ----
   // A run's best line drawn in place: each drive's flight from the tee to where it lands, its roll to where it stops,
@@ -893,6 +1000,12 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
     if (calm.matches) { P.copy(TP); L.copy(TL); VP.set(0, 0, 0); VL.set(0, 0, 0); dirty = true; }
     else moving = step(dt);
     floorOf(P);
+    // Walking keeps the eye 6 ft above the ground it is over: the spring only smooths the way onto the route.
+    if (walk && walk.mode === 'walk' && !walk.paused) {
+      walk.level = walk.lead < 1 ? 0 : Math.min(1, (walk.level || 0) + dt);
+      P.y += (ground(P.x, -P.z) + EYE - P.y) * walk.level;
+    }
+    if (walk) dataCard(now);
     // A computer that draws fewer than about 14 pictures a second for a while loses the made-up grass, once.
     slowFrames = moving && gap > 70 ? slowFrames + 1 : 0;
     if (slowFrames > 25 && !eased) { eased = true; $('tGrass').checked = false; $('tGrass').dispatchEvent(new Event('change')); }
@@ -1029,7 +1142,7 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
   function readout() {
     if (!hover || drag || walk) return;
     const hit = pick(hover[0], hover[1]);
-    if (!hit) { $('read').innerHTML = '&nbsp;'; return; }
+    if (!hit) { $('read').textContent = ''; return; }
     const h = ground(hit.x, hit.z), e = 2;
     const gx = (ground(hit.x + e, hit.z) - ground(hit.x - e, hit.z)) / (2 * e), gz = (ground(hit.x, hit.z + e) - ground(hit.x, hit.z - e)) / (2 * e);
     $('read').textContent = Math.round((h - S.datum) * FT) + ' ft ' + (S.datumIsSea ? 'above sea level' : 'above the low point') + ' · ' + Math.round(Math.hypot(gx, gz) * 100) + '% slope';
@@ -1054,19 +1167,19 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
     if (walk) endWalk(false);
     showHoleFacts(h);
     if (!h) return glide(overview(), 1.3);
-    view === 'fly' ? fly(h) : glide(view === 'green' ? greenView(h) : teeView(h), 1.3);
+    view === 'fly' ? startTour('fly', true, h) : glide(view === 'green' ? greenView(h) : teeView(h), 1.3);
   }
   const add = (text, n, fn) => { const b = document.createElement('button'); b.textContent = text; b.dataset.n = n; b.onclick = fn; strip.appendChild(b); };
   add('Whole course', 'all', () => choose(null));
   for (const h of S.holes) add(String(h.n), String(h.n), () => choose(h, 'tee'));
-  if (!S.holes.length) strip.style.display = 'none';
+  if (!S.holes.length) { strip.style.display = 'none'; document.querySelector('.walkrow').style.display = 'none'; }
   for (const b of document.querySelectorAll('#hole button')) b.onclick = () => current && choose(current, b.dataset.view);
   window.addEventListener('keydown', e => {
     if (walk && (e.key === ' ' || e.code === 'Space')) { e.preventDefault(); return pauseWalk(!walk.paused); }
     if (walk && e.key === 'Escape') return endWalk(false);
     if (shots && e.key === 'Escape') return clearShots();
     if (walk && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_')) {
-      pace = clamp(pace * (e.key === '-' || e.key === '_' ? 1 / 1.4 : 1.4), 2, 45); return sayWalk();
+      return setPace(e.key === '+' || e.key === '=');
     }
     if (!S.holes.length || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
     const i = current ? S.holes.indexOf(current) : -1, n = S.holes.length;
@@ -1101,7 +1214,7 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
   // A host (Studio's web view) hides the page's own course heading and picks holes from outside.
   if (new URLSearchParams(location.search).get('host')) document.body.classList.add('hosted');
   const showHole = (n, view) => { const h = S.holes.find(x => x.n === n); if (h) choose(h, view || 'tee'); else choose(null); };
-  window.view3d = { scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, greens: () => greenSets.map(m => ({ hole: m.g.hole, shown: m.group.visible, lift: m.lift })), state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, waves: waveClock.value, plants: S.plants.length / 4, plantsDrawn: trees.userData.counts(), grass: grass.userData.count(), tris: renderer.info.render.triangles }) };
+  window.view3d = { ground, startTour, scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { mode: walk.mode, only: walk.only, s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, greens: () => greenSets.map(m => ({ hole: m.g.hole, shown: m.group.visible, lift: m.lift })), state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, waves: waveClock.value, plants: S.plants.length / 4, plantsDrawn: trees.userData.counts(), grass: grass.userData.count(), tris: renderer.info.render.triangles }) };
 /*{{PLAYTHROUGH}}*/
 })();
 </script>
