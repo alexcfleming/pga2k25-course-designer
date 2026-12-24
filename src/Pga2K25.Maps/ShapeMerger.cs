@@ -179,7 +179,7 @@ public static class ShapeMerger
         }
     }
 
-    static void Blur(float[] f, int w, int h, double sigmaCells)
+    internal static void Blur(float[] f, int w, int h, double sigmaCells)
     {
         int r = Math.Max(1, (int)Math.Ceiling(sigmaCells * 3));
         var k = new float[2 * r + 1];

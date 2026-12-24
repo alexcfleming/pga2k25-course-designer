@@ -89,7 +89,7 @@ public sealed class OcmPlanRenderer : IDisposable
         return File.Exists(path) ? SKTypeface.FromFile(path) : null;
     }
 
-    static SKTypeface Variable(string family, string file, float weight, string fallback, SKFontStyle style) =>
+    internal static SKTypeface Variable(string family, string file, float weight, string fallback, SKFontStyle style) =>
         ScorecardMapRenderer.Weight(Bundled(family, file), weight) ?? SKTypeface.FromFamilyName(fallback, style);
 
     static string DefaultCourseLine(List<Hole> holes) =>

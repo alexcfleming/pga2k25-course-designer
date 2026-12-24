@@ -571,7 +571,7 @@ public sealed partial class StrantzPlanRenderer : IDisposable
         }
     }
 
-    static float ToSegment(SKPoint p, SKPoint a, SKPoint b)
+    internal static float ToSegment(SKPoint p, SKPoint a, SKPoint b)
     {
         float dx = b.X - a.X, dy = b.Y - a.Y, len2 = dx * dx + dy * dy;
         float t = len2 <= 0 ? 0 : Math.Clamp(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / len2, 0, 1);
@@ -579,20 +579,23 @@ public sealed partial class StrantzPlanRenderer : IDisposable
     }
 
     /// <summary>The scorecard's columns from the back tees; a full course has OUT, IN and TOTAL, up to nine holes only TOTAL.</summary>
-    public IReadOnlyList<(string Hole, int Yards, int Par, bool Total)> CardColumns()
+    public IReadOnlyList<(string Hole, int Yards, int Par, bool Total)> CardColumns() => CardColumns(_holes);
+
+    /// <summary>The same columns for any style that prints them; <paramref name="holes"/> in playing order.</summary>
+    internal static IReadOnlyList<(string Hole, int Yards, int Par, bool Total)> CardColumns(IReadOnlyList<Hole> holes)
     {
         static int Yards(Hole h) => (int)Math.Round(h.TeeSetLength(h.Tees.Count - 1) * YardsPerMetre);
         var columns = new List<(string, int, int, bool)>();
         void Add(IEnumerable<Hole> hs) => columns.AddRange(hs.Select(h => (h.Number.ToString(CultureInfo.InvariantCulture), Yards(h), h.Par, false)));
         void Sum(string label, IReadOnlyList<Hole> hs) => columns.Add((label, hs.Sum(Yards), hs.Sum(h => h.Par), true));
-        if (_holes.Count == 0) return columns;
-        if (_holes.Count <= 9) Add(_holes);
+        if (holes.Count == 0) return columns;
+        if (holes.Count <= 9) Add(holes);
         else
         {
-            List<Hole> front = _holes.Take(9).ToList(), back = _holes.Skip(9).ToList();
+            List<Hole> front = holes.Take(9).ToList(), back = holes.Skip(9).ToList();
             Add(front); Sum("OUT", front); Add(back); Sum("IN", back);
         }
-        Sum("TOTAL", _holes);
+        Sum("TOTAL", holes);
         return columns;
     }
 }

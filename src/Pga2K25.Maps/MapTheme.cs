@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -173,6 +173,12 @@ public sealed record MapTheme
     /// </summary>
     public static MapTheme StrantzStyle { get; } = Vintage with { Kind = MapThemeKind.StrantzStyle, Name = "Strantz Style" };
 
+    /// <summary>
+    /// Layered Wood: the course as a laser-cut wooden wall map, inspired by @thegolfprojectco, drawn by its own
+    /// <see cref="LayeredWoodRenderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme LayeredWood { get; } = Vintage with { Kind = MapThemeKind.LayeredWood, Name = "Layered Wood" };
+
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
     public static MapTheme Illustrated { get; } = Vintage with { Kind = MapThemeKind.Illustrated, Name = "Illustrated", Landscape = true };
 
@@ -317,6 +323,7 @@ public sealed record MapTheme
         MapThemeKind.OcmStyle => OcmStyle,
         MapThemeKind.HurdzanStyle => HurdzanStyle,
         MapThemeKind.StrantzStyle => StrantzStyle,
+        MapThemeKind.LayeredWood => LayeredWood,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,
