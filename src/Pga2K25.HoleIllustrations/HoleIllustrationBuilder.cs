@@ -58,9 +58,9 @@ public static class HoleIllustrationBuilder
         double spread = lateral.Max() - lateral.Min();
         double windowWidth = zone.Width / upm + spread + 20;
         double aspect = windowWidth / (length + beyond + behind);
-        if (o.Look == IllustrationLook.Oblique)
+        if (o.Look is IllustrationLook.Oblique or IllustrationLook.StoneEagle)
         {
-            // The oblique view shows ground on all sides of the hole, up to 75 m behind the tee and 90 m past the green.
+            // These looks show ground on all sides of the hole, up to 75 m behind the tee and 90 m past the green.
             (behind, beyond) = (75, 90);
             aspect = Math.Max(300, spread + 220) / (length + beyond + behind);
         }
@@ -104,6 +104,7 @@ public static class HoleIllustrationBuilder
             IllustrationLook.FieldGuide => new FieldGuidePlateRenderer(options, log),
             IllustrationLook.Oblique => new ObliquePlateRenderer(options, log),
             IllustrationLook.TrentJones => new TrentJonesPlateRenderer(options, log),
+            IllustrationLook.StoneEagle => new StoneEaglePlateRenderer(options, log),
             _ => new HoleIllustrationRenderer(options, log),
         };
         using var renderer = NewRenderer(log);   // draws the PDF, so its fonts go in once
@@ -116,8 +117,8 @@ public static class HoleIllustrationBuilder
         var analyses = new List<HoleAnalysis>();
 
         // Several plates are painted side by side, each with a renderer of its own, and go into the PDF in hole order. A plate
-        // takes a good deal of working memory, the watercolours most, so the memory decides how many.
-        int atOnce = GreensBook.PagePool.AtOnce(options.Look == IllustrationLook.Watercolour ? 1600 : 700);
+        // takes a good deal of working memory, the watercolour looks most, so the memory decides how many.
+        int atOnce = GreensBook.PagePool.AtOnce(options.Look switch { IllustrationLook.StoneEagle => 2200, IllustrationLook.Watercolour => 1600, _ => 700 });
         Painted Paint(Hole h)
         {
             using var own = NewRenderer(null);
