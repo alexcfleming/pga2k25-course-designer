@@ -34,8 +34,8 @@ public class HoleIllustrationTests
         var names = Products.All.Select(p => p.Name).ToList();
         Assert.Equal(names.IndexOf("Yardage book") + 1, names.IndexOf("Hole illustrations"));
         var p = Products.All.Single(x => x.Name == "Hole illustrations");
-        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png"], p.Pages);
-        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf", "{0} - Hole Illustrations (Trent Jones).pdf"], p.Pdfs);
+        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png", "{0} - Hole Illustrations (Stone Eagle)/*.png"], p.Pages);
+        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf", "{0} - Hole Illustrations (Trent Jones).pdf", "{0} - Hole Illustrations (Stone Eagle).pdf"], p.Pdfs);
     }
 
     [Trait("Speed", "Slow")]
@@ -176,6 +176,9 @@ public class HoleIllustrationTests
         var tj = new IllustrationOptions { Look = IllustrationLook.TrentJones };
         Assert.Equal(("Hole Illustrations (Trent Jones)", "Hole_05 (Trent Jones)"), (tj.ProductName, tj.PngName(5)));
         Assert.Equal("Style inspired by a 1938 brochure sketch by Robert Trent Jones Sr.", TrentJonesPlateRenderer.StyleCredit);
+        var se = new IllustrationOptions { Look = IllustrationLook.StoneEagle };
+        Assert.Equal(("Hole Illustrations (Stone Eagle)", "Hole_05 (Stone Eagle)"), (se.ProductName, se.PngName(5)));
+        Assert.Equal("Inspired by the hole illustrations of Stone Eagle Golf Club", StoneEaglePlateRenderer.StyleCredit);
     }
 
     sealed class LogLines : IProgress<string>
@@ -215,6 +218,7 @@ public class HoleIllustrationTests
         [InlineData(IllustrationLook.FieldGuide)]
         [InlineData(IllustrationLook.Oblique)]
         [InlineData(IllustrationLook.TrentJones)]
+        [InlineData(IllustrationLook.StoneEagle)]
         public void Green_CoversTheFairwayOutlineUnderIt(IllustrationLook look)
         {
             var a = Analyses[7].Value;
@@ -228,6 +232,7 @@ public class HoleIllustrationTests
                 IllustrationLook.FieldGuide => new FieldGuidePlateRenderer(Options with { Look = look }),
                 IllustrationLook.Oblique => new ObliquePlateRenderer(Options with { Look = look }),
                 IllustrationLook.TrentJones => new TrentJonesPlateRenderer(Options with { Look = look }),
+                IllustrationLook.StoneEagle => new StoneEaglePlateRenderer(Options with { Look = look }),
                 _ => new HoleIllustrationRenderer(Options),
             };
             using var plate = r.Render(a);
@@ -807,7 +812,7 @@ public class HoleIllustrationTests
 
     /// <summary>
     /// Every look draws the hole the right way round: a point on the player's right lands right of the line on the
-    /// Raynor, Field Guide and Trent Jones plates, as on the watercolour plate (5.5.0 Raynor plates were mirrored).
+    /// Raynor, Field Guide, Trent Jones and Stone Eagle plates, as on the watercolour plate (5.5.0 Raynor plates were mirrored).
     /// </summary>
     [Trait("Speed", "Slow")]
     [Fact]
@@ -823,7 +828,8 @@ public class HoleIllustrationTests
         using var raynor = new RaynorPlateRenderer(Options with { Look = IllustrationLook.Raynor, LongestHoleYards = 600 });
         using var guide = new FieldGuidePlateRenderer(Options with { Look = IllustrationLook.FieldGuide });
         using var jones = new TrentJonesPlateRenderer(Options with { Look = IllustrationLook.TrentJones });
-        foreach (IPlateRenderer r in new IPlateRenderer[] { raynor, guide, jones })
+        using var eagle = new StoneEaglePlateRenderer(Options with { Look = IllustrationLook.StoneEagle });
+        foreach (IPlateRenderer r in new IPlateRenderer[] { raynor, guide, jones, eagle })
         {
             using var plate = r.Render(a);
             Assert.True(plate.Projection.Page(mid + right).X > plate.Projection.Page(mid).X, $"{r.GetType().Name} draws the hole mirrored");
@@ -1080,6 +1086,143 @@ public class HoleIllustrationTests
                 var png = Assert.Single(result.PngPaths);
                 Assert.EndsWith("Hole_05 (Trent Jones).png", png);
                 using (var img = SKBitmap.Decode(png)) Assert.Equal((1650, 3300), (img.Width, img.Height));
+                Assert.InRange(new FileInfo(result.PdfPath!).Length, 100_000, 8_000_000);
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
+    }
+
+    // ───────── Stone Eagle ─────────
+
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class StoneEagle
+    {
+        static readonly IllustrationOptions Eagle = Options with { Look = IllustrationLook.StoneEagle };
+
+        static HoleAnalysis Feature(int hole)
+        {
+            var course = CourseFile.Load(Path.Combine(TestPaths.SamplesDir, "..", "fixtures", "features.course")).ReadModel();
+            return HoleIllustrationBuilder.Analyze(course, CourseLayers.From(course), course.Holes.Single(h => h.Number == hole), Eagle, HoleIllustrationBuilder.YardageFor(Eagle, new CourseHoles()));
+        }
+
+        /// <summary>The median colour at world points that land on the art.</summary>
+        static (double R, double G, double B) Colour(SKBitmap art, Plate plate, IEnumerable<Vec2> points)
+        {
+            var px = points.Select(plate.Projection.Pixel).Where(p => p.X >= 0 && p.Y >= 0 && p.X < art.Width && p.Y < art.Height).Select(p => art.GetPixel((int)p.X, (int)p.Y)).ToList();
+            Assert.True(px.Count > 30, $"only {px.Count} points");
+            double Mid(Func<SKColor, byte> part) => px.Select(p => (double)part(p)).Order().ElementAt(px.Count / 2);
+            return (Mid(p => p.Red), Mid(p => p.Green), Mid(p => p.Blue));
+        }
+
+        static List<Vec2> Inside(List<Vec2> ring, double step = 1)
+        {
+            var pts = new List<Vec2>();
+            for (double x = ring.Min(p => p.X); x <= ring.Max(p => p.X); x += step)
+                for (double z = ring.Min(p => p.Z); z <= ring.Max(p => p.Z); z += step)
+                    if (Geometry.Contains(ring, new Vec2(x, z))) pts.Add(new Vec2(x, z));
+            return pts;
+        }
+
+        /// <summary>
+        /// The hole stands up the page above the caption: a green fairway, a yellower green than that, paper at the edges,
+        /// and the same pixels twice.
+        /// </summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Plate_IsAGreenHoleOnPaper_SameTwice()
+        {
+            var a = Analyses[1].Value;
+            using var r = new StoneEaglePlateRenderer(Eagle);
+            using var plate = r.Render(a);
+            var tee = plate.BackTee; var green = plate.Green;
+            Assert.Equal(tee.X, green.X, 0.01f);
+            Assert.True(green.Y > 0 && green.Y < tee.Y && tee.Y < StoneEaglePlateRenderer.ArtHeight, "the hole runs up the art");
+
+            using var art = SKBitmap.FromImage(plate.Art);
+            var others = a.Greens.Concat(a.Bunkers).Concat(a.Outcrops).ToList();
+            var fairway = a.Fairways.Where(f => !a.Foreign.Contains(f)).MaxBy(Geometry.Area)!;
+            var turf = Colour(art, plate, Inside(fairway).Where(p => others.All(s => !Geometry.Contains(s, p))));
+            var putting = Colour(art, plate, Inside(a.GreenOutline!));
+            Assert.True(turf.G > turf.R + 20 && turf.G > turf.B + 20, $"fairway {turf}");
+            Assert.True(putting.R - putting.G > turf.R - turf.G + 12 && putting.B < turf.B - 50, $"green {putting}, fairway {turf}");
+            foreach (var (x, y) in new[] { (4, 4), (art.Width - 5, 4), (4, art.Height - 5), (art.Width - 5, art.Height - 5) })
+            {
+                var c = art.GetPixel(x, y);
+                Assert.True(c.Red > 248 && c.Green > 245 && c.Blue is > 225 and < 243, $"paper at {x}, {y}: {c}");
+            }
+
+            using var again = r.Render(a);
+            Assert.True(SamePixels(plate.Art, again.Art), "two Stone Eagle renders of hole 1 differ");
+        }
+
+        /// <summary>The rough is painted paler and yellower than the fairway cut out of it (Alex's choice, 25 Dec 2026).</summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Rough_IsPalerThanTheFairway()
+        {
+            // A 30 m fairway in 90 m of rough, on hole 1 of the features course.
+            var a = Feature(1);
+            var fwd = (a.Green - a.BackTee).Normalized(); var side = new Vec2(fwd.Z, -fwd.X);
+            double length = Vec2.Distance(a.BackTee, a.Green);
+            List<Vec2> Strip(double half, double from, double to) =>
+                [a.BackTee + fwd * from - side * half, a.BackTee + fwd * from + side * half, a.BackTee + fwd * to + side * half, a.BackTee + fwd * to - side * half];
+            var b = With(a, fairways: [Strip(15, 90, length - 40)], rough: [Strip(45, 20, length - 30)]);
+            using var r = new StoneEaglePlateRenderer(Eagle);
+            using var plate = r.Render(b);
+            using var art = SKBitmap.FromImage(plate.Art);
+            IEnumerable<Vec2> Along(double near, double far) =>
+                from v in Enumerable.Range(0, (int)(length - 160)) from u in new[] { -1, 1 } from w in new[] { near, (near + far) / 2, far } select a.BackTee + fwd * (105 + v) + side * (u * w);
+            bool Clear(Vec2 p) => a.Bunkers.All(s => !Geometry.Contains(s, p));
+            var turf = Colour(art, plate, Along(1, 8).Where(Clear)); var rough = Colour(art, plate, Along(20, 26).Where(Clear));
+            Assert.True(rough.R > turf.R + 12, $"rough {rough}, fairway {turf}");
+        }
+
+        static HoleAnalysis With(HoleAnalysis a, IReadOnlyList<List<Vec2>> fairways, IReadOnlyList<List<Vec2>> rough) => new()
+        {
+            Hole = a.Hole, Route = a.Route, BackTee = a.BackTee, Green = a.Green, Forward = a.Forward, RotationDegrees = a.RotationDegrees, Window = a.Window, TeeSets = a.TeeSets,
+            Fairways = fairways, Rough = rough, Greens = a.Greens, GreenOutline = a.GreenOutline, Bunkers = a.Bunkers, Water = a.Water, WaterBodies = a.WaterBodies, Paths = a.Paths,
+            Scrub = a.Scrub, Trees = a.Trees, Rocks = a.Rocks, Vegetation = a.Vegetation, Outcrops = a.Outcrops, Field = a.Field, GreenHeightMetres = a.GreenHeightMetres,
+            InPlay = a.InPlay, Foreign = a.Foreign, AimPoints = a.AimPoints, BunkerLabels = a.BunkerLabels, Diagnostics = a.Diagnostics, Widths = a.Widths, Spots = a.Spots,
+            GreenDepthYards = a.GreenDepthYards, GreenFrontYards = a.GreenFrontYards, GreenBackYards = a.GreenBackYards,
+        };
+
+        /// <summary>The pond short of hole 2's green is blue, though the course the look was drawn on has no water.</summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Water_IsBlue()
+        {
+            var a = Feature(2);
+            using var r = new StoneEaglePlateRenderer(Eagle);
+            using var plate = r.Render(a);
+            using var art = SKBitmap.FromImage(plate.Art);
+            var pond = Colour(art, plate, Inside(Assert.Single(a.WaterBodies)[0], 0.5));
+            Assert.True(pond.B > pond.R + 20, $"pond {pond}");
+        }
+
+        /// <summary>Only rocks that show are drawn: an outcrop with no placed rock on it (scrub in the fairway) brings no boulders.</summary>
+        [Fact]
+        public void ShowingRocks_LeavesOutSunkRocksAndScrub()
+        {
+            var a = Analyses[5].Value;
+            var (rocks, outcrops) = StoneEaglePlateRenderer.ShowingRocks(a);
+            Assert.All(rocks, r => Assert.Contains(r, a.Rocks));
+            Assert.All(outcrops, o => Assert.Contains(rocks, r => Geometry.Contains(o, r.Position) || o.Min(p => Vec2.Distance(p, r.Position)) < 6));
+            Assert.All(a.Rocks.Except(rocks), r => Assert.DoesNotContain(a.Outcrops, o => Geometry.Contains(o, r.Position)));
+        }
+
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Build_WritesItsOwnFiles()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), $"illustrations-stoneeagle-{Guid.NewGuid():N}");
+            try
+            {
+                var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Eagle, new IllustrationOutputs { Pdf = true, Pngs = true }, [5]);
+                Assert.EndsWith("Hole Illustrations (Stone Eagle).pdf", result.PdfPath);
+                var png = Assert.Single(result.PngPaths);
+                Assert.EndsWith("Hole_05 (Stone Eagle).png", png);
+                using (var img = SKBitmap.Decode(png)) Assert.Equal((2550, 3300), (img.Width, img.Height));
                 Assert.InRange(new FileInfo(result.PdfPath!).Length, 100_000, 8_000_000);
             }
             finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
