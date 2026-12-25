@@ -80,7 +80,7 @@ static class WoodGrain
     }
 
     /// <summary>Smooth noise with a spread of 1: white noise blurred by three box passes each way.</summary>
-    static float[] Noise(int w, int h, double alongX, double alongY, int seed)
+    internal static float[] Noise(int w, int h, double alongX, double alongY, int seed)
     {
         var random = new Random(seed);
         var f = new float[w * h];

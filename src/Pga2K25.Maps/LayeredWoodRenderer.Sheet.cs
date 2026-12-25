@@ -37,14 +37,14 @@ public sealed partial class LayeredWoodRenderer
                 new SKRect(FactsRight - wide - 16, 0, PageW, facts.Count == 0 ? 192 : FactsTop + (facts.Count - 1) * FactStep + 16));
     }
 
-    static float Width(string text, SKTypeface face, float size, float track, float most)
+    internal static float Width(string text, SKTypeface face, float size, float track, float most)
     {
         using var font = new SKFont(face, size);
         return Math.Min(most, font.MeasureText(text) + track * size * Math.Max(0, text.Length - 1));
     }
 
     /// <summary>A line of letter-spaced capitals, shrunk to fit <paramref name="most"/>.</summary>
-    static void Text(SKCanvas canvas, string text, float x, float y, SKTypeface face, float size, SKColor colour, SKTextAlign align = SKTextAlign.Center, float track = 0, float most = 2000)
+    internal static void Text(SKCanvas canvas, string text, float x, float y, SKTypeface face, float size, SKColor colour, SKTextAlign align = SKTextAlign.Center, float track = 0, float most = 2000)
     {
         if (text.Length == 0) return;
         using var font = new SKFont(FaceFor(face, text), size) { Subpixel = true };
