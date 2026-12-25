@@ -9,7 +9,7 @@
     <!-- The views load their own XAML and look up named controls, so the name generator would only write a second copy. -->
     <AvaloniaNameGeneratorIsEnabled>false</AvaloniaNameGeneratorIsEnabled>
     <AssemblyName>CourseDesignerStudio</AssemblyName>
-    <Version>7.5.1</Version>
+    <Version>7.5.2</Version>
     <Product>Course Designer Studio</Product>
     <Authors>Alex C. Fleming</Authors>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
