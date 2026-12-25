@@ -566,7 +566,7 @@ public sealed class StoneEaglePlateRenderer : IPlateRenderer
             var tufts = Plants(PlantKind.Bush).Where(p => OnPaper(p.At, 20) && At(_bare, p.At) is > 0.12f and var b && _rng.NextDouble() < b * 1.3).ToList();
             var tuft = _c.Mask((cv, p) =>
             {
-                foreach (var (at, scale) in tufts)
+                foreach (var (at, scale, _) in tufts)
                 {
                     float r = Math.Max(3, (1 + 0.5f * scale) * _k * 0.75f);
                     cv.Save(); cv.Translate(at.X, at.Y); cv.RotateDegrees(Next(0, 180)); cv.DrawOval(0, 0, r * 1.2f, r * 0.9f, p); cv.Restore();
@@ -576,7 +576,7 @@ public sealed class StoneEaglePlateRenderer : IPlateRenderer
             Lines(0.85f, cv =>
             {
                 using var dot = InkLines.Fill(Hex("#4c4a22"));
-                foreach (var (at, scale) in tufts)
+                foreach (var (at, scale, _) in tufts)
                     for (int i = 0; i < 5; i++) cv.DrawCircle(Round(at, (1 + 0.5f * scale) * _k * 0.75f * Next(0.5f, 1.5f)), Next(1.2f, 2.6f), dot);
             });
             Contours(0.9, 0.6f, Hex("#8a6a3e"), 2.4f, (18, 70), (14, 60), p => At(_bare, p) > 0.35f);
@@ -758,20 +758,21 @@ public sealed class StoneEaglePlateRenderer : IPlateRenderer
         /// Trees or bushes on the page. Placed plants stand where they are; the game fills scatter groups and planted areas
         /// itself, so theirs get made-up spots inside the group.
         /// </summary>
-        List<(SKPoint At, float Scale)> Plants(PlantKind kind)
+        List<(SKPoint At, float Scale, TreeForm Form)> Plants(PlantKind kind)
         {
-            var plants = (kind == PlantKind.Tree ? _a.Trees : _a.Scrub).Select(p => (Projection.Pixel(p.Position), (float)p.Scale)).ToList();
+            var plants = (kind == PlantKind.Tree ? _a.Trees : _a.Scrub).Select(p => (Projection.Pixel(p.Position), (float)p.Scale, Form(p.AssetPath))).ToList();
+            static TreeForm Form(string path) => PlantSpecies.Of(path)?.Form ?? TreeForm.Broadleaf;
             bool Kind(string path) => PlantSpecies.Of(path)?.Kind == kind;
-            void Fill(Vec2 at)
+            void Fill(Vec2 at, TreeForm form)
             {
                 var p = Projection.Pixel(at); float scale = Next(0.8f, 1.3f);
-                if (OnPaper(p, 0) && At(_turf, p) < 0.1f && At(_water, p) < 0.1f) plants.Add((p, scale));
+                if (OnPaper(p, 0) && At(_turf, p) < 0.1f && At(_water, p) < 0.1f) plants.Add((p, scale, form));
             }
             foreach (var g in _a.PlantGroups.Where(g => Kind(g.AssetPath)))
                 for (int i = 0; i < Math.Min(g.Count, 5000); i++)
                 {
                     double turn = _rng.NextDouble() * Math.Tau, r = g.Radius * Math.Sqrt(_rng.NextDouble());
-                    Fill(g.Centre + new Vec2(Math.Cos(turn) * r, Math.Sin(turn) * r));
+                    Fill(g.Centre + new Vec2(Math.Cos(turn) * r, Math.Sin(turn) * r), Form(g.AssetPath));
                 }
             foreach (var area in _a.PlantedAreas.Where(g => Kind(g.AssetPath)))
             {
@@ -780,49 +781,82 @@ public sealed class StoneEaglePlateRenderer : IPlateRenderer
                 for (int i = 0; i < n; i++)
                 {
                     var p = new Vec2(x0 + _rng.NextDouble() * (x1 - x0), z0 + _rng.NextDouble() * (z1 - z0));
-                    if (Geometry.Contains(area.Outline, p)) Fill(p);
+                    if (Geometry.Contains(area.Outline, p)) Fill(p, Form(area.AssetPath));
                 }
             }
             return plants;
         }
 
-        /// <summary>Trees, which the Stone Eagle drawings don't have, as small olive crowns in the same pen.</summary>
+        /// <summary>Trees, which the Stone Eagle drawings don't have, as small olive crowns in the same pen: loose and lobed, or a ring of points for a conifer. They thin out over the bare paper.</summary>
         void Trees()
         {
-            var kept = new List<(SKPoint At, float R)>(); var squares = new Dictionary<(int, int), List<(SKPoint At, float R)>>();
+            var kept = new List<(SKPoint At, float R, TreeForm Form)>(); var squares = new Dictionary<(int, int), List<(SKPoint At, float R)>>();
             const int cell = 150;   // px: wider than any two crowns' reach on a page of ordinary scale
-            foreach (var (at, scale) in Plants(PlantKind.Tree).OrderByDescending(p => p.Scale))
+            foreach (var (at, scale, form) in Plants(PlantKind.Tree).OrderByDescending(p => p.Scale))
             {
-                if (!OnPaper(at, 60) || At(_fromHole, at) > 50 || At(_desert, at) + At(_show, at) < 0.4f || At(_greens, at) > 0.5f) continue;
-                float r = Math.Clamp((2.4f + 1.1f * Math.Min(scale, 2)) * _k * 0.8f, 17, 60);
+                float far = At(_fromHole, at);
+                if (!OnPaper(at, 90) || far > 50 + 22 * _rng.NextDouble() || far <= 50 && At(_desert, at) + At(_show, at) < 0.25f && !OnPaper(at, 150) || At(_greens, at) > 0.5f) continue;
+                float r = Math.Clamp((2.4f + 1.1f * Math.Min(scale, 2)) * _k * 0.8f * Next(0.85f, 1.3f), 17, 64);
                 var (i, j) = ((int)at.X / cell, (int)at.Y / cell);
                 bool clear = true;
                 for (int di = -1; di <= 1 && clear; di++)
                     for (int dj = -1; dj <= 1 && clear; dj++)
                         if (squares.TryGetValue((i + di, j + dj), out var near)) clear = near.All(q => SKPoint.Distance(q.At, at) > (q.R + r) * 0.5f);
                 if (!clear) continue;
-                kept.Add((at, r));
+                kept.Add((at, r, form));
                 if (!squares.TryGetValue((i, j), out var here)) squares[(i, j)] = here = [];
                 here.Add((at, r));
             }
             if (kept.Count == 0) return;
+            // Trees past the desert carry a little of its ground out with them.
+            var ground = WideBlur(_c.Mask((cv, p) => { foreach (var (at, r, _) in kept.Where(t => At(_desert, t.At) < 0.5f)) cv.DrawCircle(at.X, at.Y, r * 2.6f, p); }, 0), 11 * _k);
+            _c.Wash(_c.Map(i => Math.Clamp(ground[i] * 1.5f, 0, 1) * (1 - _desert[i]) * (1 - _turf[i]) * (1 - _show[i] * 0.5f)), Hex("#f0dca6"), 0.8f, edge: 0, grain: 0.4f);
+            var shadow = _c.Mask((cv, p) => { foreach (var (at, r, _) in kept) cv.DrawCircle(at.X + r * 0.35f, at.Y + r * 0.4f, r * 1.08f, p); }, 5);
+            _c.Wash(shadow, Hex("#8f8a63"), 0.55f, edge: 0, grain: 0);
             _c.Ink(cv =>
             {
-                using var body = InkLines.Fill(Hex("#a9bf5e"));
-                using var shade = InkLines.Fill(Hex("#7f9142"));
-                using var pen = InkLines.Stroke(Ink.WithAlpha(242), 4.2f);
-                foreach (var (at, r) in kept.OrderBy(t => t.At.Y))
+                string[] leaves = ["#a9bf5e", "#9db357", "#b4c26c", "#93ab5b"];
+                using var body = new SKPaint { IsAntialias = true }; using var shade = new SKPaint { IsAntialias = true };
+                using var pen = InkLines.Stroke(Ink.WithAlpha(242), 4f); using var fine = InkLines.Stroke(Ink.WithAlpha(150), 2.4f);
+                foreach (var (at, r, form) in kept.OrderBy(t => t.At.Y))
                 {
-                    float phase = Next(0, 6);
-                    var ring = Enumerable.Range(0, 44).Select(i =>
+                    bool conifer = form == TreeForm.Conifer; float turn = Next(0, 6);
+                    body.Color = Hex(conifer ? "#7d9a5c" : leaves[_rng.Next(leaves.Length)]); shade.Color = Hex(conifer ? "#56743f" : "#7f9142");
+                    List<SKPoint> ring;
+                    if (conifer)
                     {
-                        float t = MathF.Tau * i / 44, q = r * (1 + 0.13f * MathF.Abs(MathF.Sin(t * 3.5f + phase)));
-                        return new SKPoint(at.X + q * MathF.Cos(t), at.Y + q * MathF.Sin(t));
-                    }).ToList();
+                        int points = _rng.Next(9, 13);
+                        ring = Enumerable.Range(0, points * 2).Select(i => Out(i * MathF.PI / points + turn, r * (i % 2 == 0 ? Next(0.98f, 1.16f) : Next(0.66f, 0.76f)))).ToList();
+                    }
+                    else
+                    {
+                        // Lobes of unequal width round a crown that is never quite a circle.
+                        var ends = new List<float> { 0 }; int lobes = _rng.Next(6, 10);
+                        for (int i = 0; i < lobes; i++) ends.Add(ends[^1] + Next(0.6f, 1.4f));
+                        float squash = Next(0.86f, 1), lean = Next(0, 3); ring = [];
+                        for (int i = 0; i < lobes; i++)
+                        {
+                            float reach = r * Next(0.86f, 1.06f);
+                            for (int k = 0; k < 8; k++)
+                            {
+                                float t = (ends[i] + (ends[i + 1] - ends[i]) * k / 8) / ends[^1] * MathF.Tau;
+                                float q = reach * (0.9f + 0.2f * MathF.Sin(MathF.PI * k / 8)) * (1 - (1 - squash) * MathF.Pow(MathF.Sin(t - lean), 2));
+                                ring.Add(Out(t + turn, q));
+                            }
+                        }
+                    }
+                    SKPoint Out(float t, float q) => new(at.X + q * MathF.Cos(t), at.Y + q * MathF.Sin(t));
                     using var crown = PlateProjection.PixelPath(ring);
                     cv.DrawPath(crown, body);
-                    cv.Save(); cv.ClipPath(crown, antialias: true); cv.DrawCircle(at.X + r * 0.38f, at.Y + r * 0.38f, r, shade); cv.Restore();
+                    cv.Save(); cv.ClipPath(crown, antialias: true); cv.DrawCircle(at.X + r * 0.42f, at.Y + r * 0.42f, r * 0.95f, shade); cv.Restore();
                     cv.DrawPath(crown, pen);
+                    if (conifer) for (int i = 0; i < ring.Count; i += 2) cv.DrawLine(at.X, at.Y, at.X + (ring[i].X - at.X) * 0.7f, at.Y + (ring[i].Y - at.Y) * 0.7f, fine);
+                    else for (int i = 0; i < 4; i++)
+                    {
+                        // A few loose curls of leaf inside the crown.
+                        var c = Out(Next(0, 6.28f), r * Next(0.1f, 0.6f)); float q = r * Next(0.16f, 0.27f);
+                        cv.DrawArc(new SKRect(c.X - q, c.Y - q, c.X + q, c.Y + q), Next(150, 230), Next(110, 170), false, fine);
+                    }
                 }
             });
         }

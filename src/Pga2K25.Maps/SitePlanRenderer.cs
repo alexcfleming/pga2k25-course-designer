@@ -75,12 +75,14 @@ public sealed partial class SitePlanRenderer : IDisposable
         _sea = Keep(salt.And(masks.Land.Grow(40)).Outline(2000, 40));
         (ContourMetres, ReliefFeet) = TraceContours(field, heights, sea, masks.Land);
 
-        var trees = _course.PlacedObjects.Where(Landscape.IsTree).Where(o => Shown(o.Position)).Select(o => Projection.Map(o.Position)).OrderBy(p => p.Y).ThenBy(p => p.X).ToList();
-        TreeCount = trees.Count;
-        _trees = InkedClumps(trees);
         using (var mown = masks.Mown.Outline())
             _paint = new PaintedLand(Page, p => field.Sample(Projection.Unmap(p)), _land, mown, _rough,
                 _course.PlacedObjects.Where(Landscape.IsBush).Select(o => Projection.Map(o.Position)), Projection.PointsPerMetre);
+        // Trees stand on the painted land, not out on the bare paper past its ragged edge.
+        var painted = _paint.Painted();
+        var trees = _course.PlacedObjects.Where(Landscape.IsTree).Where(o => Shown(o.Position)).Select(o => Projection.Map(o.Position)).Where(p => painted(p) > 0.6f).OrderBy(p => p.Y).ThenBy(p => p.X).ToList();
+        TreeCount = trees.Count;
+        _trees = InkedClumps(trees);
 
         PlaceNumbers(masks);
         _callout = PlaceCallout(masks);
@@ -124,8 +126,39 @@ public sealed partial class SitePlanRenderer : IDisposable
         return (CourseFit.Capped(MapProjection.Fit(land, strip, MapProjection.NorthUpRotation, 1.0), new SKPoint(strip.MidX, strip.MidY), LargestScale), false);
     }
 
-    /// <summary>Points round the edge of the land: every golf point pushed out to the edge, less those that fall inside.</summary>
+    /// <summary>The land's outline on its trial page, holes in the island filled.</summary>
+    (MapProjection On, SKPath Land)? _shaped;
+
+    /// <summary>An outline drawn on another page, carried onto this one.</summary>
+    SKPath Moved(MapProjection from, SKPath path)
+    {
+        SKPoint At(float x, float y) => Projection.Map(from.Unmap(new SKPoint(x, y)));
+        SKPoint o = At(0, 0), x = At(1000, 0), y = At(0, 1000);
+        var matrix = new SKMatrix((x.X - o.X) / 1000, (y.X - o.X) / 1000, o.X, (x.Y - o.Y) / 1000, (y.Y - o.Y) / 1000, o.Y, 0, 0, 1);
+        var moved = new SKPath(); path.Transform(matrix, moved);
+        return Keep(moved);
+    }
+
+    /// <summary>Points round the edge of the land as it will be drawn, rough and closed gaps included, found on a small trial page.</summary>
     List<Vec2> LandEdge()
+    {
+        var points = OcmPlanRenderer.GolfPoints(_layers).Concat(_layers.Grass.SelectMany(r => r).Where(p => _layers.DistanceToPlay(p) <= 40 + LandMetres)).ToList();
+        if (_layers.Holes.Count == 0 || points.Count < 3) return PushedOut();
+        var trial = CourseFit.Capped(MapProjection.Fit(points, SKRect.Inflate(new SKRect(0, 0, PageW, PageH), -PageW / 4, -PageH / 4), MapProjection.NorthUpRotation, 1.0), new SKPoint(PageW / 2, PageH / 2), LargestScale);
+        var on = new PageShapes(_layers, trial, Page);
+        PageMask Filled(IEnumerable<IReadOnlyList<Vec2>> rings, double near) => on.MaskOf(rings.Where(r => r.Count >= 3 && on.Near(r, near)));
+        var golf = Filled(_layers.Fairways, 40).Or(Filled(_layers.Grass, 40)).Or(Filled(_layers.BunkerAreas, 60)).Or(Filled(_layers.Greens, 60))
+            .Or(on.Discs(OcmPlanRenderer.GolfPoints(_layers).Select(p => (trial.Map(p), 2f))));
+        double k = trial.PointsPerMetre;
+        // The gaps are closed here, where there is room all round: on the finished page the closing would run into the paper's edge and stay there.
+        var edge = Keep(golf.Grow((LandMetres + ClosingMetres) * k).Shrink(ClosingMetres * k).Outline(400 * k * k, double.MaxValue));
+        _shaped = (trial, edge);
+        var at = edge.Points.Select(trial.Unmap).DistinctBy(p => ((int)Math.Floor(p.X / 14), (int)Math.Floor(p.Z / 14))).ToList();
+        return at.Count >= 3 ? at : PushedOut();
+    }
+
+    /// <summary>Every golf point pushed out to the edge, less those that fall inside.</summary>
+    List<Vec2> PushedOut()
     {
         var golf = OcmPlanRenderer.GolfPoints(_layers).DistinctBy(p => ((int)Math.Floor(p.X / 16), (int)Math.Floor(p.Z / 16))).ToList();
         var out_ = golf.SelectMany(p => Enumerable.Range(0, 16).Select(i => p + new Vec2(Math.Cos(i * Math.PI / 8), Math.Sin(i * Math.PI / 8)) * LandMetres))
@@ -158,7 +191,7 @@ public sealed partial class SitePlanRenderer : IDisposable
         }
         // On a course with no holes the land follows whatever is drawn.
         var golf = fairway.Or(rough).Or(sand).Or(tees).Or(on.Discs(OcmPlanRenderer.GolfPoints(_layers).Select(p => (Projection.Map(p), 2f))));
-        var land = golf.Grow(U(LandMetres + ClosingMetres)).Shrink(U(ClosingMetres));
+        var land = _shaped is { } shaped ? PageMask.Of(Page, Moved(shaped.On, shaped.Land)) : golf.Grow(U(LandMetres + ClosingMetres)).Shrink(U(ClosingMetres));
         land = land.Without(on.Boxes(Side(NorthBox, LetteringOnRight), Side(TitleBox, LetteringOnRight)));
         _land = Keep(land.Outline(400, double.MaxValue));   // no holes in the island
         land = PageMask.Of(Page, _land);

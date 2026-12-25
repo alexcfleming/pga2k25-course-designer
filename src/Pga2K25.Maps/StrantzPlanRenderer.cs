@@ -323,13 +323,14 @@ public sealed partial class StrantzPlanRenderer : IDisposable
     {
         bool Near(PlacedObject o) => _holes.Count == 0 || _layers.DistanceToPlay(o.Position) < WoodsReachMetres;
         var plants = _course.PlacedObjects.Where(Landscape.IsTree).Where(Near).ToList();
+        var trees = plants.Select(o => (At: Projection.Map(o.Position), o.Scale)).OrderBy(t => t.At.Y).ThenBy(t => t.At.X).ToList();
         if (plants.Count < OcmPlanRenderer.FewTrees) plants.AddRange(_course.PlacedObjects.Where(Landscape.IsBush).Where(Near));
         var masses = plants.Count == 0 ? [] : ShapeMerger.Merge([], [], plants.Select(o => new Disc(o.Position, 4)).ToList(), closeRadius: 6, smooth: 2, cell: 2)
             .Where(r => Geometry.Area(r) > SmallestWoodSquareMetres).ToList();
         var rings = Rings(masses, 1.1f);
         using var path = PathOf(rings);
         var mask = new Mask(path);
-        if (rings.Count == 0) return mask;
+        if (rings.Count == 0) { DrawCrowns(canvas, trees, mask); return mask; }
 
         using (var wash = Fill(Tone(120, 0.24))) canvas.DrawPath(path, wash);
         canvas.Save();
@@ -349,13 +350,40 @@ public sealed partial class StrantzPlanRenderer : IDisposable
                 {
                     if (Rnd() < 0.15f) continue;
                     float px = x + Rnd() * 6, py = y + Rnd() * 3 + (width - 0.6f) / 0.15f * 4.6f, l = 2 + Rnd() * 2.4f;
-                    if (mask.Has(px, py) && mask.Has(px + l, py)) { b.MoveTo(px, py); b.LineTo(px + l, py + Rnd() * 0.6f - 0.3f); }
+                    if (mask.Has(px, py) && mask.Has(px + l, py) && !trees.Exists(t => Math.Abs(t.At.X - px) < 9 && Math.Abs(t.At.Y - py) < 9)) { b.MoveTo(px, py); b.LineTo(px + l, py + Rnd() * 0.6f - 0.3f); }
                 }
             using var dashes = b.Detach(); using var pen = Stroke(Tone((byte)grey, strength), width);
             canvas.DrawPath(dashes, pen);
         }
         Scallop(canvas, rings, mask);
+        DrawCrowns(canvas, trees, mask);
         return mask;
+    }
+
+    /// <summary>Each tree as a small inked crown at its own place, open at the upper left and shaded at the lower right. A lone one stands on bare paper.</summary>
+    void DrawCrowns(SKCanvas canvas, List<(SKPoint At, double Scale)> trees, Mask woods)
+    {
+        float scale = Projection.PointsPerMetre; var pen = new Random(77); var kept = new List<(SKPoint At, float R)>();
+        foreach (var (at, size) in trees)
+        {
+            float r = Math.Clamp((float)(3.6 * Math.Clamp(size, 0.75, 1.5)) * scale, 2.6f, 5.2f);
+            if (!kept.Exists(q => SKPoint.Distance(q.At, at) < (q.R + r) * 0.72f)) kept.Add((at, r));
+        }
+        using var paper = Fill(Tone(246, 0.95)); using var shade = Fill(Tone(72, 0.62)); using var line = Stroke(SKColor.Parse("#3E3E45"), 0.75f);
+        foreach (var (at, r) in kept)
+        {
+            float turn = pen.NextSingle() * MathF.Tau; int lobes = 5 + pen.Next(3);
+            using var b = new SKPathBuilder();
+            b.AddPoly(Enumerable.Range(0, 30).Select(i =>
+            {
+                float t = i * MathF.Tau / 30, q = r * (0.84f + 0.24f * MathF.Abs(MathF.Sin(t * lobes / 2 + turn)));
+                return new SKPoint(at.X + q * MathF.Cos(t), at.Y + q * MathF.Sin(t));
+            }).ToArray(), close: true);
+            using var crown = b.Detach();
+            canvas.DrawPath(crown, paper);
+            canvas.Save(); canvas.ClipPath(crown, antialias: true); canvas.DrawCircle(at.X + r * 0.62f, at.Y + r * 0.62f, r * 0.95f, shade); canvas.Restore();
+            canvas.DrawPath(crown, line);
+        }
     }
 
     void Scallop(SKCanvas canvas, List<List<SKPoint>> rings, Mask inside)

@@ -28,6 +28,14 @@ public class HoleIllustrationTests
     public void RulerTop_IsBackTeeYardsPlus30RoundedUpToTheNext50(int yards, int top) =>
         Assert.Equal(top, PlateLayout.RulerTop(yards));
 
+    [Theory]
+    [InlineData(0, 0, true)]      // in the middle of the crown
+    [InlineData(-60, 0, false)]   // well to one side
+    [InlineData(-34, 0, true)]    // its right edge under the crown's side
+    [InlineData(-33, -44, false)] // in the corner of the crown's box, which is empty
+    public void Oblique_AYardageKnowsWhenATreeHidesIt(float x, float y, bool hidden) =>
+        Assert.Equal(hidden, ObliquePlateRenderer.Hides(new SKRect(-20, -30, 20, 30), new SKRect(x - 16, y - 14, x + 16, y + 14)));
+
     [Fact]
     public void Studio_ListsHoleIllustrationsAfterTheYardageBook()
     {

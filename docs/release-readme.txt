@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.5.0
+COURSE DESIGNER STUDIO - release 7.5.1
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -245,6 +245,23 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.5.1
+Six styles draw trees and woods better. Nothing new to tick.
+- Coore & Crenshaw map: woods stand as thick as they were planted, not
+  thinned to an even sprinkle, with round-headed trees for broadleafs
+  and narrow ones for conifers.
+- RGD Style 3 map: the land no longer runs off the top of the page on
+  some courses, and trees stand only on the painted land.
+- Strantz Style map: woods are small inked crowns, not flat dashes, and
+  lone trees and small groups now show.
+- Hurdzan Style map: very steep hillsides are broken into gullies, not
+  painted as one flat dark face.
+- Oblique hole illustrations: a yardage a tree would cover moves across
+  the fairway and is measured again from there. If there is no clear
+  spot, it is left out.
+- Stone Eagle hole illustrations: more natural crowns, spiky ones for
+  conifers, and trees a little further out from the hole.
 
 NEW IN 7.5.0
 Three new styles. Tick the ones you want under Styles to build: the two

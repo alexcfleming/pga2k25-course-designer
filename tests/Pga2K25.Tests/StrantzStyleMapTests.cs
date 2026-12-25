@@ -48,6 +48,23 @@ public class StrantzStyleMapTests
     public void A_long_name_breaks_into_two_even_lines(string name, string lines) =>
         Assert.Equal(lines, string.Join('|', StrantzPlanRenderer.TitleLines(name)));
 
+    [Fact, Trait("Speed", "Slow")]
+    public void A_lone_tree_is_drawn()
+    {
+        var course = Fixture("features.course"); var layers = CourseLayers.From(course);
+        var at = course.Holes[0].Tees[0] + new Vec2(40, 0);
+        int Inked(params PlacedObject[] trees)
+        {
+            typeof(CourseModel).GetProperty(nameof(CourseModel.PlacedObjects))!.SetValue(course, trees.ToList());
+            using var r = Plan(course, layers); using var bmp = Render(r, 3);
+            var p = r.Projection.Map(at); int dark = 0;
+            for (int y = -15; y <= 15; y++) for (int x = -15; x <= 15; x++) if (bmp.GetPixel((int)(p.X * 3) + x, (int)(p.Y * 3) + y).Red < 140) dark++;
+            return dark;
+        }
+        int without = Inked(), with = Inked(new PlacedObject("Assets/Foliage/SpeedTree/Trees/Birch_River/Prefabs/Birch", at, 1));
+        Assert.True(with > without + 30, $"{without} dark pixels without the tree, {with} with it");
+    }
+
     [Fact]
     public void A_few_holes_get_a_card_with_only_a_total()
     {

@@ -89,7 +89,7 @@ public class CooreCrenshawMapTests
         var (never, bushes) = Planted(bush, 10);
         Assert.Equal(0, never);
         Assert.InRange(bushes, 30, 100);
-        Assert.InRange(Planted(tree, 45).Item1, 100, 700);   // 2,025 trees are thinned until single ones show
+        Assert.InRange(Planted(tree, 45).Item1, 1000, 2025);   // a wood of 2,025 trees stays a wood
     }
 
     [Fact]

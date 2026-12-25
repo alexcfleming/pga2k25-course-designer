@@ -75,6 +75,31 @@ public class SitePlanMapTests
         Assert.Equal(0, Trees(bush));
     }
 
+    [Fact, Trait("Speed", "Slow")]
+    public void The_land_never_runs_off_the_paper()
+    {
+        foreach (var course in new[] { Fixture("features.course"), Samples.Cassimbo })
+        {
+            using var r = Plan(course);
+            for (float x = 0; x <= r.Page.Width; x += 4) { Assert.False(r.IsLand(new SKPoint(x, 6))); Assert.False(r.IsLand(new SKPoint(x, r.Page.Height - 6))); }
+            for (float y = 0; y <= r.Page.Height; y += 4) { Assert.False(r.IsLand(new SKPoint(6, y))); Assert.False(r.IsLand(new SKPoint(r.Page.Width - 6, y))); }
+        }
+    }
+
+    [Fact, Trait("Speed", "Slow")]
+    public void Trees_past_the_painted_land_are_left_out()
+    {
+        const string tree = "Assets/Foliage/SpeedTree/Trees/Birch_River/Prefabs/Birch";
+        var course = Fixture("features.course"); var layers = CourseLayers.From(course);
+        using var bare = Plan(course, layers);
+        var spots = Enumerable.Range(0, 40000).Select(i => new Vec2(-1000 + i % 200 * 10, -1000 + i / 200 * 10))
+            .Where(p => layers.DistanceToPlay(p) <= 119 && !bare.IsLand(bare.Projection.Map(p))).ToList();
+        Assert.True(spots.Count > 40);
+        Plant(course, spots.Select(p => new PlacedObject(tree, p, 1)));
+        using var r = Plan(course);
+        Assert.InRange(r.TreeCount, 0, spots.Count / 4);   // the painted edge is ragged, so a few just past the outline still stand on paint
+    }
+
     [Fact]
     public void A_clubhouse_is_found_ready_made_or_built_from_pieces()
     {

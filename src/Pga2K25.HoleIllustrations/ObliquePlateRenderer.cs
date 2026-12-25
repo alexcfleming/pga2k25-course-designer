@@ -164,6 +164,13 @@ public sealed class ObliquePlateRenderer : IPlateRenderer
         return picked;
     }
 
+    /// <summary>True when any of a label's box lies under a rounded crown.</summary>
+    public static bool Hides(SKRect crown, SKRect label)
+    {
+        float x = Math.Clamp(crown.MidX, label.Left, label.Right) - crown.MidX, y = Math.Clamp(crown.MidY, label.Top, label.Bottom) - crown.MidY;
+        return x * x / (crown.Width * crown.Width / 4) + y * y / (crown.Height * crown.Height / 4) < 1.2f;
+    }
+
     /// <summary>One plate's lettering; <see cref="_taken"/> is what's already on the page, so nothing prints over anything.</summary>
     sealed class Lettering
     {
@@ -283,6 +290,7 @@ public sealed class ObliquePlateRenderer : IPlateRenderer
         /// <summary>Straight-line yards to the green: a dot in the middle of the fairway where each round number falls, printed as measured there.</summary>
         void YardsToTheGreen()
         {
+            var crowns = _scene.Crowns();
             foreach (int yards in new[] { 75, 100, 125, 150, 175, 200, 225, 250, 300 })
             {
                 double d = _length;
@@ -303,11 +311,18 @@ public sealed class ObliquePlateRenderer : IPlateRenderer
                     start = int.MinValue;
                 }
                 if (to - from < 9) continue;
-                double u = at.U + su * (from + to) / 2, v = at.V + sv * (from + to) / 2;
-                if (!_proj.View.Sees(u, v, _scene.HeightAt(u, v))) continue;
-                var p = _proj.Page(u, v);
-                var box = new SKRect(p.X - 16, p.Y - 5, p.X + 16, p.Y + 23);
-                if (!Free(box)) continue;
+                // The middle of the fairway, or the nearest spot across it that no tree stands in front of. The yards are measured from there.
+                double middle = (from + to) / 2.0, u = 0, v = 0; SKRect box = default; SKPoint p = default; bool found = false;
+                foreach (double aside in Enumerable.Range(0, 41).Select(i => (i + 1) / 2 * (i % 2 == 0 ? 1.0 : -1.0)))
+                {
+                    if (aside != 0 && (middle + aside < from + 2.5 || middle + aside > to - 2.5)) continue;
+                    u = at.U + su * (middle + aside); v = at.V + sv * (middle + aside);
+                    p = _proj.Page(u, v); box = new SKRect(p.X - 16, p.Y - 5, p.X + 16, p.Y + 23);
+                    if (aside == 0 && !Free(box)) break;   // only a tree moves a number: one that would crowd its neighbours is still left out
+                    var spot = SKRect.Inflate(box, 2, 0);
+                    if (_proj.View.Sees(u, v, _scene.HeightAt(u, v)) && Free(box) && !crowns.Exists(c => Hides(c, spot))) { found = true; break; }
+                }
+                if (!found) continue;
                 _taken.Add(box);
                 Dot(p, 4.2f, 3.3f, Ink);
                 Text($"{Math.Round(ToGreen(u, v)):0}", p.X, p.Y + 21, 19.5f, _r._bold, Ink, SKTextAlign.Center, 3, SKColor.Parse("#cfe39a").WithAlpha(150));
