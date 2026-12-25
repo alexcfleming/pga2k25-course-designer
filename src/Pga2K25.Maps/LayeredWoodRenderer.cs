@@ -48,6 +48,7 @@ public sealed partial class LayeredWoodRenderer : IDisposable
     SKImage[]? _boards;
     SKPath _sea = null!, _seaDeep = null!, _ponds = null!, _pondsDeep = null!, _rough = null!, _fairway = null!, _greens = null!, _sand = null!, _canopy = null!, _lines = null!;
     PageMask _turfMask = null!;
+    PageShapes _shapes = null!;
 
     public SKSize Page { get; } = new(PageW, PageH);
     public MapProjection Projection { get; }
@@ -89,101 +90,39 @@ public sealed partial class LayeredWoodRenderer : IDisposable
         var golf = OcmPlanRenderer.GolfPoints(_layers);
         // The rough collar reaches past the fairways, so the golf is fitted a little inside the room.
         var room = SKRect.Inflate(Room, -14, -14);
-        var mid = new SKPoint(room.MidX, room.MidY);
-        IEnumerable<double> turns = _o.AutoRotate ? Enumerable.Range(-18, 37).Select(i => i * 5.0).OrderBy(Math.Abs) : [0.0];
-        MapProjection? best = null;
-        foreach (double turn in turns)
-        {
-            var full = Capped(MapProjection.Fit(golf, room, MapProjection.NorthUpRotation + turn, 1.0), mid);
-            var centre = full.Unmap(mid);
-            var page = golf.Select(full.Map).ToArray();
-            for (float s = 1; s > 0.45f && (best is null || full.PointsPerMetre * s > best.PointsPerMetre * 1.004f); s -= 0.01f)
-            {
-                var at = page.Select(p => new SKPoint(mid.X + (p.X - mid.X) * s, mid.Y + (p.Y - mid.Y) * s)).ToArray();
-                float left = room.Left - at.Min(p => p.X), right = room.Right - at.Max(p => p.X), top = room.Top - at.Min(p => p.Y), bottom = room.Bottom - at.Max(p => p.Y);
-                float nearest = float.MaxValue; SKPoint shift = default;
-                for (float dx = left; dx <= right + 0.5f; dx += 12)
-                    for (float dy = top; dy <= bottom + 0.5f; dy += 10)
-                    {
-                        float off = dx * dx + dy * dy;
-                        if (off >= nearest || !at.All(p => IsOpen(new SKPoint(p.X + dx, p.Y + dy)))) continue;
-                        nearest = off; shift = new SKPoint(dx, dy);
-                    }
-                if (nearest == float.MaxValue) continue;
-                best = MapProjection.Place(MapProjection.NorthUpRotation + turn, centre, full.PointsPerMetre * s, new SKPoint(mid.X + shift.X, mid.Y + shift.Y));
-                break;
-            }
-        }
-        if (best is not null) return best;
+        if (CourseFit.Largest(golf, room, IsOpen, _o.AutoRotate ? CourseFit.AllTurns : [0.0], LargestScale) is { } best) return best;
         // Nothing clears at any size (a very odd shape): keep it below the facts.
         var low = new SKRect(room.Left, Math.Max(room.Top, _factsBox.Bottom), room.Right, room.Bottom);
-        return Capped(MapProjection.Fit(golf, low, _o.AutoRotate ? MapProjection.BestRotation(golf, low) : MapProjection.NorthUpRotation, 1.0), new SKPoint(low.MidX, low.MidY));
+        return CourseFit.Capped(MapProjection.Fit(golf, low, _o.AutoRotate ? MapProjection.BestRotation(golf, low) : MapProjection.NorthUpRotation, 1.0), new SKPoint(low.MidX, low.MidY), LargestScale);
     }
-
-    static MapProjection Capped(MapProjection p, SKPoint about) => p.PointsPerMetre <= LargestScale ? p
-        : MapProjection.Place(p.RotationDegrees, p.Unmap(about), LargestScale, about);
 
     // ---- cutting the boards ---------------------------------------------------------------------------------------
 
     double U(double metres) => metres * Projection.PointsPerMetre;
     double Area(double squareMetres) => squareMetres * Projection.PointsPerMetre * Projection.PointsPerMetre;
 
-    bool Near(IReadOnlyList<Vec2> ring, double reach) => ring.Count >= 3 && (_holes.Count == 0 || ring.Any(p => _layers.DistanceToPlay(p) <= reach));
-
-    /// <summary>Closed outlines as one path. Each is painted whole, whichever way round it was drawn, unless holes are asked for.</summary>
-    SKPath Rings(IEnumerable<IReadOnlyList<Vec2>> rings, bool holes = false)
-    {
-        using var b = new SKPathBuilder { FillType = holes ? SKPathFillType.EvenOdd : SKPathFillType.Winding };
-        foreach (var r in rings.Where(r => r.Count >= 3))
-        {
-            var pts = r.Select(Projection.Map).ToArray();
-            double twice = 0;
-            for (int i = 0; i < pts.Length; i++) { SKPoint a = pts[i], z = pts[(i + 1) % pts.Length]; twice += (double)a.X * z.Y - (double)z.X * a.Y; }
-            if (!holes && twice < 0) Array.Reverse(pts);
-            b.AddPoly(pts, close: true);
-        }
-        return b.Detach();
-    }
-
-    PageMask MaskOf(IEnumerable<IReadOnlyList<Vec2>> rings, bool holes = false) { using var p = Rings(rings, holes); return PageMask.Of(Page, p); }
-
-    static PageMask Discs(SKSize page, IEnumerable<(SKPoint At, float Radius)> discs)
-    {
-        using var b = new SKPathBuilder();
-        foreach (var (at, r) in discs) b.AddCircle(at.X, at.Y, r);
-        using var p = b.Detach();
-        return PageMask.Of(page, p);
-    }
-
-    static PageMask Boxes(SKSize page, params SKRect[] boxes)
-    {
-        using var b = new SKPathBuilder();
-        foreach (var r in boxes) b.AddRect(r);
-        using var p = b.Detach();
-        return PageMask.Of(page, p);
-    }
-
     void CutShapes()
     {
+        _shapes = new PageShapes(_layers, Projection, Page);
         var teeSpots = _holes.SelectMany(h => h.Tees).ToList();
-        var pads = Discs(Page, teeSpots.Select(t => (Projection.Map(t), (float)U(11))));
-        var furniture = Boxes(Page, _titleBox, _factsBox);
-        var board = Boxes(Page, Board).Without(furniture);
+        var pads = _shapes.Discs(teeSpots.Select(t => (Projection.Map(t), (float)U(11))));
+        var furniture = _shapes.Boxes(_titleBox, _factsBox);
+        var board = _shapes.Boxes(Board).Without(furniture);
 
         // Turf. Greens sit in the fairway board as an engraved line, putting greens beside the holes too.
-        var greenRings = _layers.Greens.Where(g => Near(g, 60)).ToList();
-        _greens = Keep(Rings(greenRings));
+        var greenRings = _layers.Greens.Where(g => _shapes.Near(g, 60)).ToList();
+        _greens = Keep(_shapes.Rings(greenRings));
         var greens = PageMask.Of(Page, _greens);
         bool TeeingGround(IReadOnlyList<Vec2> f) => Geometry.Area(f) <= TeeingGroundSquareMetres
             && teeSpots.Any(t => Geometry.Contains(f, t) || f.Any(p => Vec2.Distance(p, t) < 6))
             && !greenRings.Any(g => g.Any(p => Geometry.Contains(f, p)) || f.Any(p => Geometry.Contains(g, p)));
         // The merge gives outer rings and holes together; only an outer ring can be a teeing ground.
-        var mown = ShapeMerger.Merge(_layers.Fairways.Where(f => Near(f, 40)).Select(f => (IReadOnlyList<Vec2>)f).ToList(), [], [], closeRadius: 0.3, smooth: 0.6, cell: 1);
-        var teeing = MaskOf(mown.Where(TeeingGround)).Grow(U(1));
-        var fairway = MaskOf(mown, holes: true).Without(teeing).Or(greens.Grow(U(3)));
+        var mown = ShapeMerger.Merge(_layers.Fairways.Where(f => _shapes.Near(f, 40)).Select(f => (IReadOnlyList<Vec2>)f).ToList(), [], [], closeRadius: 0.3, smooth: 0.6, cell: 1);
+        var teeing = _shapes.MaskOf(mown.Where(TeeingGround)).Grow(U(1));
+        var fairway = _shapes.MaskOf(mown, holes: true).Without(teeing).Or(greens.Grow(U(3)));
         fairway = fairway.Without(pads.Without(greens.Grow(U(10)))).Smooth(U(2));
 
-        var collar = MaskOf(_layers.Grass.Where(g => Near(g, 40))).And(fairway.Grow(U(CollarMost)));
+        var collar = _shapes.MaskOf(_layers.Grass.Where(g => _shapes.Near(g, 40))).And(fairway.Grow(U(CollarMost)));
         var rough = collar.Smooth(U(3)).Or(fairway.Grow(U(CollarLeast)));
         rough = rough.Without(pads.Without(greens.Grow(U(12))));
         rough = rough.Shrink(U(3)).Grow(U(3)).Or(greens.Grow(U(5))).And(board);
@@ -194,14 +133,15 @@ public sealed partial class LayeredWoodRenderer : IDisposable
         _turfMask = rough;
 
         // Sand. Rounded for the cutter, but no bunker is ever lost to the rounding.
-        var sandRings = _layers.MergedBunkers(_o.MergeBunkers ? Math.Min(BunkerMergeMetres, _o.BunkerMergeMetres) : 1).Where(r => Near(r, 60)).ToList();
-        var drawn = MaskOf(sandRings, holes: true);
-        drawn = drawn.Or(MaskOf(OcmPlanRenderer.WithoutIslands(sandRings, SmallIslandSquareMetres), holes: true).Without(fairway).Without(greens));
+        var sandRings = _layers.MergedBunkers(_o.MergeBunkers ? Math.Min(BunkerMergeMetres, _o.BunkerMergeMetres) : 1).Where(r => _shapes.Near(r, 60)).ToList();
+        var drawn = _shapes.MaskOf(sandRings, holes: true);
+        drawn = drawn.Or(_shapes.MaskOf(OcmPlanRenderer.WithoutIslands(sandRings, SmallIslandSquareMetres), holes: true).Without(fairway).Without(greens));
         var sand = drawn.Smooth(U(1.2)).Or(drawn).And(board);
         _sand = Keep(sand.Outline());
 
         // Water: ponds are cut through the turf round them; the sea stops at the turf.
-        var ponds = Ponds().And(board);
+        // No creek is narrower than the cutter's burn.
+        var ponds = _shapes.Ponds(WoodsReachMetres, leastCreek: 3.4f).And(board);
         _ponds = Keep(ponds.Outline(Area(12), Area(12)));
         _pondsDeep = Keep(ponds.Shrink(14).Grow(3).Outline(160, 60));
         var sea = Sea(board).Without(rough.Grow(5)).Without(sand.Grow(4)).Without(pads);
@@ -218,7 +158,7 @@ public sealed partial class LayeredWoodRenderer : IDisposable
         }
         PlaceNumbers(fairway, rough, sand, greens, ponds.Or(sea));
         var closed = fairway.Or(greens).Or(sand).Or(ponds).Or(sea).Or(pads).Or(furniture)
-            .Or(Discs(Page, _numberSpots.Values.Select(p => (p, NumberRadius + 2)).Concat(Clubhouse() is { } c ? [(c, 36f)] : [])));
+            .Or(_shapes.Discs(_numberSpots.Values.Select(p => (p, NumberRadius + 2)).Concat(Clubhouse() is { } c ? [(c, 36f)] : [])));
         PlantCrowns(closed);
     }
 
@@ -233,31 +173,7 @@ public sealed partial class LayeredWoodRenderer : IDisposable
     {
         var field = OcmPlanRenderer.Ground(_course, Projection, Page, out var heights);
         var rings = OcmPlanRenderer.SeaRings(field, heights, TerrainReplay.DetectSeaLevel(_course) + 0.05);
-        return MaskOf(rings, holes: true).And(board).Smooth(2);
-    }
-
-    /// <summary>Ponds, creeks and walled water, with their islands. Turf drawn after a walled pond lies on top of it.</summary>
-    PageMask Ponds()
-    {
-        var all = MaskOf(_layers.WaterAreas.Where(w => Near(w, WoodsReachMetres)));
-        foreach (var body in _layers.WaterBodies.Where(b => b.Count > 0 && Near(b[0], WoodsReachMetres))) all = all.Or(MaskOf(body, holes: true));
-        for (int i = 0; i < _layers.WaterWalls.Count; i++)
-            if (Near(_layers.WaterWalls[i], WoodsReachMetres)) all = all.Or(MaskOf([_layers.WaterWalls[i]]).Without(MaskOf(_layers.WaterWallOver[i])));
-        var creeks = _layers.TrimToPlay(_layers.WaterRibbons, 60).Where(r => r.Points.Count >= 2).ToList();
-        if (creeks.Count > 0)
-        {
-            using var b = new SKPathBuilder();
-            foreach (var r in creeks)
-            {
-                using var line = Projection.Path(r.Points, false);
-                using var pen = Pen(SKColors.White, Math.Max(3.4f, (float)U(r.Width)));   // no opening narrower than the cutter's burn
-                using var band = pen.GetFillPath(line);
-                if (band is not null) b.AddPath(band);
-            }
-            using var path = b.Detach();
-            all = all.Or(PageMask.Of(Page, path));
-        }
-        return all;
+        return _shapes.MaskOf(rings, holes: true).And(board).Smooth(2);
     }
 
     /// <summary>
@@ -285,7 +201,7 @@ public sealed partial class LayeredWoodRenderer : IDisposable
             if (!taken.TryGetValue((gx, gy), out var here)) taken[(gx, gy)] = here = [];
             here.Add(p);
         }
-        var canopy = Discs(Page, _crowns.Select(c => (c.At, c.Radius)));
+        var canopy = _shapes.Discs(_crowns.Select(c => (c.At, c.Radius)));
         _canopy = Keep(canopy.Outline(0, 40));
     }
 

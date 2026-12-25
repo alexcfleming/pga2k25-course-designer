@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -357,6 +357,20 @@ The course as a laser-cut wooden wall map (`MapThemeKind.LayeredWood`, `LayeredW
 - **Lettering:** the course name, the place lines (or the subtitle), a north arrow, then length, par and the designer (left out when there is no credit). The original's rating and slope aren't in the course file, so neither prints. The scorecard along the foot adds up from the holes; a course with no holes has none.
 - **Clubhouse:** a plain symbol where the first clubhouse near play stands, left off if there's no room.
 - **Left off:** paths, waste areas, rocks and the club logo.
+
+## RGD Style 3 (site plan)
+
+A painted overall site plan after Renaissance Golf Design's (`MapThemeKind.SitePlan`, `SitePlanRenderer.cs`, `SitePlanRenderer.Sheet.cs` and `PaintedLand.cs`, CLI `--theme rgd3`). Every page prints "Inspired by RGD", as RGD Style 2 does. Everything is drawn from the course file and in code; none of the original artwork is used.
+
+- **Page:** 14 × 11 in landscape. PNG at 300 dpi (4200 × 3300 px), and a PDF with vector lines of play and lettering over a picture of the painting. The lettering is Federo (`fonts/plansheet`).
+- **The land** is an island reaching 95 m past the golf, fading through a white glow into rose plaster paper. It is lit from the upper right: gold, olive and rust on the lit side, dark strokes running downhill on the shaded side, pale ridge lines, and rosier ground near the holes. The shading follows the replayed terrain and is exaggerated to suit the course's own relief, up to a limit so flat ground stays flat.
+- **Contours** in brown over everything, every fifth heavier, darker green on the fairways. The interval is the first of 0.5, 1, 2, 5, 10 and 20 m that gives no more than 45 over the land shown.
+- **The golf** is flat: fairways in mid green, greens lime, bunkers white, tees dark green pads (a stand-in size, since the file has tee spots only). Mown rough is a thin sage wash; rough inside a fairway shows through it. Ponds, creeks and sea are blue with an ink edge.
+- **Trees** are inked clumps, one for each placed tree within 120 m of a line of play. Bushes are never drawn as trees; they darken the ground where they stand.
+- **Clubhouse:** the first one near play, with a pointer and a label where there's room. A clubhouse put together from modular pieces is found too (the piece named Clubhouse and the walls within 45 m of it). The outline is an estimate, since the file holds no building sizes.
+- **Placing:** north stays up unless turning the course draws it at least 20% larger, and the arrow turns with it. The lettering moves to the right side when that draws the course at least 5% larger. `--north-up` never turns it.
+- **Lettering:** north arrow, course name, place lines, par and the rise from the lowest to the highest ground on the land shown, the scorecard by nines with up to three tee sets (the shortest and longest when there are more), "OVERALL SITE PLAN", and the designer when there is a credit. A course with no holes has no scorecard.
+- **Left off:** waste areas, rocks, the wind rose and the club logo.
 
 ## Illustrated landscape
 
