@@ -62,7 +62,7 @@ public sealed partial class LayeredWoodRenderer
     }
 
     /// <summary>The style's own face, or a system one that has the letters when it doesn't (a Cyrillic or Japanese name).</summary>
-    static SKTypeface FaceFor(SKTypeface face, string text)
+    internal static SKTypeface FaceFor(SKTypeface face, string text)
     {
         using var font = new SKFont(face);
         foreach (var rune in text.EnumerateRunes())

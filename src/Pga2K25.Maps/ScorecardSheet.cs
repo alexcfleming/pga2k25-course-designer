@@ -49,6 +49,7 @@ sealed class ScorecardSheet : IDisposable
         MapThemeKind.StrantzStyle => StrantzStyle(new(course, layers, options), scale),
         MapThemeKind.LayeredWood => LayeredWood(new(course, layers, options), scale),
         MapThemeKind.SitePlan => SitePlan(new(course, layers, options), scale),
+        MapThemeKind.CooreCrenshaw => CooreCrenshaw(new(course, layers, options), scale),
         MapThemeKind.OcmStyle => OcmStyle(new(course, layers, options), scale),
         MapThemeKind.HurdzanStyle => HurdzanStyle(new(course, layers, options), scale),
         MapThemeKind.Print1974 => Print1974(new(course, layers, options), scale),
@@ -138,6 +139,16 @@ sealed class ScorecardSheet : IDisposable
         DrawPdf = c => r.Draw(c, paintingAsImage: true),
         Draw = c => r.Draw(c),
         Summary = $"RGD Style 3: rotated {r.Projection.RotationDegrees:0}°, contours every {r.ContourMetres:0.#} m, {r.TreeCount} trees",
+    };
+
+    /// <summary>17 × 11 in landscape; the PDF is vectors, without the paper's fine grain.</summary>
+    static ScorecardSheet CooreCrenshaw(CooreCrenshawRenderer r, float scale) => new()
+    {
+        Renderer = r, Page = r.Page, Scale = scale, PdfTitle = "Coore & Crenshaw", PdfRasterDpi = 300,
+        DrawPdf = c => r.Draw(c, grain: false),
+        Draw = c => r.Draw(c),
+        Summary = $"Coore & Crenshaw: turned {r.View.RotationDegrees:0}°, viewed from {r.View.ElevationDegrees:0}° up, " +
+                  $"contours every {r.Interval:0} m, {r.TreeCount} trees, {r.BushCount} bush marks and {r.StrokeCount} grass strokes",
     };
 
     /// <summary>17 × 11 in landscape, with a vector PDF.</summary>

@@ -123,7 +123,7 @@ public sealed class HurdzanStyleRenderer : IDisposable
     }
 
     /// <summary>A seed from the course's name (string.GetHashCode changes per run).</summary>
-    static int StableSeed(string s) { unchecked { int h = 17; foreach (char c in s) h = h * 31 + c; return h & 0xffffff; } }
+    internal static int StableSeed(string s) { unchecked { int h = 17; foreach (char c in s) h = h * 31 + c; return h & 0xffffff; } }
 
     bool OnTheCourse(List<Vec2> ring)
     {
@@ -233,7 +233,7 @@ public sealed class HurdzanStyleRenderer : IDisposable
     // ---- fields: noise, blur, masks ------------------------------------------------------------------------------
 
     /// <summary>Smooth value noise in 0–1 with separate spacings across and down (px), so grass can streak upright.</summary>
-    static float[] Noise(int w, int h, float sx, float sy, int octaves, int seed)
+    internal static float[] Noise(int w, int h, float sx, float sy, int octaves, int seed)
     {
         var r = new float[w * h]; float amp = 1, total = 0; var rng = new Random(seed);
         for (int o = 0; o < octaves; o++, sx /= 2, sy /= 2, amp *= 0.5f)
@@ -257,7 +257,7 @@ public sealed class HurdzanStyleRenderer : IDisposable
     }
 
     /// <summary>Three box passes, close to a Gaussian of <paramref name="sigma"/> px. Always returns a new array.</summary>
-    static float[] Blur(float[] source, int w, int h, float sigma)
+    internal static float[] Blur(float[] source, int w, int h, float sigma)
     {
         var a = (float[])source.Clone();
         if (sigma < 0.4f) return a;
@@ -729,7 +729,7 @@ public sealed class HurdzanStyleRenderer : IDisposable
     }
 
     /// <summary>Length, depth and wall height (m) by kind of building. The file holds no sizes, so these are stand-ins; null draws nothing.</summary>
-    static (double Length, double Depth, double Wall)? SizeOf(string asset) =>
+        static (double Length, double Depth, double Wall)? SizeOf(string asset) =>
         !asset.Contains("/Buildings/") ? null
         : asset.Contains("/Clubhouses/") ? (40, 22, 7)
         : asset.Contains("/Washrooms/") ? (9, 6, 3.5)
