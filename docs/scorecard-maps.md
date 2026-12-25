@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -371,6 +371,23 @@ A painted overall site plan after Renaissance Golf Design's (`MapThemeKind.SiteP
 - **Placing:** north stays up unless turning the course draws it at least 20% larger, and the arrow turns with it. The lettering moves to the right side when that draws the course at least 5% larger. `--north-up` never turns it.
 - **Lettering:** north arrow, course name, place lines, par and the rise from the lowest to the highest ground on the land shown, the scorecard by nines with up to three tee sets (the shortest and longest when there are more), "OVERALL SITE PLAN", and the designer when there is a credit. A course with no holes has no scorecard.
 - **Left off:** waste areas, rocks, the wind rose and the club logo.
+
+## Coore & Crenshaw
+
+A grey pencil routing plan seen at an angle (`MapThemeKind.CooreCrenshaw`, `CooreCrenshawRenderer.cs` and `CooreCrenshawRenderer.Sheet.cs`, CLI `--theme coore`). It follows the routing plans of Coore & Crenshaw, and every page prints "Inspired by the routing plans of Coore & Crenshaw". Everything is drawn from the course file and in code; no reference artwork, logo or lettering is used. The hole illustration look of the same name is separate.
+
+- **Page:** 17 × 11 in landscape on white paper, black, white and grey only, with no frame. PNG at 300 dpi (5100 × 3300 px), and a PDF of vector lines over a soft picture of the pencil tone. The PDF leaves out the paper's fine grain and the breaks in the contours.
+- **View:** from about 44° above the horizon (`Foreshortening` 0.70), with true heights, turned to draw the course as large as it goes (`--north-up` looks north). A course of a few holes stops at 1.6 page units to a metre.
+- **The land:** fine broken contours, every fifth a little heavier, at the first of 1, 2, 5 and 10 m that gives no more than 60 over the relief round the golf. The land fades into the paper 60 to 210 m from the golf, along a wandering line.
+- **Holes:** fairways and green surrounds as one flat grey shape with a ragged ink edge (`Ragged`), darker greens, and sand as bare paper with a thin lip, joined over gaps up to 4 m. A small pad at each tee set. Golf more than 60 m from a line of play is left off, except practice golf by the first tee and last green. Painted fairway and waste are not drawn, and `--waste` has no effect.
+- **Grass strokes:** loose strokes where grasses are placed, running along the contour: close and dark beside the golf, sparse further out. A course with next to no placed grass gets strokes on its steeper ground instead.
+- **Planting:** placed trees stand upright, thinned where they crowd (700 at most) and never over a green. A bush is a short dash, never a tree. Scatter groups and planted areas store no positions, so their plants are spread at random inside them.
+- **Water:** ponds, creeks and walled water are bare paper with an ink bank and a few ripples. The shore is one thin line, and the sea is bare paper.
+- **Tracks and buildings:** paths and roads as a white strip between two lines; a road that carries on past the drawing ends in an open arrowhead. A clubhouse is a plain block, not its real outline.
+- **Lines of play:** from the back and front tees to the turn and the green, with a tick at each turn and a flag. Circled numbers sit on or beside the line, clear of greens, sand, tees and each other. Up to two greens no hole plays to are lettered PRACTICE.
+- **Foot:** the course name, the place lines (or "COURSE ROUTING"), "Designed by" the credit when there is one, the style credit and the "Created using" note, then the card: up to four tee sets, longest first, and par. Out, in and total are summed from the holes. The lettering is Architects Daughter (`fonts/sketches`).
+
+The hand-drawn wander is seeded from the course name, so the same course always draws the same page.
 
 ## Illustrated landscape
 

@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood, SitePlan }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood, SitePlan, CooreCrenshaw }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -185,6 +185,12 @@ public sealed record MapTheme
     /// </summary>
     public static MapTheme SitePlan { get; } = Vintage with { Kind = MapThemeKind.SitePlan, Name = "RGD Style 3" };
 
+    /// <summary>
+    /// Coore &amp; Crenshaw: a grey pencil routing plan seen at an angle, inspired by the routing plans of Coore &amp;
+    /// Crenshaw, drawn by its own <see cref="CooreCrenshawRenderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme CooreCrenshaw { get; } = Vintage with { Kind = MapThemeKind.CooreCrenshaw, Name = "Coore & Crenshaw" };
+
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
     public static MapTheme Illustrated { get; } = Vintage with { Kind = MapThemeKind.Illustrated, Name = "Illustrated", Landscape = true };
 
@@ -331,6 +337,7 @@ public sealed record MapTheme
         MapThemeKind.StrantzStyle => StrantzStyle,
         MapThemeKind.LayeredWood => LayeredWood,
         MapThemeKind.SitePlan => SitePlan,
+        MapThemeKind.CooreCrenshaw => CooreCrenshaw,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,
