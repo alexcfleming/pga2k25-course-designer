@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.5.1
+COURSE DESIGNER STUDIO - release 7.5.2
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -8,7 +8,7 @@ Reads your .course files and makes printable products from them:
     (PNG and PDF)
   - Hole sheets: a terrain sketch sheet per hole (PNG and PDF)
   - Greens book: slope and fall of every green, and each green in 3D
-  - Yardage book, scorecard maps (twenty-six styles) and course cards
+  - Yardage book, scorecard maps (twenty-seven styles) and course cards
     (including a Wind Card when the course has a wind rose)
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
@@ -37,8 +37,8 @@ INSTALL
    Keep the "fonts" and "estimate" folders next to the exe; the course
    cards, the yardage book, the hole illustrations, the Plan Sheet, Travis,
    MacKenzie, Hanse, Course Record, Club Map, Artisan Plan, OCM Style,
-   Hurdzan Style, Strantz Style, Layered Wood, RGD Style 3 and Coore &
-   Crenshaw maps and the construction estimate use them.
+   Hurdzan Style, Strantz Style, Layered Wood, RGD Style 3, Coore &
+   Crenshaw and San Isidro maps and the construction estimate use them.
 3. Windows may show "Windows protected your PC" because the app is not
    signed. Click "More info", then "Run anyway".
 Needs 64-bit Windows 10 or 11.
@@ -245,6 +245,21 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.5.2
+One new scorecard map style. Tick San Isidro under Styles to build on the
+Scorecard map page.
+- San Isidro: a black ink and dot plan inspired by Dr. A. MacKenzie's 1930
+  plan for San Isidro. Spiky banks round the greens and on steep ground,
+  bare white bunkers, dotted water, trees and bushes as small rings, one
+  thin line of play a hole, a star compass and a boxed table of hole
+  distances. Fairways are a pale, see-through grey with no outline. PNG
+  and PDF, 14 x 11 in. MacKenzie Sketch is separate and hasn't changed.
+- The table gives par and the yards from the longest and shortest tees.
+  Name your tees on the Holes card to see those names in it.
+That makes twenty-seven scorecard map styles.
+Not checked yet: the new style has not been run on Windows, and ponds and
+creeks have been tried with made-up ones only.
 
 NEW IN 7.5.1
 Six styles draw trees and woods better. Nothing new to tick.

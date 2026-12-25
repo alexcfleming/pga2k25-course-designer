@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -386,6 +386,23 @@ A grey pencil routing plan seen at an angle (`MapThemeKind.CooreCrenshaw`, `Coor
 - **Tracks and buildings:** paths and roads as a white strip between two lines; a road that carries on past the drawing ends in an open arrowhead. A clubhouse is a plain block, not its real outline.
 - **Lines of play:** from the back and front tees to the turn and the green, with a tick at each turn and a flag. Circled numbers sit on or beside the line, clear of greens, sand, tees and each other. Up to two greens no hole plays to are lettered PRACTICE.
 - **Foot:** the course name, the place lines (or "COURSE ROUTING"), "Designed by" the credit when there is one, the style credit and the "Created using" note, then the card: up to four tee sets, longest first, and par. Out, in and total are summed from the holes. The lettering is Architects Daughter (`fonts/sketches`).
+
+The hand-drawn wander is seeded from the course name, so the same course always draws the same page.
+
+## San Isidro
+
+A black ink and stipple plan (`MapThemeKind.SanIsidro`, `SanIsidroRenderer.cs` and `SanIsidroRenderer.Sheet.cs`, CLI `--theme sanisidro`). It follows Dr. Alister MacKenzie's 1930 plan for San Isidro, and every page prints "Inspired by San Isidro, Dr. A. MacKenzie, 1930". Everything is drawn from the course file and in code; none of the plan's artwork or lettering is used. MacKenzie Sketch is a separate style.
+
+- **Page:** 14 × 11 in landscape, black ink on near-white paper with no frame. PNG at 300 dpi (4200 × 3300 px) and a vector PDF. The course is turned to draw as large as it goes clear of the title, table, compass and scale (`--north-up` looks north). A course of a few holes stops at 1.1 page units to a metre.
+- **Fairways:** a pale grey at 11% strength with no outline, under all the ink, so dots and planting show through.
+- **Greens and sand:** bare paper with an ink edge, ringed by short spikes that are longer where the ground falls away. Bunker pieces join over gaps up to 4 m. Painted waste is not drawn, and `--waste` has no effect.
+- **Banks:** steep ground near the lines of play is inked with a crest line and tapering strokes running downhill: slopes over 20%, and no more than about the steepest tenth.
+- **Planting:** a tree is a ring with a shaded side and a short tail, a bush a smaller ring. They are thinned where they crowd and kept off greens and sand. Scatter groups and planted areas store no positions, so their plants are spread at random inside them.
+- **Water:** sea, ponds, creeks and walled water in close, even dots inside an ink shore. A wide sea thins out to bare paper.
+- **Dots on the land:** thin near the golf and thicker toward the page edge and where grasses are placed.
+- **Lines of play:** one thin line a hole from the back tee through its turns to a small square flag, with a hooked mark at each tee set drawn and a bold number beside the line. The clubhouse is a crossed square, not its real outline. Paths and roads are left out.
+- **Table:** par and the yards from the longest and shortest tee sets, with out, in and total summed from the holes. Tee names come from the Holes card. A course with no holes has no table.
+- **Lettering:** Josefin Sans (`fonts/plansheet`) and Old Standard (`fonts/sketches`), and a 16-point compass whose longest ray is the game's north.
 
 The hand-drawn wander is seeded from the course name, so the same course always draws the same page.
 

@@ -232,7 +232,7 @@ public sealed partial class SitePlanRenderer : IDisposable
         return b.Detach();
     }
 
-    static IEnumerable<List<SKPoint>> RingsOf(SKPath path)
+    internal static IEnumerable<List<SKPoint>> RingsOf(SKPath path)
     {
         var rings = new List<List<SKPoint>>();
         using var it = path.CreateRawIterator();

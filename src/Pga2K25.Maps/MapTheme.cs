@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood, SitePlan, CooreCrenshaw }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood, SitePlan, CooreCrenshaw, SanIsidro }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -191,6 +191,12 @@ public sealed record MapTheme
     /// </summary>
     public static MapTheme CooreCrenshaw { get; } = Vintage with { Kind = MapThemeKind.CooreCrenshaw, Name = "Coore & Crenshaw" };
 
+    /// <summary>
+    /// San Isidro: a black ink and stipple plan inspired by Dr. Alister MacKenzie's 1930 plan for San Isidro, drawn by its own
+    /// <see cref="SanIsidroRenderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme SanIsidro { get; } = Vintage with { Kind = MapThemeKind.SanIsidro, Name = "San Isidro" };
+
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
     public static MapTheme Illustrated { get; } = Vintage with { Kind = MapThemeKind.Illustrated, Name = "Illustrated", Landscape = true };
 
@@ -338,6 +344,7 @@ public sealed record MapTheme
         MapThemeKind.LayeredWood => LayeredWood,
         MapThemeKind.SitePlan => SitePlan,
         MapThemeKind.CooreCrenshaw => CooreCrenshaw,
+        MapThemeKind.SanIsidro => SanIsidro,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,
