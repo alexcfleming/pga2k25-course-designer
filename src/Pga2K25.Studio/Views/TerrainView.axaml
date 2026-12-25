@@ -38,6 +38,9 @@
                 <Button Classes="tool" Command="{Binding OpenToolCommand}" CommandParameter="{x:Static vm:WorkspaceViewModel.SketchesCardKey}">
                   <StackPanel><TextBlock Text="Hole sketches" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Scan or show pencil sheets"/></StackPanel>
                 </Button>
+                <Button Classes="tool" Command="{Binding OpenToolCommand}" CommandParameter="{x:Static vm:WorkspaceViewModel.TeeViewCardKey}">
+                  <StackPanel><TextBlock Text="View from the tee" FontWeight="Medium"/><TextBlock Classes="muted small" Text="What the game's tee camera sees"/></StackPanel>
+                </Button>
                 <Button Classes="tool" Command="{Binding OpenToolCommand}" CommandParameter="{x:Static vm:WorkspaceViewModel.PlantingCardKey}">
                   <StackPanel><TextBlock Text="Planting" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Trees and beds by type"/></StackPanel>
                 </Button>
@@ -258,6 +261,15 @@
               <TextBlock Text="{Binding View3DStatus}" Classes="muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
             </StackPanel>
           </Panel>
+          <!-- The finished view from the tee lies over the map until it is closed. -->
+          <DockPanel Background="{StaticResource Tint}" IsVisible="{Binding TeeViewOpen}">
+            <DockPanel DockPanel.Dock="Top" Margin="12,8">
+              <Button DockPanel.Dock="Right" Content="Back to the map" Command="{Binding CloseTeeViewCommand}"/>
+              <Button DockPanel.Dock="Right" Content="Open picture" Command="{Binding OpenTeeViewPictureCommand}" Margin="0,0,8,0"/>
+              <TextBlock Text="{Binding TeeViewResultTitle}" FontWeight="Medium" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+            <views:ZoomImage Source="{Binding TeeViewPicture}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+          </DockPanel>
         </Panel>
       </DockPanel>
     </Border>
@@ -265,7 +277,7 @@
     <!-- Inspector -->
     <!-- Right-hand panel: one card open, the rest folded to a line; a tool switched on jumps to the top (WorkspaceViewModel.Panel.cs) -->
     <ScrollViewer Grid.Column="1" Width="300" IsVisible="{Binding ShowPanel}">
-      <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+      <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
         <ContentControl Grid.Row="{Binding PlantingCard.Row}" Content="{Binding PlantingCard}" ContentTemplate="{StaticResource PanelFoldedTemplate}" IsVisible="{Binding PlantingCard.ShowsFolded}" Margin="0,0,0,8"/>
         <Border Classes="card" Padding="16" Grid.Row="{Binding PlantingCard.Row}" Margin="0,0,0,12" IsVisible="{Binding PlantingCard.ShowsFull}">
           <StackPanel Spacing="12">
@@ -727,6 +739,96 @@
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button Classes="primary" Content="Done" Command="{Binding DoneNoteCommand}"/>
               <Button Content="Delete note" Command="{Binding DeleteNoteCommand}"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- View from the tee -->
+        <ContentControl Grid.Row="{Binding TeeViewCard.Row}" Content="{Binding TeeViewCard}" ContentTemplate="{StaticResource PanelFoldedTemplate}" IsVisible="{Binding TeeViewCard.ShowsFolded}" Margin="0,0,0,8"/>
+        <Border Classes="card" Padding="16" Grid.Row="{Binding TeeViewCard.Row}" Margin="0,0,0,12" IsVisible="{Binding TeeViewCard.ShowsFull}">
+          <StackPanel Spacing="12">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="close" Command="{Binding TeeViewCard.CloseCommand}" ToolTip.Tip="Put this away" AutomationProperties.Name="Close"/>
+              <TextBlock Classes="h2" Text="View from the tee" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBlock Text="{Binding TeeViewIntro}" TextWrapping="Wrap" FontSize="14"/>
+            <DockPanel IsVisible="{Binding HasTeeViewTees}">
+              <TextBlock DockPanel.Dock="Left" Text="From" Classes="muted small" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <ComboBox ItemsSource="{Binding TeeViewTees}" SelectedItem="{Binding TeeViewTee}" HorizontalAlignment="Stretch" AutomationProperties.Name="Tee"/>
+            </DockPanel>
+            <StackPanel Spacing="6">
+              <TextBlock Text="Pins and key positions" FontWeight="Medium" FontSize="14"/>
+              <ItemsControl ItemsSource="{Binding TeeMarks}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><UniformGrid Columns="4" ColumnSpacing="6" RowSpacing="6"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:TeeMarkViewModel">
+                    <ToggleButton Classes="pill" IsChecked="{Binding IsPicked, Mode=OneWay}" Command="{Binding PickCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                  Padding="0" ToolTip.Tip="{Binding Help}" AutomationProperties.Name="{Binding State}">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{Binding Name}" FontWeight="Medium"/>
+                        <TextBlock Text="✓" IsVisible="{Binding IsPlaced}" Foreground="{StaticResource Accent}"/>
+                      </StackPanel>
+                    </ToggleButton>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding TeeMarksText}" Classes="muted small" TextWrapping="Wrap"/>
+              <Button Content="Clear this hole's marks" Command="{Binding ClearTeeMarksCommand}" IsVisible="{Binding HasTeeMarks}"/>
+            </StackPanel>
+            <Expander HorizontalAlignment="Stretch" Background="Transparent" BorderThickness="0">
+              <Expander.Header><TextBlock Text="Camera and tree heights" FontWeight="Medium"/></Expander.Header>
+              <StackPanel Spacing="8">
+                <DockPanel>
+                  <NumericUpDown DockPanel.Dock="Right" Width="120" Minimum="1" Maximum="40" Increment="0.5" FormatString="0.# ft" Value="{Binding TeeCameraFeet}" AutomationProperties.Name="Camera height in feet"/>
+                  <TextBlock Text="Camera height" Classes="small" VerticalAlignment="Center"/>
+                </DockPanel>
+                <DockPanel>
+                  <NumericUpDown DockPanel.Dock="Right" Width="120" Minimum="0" Maximum="60" Increment="1" FormatString="0.# ft" Value="{Binding TeeBackFeet}" AutomationProperties.Name="Camera distance behind the marker in feet"/>
+                  <TextBlock Text="Behind the marker" Classes="small" VerticalAlignment="Center"/>
+                </DockPanel>
+                <DockPanel>
+                  <NumericUpDown DockPanel.Dock="Right" Width="120" Minimum="1" Maximum="120" Increment="5" FormatString="0 ft" Value="{Binding TeeTreeFeet}" AutomationProperties.Name="Height of sketched trees in feet"/>
+                  <TextBlock Text="Sketched trees" Classes="small" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Estimates, not measured in game. A sketch doesn't say how tall its trees are."/>
+              </StackPanel>
+            </Expander>
+            <Button Classes="primary" Content="Draw the view from the tee" Command="{Binding DrawTeeViewCommand}" IsEnabled="{Binding !TeeViewDrawing}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+            <StackPanel Spacing="6" IsVisible="{Binding TeeViewDrawing}">
+              <ProgressBar IsIndeterminate="True"/>
+              <TextBlock Text="Checking the sight lines and drawing…" Classes="muted small"/>
+            </StackPanel>
+            <TextBlock Text="{Binding TeeViewError}" IsVisible="{Binding TeeViewError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{StaticResource Bad}" TextWrapping="Wrap" FontSize="13"/>
+            <StackPanel Spacing="10" IsVisible="{Binding HasTeeViewResult}">
+              <TextBlock Text="{Binding TeeViewResultTitle}" FontWeight="Medium" FontSize="14" TextWrapping="Wrap"/>
+              <TextBlock Text="Something has changed since this was drawn. Draw it again to update it." IsVisible="{Binding TeeViewStale}" Foreground="{StaticResource WarnInk}" FontSize="12" TextWrapping="Wrap"/>
+              <ItemsControl ItemsSource="{Binding TeeViewRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:TeeViewRowViewModel">
+                    <StackPanel Margin="0,0,0,8">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Foreground="{Binding Ink}" FontWeight="SemiBold" FontSize="14"/>
+                        <TextBlock Text="{Binding Name}" FontWeight="Medium" FontSize="14"/>
+                      </DockPanel>
+                      <TextBlock Text="{Binding Text}" Classes="muted small" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Spacing="4" IsVisible="{Binding HasTeeViewFixes}">
+                <TextBlock Text="What would open it up" FontWeight="Medium" FontSize="14"/>
+                <ItemsControl ItemsSource="{Binding TeeViewFixes}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Classes="small" TextWrapping="Wrap" Margin="0,0,0,6"/></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button Content="Show the picture" Command="{Binding ShowTeeViewCommand}"/>
+                <Button Content="Open folder" Command="{Binding OpenTeeViewFolderCommand}"/>
+              </WrapPanel>
             </StackPanel>
           </StackPanel>
         </Border>
