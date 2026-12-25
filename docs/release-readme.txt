@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.4.0
+COURSE DESIGNER STUDIO - release 7.5.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -8,15 +8,15 @@ Reads your .course files and makes printable products from them:
     (PNG and PDF)
   - Hole sheets: a terrain sketch sheet per hole (PNG and PDF)
   - Greens book: slope and fall of every green, and each green in 3D
-  - Yardage book, scorecard maps (twenty-four styles) and course cards
+  - Yardage book, scorecard maps (twenty-six styles) and course cards
     (including a Wind Card when the course has a wind rose)
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
     pencil, Fried Egg ink and washes on a landscape page, Charcoal
     mixed media, Engraved pen hatching, Raynor coloured pencil on
     grid paper, Field Guide topographic maps, Oblique painted views
-    from above and beside the tee or Trent Jones charcoal strips
-    (PNG and PDF)
+    from above and beside the tee, Trent Jones charcoal strips or Stone
+    Eagle ink and watercolour (PNG and PDF)
   - Course book: a plain-text book of the course, hole by hole, with
     measured hole facts and your notes
   - Construction estimate: what the course might cost to build as a real
@@ -37,8 +37,8 @@ INSTALL
    Keep the "fonts" and "estimate" folders next to the exe; the course
    cards, the yardage book, the hole illustrations, the Plan Sheet, Travis,
    MacKenzie, Hanse, Course Record, Club Map, Artisan Plan, OCM Style,
-   Hurdzan Style, Strantz Style and Layered Wood maps and the construction
-   estimate use them.
+   Hurdzan Style, Strantz Style, Layered Wood, RGD Style 3 and Coore &
+   Crenshaw maps and the construction estimate use them.
 3. Windows may show "Windows protected your PC" because the app is not
    signed. Click "More info", then "Run anyway".
 Needs 64-bit Windows 10 or 11.
@@ -245,6 +245,29 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.5.0
+Three new styles. Tick the ones you want under Styles to build: the two
+maps on the Scorecard map page, the hole look on the Hole illustrations
+page.
+- RGD Style 3 (scorecard map): a painted overall site plan inspired by
+  RGD. The land is a painted island on rose plaster paper, with gold
+  ridges, dark shaded slopes, fine contours, the trees, the clubhouse and
+  a scorecard. PNG and PDF, 14 x 11 in.
+- Coore & Crenshaw (scorecard map): a grey pencil routing plan seen at an
+  angle, inspired by the routing plans of Coore & Crenshaw, with loose
+  grass strokes, contours, lines of play with flags and a scorecard at
+  the foot. PNG and PDF, 17 x 11 in. The hole illustration style of the
+  same name is separate and hasn't changed.
+- Stone Eagle (hole illustrations): each hole in ink and watercolour on
+  cream paper, inspired by the hole illustrations of Stone Eagle Golf
+  Club. The rough is painted paler than the fairway, so the two read
+  apart. Building all 18 holes takes a minute or more.
+That makes twenty-six scorecard map styles and ten hole illustration
+looks.
+Not checked yet: the new styles have not been run on Windows, and have
+been tried with made-up ponds only, not on a real course with ponds,
+creeks or heavy woods.
 
 NEW IN 7.4.0
 Course home:
