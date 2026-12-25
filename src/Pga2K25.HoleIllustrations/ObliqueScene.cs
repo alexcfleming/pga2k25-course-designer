@@ -25,6 +25,18 @@ public sealed class ObliqueScene
     const double WasteFromSqM = 1254;   // 1,500 sq yd, as the other looks
 
     readonly record struct Plant(double U, double V, float Radius, PlantShape Shape, int Seed);
+    /// <summary>Where each tree's crown falls on the page.</summary>
+    public List<SKRect> Crowns()
+    {
+        return _plants.Where(p => p.Shape != PlantShape.Bush).Select(p =>
+        {
+            double ground = HeightAt(p.U, p.V); var foot = Camera.Page(p.U, p.V, ground);
+            float r = (float)Camera.UnitsPerMetre(p.U, p.V, ground) * p.Radius; bool conifer = p.Shape == PlantShape.Conifer;
+            float wide = r * (conifer ? 0.95f : 1.05f), top = foot.Y - r * (conifer ? 3.5f : 2.75f);
+            return new SKRect(foot.X - wide, top, foot.X + wide, foot.Y - r * 0.3f);
+        }).ToList();
+    }
+
     enum PlantShape { Bush, Broadleaf, Conifer }
 
     readonly HoleAnalysis _a;

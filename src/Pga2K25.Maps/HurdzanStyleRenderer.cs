@@ -479,7 +479,9 @@ public sealed class HurdzanStyleRenderer : IDisposable
         var turf = new float[N]; Parallel.For(0, N, i => turf[i] = Math.Max(fairway[i], Math.Max(green[i], tee[i])));
 
         // Light from the upper left of the page. The small slopes shape the ground, the wide ones make the rolls.
+        // A side too steep for either to matter is broken into gullies and spurs, with a ragged crest, not left as one flat dark face.
         var shade = new float[N]; var dip = new float[N];
+        var gully = Noise(W, H, 13 * K, 26 * K, 3, _seed + 12); var ragged = Noise(W, H, 12 * K, 9 * K, 3, _seed + 13); var ragged2 = Noise(W, H, 12 * K, 9 * K, 3, _seed + 14);
         {
             int gw = _field.Width, gh = _field.Height; var land = Array.ConvertAll(_heights, z => (float)Math.Max(z, _seaLevel));
             var fine = Blur(land, gw, gh, (float)(4 / GroundCell)); var broad = Blur(land, gw, gh, (float)(9 / GroundCell)); var wide = Blur(land, gw, gh, (float)(26 / GroundCell));
@@ -489,7 +491,14 @@ public sealed class HurdzanStyleRenderer : IDisposable
                 double x = wx[i], z = wz[i];
                 double s1 = (Bilinear(fine, x + sun.X * 4, z + sun.Z * 4) - Bilinear(fine, x - sun.X * 4, z - sun.Z * 4)) / 8;
                 double s2 = (Bilinear(broad, x + sun.X * 9, z + sun.Z * 9) - Bilinear(broad, x - sun.X * 9, z - sun.Z * 9)) / 18;
-                shade[i] = (float)Math.Clamp(-(s1 * 2.4 + s2 * 5), -1, 1);
+                double s = -(s1 * 2.4 + s2 * 5);
+                if (Math.Abs(s2) * 5 > 1)
+                {
+                    double steep = Math.Min(1, (Math.Abs(s2) * 5 - 1) / 1.2), wx2 = x + (ragged[i] - 0.5) * 34 * steep, wz2 = z + (ragged2[i] - 0.5) * 34 * steep;
+                    double turned = -5 * (Bilinear(broad, wx2 + sun.X * 9, wz2 + sun.Z * 9) - Bilinear(broad, wx2 - sun.X * 9, wz2 - sun.Z * 9)) / 18;
+                    s = Math.Clamp(s, -1, 1) * (1 - steep) + steep * (Math.Clamp(turned, -1, 1) * 0.62 + (gully[i] - 0.5) * 2.1);
+                }
+                shade[i] = (float)Math.Clamp(s, -1, 1);
                 dip[i] = (Bilinear(broad, x, z) - Bilinear(wide, x, z)) / 1.6f;
             });
         }

@@ -56,7 +56,9 @@ public sealed partial class CooreCrenshawRenderer
         using (var grey = Fill(134)) canvas.DrawPath(_greenPath, grey);
         Ink(canvas, _greenPath, 1, 35);
         DrawClubhouses(canvas);
-        foreach (var (at, height, seed) in _trees) DrawTree(canvas, at, height, new Random(seed));
+        DrawWoodFloor(canvas);
+        foreach (var (at, height, form, seed) in _trees)
+            if (form == TreeForm.Conifer) DrawTree(canvas, at, height, new Random(seed)); else DrawRoundTree(canvas, at, height * 0.74f, new Random(seed));
         DrawLinesOfPlay(canvas);
         DrawNumbers(canvas);
         foreach (var at in _practice) Text(canvas, "PRACTICE", at.X, at.Y, 8, 35, SKTextAlign.Center, 0.6f, 0.25f);
@@ -211,6 +213,41 @@ public sealed partial class CooreCrenshawRenderer
                 canvas.DrawPath(block, white); canvas.DrawPath(block, pen);
             }
         }
+    }
+
+    /// <summary>The soft pencil shade under trees, which runs together where they stand close.</summary>
+    void DrawWoodFloor(SKCanvas canvas)
+    {
+        if (_trees.Count == 0) return;
+        using var b = new SKPathBuilder();
+        foreach (var t in _trees) b.AddOval(new SKRect(t.At.X - 5.5f, t.At.Y - 3.4f, t.At.X + 7.5f, t.At.Y + 2.8f));
+        using var floor = b.Detach();
+        using var shade = Fill(70, 62); shade.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 1.6f);
+        canvas.DrawPath(floor, shade);
+    }
+
+    /// <summary>A round-headed tree: a short trunk under a loose, lobed crown, shaded on its right.</summary>
+    static void DrawRoundTree(SKCanvas canvas, SKPoint at, float height, Random rnd)
+    {
+        float wide = height * (0.36f + 0.07f * rnd.NextSingle()), tall = height * 0.36f, x = at.X, y = at.Y, cy = y - height * 0.62f;
+        using (var trunk = Pen(55, 0.75f, 235)) canvas.DrawLine(x, y, x, cy, trunk);
+        // Uneven lobes, so no two crowns are the same.
+        int lobes = 4 + rnd.Next(4); float turn = rnd.NextSingle() * MathF.Tau; var reach = Enumerable.Range(0, lobes).Select(_ => 0.78f + 0.3f * rnd.NextSingle()).ToArray();
+        tall *= 0.8f + 0.4f * rnd.NextSingle();
+        var ring = Enumerable.Range(0, lobes * 7).Select(i =>
+        {
+            float t = i * MathF.Tau / (lobes * 7) + turn, q = reach[i / 7] * (0.86f + 0.22f * MathF.Sin(MathF.PI * (i % 7 + 0.5f) / 7));
+            return new SKPoint(x + wide * q * MathF.Cos(t), cy + tall * q * MathF.Sin(t));
+        }).ToArray();
+        using var b = new SKPathBuilder(); b.AddPoly(ring, close: true);
+        using var crown = b.Detach();
+        using (var pale = Fill(172 + rnd.Next(26))) canvas.DrawPath(crown, pale);
+        canvas.Save(); canvas.ClipPath(crown, antialias: true);
+        using (var dark = Fill(98, 200)) canvas.DrawOval(x + wide * 0.55f, cy + tall * 0.5f, wide * 0.95f, tall * 0.95f, dark);
+        using (var hatch = Pen(60, 0.4f, 170))
+            for (int i = 0; i < 3; i++) { float hx = x + wide * (0.05f + 0.35f * i); canvas.DrawLine(hx, cy + tall * 0.75f, hx + wide * 0.4f, cy - tall * 0.15f, hatch); }
+        canvas.Restore();
+        using var edge = Pen(55, 0.55f, 230); canvas.DrawPath(crown, edge);
     }
 
     /// <summary>A narrow upright tree, a few pencil strokes tall.</summary>

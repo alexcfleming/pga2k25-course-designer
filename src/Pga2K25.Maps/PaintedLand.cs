@@ -244,6 +244,18 @@ sealed class PaintedLand : IDisposable
     static V C(string hex) { var c = SKColor.Parse(hex); return new V(c.Red, c.Green, c.Blue); }
     static V Mix(V a, V b, float t) => new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t);
 
+    /// <summary>How strongly the land is painted at a spot on the page, 0 (bare paper) to 1.</summary>
+    public Func<SKPoint, float> Painted()
+    {
+        using var shot = Fade.ToRasterImage(); using var map = SKBitmap.FromImage(shot);
+        var alpha = Array.ConvertAll(map.Pixels, c => c.Alpha);
+        return p =>
+        {
+            int x = (int)(p.X * Density), y = (int)(p.Y * Density);
+            return x < 0 || y < 0 || x >= _w || y >= _h ? 0 : alpha[y * _w + x] / 255f;
+        };
+    }
+
     SKImage Picture(Func<int, V> colour, Func<int, float>? alpha = null)
     {
         var px = new byte[_w * _h * 4];

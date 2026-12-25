@@ -32,7 +32,7 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
     /// <summary>A course of a few holes isn't blown up past this many page units to a metre.</summary>
     const double LargestScale = 1.6;
     /// <summary>The most contour levels, grass strokes for one scatter group, and upright trees.</summary>
-    const int MostLevels = 60, MaxScatter = 4000, MostTrees = 700;
+    const int MostLevels = 60, MaxScatter = 4000, MostTrees = 5000;
     /// <summary>With fewer grass strokes than this the steepest ground is stroked too, so the holes don't float on bare paper.</summary>
     const int FewStrokes = 400;
     /// <summary>The land is bare paper from here down, clear of the strip.</summary>
@@ -71,7 +71,7 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
     readonly SortedDictionary<(int Tone, bool Heavy), SKPath> _contours = [];
     readonly SortedDictionary<(int Tone, bool Near), SKPath> _strokes = [];
     readonly List<(SKPoint From, SKPoint To, float Width, byte Alpha)> _bushes = [];
-    readonly List<(SKPoint At, float Height, int Seed)> _trees = [];
+    readonly List<(SKPoint At, float Height, TreeForm Form, int Seed)> _trees = [];
     readonly Dictionary<int, SKPoint> _numbers = [];
     readonly SKPath _turfPath, _greenPath, _sandPath, _teePath, _rollPath;
     readonly List<SKPath> _waters = [];
@@ -348,15 +348,15 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
     void LayOutPlanting()
     {
         var rnd = new Random(_seed + 9);
-        var grasses = new List<Vec2>(); var bushes = new List<Vec2>(); var trees = new List<(Vec2 At, double Scale)>();
-        void Add(PlantKind kind, Vec2 at, double scale)
+        var grasses = new List<Vec2>(); var bushes = new List<Vec2>(); var trees = new List<(Vec2 At, double Scale, TreeForm Form)>();
+        void Add(PlantSpecies s, Vec2 at, double scale)
         {
-            if (kind == PlantKind.Tree) trees.Add((at, scale));
-            else if (kind == PlantKind.Bush) bushes.Add(at);
-            else if (kind == PlantKind.Grass) grasses.Add(at);
+            if (s.Kind == PlantKind.Tree) trees.Add((at, scale, s.Form));
+            else if (s.Kind == PlantKind.Bush) bushes.Add(at);
+            else if (s.Kind == PlantKind.Grass) grasses.Add(at);
         }
         foreach (var o in _course.PlacedObjects)
-            if (PlantSpecies.Of(o.AssetPath) is { } s) Add(s.Kind, o.Position, o.Scale);
+            if (PlantSpecies.Of(o.AssetPath) is { } s) Add(s, o.Position, o.Scale);
         // Scatter groups and planted areas store no positions: their plants are spread at random inside them.
         foreach (var g in _course.PlacedClusters)
         {
@@ -364,7 +364,7 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
             for (int i = Math.Min(g.Count, MaxScatter); i > 0; i--)
             {
                 double a = rnd.NextDouble() * Math.PI * 2, d = Math.Sqrt(rnd.NextDouble()) * g.Radius;
-                Add(s.Kind, g.Centre + new Vec2(Math.Cos(a) * d, Math.Sin(a) * d), 1);
+                Add(s, g.Centre + new Vec2(Math.Cos(a) * d, Math.Sin(a) * d), 1);
             }
         }
         foreach (var area in _course.PlacedAreas)
@@ -374,7 +374,7 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
             for (int want = Math.Min(area.EstimatedCount, MaxScatter), tries = want * 4; want > 0 && tries > 0; tries--)
             {
                 var p = new Vec2(x0 + rnd.NextDouble() * (x1 - x0), z0 + rnd.NextDouble() * (z1 - z0));
-                if (Geometry.Contains(area.Outline, p)) { Add(s.Kind, p, 1); want--; }
+                if (Geometry.Contains(area.Outline, p)) { Add(s, p, 1); want--; }
             }
         }
 
@@ -415,10 +415,10 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
             _bushes.Add((at - d, at + d, 0.6f + (float)rnd.NextDouble() * 0.55f, (byte)(60 + 110 * tone)));
         }
 
-        // Upright trees. A thick wood is thinned until single trees show, as they do on the plans.
-        var standing = trees.Select(t => (At: View.Map(t.At), World: t.At, t.Scale)).Where(t => Tone(t.World, t.At) > 0.1f && !InWater(t.At) && !HidesAGreen(t.At))
+        // Upright trees. They stand as close as they were planted, so a wood is a dark mass and an open stand stays open.
+        var standing = trees.Select(t => (At: View.Map(t.At), World: t.At, t.Scale, t.Form)).Where(t => Tone(t.World, t.At) > 0.1f && !InWater(t.At) && !HidesAGreen(t.At))
             .OrderBy(t => t.At.Y).ThenBy(t => t.At.X).ToList();
-        foreach (var (across, down) in new[] { (2.6f, 4.2f), (5f, 7f), (8f, 11f), (11f, 15f), (15f, 20f) })
+        foreach (var (across, down) in new[] { (3.4f, 2.6f), (5f, 5f), (8f, 11f), (11f, 15f), (15f, 20f) })
         {
             _trees.Clear();
             var near = new Dictionary<(int, int), List<SKPoint>>();
@@ -429,7 +429,7 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
                     crowded = near.TryGetValue((i + a, j + b), out var there) && there.Any(q => Math.Abs(q.X - t.At.X) <= across && Math.Abs(q.Y - t.At.Y) <= down);
                 if (crowded) continue;
                 (near.TryGetValue((i, j), out var mine) ? mine : near[(i, j)] = []).Add(t.At);
-                _trees.Add((t.At, (float)((9 + rnd.NextDouble() * 4.5) * Math.Clamp(t.Scale, 0.75, 1.3)), rnd.Next()));
+                _trees.Add((t.At, (float)((9 + rnd.NextDouble() * 4.5) * Math.Clamp(t.Scale, 0.75, 1.3)), t.Form, rnd.Next()));
             }
             if (_trees.Count <= MostTrees) break;
         }
