@@ -48,6 +48,7 @@ sealed class ScorecardSheet : IDisposable
         MapThemeKind.ArtisanPlan => ArtisanPlan(new(course, layers, options), scale),
         MapThemeKind.StrantzStyle => StrantzStyle(new(course, layers, options), scale),
         MapThemeKind.LayeredWood => LayeredWood(new(course, layers, options), scale),
+        MapThemeKind.SitePlan => SitePlan(new(course, layers, options), scale),
         MapThemeKind.OcmStyle => OcmStyle(new(course, layers, options), scale),
         MapThemeKind.HurdzanStyle => HurdzanStyle(new(course, layers, options), scale),
         MapThemeKind.Print1974 => Print1974(new(course, layers, options), scale),
@@ -128,6 +129,15 @@ sealed class ScorecardSheet : IDisposable
         DrawPdf = c => r.Draw(c, woodAsImage: true),
         Draw = c => r.Draw(c),
         Summary = $"Layered Wood: rotated {r.Projection.RotationDegrees:0}°, {r.CrownCount} tree crowns",
+    };
+
+    /// <summary>14 × 11 in landscape; the PDF is vector lines and lettering over a picture of the painting.</summary>
+    static ScorecardSheet SitePlan(SitePlanRenderer r, float scale) => new()
+    {
+        Renderer = r, Page = r.Page, Scale = scale, PdfTitle = "RGD Style 3", PdfRasterDpi = 300,
+        DrawPdf = c => r.Draw(c, paintingAsImage: true),
+        Draw = c => r.Draw(c),
+        Summary = $"RGD Style 3: rotated {r.Projection.RotationDegrees:0}°, contours every {r.ContourMetres:0.#} m, {r.TreeCount} trees",
     };
 
     /// <summary>17 × 11 in landscape, with a vector PDF.</summary>

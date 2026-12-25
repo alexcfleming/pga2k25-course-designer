@@ -85,7 +85,7 @@ const string Usage = """
       fringe and lighting. Yardages from the back tees. --limits overrides any ReadinessLimits
       value; --holes adds the per-hole table; --macdonald the Macdonald score line by line; --json writes the whole report
     pga2k25 calibrate <file.course> <captures.json> [--hardness 0.85] [--blur 1.0]
-    pga2k25 scorecard <file.course> [-o <dir>] [--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|both|all, or a comma list] [--title TEXT] [--year N] [--no-coast] [--landscape|--portrait]
+    pga2k25 scorecard <file.course> [-o <dir>] [--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|both|all, or a comma list] [--title TEXT] [--year N] [--no-coast] [--landscape|--portrait]
                       [--north-up] [--waste] [--raw-bunkers] [--no-paths]
                       [--pdf] [--credit "NAME"] [--subtitle "TEXT"]
 
@@ -1605,6 +1605,7 @@ static int Scorecard(string path, string[] rest)
                     "ocm" or "ocmstyle" or "ocm-style" => [MapThemeKind.OcmStyle],
                     "hurdzan" or "hurdzanstyle" or "hurdzan-style" => [MapThemeKind.HurdzanStyle],
                     "wood" or "layeredwood" or "layered-wood" => [MapThemeKind.LayeredWood],
+                    "rgd3" or "rgd-style-3" or "siteplan" or "site-plan" => [MapThemeKind.SitePlan],
                     "strantz" or "strantzstyle" or "strantz-style" => [MapThemeKind.StrantzStyle],
                     "illustrated" => [MapThemeKind.Illustrated],
                     "plansheet" or "plan-sheet" or "plan" or "rgd1" or "rgd-style-1" => [MapThemeKind.PlanSheet],
