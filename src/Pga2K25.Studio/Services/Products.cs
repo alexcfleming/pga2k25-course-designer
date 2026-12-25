@@ -75,7 +75,7 @@ public static class Products
     public const string LeftOutOfBuildAll = "{0} takes a minute or more, so Build all leaves it out. Build it from its own page.";
 
     /// <summary>The hole illustration looks by name, in the order of <see cref="IllustrationLook"/>.</summary>
-    public static readonly IReadOnlyList<string> IllustrationNames = ["Watercolour", "Coore & Crenshaw", "Fried Egg", "Charcoal", "Engraved", "Raynor", "Field Guide", "Oblique", "Trent Jones"];
+    public static readonly IReadOnlyList<string> IllustrationNames = ["Watercolour", "Coore & Crenshaw", "Fried Egg", "Charcoal", "Engraved", "Raynor", "Field Guide", "Oblique", "Trent Jones", "Stone Eagle"];
 
     /// <summary>The scorecard map styles by name, in menu order.</summary>
     public static readonly IReadOnlyList<string> ScorecardNames = Enum.GetValues<MapThemeKind>().Select(k => MapTheme.For(k).Name).ToList();
@@ -166,8 +166,8 @@ public static class Products
                 new IllustrationOutputs { Pdf = true, Pngs = true }, log: c.Log).PdfPath).ToList().FirstOrDefault();
         })
         {
-            Pages = ["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png"],
-            Pdfs = ["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf", "{0} - Hole Illustrations (Trent Jones).pdf"],
+            Pages = ["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png", "{0} - Hole Illustrations (Stone Eagle)/*.png"],
+            Pdfs = ["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf", "{0} - Hole Illustrations (Trent Jones).pdf", "{0} - Hole Illustrations (Stone Eagle).pdf"],
             CantBuild = x => x.IllustrationLookKinds().Count == 0 ? NoIllustrationStyles : null,
             StyleNames = IllustrationNames,
         },

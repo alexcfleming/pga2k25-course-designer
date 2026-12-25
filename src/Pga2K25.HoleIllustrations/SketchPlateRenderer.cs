@@ -26,6 +26,8 @@ public enum IllustrationLook
     Oblique,
     /// <summary>Charcoal rough round a flat grey fairway on a tall strip, with lines of play and a yard scale; inspired by a 1938 brochure sketch by Robert Trent Jones Sr.</summary>
     TrentJones,
+    /// <summary>Ink and watercolour on cream: a heavy plum line round wet green turf in stippled desert, with inked boulders; inspired by the hole illustrations of Stone Eagle Golf Club.</summary>
+    StoneEagle,
 }
 
 /// <summary>What the builder needs from a plate style.</summary>
