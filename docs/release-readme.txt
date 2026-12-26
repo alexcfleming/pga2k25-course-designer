@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.6.1
+COURSE DESIGNER STUDIO - release 7.6.2
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -15,8 +15,9 @@ Reads your .course files and makes printable products from them:
     pencil, Fried Egg ink and washes on a landscape page, Charcoal
     mixed media, Engraved pen hatching, Raynor coloured pencil on
     grid paper, Field Guide topographic maps, Oblique painted views
-    from above and beside the tee, Trent Jones charcoal strips or Stone
-    Eagle ink and watercolour (PNG and PDF)
+    from above and beside the tee, Trent Jones charcoal strips, Stone
+    Eagle ink and watercolour or Shackelford gridded sheets with a plan
+    of the green (PNG and PDF)
   - Course book: a plain-text book of the course, hole by hole, with
     measured hole facts and your notes
   - Construction estimate: what the course might cost to build as a real
@@ -248,6 +249,23 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.6.2
+One new hole illustration style. Tick Shackelford under Styles to build on
+the Hole illustrations page.
+- Shackelford: each hole inked on 10-yard squares, inspired by Geoff
+  Shackelford's Grounds for Golf, illustrated by Gil Hanse. A contour plan
+  of the green sits above a par 3 and beside a longer hole, with 10 ft
+  squares, contours every 2 in, downhill arrows and the four hole
+  locations. PNG and PDF, 11 x 17 in.
+- The hole shows its form lines, banks, bunkers, trees and water, with
+  distances to the green, bunker carries and ground heights in feet.
+- Key points A to D are the ones you place with Tools > View from the tee
+  on the Map page. A hole with none gets points worked out from its
+  fairway's shape, for drives of up to 290 yards, and its sheet says so.
+That makes eleven hole illustration styles.
+Not checked yet: the new style has not been run in the app on Windows or
+printed, and ponds have been tried with a made-up one only.
 
 NEW IN 7.6.1
 One new scorecard map style. Tick Home Course Prints under Styles to build
