@@ -27,8 +27,6 @@ public sealed partial class SanIsidroRenderer : IDisposable
     const float LeastSlope = 0.2f, SteepShare = 0.89f;
     /// <summary>Water is stippled this far from the shore on a wide sea, then left as bare paper with a few stray dots.</summary>
     const float WaterReach = 120;
-    /// <summary>The most plants or grasses spread out for one scatter group or planted area, which store no positions.</summary>
-    const int MaxScatter = 4000;
     const float Margin = 14;
 
     readonly CourseModel _course;
@@ -475,32 +473,7 @@ public sealed partial class SanIsidroRenderer : IDisposable
 
     // ---- planting -------------------------------------------------------------------------------------------------
 
-    /// <summary>Every plant of some kinds, on the page. Scatter groups and planted areas store no positions: theirs are spread at random inside them.</summary>
-    IEnumerable<(PlantKind Kind, SKPoint At, double Scale)> Plants(params PlantKind[] kinds)
-    {
-        var rnd = new Random(_seed + 81);
-        foreach (var o in _course.PlacedObjects)
-            if (PlantSpecies.Of(o.AssetPath) is { } s && kinds.Contains(s.Kind)) yield return (s.Kind, Projection.Map(o.Position), o.Scale);
-        foreach (var g in _course.PlacedClusters)
-        {
-            if (PlantSpecies.Of(g.AssetPath) is not { } s || !kinds.Contains(s.Kind)) continue;
-            for (int i = Math.Min(g.Count, MaxScatter); i > 0; i--)
-            {
-                double a = rnd.NextDouble() * Math.PI * 2, d = Math.Sqrt(rnd.NextDouble()) * g.Radius;
-                yield return (s.Kind, Projection.Map(g.Centre + new Vec2(Math.Cos(a) * d, Math.Sin(a) * d)), 1);
-            }
-        }
-        foreach (var area in _course.PlacedAreas)
-        {
-            if (PlantSpecies.Of(area.AssetPath) is not { } s || !kinds.Contains(s.Kind) || area.Outline.Count < 3) continue;
-            double x0 = area.Outline.Min(p => p.X), x1 = area.Outline.Max(p => p.X), z0 = area.Outline.Min(p => p.Z), z1 = area.Outline.Max(p => p.Z);
-            for (int want = Math.Min(area.EstimatedCount, MaxScatter), tries = want * 4; want > 0 && tries > 0; tries--)
-            {
-                var p = new Vec2(x0 + rnd.NextDouble() * (x1 - x0), z0 + rnd.NextDouble() * (z1 - z0));
-                if (Geometry.Contains(area.Outline, p)) { yield return (s.Kind, Projection.Map(p), 1); want--; }
-            }
-        }
-    }
+    IEnumerable<(PlantKind Kind, SKPoint At, double Scale)> Plants(params PlantKind[] kinds) => PlantSpots.On(_course, Projection, _seed + 81, kinds);
 
     /// <summary>
     /// Bushes and trees as small uneven rings, dark on their lower right, that run together into clumps; a tree is larger, with

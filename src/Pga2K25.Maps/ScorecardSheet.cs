@@ -51,6 +51,7 @@ sealed class ScorecardSheet : IDisposable
         MapThemeKind.SitePlan => SitePlan(new(course, layers, options), scale),
         MapThemeKind.CooreCrenshaw => CooreCrenshaw(new(course, layers, options), scale),
         MapThemeKind.SanIsidro => SanIsidro(new(course, layers, options), scale),
+        MapThemeKind.HomeCoursePrints => HomeCoursePrints(new(course, layers, options), scale),
         MapThemeKind.OcmStyle => OcmStyle(new(course, layers, options), scale),
         MapThemeKind.HurdzanStyle => HurdzanStyle(new(course, layers, options), scale),
         MapThemeKind.Print1974 => Print1974(new(course, layers, options), scale),
@@ -158,6 +159,14 @@ sealed class ScorecardSheet : IDisposable
         Renderer = r, Page = r.Page, Scale = scale, PdfTitle = "San Isidro", PdfRasterDpi = 300,
         Draw = c => r.Draw(c),
         Summary = $"San Isidro: rotated {r.Projection.RotationDegrees:0}°, 1 inch = {r.FeetPerInch} ft, {r.TreeCount} trees and {r.BushCount} bushes",
+    };
+
+    /// <summary>12 × 16 in, upright or wide, with a vector PDF.</summary>
+    static ScorecardSheet HomeCoursePrints(HomeCoursePrintsRenderer r, float scale) => new()
+    {
+        Renderer = r, Page = r.Page, Scale = scale, PdfTitle = "Home Course Prints", PdfRasterDpi = 300,
+        Draw = c => r.Draw(c),
+        Summary = $"Home Course Prints: {(r.Landscape ? "landscape" : "portrait")}, rotated {r.Projection.RotationDegrees:0}°, {r.TreeCount} trees and {r.BushCount} bushes",
     };
 
     /// <summary>17 × 11 in landscape, with a vector PDF.</summary>

@@ -85,15 +85,16 @@ sealed class PageMask
 
     /// <summary>
     /// The outline, lightly rounded (fill even-odd). Pieces and holes smaller than the given areas (square units) are left out.
+    /// <paramref name="round"/> is how far, in grid cells, corners are softened.
     /// </summary>
-    public SKPath Outline(double smallestPiece = 0, double smallestHole = 0)
+    public SKPath Outline(double smallestPiece = 0, double smallestHole = 0, double round = 1.1)
     {
         using var b = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
         if (IsEmpty) return b.Detach();
         var f = new float[_in.Length];
         for (int y = 1; y < _h - 1; y++)
             for (int x = 1; x < _w - 1; x++) f[y * _w + x] = _in[y * _w + x] ? 1 : 0;
-        ShapeMerger.Blur(f, _w, _h, 1.1);
+        ShapeMerger.Blur(f, _w, _h, round);
         foreach (var loop in ShapeMerger.Contours(f, _w, _h, 0.5f))
         {
             if (loop.Count < 6) continue;
