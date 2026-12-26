@@ -58,21 +58,32 @@ public static class HoleIllustrationBuilder
         double spread = lateral.Max() - lateral.Min();
         double windowWidth = zone.Width / upm + spread + 20;
         double aspect = windowWidth / (length + beyond + behind);
-        if (o.Look is IllustrationLook.Oblique or IllustrationLook.StoneEagle)
+        if (o.Look is IllustrationLook.Oblique or IllustrationLook.StoneEagle or IllustrationLook.Shackelford)
         {
             // These looks show ground on all sides of the hole, up to 75 m behind the tee and 90 m past the green.
             (behind, beyond) = (75, 90);
             aspect = Math.Max(300, spread + 220) / (length + beyond + behind);
         }
         yardage = yardage with { MetresBeyondGreen = beyond, MetresBehindTee = behind };
-        return HoleAnalysis.Analyze(course, layers, hole, yardage, aspect, water);
+        if (o.Look != IllustrationLook.Shackelford) return HoleAnalysis.Analyze(course, layers, hole, yardage, aspect, water);
+        // The Shackelford sheet draws the green's own contours, from the greens book's outline and heights.
+        var a = HoleAnalysis.Analyze(course, layers, hole, yardage, aspect, water);
+        a.Green3D = GreensBook.GreenAnalyzer.Analyze(course, hole, new GreensBook.GreensBookOptions());
+        return a;
     }
+
+    /// <summary>The key positions (A to D) placed with View from the tee, by hole.</summary>
+    public static IReadOnlyDictionary<int, IReadOnlyList<KeyMark>> PlacedKeyPoints(string outputDir) =>
+        TeeView.TeeViewFile.Load(outputDir).Marks.Where(m => !m.IsPin).GroupBy(m => m.Hole)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<KeyMark>)g.OrderBy(m => m.Name, StringComparer.Ordinal).Select(m => new KeyMark(m.Name, m.At)).ToList());
 
     public static IllustrationResult Build(string coursePath, string outputDir, IllustrationOptions options,
         IllustrationOutputs? outputs = null, IEnumerable<int>? holeNumbers = null, IProgress<string>? log = null, bool verbose = false)
     {
         outputs ??= new IllustrationOutputs();
         if (options.Holes is null) options = options with { Holes = CourseHolesFile.Load(outputDir) };
+        if (options.Look == IllustrationLook.Shackelford && ReferenceEquals(options.KeyPoints, IllustrationOptions.NoKeyPoints))
+            options = options with { KeyPoints = PlacedKeyPoints(outputDir) };
         var course = CourseFile.Load(coursePath).ReadModel();
         course.NotWater = NotWaterMarks.Points(outputDir);
         var layers = CourseLayers.From(course);
@@ -105,6 +116,7 @@ public static class HoleIllustrationBuilder
             IllustrationLook.Oblique => new ObliquePlateRenderer(options, log),
             IllustrationLook.TrentJones => new TrentJonesPlateRenderer(options, log),
             IllustrationLook.StoneEagle => new StoneEaglePlateRenderer(options, log),
+            IllustrationLook.Shackelford => new ShackelfordPlateRenderer(options, log),
             _ => new HoleIllustrationRenderer(options, log),
         };
         using var renderer = NewRenderer(log);   // draws the PDF, so its fonts go in once
@@ -118,7 +130,7 @@ public static class HoleIllustrationBuilder
 
         // Several plates are painted side by side, each with a renderer of its own, and go into the PDF in hole order. A plate
         // takes a good deal of working memory, the watercolour looks most, so the memory decides how many.
-        int atOnce = GreensBook.PagePool.AtOnce(options.Look switch { IllustrationLook.StoneEagle => 2200, IllustrationLook.Watercolour => 1600, _ => 700 });
+        int atOnce = GreensBook.PagePool.AtOnce(options.Look switch { IllustrationLook.StoneEagle => 2200, IllustrationLook.Shackelford => 900, IllustrationLook.Watercolour => 1600, _ => 700 });
         Painted Paint(Hole h)
         {
             using var own = NewRenderer(null);

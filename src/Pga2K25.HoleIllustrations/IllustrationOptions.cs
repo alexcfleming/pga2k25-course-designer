@@ -5,6 +5,15 @@ namespace Pga2K25.HoleIllustrations;
 /// <summary>How the hole plates are drawn. Every number on a plate still comes from the course file.</summary>
 public sealed record IllustrationOptions
 {
+    /// <summary>
+    /// The key points (A to D) the designer has placed on each hole, for the Shackelford look. Left alone, a build
+    /// reads the marks saved with View from the tee in the output folder. A hole with none has its points worked out from its fairway.
+    /// </summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<KeyMark>> KeyPoints { get; init; } = NoKeyPoints;
+
+    /// <summary>The value of <see cref="KeyPoints"/> until it is set: a build then reads the saved marks.</summary>
+    public static readonly IReadOnlyDictionary<int, IReadOnlyList<KeyMark>> NoKeyPoints = new Dictionary<int, IReadOnlyList<KeyMark>>();
+
     /// <summary>The designer credit ("DESIGNED BY … · year"); blank prints no designer line.</summary>
     public string Credit { get; init; } = "";
 
@@ -63,7 +72,7 @@ public sealed record IllustrationOptions
     public GreensBook.CourseLogoArt? Logos { get; init; }
 
     /// <summary>The look's name in brackets after "Hole Illustrations" and on each PNG ("Coore &amp; Crenshaw", "Fried Egg"); null for watercolour.</summary>
-    public string? LookName => Look switch { IllustrationLook.CooreCrenshaw => "Coore & Crenshaw", IllustrationLook.FriedEgg => "Fried Egg", IllustrationLook.Charcoal => "Charcoal", IllustrationLook.Engraved => "Engraved", IllustrationLook.Raynor => "Raynor", IllustrationLook.FieldGuide => "Field Guide", IllustrationLook.Oblique => "Oblique", IllustrationLook.TrentJones => "Trent Jones", IllustrationLook.StoneEagle => "Stone Eagle", _ => null };
+    public string? LookName => Look switch { IllustrationLook.CooreCrenshaw => "Coore & Crenshaw", IllustrationLook.FriedEgg => "Fried Egg", IllustrationLook.Charcoal => "Charcoal", IllustrationLook.Engraved => "Engraved", IllustrationLook.Raynor => "Raynor", IllustrationLook.FieldGuide => "Field Guide", IllustrationLook.Oblique => "Oblique", IllustrationLook.TrentJones => "Trent Jones", IllustrationLook.StoneEagle => "Stone Eagle", IllustrationLook.Shackelford => "Shackelford", _ => null };
 
     /// <summary>The files' name for this look: "Hole Illustrations", or "Hole Illustrations (Coore &amp; Crenshaw)" and so on, so every look can be built.</summary>
     public string ProductName => LookName is { } n ? $"Hole Illustrations ({n})" : "Hole Illustrations";
@@ -71,3 +80,6 @@ public sealed record IllustrationOptions
     /// <summary>A plate's PNG name: "Hole_05", or "Hole_05 (Coore &amp; Crenshaw)" so the viewer tells the looks apart.</summary>
     public string PngName(int hole) => LookName is { } n ? $"Hole_{hole:00} ({n})" : $"Hole_{hole:00}";
 }
+
+/// <summary>A key point the designer has placed on a hole: its letter (A to D) and where it is, in world metres.</summary>
+public sealed record KeyMark(string Letter, Vec2 At);
