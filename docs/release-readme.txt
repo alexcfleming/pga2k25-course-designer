@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.5.2
+COURSE DESIGNER STUDIO - release 7.6.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -21,6 +21,8 @@ Reads your .course files and makes printable products from them:
     measured hole facts and your notes
   - Construction estimate: what the course might cost to build as a real
     course, with a low / likely / high range (illustrative, not a bid)
+  - View from the tee: what the game's tee camera sees of a sketched or
+    built hole, with a light pencil sketch of the view (PNG)
 And a Hole design simulator that plays one hole thousands of times, tee
 to cup, and values every shot in strokes gained, to test design
 changes and read each hole's strategy (with a strategy sheet per hole),
@@ -38,7 +40,8 @@ INSTALL
    cards, the yardage book, the hole illustrations, the Plan Sheet, Travis,
    MacKenzie, Hanse, Course Record, Club Map, Artisan Plan, OCM Style,
    Hurdzan Style, Strantz Style, Layered Wood, RGD Style 3, Coore &
-   Crenshaw and San Isidro maps and the construction estimate use them.
+   Crenshaw and San Isidro maps, the view from the tee and the construction
+   estimate use them.
 3. Windows may show "Windows protected your PC" because the app is not
    signed. Click "More info", then "Run anyway".
 Needs 64-bit Windows 10 or 11.
@@ -245,6 +248,24 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.6.0
+See a hole from the tee before you build it. On the Map page, pick a hole,
+then Tools > View from the tee.
+- Pick a mark and click the map: 1 to 4 are pins, A to D are key fairway
+  positions. Drag a mark to move it. Without pins of your own it uses the
+  course file's.
+- Press "Draw the view from the tee". You get a light pencil sketch of the
+  view, which flags, green, fairway, bunkers and water show, what is in
+  the way, and what would open the view up.
+- A hole with an imported sketch is checked from the sketch, on the ground
+  in the course file. Any other hole is checked as built.
+- Marks are saved with the course's products (TeeView.json), and pictures
+  go in "<course> - Tee Views".
+- The camera (6 ft up, 10 ft behind the marker) and the height of sketched
+  trees (25 ft) are estimates. Change them on the card.
+Not checked yet: the new card has not been opened on Windows, and the view
+has not been compared with the game's own tee camera.
 
 NEW IN 7.5.2
 One new scorecard map style. Tick San Isidro under Styles to build on the
