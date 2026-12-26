@@ -137,7 +137,8 @@ public partial class WorkspaceViewModel
 
     partial void OnPlacingNoteChanged(bool value)
     {
-        if (value) { MarkingNotWater = false; SetRoutingTool(0); ShowNotes = true; HoverText = "Click the map where the note belongs"; }
+        if (value) { MarkingNotWater = false; PlacingTeeMark = null; SetRoutingTool(0); ShowNotes = true; HoverText = "Click the map where the note belongs"; }
+        OnPropertyChanged(nameof(PlacingOnMap));
     }
 
     partial void OnSelectedNoteChanged(NoteViewModel? oldValue, NoteViewModel? newValue)
@@ -241,6 +242,7 @@ public partial class WorkspaceViewModel
         var pins = !ShowNotes ? [] : Notes.Select(n => new MapPin(n.Id, MapPx(new Vec2(n.Model.X, n.Model.Z)), n.Number.ToString(),
             Color.Parse(CourseNotes.ColourOf(n.Kind)), n.Callout)).ToList();
         pins.AddRange(_notWater.Select((m, i) => new MapPin($"{NotWaterPin}{i}", MapPx(m.Point), "✕", Color.Parse("#1E4A70"), "Not water in game")));
+        pins.AddRange(TeeMarkPins());
         return pins;
     }
 
@@ -320,6 +322,7 @@ public partial class WorkspaceViewModel
                 SketchSummary = loaded.Count == 0
                     ? "No sketches yet. Scan your marked-up hole sheets (PDF or photos) and import them."
                     : $"{loaded.Count} hole{(loaded.Count == 1 ? "" : "s")} sketched · from {string.Join(", ", sources.Take(2))}{(sources.Count > 2 ? $" and {sources.Count - 2} more" : "")}";
+                TeeViewIntroNow();
                 LayersChanged?.Invoke();
             });
         });
@@ -488,6 +491,7 @@ public partial class WorkspaceViewModel
     public void MapClicked(Point px)
     {
         if (MarkingNotWater) { MarkNotWater(px); return; }
+        if (PlacingTeeMark is { } mark) { PlaceTeeMark(mark, px); return; }
         DeselectArrow();
         if (!PlacingNote) { SelectedNote = null; SelectShapeAt(px); return; }
         if (_projection is null || !_mapRect.Contains(new SKPoint((float)px.X, (float)px.Y))) return;
@@ -504,12 +508,13 @@ public partial class WorkspaceViewModel
 
     public void PinClicked(string id)
     {
-        if (id.StartsWith(NotWaterPin, StringComparison.Ordinal)) return;
+        if (id.StartsWith(NotWaterPin, StringComparison.Ordinal) || id.StartsWith(TeeMarkPin, StringComparison.Ordinal)) return;
         SelectedNote = Notes.FirstOrDefault(n => n.Id == id);
     }
 
     public void PinMoved(string id, Point px)
     {
+        if (_projection is not null && id.StartsWith(TeeMarkPin, StringComparison.Ordinal)) { PutTeeMark(id[TeeMarkPin.Length..], px); return; }
         if (_projection is null || Notes.FirstOrDefault(n => n.Id == id) is not { } note) return;
         var w = _projection.Unmap(new SKPoint((float)px.X, (float)px.Y));
         note.Model.X = Math.Round(w.X, 2);

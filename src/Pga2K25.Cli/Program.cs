@@ -6,6 +6,7 @@ using Pga2K25.GreensBook;
 using Pga2K25.HoleIllustrations;
 using Pga2K25.Maps;
 using Pga2K25.Readiness;
+using Pga2K25.TeeView;
 using Pga2K25.TerrainMap;
 using Pga2K25.View3D;
 using Pga2K25.YardageBook;
@@ -58,6 +59,13 @@ const string Usage = """
       imports scanned hole sheets with pencil sketching: finds each page's hole by matching it
       against the course's sheets and writes "<course> - Sketches/" (pencil PNG, straightened
       scan and sketches.json, tied to world coordinates) for the Studio's terrain map
+    pga2k25 teeview <file.course> --holes 7,12|all [-o <dir>] [--tee N] [--trees 25] [--camera 6] [--back 10]
+      what the game's tee camera sees of a hole: its flags, green, fairway, hazards and the
+      positions placed in Studio (TeeView.json in <dir>), as a page and as a pencil drawing in
+      "<course> - Tee Views/". Uses the hole's imported sketch when there is one, else the hole as built
+      --tee N     from tee set N (1 = shortest); default the back tee
+      --trees     height in feet assumed for trees on a sketch; --camera and --back place the
+                  camera in feet over the ground and behind the marker
     pga2k25 hole-notes <file.course>
         Prints the hazards and green notes the hole data card writes from the course file.
     pga2k25 cards <file.course> [-o <dir>] [--config course-card.json]
@@ -187,6 +195,7 @@ try
         case "difficulty": return Difficulty(args[1], args[2..]);
         case "hole-notes": return HoleNotesCommand(args[1]);
         case "sketches": return Sketches(args[1], args[2..]);
+        case "teeview": return TeeView(args[1], args[2..]);
         case "estimate": return Estimate(args[1], args[2..]);
         case "readiness": return Readiness(args[1], args[2..]);
         case "calibrate" when args.Length >= 3: return Calibrate(args[1], args[2], args[3..]);
@@ -1429,6 +1438,44 @@ static int Sketches(string path, string[] rest)
     var results = HoleSketches.Import(path, scans, HoleSketches.FolderFor(outDir, stem), new HoleSheetOptions(), log,
         Directory.Exists(built) ? built : null);
     foreach (var r in results) Console.WriteLine($"{Path.GetFileName(r.Source)} p{r.Page}: {r.Message}");
+    return 0;
+}
+
+static int TeeView(string path, string[] rest)
+{
+    string outDir = Path.GetDirectoryName(Path.GetFullPath(path))!;
+    string? holes = null; int? tee = null; double? trees = null, camera = null, back = null;
+    for (int i = 0; i < rest.Length; i++)
+    {
+        string Next() => i + 1 < rest.Length ? rest[++i] : throw new ArgumentException($"{rest[i]} needs a value");
+        double NextDouble() => double.Parse(Next(), CultureInfo.InvariantCulture);
+        switch (rest[i])
+        {
+            case "-o": case "--out": outDir = Next(); break;
+            case "--holes": case "--hole": holes = Next(); break;
+            case "--tee": tee = int.Parse(Next(), CultureInfo.InvariantCulture) - 1; break;
+            case "--trees": trees = NextDouble(); break;
+            case "--camera": camera = NextDouble(); break;
+            case "--back": back = NextDouble(); break;
+            default: throw new ArgumentException($"unknown option {rest[i]}");
+        }
+    }
+    if (holes is null) throw new ArgumentException("give --holes 7,12 or --holes all");
+    var file = CourseFile.Load(path);
+    var course = file.ReadModel();
+    string stem = string.Concat((string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(path) : course.Name)
+        .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
+    course.NotWater = NotWaterMarks.Points(outDir);
+    var settings = TeeViewFile.Load(outDir);
+    settings = settings with { TreeFeet = trees ?? settings.TreeFeet, CameraFeet = camera ?? settings.CameraFeet, BackFeet = back ?? settings.BackFeet };
+    var numbers = holes == "all" ? course.Holes.Select(h => h.Number).ToList() : holes.Split(',').Select(h => int.Parse(h, CultureInfo.InvariantCulture)).ToList();
+    foreach (int n in numbers)
+    {
+        var (r, sheet) = TeeViews.Build(course, file.Description, n, HoleSketches.FolderFor(outDir, stem), settings, TeeViewSheet.FolderFor(outDir, stem), tee, CourseHolesFile.Load(outDir).Tees);
+        Console.WriteLine($"Hole {n} ({(r.Scene.FromSketch ? "sketch" : "as built")}): {sheet}");
+        foreach (var row in r.Rows) Console.WriteLine($"  {row.Name}: {row.Value}. {row.Text}");
+        foreach (string fix in r.Fixes) Console.WriteLine($"  > {fix}");
+    }
     return 0;
 }
 

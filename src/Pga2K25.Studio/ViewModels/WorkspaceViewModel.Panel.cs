@@ -87,20 +87,21 @@ public partial class WorkspaceViewModel
     public PanelCardViewModel NotesCard { get; private set; } = null!;
     public PanelCardViewModel SurfacesCard { get; private set; } = null!;
     public PanelCardViewModel MapCard { get; private set; } = null!;
-    IEnumerable<PanelCardViewModel> Cards => [HoleCard, RoutingCard, PlantingCard, NoteCard, SketchesCard, NotesCard, SurfacesCard, MapCard];
+    IEnumerable<PanelCardViewModel> Cards => [HoleCard, TeeViewCard, RoutingCard, PlantingCard, NoteCard, SketchesCard, NotesCard, SurfacesCard, MapCard];
 
     /// <summary>Workspace properties that change a card's summary or whether it shows.</summary>
     static readonly HashSet<string> PanelInputs =
     [
         nameof(HasHole), nameof(HoleTitle), nameof(HoleParYards), nameof(TeeFeet), nameof(GreenFeet),
         nameof(RoutingCount), nameof(RoutingTotalPar), nameof(RoutingTotalYards), nameof(PlantingTrees), nameof(HasPlanting),
-        nameof(SelectedNote), nameof(SketchSummary), nameof(NotesSummary), nameof(SurfacesSummaryText), nameof(OptSummary),
+        nameof(TeeViewIntro), nameof(SelectedNote), nameof(SketchSummary), nameof(NotesSummary), nameof(SurfacesSummaryText), nameof(OptSummary),
     ];
 
     void InitPanel()
     {
         void Toggle(string key) { _panel.Toggle(key); SyncPanel(); }
         HoleCard = new(HoleCardKey, "Hole", "", Toggle, CloseTool);
+        TeeViewCard = new(TeeViewCardKey, "View from the tee", "", Toggle, CloseTool);
         RoutingCard = new(RoutingCardKey, "Quick routing", "", Toggle, CloseTool);
         PlantingCard = new(PlantingCardKey, "Planting", "", Toggle, CloseTool);
         NoteCard = new(NoteCardKey, "Note", "", Toggle, CloseTool);
@@ -154,6 +155,7 @@ public partial class WorkspaceViewModel
             case RoutingCardKey when !RoutingTestOn: RoutingTestOn = true; break;
             case PlantingCardKey when !ShowPlanting: ShowPlanting = true; break;
             case NoteCardKey: PlacingNote = true; break;
+            case TeeViewCardKey: Work(key, true); LayersChanged?.Invoke(); break;   // its marks show with it
             default: Work(key, true); break;
         }
     }
@@ -167,7 +169,9 @@ public partial class WorkspaceViewModel
             case NoteCardKey: SelectedNote = null; break;
             default:
                 if (key == NotesCardKey) PlacingNote = false;
+                if (key == TeeViewCardKey) { PlacingTeeMark = null; TeeViewOpen = false; }
                 Work(key, false);
+                if (key == TeeViewCardKey) LayersChanged?.Invoke();   // its marks leave the map
                 break;
         }
     }
@@ -195,6 +199,7 @@ public partial class WorkspaceViewModel
         PlantingCard.Summary = HasPlanting ? PlantingTrees : "Nothing planted yet";
         NoteCard.Summary = SelectedNote is { } n ? (n.Text.Length > 60 ? n.Text[..57] + "…" : n.Text.Length > 0 ? n.Text : "New note") : "";
         SketchesCard.Summary = SketchSummary;
+        TeeViewCard.Summary = HasTeeViewResult ? TeeViewResultTitle : TeeViewIntro;
         NotesCard.Summary = NotesSummary;
         SurfacesCard.Summary = SurfacesSummaryText;
         MapCard.Summary = OptSummary;

@@ -75,7 +75,7 @@ public partial class TerrainView : UserControl
         _vm.PropertyChanged += OnVmPropertyChanged;
         _map.Source = _vm.MapImage;
         _map.Overlay = _vm.MapLines;
-        _map.Placing = _vm.PlacingNote;
+        _map.Placing = _vm.PlacingOnMap;
         PullLayers();
     }
 
@@ -84,7 +84,7 @@ public partial class TerrainView : UserControl
         if (_vm is null) return;
         if (e.PropertyName == nameof(WorkspaceViewModel.MapImage)) _map.Source = _vm.MapImage;
         else if (e.PropertyName == nameof(WorkspaceViewModel.MapLines)) _map.Overlay = _vm.MapLines;
-        else if (e.PropertyName == nameof(WorkspaceViewModel.PlacingNote)) _map.Placing = _vm.PlacingNote;
+        else if (e.PropertyName == nameof(WorkspaceViewModel.PlacingOnMap)) _map.Placing = _vm.PlacingOnMap;
         else if (e.PropertyName is nameof(WorkspaceViewModel.View3D) or nameof(WorkspaceViewModel.View3DPage)) UpdateView3D();
     }
 

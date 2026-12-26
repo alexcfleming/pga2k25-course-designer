@@ -88,6 +88,7 @@ public partial class WorkspaceViewModel
         if (par > 0)
         {
             PlacingNote = false;
+            PlacingTeeMark = null;
             MarkingNotWater = false;
             RoutingTestOn = true;
             HoverText = $"Par {par}: press where the tee goes and drag toward the green";
