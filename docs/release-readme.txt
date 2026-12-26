@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.6.0
+COURSE DESIGNER STUDIO - release 7.6.1
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -8,7 +8,7 @@ Reads your .course files and makes printable products from them:
     (PNG and PDF)
   - Hole sheets: a terrain sketch sheet per hole (PNG and PDF)
   - Greens book: slope and fall of every green, and each green in 3D
-  - Yardage book, scorecard maps (twenty-seven styles) and course cards
+  - Yardage book, scorecard maps (twenty-eight styles) and course cards
     (including a Wind Card when the course has a wind rose)
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw
@@ -40,8 +40,8 @@ INSTALL
    cards, the yardage book, the hole illustrations, the Plan Sheet, Travis,
    MacKenzie, Hanse, Course Record, Club Map, Artisan Plan, OCM Style,
    Hurdzan Style, Strantz Style, Layered Wood, RGD Style 3, Coore &
-   Crenshaw and San Isidro maps, the view from the tee and the construction
-   estimate use them.
+   Crenshaw, San Isidro and Home Course Prints maps, the view from the tee
+   and the construction estimate use them.
 3. Windows may show "Windows protected your PC" because the app is not
    signed. Click "More info", then "Run anyway".
 Needs 64-bit Windows 10 or 11.
@@ -248,6 +248,23 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.6.1
+One new scorecard map style. Tick Home Course Prints under Styles to build
+on the Scorecard map page.
+- Home Course Prints: a flat, quiet wall print on cream paper, inspired by
+  homecourseprints.com. Pale green land, plain shapes for fairways, greens,
+  sand, woods and water, a dashed line of play a hole with its number at
+  the back tee, then the course name and a scorecard. PNG and PDF, 12 x 16
+  in, upright or wide, whichever draws the course larger.
+- The scorecard gives par and the yards from the longest and shortest tees.
+  Name your tees on the Holes card to see those names in it. The place line
+  comes from the Place card, and the designer from Settings.
+- Bushes are a paler shade than trees. The edge of the land is worked out
+  from your holes; it is not a property line.
+That makes twenty-eight scorecard map styles.
+Not checked yet: the new style has not been run on Windows, and ponds and
+creeks have been tried with made-up ones only.
 
 NEW IN 7.6.0
 See a hole from the tee before you build it. On the Map page, pick a hole,
