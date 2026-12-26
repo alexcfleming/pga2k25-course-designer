@@ -189,7 +189,7 @@ public class HoleIllustrationTests
         Assert.Equal("Inspired by the hole illustrations of Stone Eagle Golf Club", StoneEaglePlateRenderer.StyleCredit);
         var sh = new IllustrationOptions { Look = IllustrationLook.Shackelford };
         Assert.Equal(("Hole Illustrations (Shackelford)", "Hole_05 (Shackelford)"), (sh.ProductName, sh.PngName(5)));
-        Assert.Equal("Style inspired by annotated hole plans in the work of Geoff Shackelford", ShackelfordPlateRenderer.StyleCredit);
+        Assert.Equal("Style inspired by Geoff Shackelford's Grounds for Golf, illustrated by Gil Hanse", ShackelfordPlateRenderer.StyleCredit);
     }
 
     sealed class LogLines : IProgress<string>

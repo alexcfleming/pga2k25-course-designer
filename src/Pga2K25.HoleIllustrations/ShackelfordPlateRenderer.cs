@@ -8,14 +8,14 @@ using SkiaSharp;
 namespace Pga2K25.HoleIllustrations;
 
 /// <summary>
-/// The Shackelford look, inspired by annotated hole plans in the work of Geoff Shackelford: a sheet of graph paper with
+/// The Shackelford look, inspired by Geoff Shackelford's Grounds for Golf, illustrated by Gil Hanse: a sheet of graph paper with
 /// the hole inked up it on 10-yard squares, a contour plan of its green on 10-foot squares, and the hole's key points
 /// highlighted on the ground and explained in the empty squares. The squares print as large as the hole lets them; the
 /// green plan sits above a par 3 and beside a longer hole. The drawing is a raster at 300 dpi; the words are vectors.
 /// </summary>
 public sealed class ShackelfordPlateRenderer : IPlateRenderer
 {
-    public const string StyleCredit = "Style inspired by annotated hole plans in the work of Geoff Shackelford";
+    public const string StyleCredit = "Style inspired by Geoff Shackelford's Grounds for Golf, illustrated by Gil Hanse";
 
     /// <summary>The page: 11 × 17 in, in units of 1/100 in.</summary>
     public const float PageW = 1100, PageH = 1700;
