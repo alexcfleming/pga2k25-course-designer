@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -405,6 +405,21 @@ A black ink and stipple plan (`MapThemeKind.SanIsidro`, `SanIsidroRenderer.cs` a
 - **Lettering:** Josefin Sans (`fonts/plansheet`) and Old Standard (`fonts/sketches`), and a 16-point compass whose longest ray is the game's north.
 
 The hand-drawn wander is seeded from the course name, so the same course always draws the same page.
+
+## Home Course Prints
+
+A flat, quiet wall print (`MapThemeKind.HomeCoursePrints`, `HomeCoursePrintsRenderer.cs` and `HomeCoursePrintsRenderer.Sheet.cs`, CLI `--theme homecourseprints`). It follows the prints of homecourseprints.com, and every page prints "Inspired by Home Course Prints". Everything is drawn from the course file and in code; none of the original artwork is used.
+
+- **Page:** 12 × 16 in on cream paper in a thin frame, upright or wide, whichever draws the course larger (`--landscape` and `--portrait` choose). PNG at 300 dpi (3600 × 4800 px) and a vector PDF.
+- **Placing:** the course is turned to draw as large as it goes clear of the north arrow. North stays within 45° of up unless turning further draws the course over 8% larger (`--north-up` never turns it). A course of a few holes stops at 1.2 page units to a metre.
+- **The land:** pale green ground reaching 40 m past the lines of play, a little past fairways, greens, sand, ponds and tees, with gaps between holes up to 200 m filled. It is worked out from the golf; it is not a property line.
+- **Sea:** where the sea is within about 100 m, the land runs on to the shore, with a band of sea about 42 m wide beside it. The rest of the sea is bare paper.
+- **Golf:** flat fairways, greens and sand with a thin darker edge. Bunker pieces join over gaps up to 4 m. Tees are small ovals of a stand-in size, since the file has tee spots only. Ponds, creeks and walled water within 60 m of play are blue.
+- **Planting:** trees run together into sage masses. Bushes are a paler mass of their own, never drawn as trees. Scatter groups and planted areas store no positions, so their plants are spread at random inside them.
+- **Lines of play:** one dashed line a hole from the back tee through its turns to the green, with the number in a dark disc on the back tee, moved a little where it would crowd another number, a green or another hole's line.
+- **Lettering:** the course name (Playfair Display), then in Inter the place lines, the designer when there is a credit, and holes, par and yards from the longest tees; north arrow and yard scale. Both faces are in `fonts/homeprint`.
+- **Scorecard:** the yards from the longest and shortest tee sets, and par, with out, in and total summed from the holes: one strip on a wide page, a strip for each nine on an upright one. Tee names come from the Holes card. A course with no holes has no scorecard.
+- **Left off:** waste areas, contours, buildings, rocks, the wind rose and the club logo.
 
 ## Illustrated landscape
 

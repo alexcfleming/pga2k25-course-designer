@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood, SitePlan, CooreCrenshaw, SanIsidro }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood, SitePlan, CooreCrenshaw, SanIsidro, HomeCoursePrints }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -197,6 +197,12 @@ public sealed record MapTheme
     /// </summary>
     public static MapTheme SanIsidro { get; } = Vintage with { Kind = MapThemeKind.SanIsidro, Name = "San Isidro" };
 
+    /// <summary>
+    /// Home Course Prints: a flat wall print in quiet greens on cream paper, inspired by homecourseprints.com, drawn by its own
+    /// <see cref="HomeCoursePrintsRenderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme HomeCoursePrints { get; } = Vintage with { Kind = MapThemeKind.HomeCoursePrints, Name = "Home Course Prints" };
+
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
     public static MapTheme Illustrated { get; } = Vintage with { Kind = MapThemeKind.Illustrated, Name = "Illustrated", Landscape = true };
 
@@ -345,6 +351,7 @@ public sealed record MapTheme
         MapThemeKind.SitePlan => SitePlan,
         MapThemeKind.CooreCrenshaw => CooreCrenshaw,
         MapThemeKind.SanIsidro => SanIsidro,
+        MapThemeKind.HomeCoursePrints => HomeCoursePrints,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,
