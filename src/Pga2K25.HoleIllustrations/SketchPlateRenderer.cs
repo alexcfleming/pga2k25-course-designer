@@ -28,6 +28,8 @@ public enum IllustrationLook
     TrentJones,
     /// <summary>Ink and watercolour on cream: a heavy plum line round wet green turf in stippled desert, with inked boulders; inspired by the hole illustrations of Stone Eagle Golf Club.</summary>
     StoneEagle,
+    /// <summary>Graph paper: the hole inked on 10-yard squares, a contour plan of its green and its key points explained beside it; inspired by annotated hole plans in the work of Geoff Shackelford.</summary>
+    Shackelford,
 }
 
 /// <summary>What the builder needs from a plate style.</summary>

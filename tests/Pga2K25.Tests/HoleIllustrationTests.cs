@@ -42,8 +42,8 @@ public class HoleIllustrationTests
         var names = Products.All.Select(p => p.Name).ToList();
         Assert.Equal(names.IndexOf("Yardage book") + 1, names.IndexOf("Hole illustrations"));
         var p = Products.All.Single(x => x.Name == "Hole illustrations");
-        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png", "{0} - Hole Illustrations (Stone Eagle)/*.png"], p.Pages);
-        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf", "{0} - Hole Illustrations (Trent Jones).pdf", "{0} - Hole Illustrations (Stone Eagle).pdf"], p.Pdfs);
+        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png", "{0} - Hole Illustrations (Stone Eagle)/*.png", "{0} - Hole Illustrations (Shackelford)/*.png"], p.Pages);
+        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf", "{0} - Hole Illustrations (Trent Jones).pdf", "{0} - Hole Illustrations (Stone Eagle).pdf", "{0} - Hole Illustrations (Shackelford).pdf"], p.Pdfs);
     }
 
     [Trait("Speed", "Slow")]
@@ -187,6 +187,9 @@ public class HoleIllustrationTests
         var se = new IllustrationOptions { Look = IllustrationLook.StoneEagle };
         Assert.Equal(("Hole Illustrations (Stone Eagle)", "Hole_05 (Stone Eagle)"), (se.ProductName, se.PngName(5)));
         Assert.Equal("Inspired by the hole illustrations of Stone Eagle Golf Club", StoneEaglePlateRenderer.StyleCredit);
+        var sh = new IllustrationOptions { Look = IllustrationLook.Shackelford };
+        Assert.Equal(("Hole Illustrations (Shackelford)", "Hole_05 (Shackelford)"), (sh.ProductName, sh.PngName(5)));
+        Assert.Equal("Style inspired by annotated hole plans in the work of Geoff Shackelford", ShackelfordPlateRenderer.StyleCredit);
     }
 
     sealed class LogLines : IProgress<string>
@@ -227,6 +230,7 @@ public class HoleIllustrationTests
         [InlineData(IllustrationLook.Oblique)]
         [InlineData(IllustrationLook.TrentJones)]
         [InlineData(IllustrationLook.StoneEagle)]
+        [InlineData(IllustrationLook.Shackelford)]
         public void Green_CoversTheFairwayOutlineUnderIt(IllustrationLook look)
         {
             var a = Analyses[7].Value;
@@ -241,6 +245,7 @@ public class HoleIllustrationTests
                 IllustrationLook.Oblique => new ObliquePlateRenderer(Options with { Look = look }),
                 IllustrationLook.TrentJones => new TrentJonesPlateRenderer(Options with { Look = look }),
                 IllustrationLook.StoneEagle => new StoneEaglePlateRenderer(Options with { Look = look }),
+                IllustrationLook.Shackelford => new ShackelfordPlateRenderer(Options with { Look = look }),
                 _ => new HoleIllustrationRenderer(Options),
             };
             using var plate = r.Render(a);
@@ -837,7 +842,8 @@ public class HoleIllustrationTests
         using var guide = new FieldGuidePlateRenderer(Options with { Look = IllustrationLook.FieldGuide });
         using var jones = new TrentJonesPlateRenderer(Options with { Look = IllustrationLook.TrentJones });
         using var eagle = new StoneEaglePlateRenderer(Options with { Look = IllustrationLook.StoneEagle });
-        foreach (IPlateRenderer r in new IPlateRenderer[] { raynor, guide, jones, eagle })
+        using var sheet = new ShackelfordPlateRenderer(Options with { Look = IllustrationLook.Shackelford });
+        foreach (IPlateRenderer r in new IPlateRenderer[] { raynor, guide, jones, eagle, sheet })
         {
             using var plate = r.Render(a);
             Assert.True(plate.Projection.Page(mid + right).X > plate.Projection.Page(mid).X, $"{r.GetType().Name} draws the hole mirrored");
@@ -1094,6 +1100,117 @@ public class HoleIllustrationTests
                 var png = Assert.Single(result.PngPaths);
                 Assert.EndsWith("Hole_05 (Trent Jones).png", png);
                 using (var img = SKBitmap.Decode(png)) Assert.Equal((1650, 3300), (img.Width, img.Height));
+                Assert.InRange(new FileInfo(result.PdfPath!).Length, 100_000, 8_000_000);
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
+    }
+
+    // ───────── Shackelford ─────────
+
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class Shackelford
+    {
+        static readonly IllustrationOptions Sheet = Options with { Look = IllustrationLook.Shackelford };
+
+        static HoleAnalysis Feature(int hole)
+        {
+            var course = CourseFile.Load(Path.Combine(TestPaths.SamplesDir, "..", "fixtures", "features.course")).ReadModel();
+            return HoleIllustrationBuilder.Analyze(course, CourseLayers.From(course), course.Holes.Single(h => h.Number == hole), Sheet, HoleIllustrationBuilder.YardageFor(Sheet, new CourseHoles()));
+        }
+
+        /// <summary>The hole runs up the squares with its green's plan beside it, or above it on a par 3; the same pixels twice.</summary>
+        [Trait("Speed", "Slow")]
+        [Theory]
+        [InlineData(1, false)]
+        [InlineData(2, true)]
+        [InlineData(3, false)]
+        public void Sheet_PutsThePlanClearOfTheHole_SameTwice(int hole, bool above)
+        {
+            var a = Feature(hole);
+            using var r = new ShackelfordPlateRenderer(Sheet);
+            using var plate = r.Render(a);
+            var layout = Assert.IsType<ShackelfordLayout>(plate.Projection);
+            var (tee, green) = (layout.Page(a.BackTee), layout.Page(a.Green));
+            Assert.Equal(above, layout.PlanAbove);
+            Assert.True(layout.Grid.Contains(tee) && layout.Grid.Contains(green) && green.Y < tee.Y, $"tee {tee}, green {green}");
+            // Ten yards to a square.
+            Assert.Equal(Vec2.Distance(a.BackTee, a.Green) / HoleAnalysis.Yard / 10 * layout.Square, tee.Y - green.Y, 1f);
+            var ring = a.GreenOutline!.Select(layout.Page).ToList();
+            Assert.All(ring, p => Assert.False(layout.Plan.Contains(p)));
+            Assert.True(above ? layout.Plan.Bottom < ring.Min(p => p.Y) : layout.Plan.Left > ring.Max(p => p.X), $"plan {layout.Plan}");
+            Assert.All(layout.Words, w => Assert.InRange(w.X, 0, ShackelfordPlateRenderer.PageW));
+            using var again = r.Render(a);
+            Assert.True(SamePixels(plate.Art, again.Art), $"two Shackelford renders of hole {hole} differ");
+        }
+
+        /// <summary>The pins' yards on a par 3 are measured from each tee to the hole location in the course file.</summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Par3_GivesEachPinsYardsFromTheTees()
+        {
+            var a = Feature(2);
+            using var r = new ShackelfordPlateRenderer(Sheet);
+            using var plate = r.Render(a);
+            var words = ((ShackelfordLayout)plate.Projection).Words;
+            var back = a.TeeSets[^1];
+            foreach (var pin in a.Hole.Pins)
+                Assert.Contains(words, w => w.Text.StartsWith($"{Math.Round(Vec2.Distance(back.Tee, pin) / HoleAnalysis.Yard)} yds from {back.Name}"));
+        }
+
+        /// <summary>The designer's own A to D replace the worked-out points, each at its true yardage; other holes keep theirs.</summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void PlacedPoints_ReplaceTheWorkedOutOnes()
+        {
+            var a = Feature(1);
+            var fwd = (a.Green - a.BackTee).Normalized();
+            var mark = new KeyMark("B", a.BackTee + fwd * (250 * HoleAnalysis.Yard));
+            List<Word> Words(IReadOnlyDictionary<int, IReadOnlyList<KeyMark>> marks)
+            {
+                using var r = new ShackelfordPlateRenderer(Sheet with { KeyPoints = marks });
+                using var plate = r.Render(a);
+                return ((ShackelfordLayout)plate.Projection).Words.ToList();
+            }
+            var placed = Words(new Dictionary<int, IReadOnlyList<KeyMark>> { [1] = [mark] });
+            Assert.Contains(placed, w => w.Text.StartsWith("250 yds from the tee, leaves 170"));
+            Assert.Contains(placed, w => w.Text == "B");
+            Assert.DoesNotContain(placed, w => w.Text == "A" || w.Text.StartsWith("Points worked out"));
+
+            var other = Words(new Dictionary<int, IReadOnlyList<KeyMark>> { [3] = [mark] });
+            Assert.Contains(other, w => w.Text == "A");
+            Assert.Contains(other, w => w.Text.StartsWith("Points worked out"));
+        }
+
+        /// <summary>The marks are the ones saved with View from the tee, without its pins.</summary>
+        [Fact]
+        public void PlacedKeyPoints_AreTheTeeViewsLetters()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), $"illustrations-marks-{Guid.NewGuid():N}");
+            try
+            {
+                Assert.Empty(HoleIllustrationBuilder.PlacedKeyPoints(dir));
+                new TeeView.TeeViewFile { Marks = [new(4, "B", 3, 4), new(4, "1", 9, 9), new(4, "A", 1, 2), new(7, "2", 5, 5)] }.Save(dir);
+                var marks = Assert.Single(HoleIllustrationBuilder.PlacedKeyPoints(dir));
+                Assert.Equal(4, marks.Key);
+                Assert.Equal([new KeyMark("A", new Vec2(1, 2)), new KeyMark("B", new Vec2(3, 4))], marks.Value);
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
+
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Build_WritesItsOwnFiles()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), $"illustrations-shackelford-{Guid.NewGuid():N}");
+            try
+            {
+                var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Sheet, new IllustrationOutputs { Pdf = true, Pngs = true }, [5]);
+                Assert.EndsWith("Hole Illustrations (Shackelford).pdf", result.PdfPath);
+                string png = Assert.Single(result.PngPaths);
+                Assert.EndsWith("Hole_05 (Shackelford).png", png);
+                using (var img = SKBitmap.Decode(png)) Assert.Equal((3300, 5100), (img.Width, img.Height));
                 Assert.InRange(new FileInfo(result.PdfPath!).Length, 100_000, 8_000_000);
             }
             finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
