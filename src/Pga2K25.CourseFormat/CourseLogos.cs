@@ -66,23 +66,14 @@ public static class CourseLogosFile
     /// <summary>The course's logo set, without slots whose file has gone; empty when there's no file (or it can't be read).</summary>
     public static CourseLogos Load(string outputDir)
     {
-        string path = PathFor(outputDir);
-        if (!File.Exists(path)) return new CourseLogos();
-        try
-        {
-            var logos = JsonSerializer.Deserialize<CourseLogos>(File.ReadAllText(path), Json) ?? new CourseLogos();
-            logos.Files = logos.Files.Where(kv => File.Exists(ImagePath(outputDir, kv.Value))).ToDictionary(kv => kv.Key, kv => kv.Value);
-            return logos;
-        }
-        catch (JsonException) { return new CourseLogos(); }
+        var logos = KeptFile.Read(PathFor(outputDir), t => JsonSerializer.Deserialize<CourseLogos>(t, Json)) ?? new CourseLogos();
+        logos.Files = logos.Files.Where(kv => File.Exists(ImagePath(outputDir, kv.Value))).ToDictionary(kv => kv.Key, kv => kv.Value);
+        return logos;
     }
 
     public static void Save(string outputDir, CourseLogos logos)
     {
-        Directory.CreateDirectory(outputDir);
-        string path = PathFor(outputDir), tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(logos, Json));
-        File.Move(tmp, path, overwrite: true);
+        KeptFile.Write(PathFor(outputDir), JsonSerializer.Serialize(logos, Json));
     }
 
     /// <summary>Copies <paramref name="source"/> into the Logos folder as the slot's file and saves the set; returns it.</summary>

@@ -31,7 +31,7 @@
           <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding #HowLand.IsChecked}" Text="Each hole's zone class sets how much of the finished relief counts as given. Fidelity shifts every class: more fidelity, more ground treated as natural, less earthwork."/>
           <StackPanel Orientation="Horizontal" Spacing="12">
             <TextBlock Text="Fidelity offset" VerticalAlignment="Center" Width="110"/>
-            <Slider Minimum="-0.5" Maximum="0.5" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding FidelityOffset}" Width="320"/>
+            <Slider Minimum="-0.5" Maximum="0.5" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding FidelityOffset}" Width="320" AutomationProperties.Name="Fidelity offset"/>
             <TextBlock Text="{Binding FidelityText}" Classes="mono" VerticalAlignment="Center" Width="50"/>
             <Button Content="Reset" Command="{Binding ResetFidelityCommand}" MinHeight="28" Padding="10,0"/>
           </StackPanel>
@@ -45,7 +45,7 @@
                 <StackPanel Spacing="2" Width="190">
                   <TextBlock Text="{Binding Title}" Classes="muted small"/>
                   <ComboBox ItemsSource="{Binding $parent[ItemsControl].((vm:EstimateInputsViewModel)DataContext).ZoneChoices}"
-                            SelectedItem="{Binding ZoneClass}" HorizontalAlignment="Stretch"/>
+                            SelectedItem="{Binding ZoneClass}" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Title}"/>
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -104,7 +104,7 @@
                   <Grid ColumnDefinitions="*,90,100" Margin="0,2">
                     <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="1" Text="{Binding DefaultText}" Classes="mono" TextAlignment="Right" VerticalAlignment="Center"/>
-                    <TextBox Grid.Column="2" Text="{Binding Value}" PlaceholderText="default" Margin="10,0,0,0"/>
+                    <TextBox Grid.Column="2" Text="{Binding Value}" PlaceholderText="default" Margin="10,0,0,0" AutomationProperties.Name="{Binding Label}"/>
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -126,7 +126,7 @@
                   <Grid ColumnDefinitions="*,90,100" Margin="0,2">
                     <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                     <TextBlock Grid.Column="1" Text="{Binding DefaultText}" Classes="mono" TextAlignment="Right" VerticalAlignment="Center"/>
-                    <TextBox Grid.Column="2" Text="{Binding Value}" PlaceholderText="default" Margin="10,0,0,0"/>
+                    <TextBox Grid.Column="2" Text="{Binding Value}" PlaceholderText="default" Margin="10,0,0,0" AutomationProperties.Name="{Binding Label}"/>
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -162,12 +162,12 @@
                     </StackPanel>
                     <TextBlock Grid.Column="1" Text="{Binding Unit}" Classes="muted small" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="2" Text="{Binding ShippedText}" Classes="muted small" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    <TextBox Grid.Column="3" Text="{Binding Price}" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                    <TextBox Grid.Column="4" Text="{Binding Low}" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                    <TextBox Grid.Column="5" Text="{Binding High}" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                    <TextBox Grid.Column="6" Text="{Binding Year}" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                    <ComboBox Grid.Column="7" ItemsSource="{Binding StatusChoices}" SelectedItem="{Binding Status}" HorizontalAlignment="Stretch" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                    <TextBox Grid.Column="8" Text="{Binding Source}" TextWrapping="Wrap" AcceptsReturn="False"/>
+                    <TextBox Grid.Column="3" Text="{Binding Price}" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label, StringFormat='{}{0}: price'}"/>
+                    <TextBox Grid.Column="4" Text="{Binding Low}" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label, StringFormat='{}{0}: low'}"/>
+                    <TextBox Grid.Column="5" Text="{Binding High}" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label, StringFormat='{}{0}: high'}"/>
+                    <TextBox Grid.Column="6" Text="{Binding Year}" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label, StringFormat='{}{0}: year'}"/>
+                    <ComboBox Grid.Column="7" ItemsSource="{Binding StatusChoices}" SelectedItem="{Binding Status}" HorizontalAlignment="Stretch" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label, StringFormat='{}{0}: status'}"/>
+                    <TextBox Grid.Column="8" Text="{Binding Source}" TextWrapping="Wrap" AcceptsReturn="False" AutomationProperties.Name="{Binding Label, StringFormat='{}{0}: source'}"/>
                     <Button Grid.Column="9" Content="Reset" Command="{Binding ResetCommand}" MinHeight="28" Padding="8,0" Margin="6,0,0,0" VerticalAlignment="Center"/>
                   </Grid>
                 </Border>

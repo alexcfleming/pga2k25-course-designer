@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.7.0
+COURSE DESIGNER STUDIO - release 7.8.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -249,6 +249,46 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.8.0
+No new products. Faults put right, less waiting, and tidier pages.
+Your work
+- Everything you type beside a course (hole names, notes, readiness,
+  tee names, place, logos, "not water" marks) now keeps a second copy. If
+  a file is damaged, Studio uses the second copy, sets the damaged one
+  aside and tells you, instead of starting again from nothing.
+- One set of products builds at a time. Leaving a course and coming back
+  no longer starts a second build beside the first.
+- Tee names are one list: change them on Course setup or on Publish
+  readiness and both follow. With none typed, products use the game's
+  colours (Red, Green, White, Blue, Black) instead of T1, T2.
+- Water you mark "not water in game" is left out everywhere: the cards,
+  Course difficulty, simulator, readiness, Routing Lab, greens book and
+  estimate too.
+- Build all notices when the strategy results have changed. A page you
+  have switched off (such as the Wind Card) no longer stays behind from an
+  earlier build.
+Speed
+- Painted pictures use 40 to 55% less memory at their peak. The largest,
+  the watercolour hole pictures, also build in about half the time.
+- The Artisan Plan, Coore & Crenshaw, RGD Style 3, Routing Plan and Course
+  Record maps build in a quarter to three quarters of the time.
+- Opening the simulator on a large course no longer freezes the window for
+  several seconds.
+- The library only re-reads courses you have saved since.
+Pages and screens
+- Long course names no longer run over the hole number, and captions on
+  the hole sheets, green studies and terrain map keep clear of each other.
+- Simulator, Green: every column fits, with where each pin is.
+- Map: a hole's measure lines are summed up, with a button for them all.
+- Measurements are listed hole by hole. Terrain checks read in feet.
+- Buttons and boxes have darker edges, and a screen reader can name every
+  box you type in.
+- A climb or drop that rounds to the limit no longer fails the check.
+- 1974 Print: only trees make a course "woodland", not bushes.
+- The sample pictures show Blackwolf Lenz Heights.
+Updated: the drawing, window and PDF libraries Studio is built on.
+Not checked yet: this version has not been opened on Windows.
 
 NEW IN 7.7.0
 Four fixes.

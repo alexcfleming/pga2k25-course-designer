@@ -13,8 +13,7 @@ public sealed record StrategyCondition(string Id, string Label, string PlayerId,
     public string WindKey => Wind.IsCalm ? "calm" : Wind.Mode == WindMode.Year ? "year" : FormattableString.Invariant($"{Wind.FromDegrees:0}-{Wind.Mph:0}");
 }
 
-/// <summary>What a strategy flag says of a shot: a real choice of lines, one ideal line, or every play fine.</summary>
-/// <summary>Choice: two or more lines. Single line: one line, every other play 0.30 or more behind. One line: one line, but
+/// <summary>What a strategy flag says of a shot. Choice: two or more lines. Single line: one line, every other play 0.30 or more behind. One line: one line, but
 /// the next play is closer than that. Forgiving: every play tried is viable.</summary>
 public enum StrategyFlag { Choice, SingleLine, OneLine, Forgiving }
 

@@ -128,7 +128,7 @@ public partial class WorkspaceViewModel
         {
             try
             {
-                var course = _placeCourse ??= CourseFile.Load(path).ReadModel();
+                var course = _placeCourse ??= CourseFile.Load(path).ReadModel(OutputFolder);
                 var rose = place.Rose(OceanFinder.SeaBearing(place, course));
                 if (rose is null) return;
                 const int w = 420, h = 440;

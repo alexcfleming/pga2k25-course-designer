@@ -41,24 +41,17 @@ public sealed record TeeViewFile
     /// <summary>The saved file, or the defaults with no marks when there is none or it can't be read.</summary>
     public static TeeViewFile Load(string outputDir)
     {
-        string path = PathIn(outputDir);
-        if (!File.Exists(path)) return new TeeViewFile();
-        try
+        var f = KeptFile.ReadIfFree(PathIn(outputDir), t => JsonSerializer.Deserialize<TeeViewFile>(t, Json)) ?? new TeeViewFile();
+        return f with
         {
-            var f = JsonSerializer.Deserialize<TeeViewFile>(File.ReadAllText(path), Json) ?? new TeeViewFile();
-            return f with
-            {
-                CameraFeet = Math.Clamp(f.CameraFeet, 1, 40), BackFeet = Math.Clamp(f.BackFeet, 0, 60), TreeFeet = Math.Clamp(f.TreeFeet, 1, 120),
-                Marks = f.Marks ?? [],
-            };
-        }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return new TeeViewFile(); }
+            CameraFeet = Math.Clamp(f.CameraFeet, 1, 40), BackFeet = Math.Clamp(f.BackFeet, 0, 60), TreeFeet = Math.Clamp(f.TreeFeet, 1, 120),
+            Marks = f.Marks ?? [],
+        };
     }
 
     public void Save(string outputDir)
     {
-        Directory.CreateDirectory(outputDir);
-        File.WriteAllText(PathIn(outputDir), JsonSerializer.Serialize(this, Json));
+        KeptFile.Write(PathIn(outputDir), JsonSerializer.Serialize(this, Json));
     }
 
     public IReadOnlyList<TeeMark> On(int hole) => Marks.Where(m => m.Hole == hole).OrderBy(m => m.Name, StringComparer.Ordinal).ToList();

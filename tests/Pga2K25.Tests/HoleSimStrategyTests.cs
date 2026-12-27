@@ -393,7 +393,7 @@ public class HoleSimStrategyTests
         var course = Samples.Cassimbo; var sheet = Sheet.Value;
         var baseline = TableBaseline.LoadShipped(sheet.BaselineId);
         var m = HoleModelBuilder.Build(course, file.Description, hole, new HoleModelOptions());
-        Assert.Equal("T4", m.Tee.Name);
+        Assert.Equal("Blue", m.Tee.Name);
         var green = GreenSurface.Build(m, ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number));
         var c = ApproachSetup.Build(m, green, null, sheet, baseline, AssumptionSheet.Stimp(course.GreenSpeed) ?? 10).Context;
         var h = new StrategyHole { Model = m, Context = c, Sheet = sheet, Ground = c.Ground };

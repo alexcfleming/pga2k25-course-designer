@@ -27,7 +27,7 @@ public static class CourseCardBuilder
     public static CourseCardResult Build(string coursePath, string outputDir, CourseCardConfig config,
         IProgress<string>? log = null, bool force = false)
     {
-        var course = CourseFile.Load(coursePath).ReadModel();
+        var course = CourseFile.Load(coursePath).ReadModel(outputDir);
         // The card settings file wins; the course's Place.json fills what it leaves unset.
         var place = CoursePlaces.Load(outputDir);
         var wind = place.Rose(OceanFinder.SeaBearing(place, course));

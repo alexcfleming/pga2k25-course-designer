@@ -31,7 +31,7 @@ public sealed record GreenOutline(IReadOnlyList<Vec2> Points, bool Estimated)
             .FirstOrDefault();
         if (best is not null)
         {
-            // A green can be drawn as several overlapping splines (Devil's Perch 2 and 8): the game shows them as one
+            // A green can be drawn as several overlapping splines (two greens on one course read so far): the game shows them as one
             // surface, so merge every green spline that overlaps this one, and those that overlap them.
             var parts = new List<List<Vec2>> { best };
             for (bool grew = true; grew;)

@@ -23,7 +23,7 @@ public static class EstimateBuilder
     public static EstimateOutputs Build(string coursePath, string outputDir, IReadOnlyList<int>? holes = null,
         EstimateOptions? options = null, IProgress<string>? log = null)
     {
-        var course = CourseFile.Load(coursePath).ReadModel();
+        var course = CourseFile.Load(coursePath).ReadModel(outputDir);
         var presets = EstimateData.LoadPresets();
         var costs = EstimateData.LoadUnitCosts(userDir: EstimateData.UserDir);
         var rules = EstimateData.LoadRules();

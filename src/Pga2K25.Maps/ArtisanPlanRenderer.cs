@@ -424,10 +424,11 @@ public sealed class ArtisanPlanRenderer : IDisposable
         using var dark = Fill(ScrubEdge.WithAlpha(46)); using var pale = Fill(Ground.WithAlpha(70));
         dark.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 2.5f);
         pale.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 2.5f);
+        var holds = PathCells.Test(scrub);
         for (int i = 0; i < blots; i++)
         {
             float x = box.Left + (float)rnd.NextDouble() * box.Width, y = box.Top + (float)rnd.NextDouble() * box.Height;
-            if (!scrub.Contains(x, y)) continue;
+            if (!holds(x, y)) continue;
             float r = 2.5f + (float)rnd.NextDouble() * 7f;
             canvas.DrawOval(new SKPoint(x, y), new SKSize(r, r * (0.6f + (float)rnd.NextDouble() * 0.5f)), rnd.NextDouble() < 0.55 ? dark : pale);
         }

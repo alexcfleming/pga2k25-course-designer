@@ -57,7 +57,7 @@ public sealed partial class ScorecardMapRenderer
         _aerial ??= Aerial.Build(course, l, p, page);
         _scenery ??= Scenery.Build(course, p, page);
         var scenery = _scenery;
-        using var property = RoutingProperty(l, p);
+        var property = _property ??= RoutingProperty(l, p);   // the same for the picture and the PDF
         using var grass = UnionPath(l.Grass, p);
         var zone = Zones(property, grass, page);
         _contours ??= _aerial.Zoned(3, zone);
@@ -151,6 +151,7 @@ public sealed partial class ScorecardMapRenderer
     // ───────────────────────────── ground ─────────────────────────────
 
     (SKPath Minor, SKPath Major)[]? _contours;
+    SKPath? _property;
 
     /// <summary>
     /// Which zone a page point is in: the aerial (0), the property's soft green (1) or a corridor (2), read off a
@@ -618,7 +619,7 @@ public sealed partial class ScorecardMapRenderer
         RoutingCard(canvas, r);
         var (names, yards) = TeeColumns(course);
         var sets = StripTeeSets(names.Count).Take(RoutingTeeColumns).ToList();
-        bool named = (_o.Holes?.Tees ?? []).Count > 0;
+        bool named = TeeSets.Known(course, _o.Holes?.Tees).Any(n => n is not null);
         string Head(int set) => named || names.Count > 2 ? names[set].ToUpperInvariant()
             : names.Count == 2 ? (set == 1 ? "BACK TEE" : "FRONT TEE") : "";
 

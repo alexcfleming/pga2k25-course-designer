@@ -79,7 +79,7 @@ public sealed class FlagChipViewModel
         if (h.WidthSteadiness >= L.WidthSteadinessMax) Add($"Swing {h.WidthSteadiness:0.0}×", Kind.Provisional, "width-steadiness");
         if (h.LayupWidthYards is double lay && h.LandingWidthYards > lay * 1.1)
             Add($"Wider at {L.DesignDriveMinYards:0}–{L.DesignDriveMaxYards:0}", Kind.Provisional, "width-pattern");
-        if (h.ChangeFeet > L.MaxClimbFeet || -h.ChangeFeet > L.MaxDropFeet) Add($"{h.ChangeFeet:+0;-0} ft", Kind.Flag, "elevation");
+        if (L.ClimbsTooFar(h.ChangeFeet) || L.DropsTooFar(h.ChangeFeet)) Add($"{h.ChangeFeet:+0;-0} ft", Kind.Flag, "elevation");
         if (h.GreenReliefFeet is double rf && (Math.Round(rf, 1) < L.GreenReliefMinFeet || Math.Round(rf, 1) > L.GreenReliefMaxFeet)) Add($"Relief {rf:0.0} ft", Kind.Flag, "green-relief");
         if (h.NearGreenYards is double ny && Math.Round(ny) < L.CorridorYards)
             Add(ny < 0.5 ? $"Crosses {Whose(h.NearGreenOf)}" : $"{ny:0} yds to {Whose(h.NearGreenOf)}", ny < 0.5 ? Kind.Worse : Kind.Flag, "corridor");
@@ -397,7 +397,7 @@ public partial class HoleCardViewModel : ObservableObject
             new("Green · against the approach", h.GreenEstimated ? "not drawn" : $"{N0(h.GreenSquareFeet)} sq ft" + (IsLong ? $" · {Left(L.DesignDriveMidYards)} left" : ""), false),
             new("Green relief", h.GreenReliefFeet is double rf ? $"{rf:0.0} ft" : "—",
                 h.GreenReliefFeet is double rr && (Math.Round(rr, 1) < L.GreenReliefMinFeet || Math.Round(rr, 1) > L.GreenReliefMaxFeet)),
-            new("Tee to green", $"{h.ChangeFeet:+0;-0;0} ft", h.ChangeFeet > L.MaxClimbFeet || -h.ChangeFeet > L.MaxDropFeet),
+            new("Tee to green", $"{h.ChangeFeet:+0;-0;0} ft", L.ClimbsTooFar(h.ChangeFeet) || L.DropsTooFar(h.ChangeFeet)),
             new("Nearest other green", h.NearGreenYards is double ny ? $"{ny:0} yds · {(h.NearGreenOf == 0 ? "practice" : $"hole {h.NearGreenOf}")}" : "—",
                 h.NearGreenYards is double n2 && Math.Round(n2) < L.CorridorYards),
         ];

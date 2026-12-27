@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Pga2K25.CourseFormat;
 
 namespace Pga2K25.HoleSim;
 
@@ -53,8 +54,7 @@ public static class StrategyTypesFile
             ["date"] = when.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture),
             ["cells"] = list,
         };
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        KeptFile.Write(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 
     static JsonObject Types(ShotTypeResult r)

@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using Pga2K25.CourseFormat;
 using Pga2K25.HoleSim;
 using Pga2K25.Maps;
+using PictureDrawer = Pga2K25.Studio.Services.PictureDrawer;
 using Pga2K25.YardageBook;
 using SkiaSharp;
 
@@ -119,7 +120,7 @@ public partial class HoleSimViewModel : ObservableObject
             {
                 var stamp = FileStamp.Read(_coursePath);
                 var file = CourseFile.Load(_coursePath);
-                var course = file.ReadModel();
+                var course = file.ReadModel(_outputDir);
                 var layers = CourseLayers.From(course);
                 var water = HoleModelBuilder.TraceWater(course);   // once per course: a few seconds on the biggest courses
                 Dispatcher.UIThread.Post(() =>
@@ -137,6 +138,29 @@ public partial class HoleSimViewModel : ObservableObject
             {
                 Dispatcher.UIThread.Post(() => { Busy = false; Show($"Could not read the course: {ex.Message}", error: true); });
             }
+        });
+    }
+
+    /// <summary>The "not water in game" marks changed: the hole is read again with the water as it is now.</summary>
+    public void RereadWater()
+    {
+        if (_course is not { } course) return;
+        Busy = true;
+        Task.Run(() =>
+        {
+            try
+            {
+                course.NotWater = NotWaterMarks.Points(_outputDir);
+                var water = HoleModelBuilder.TraceWater(course);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!ReferenceEquals(course, _course)) return;
+                    _water = water;
+                    ClearStrategy();
+                    Rebuild(resetReadBack: false);
+                });
+            }
+            catch (Exception ex) { Dispatcher.UIThread.Post(() => { Busy = false; Show($"Could not read the water again: {ex.Message}", error: true); }); }
         });
     }
 
@@ -160,7 +184,7 @@ public partial class HoleSimViewModel : ObservableObject
                 if (check.State == SaveCheckState.Missing) { Dispatcher.UIThread.Post(() => WatchText = "The course file can't be found. Was it moved or renamed?"); return; }
                 if (check.State != SaveCheckState.NewSave || current is null) return;
                 var file = CourseFile.Load(_coursePath);
-                var course = file.ReadModel();
+                var course = file.ReadModel(_outputDir);
                 var layers = CourseLayers.From(course);
                 var water = HoleModelBuilder.TraceWater(course);
                 var model = HoleModelBuilder.Build(course, file.Description, hole, Options(tee, treatments) with { Water = water }, check.Stamp, layers);
@@ -377,9 +401,12 @@ public partial class HoleSimViewModel : ObservableObject
     void RenderReadBackMap()
     {
         if (_model is null) return;
-        var png = HoleMapRenderer.RenderPng(_model, new MapView { PixelsPerYard = 1.6, SelectedPin = _pin });
-        HoleMap = new Bitmap(new MemoryStream(png));
+        var m = _model; int pin = _pin;
+        (_holeMapDrawer ??= Drawer(b => HoleMap = b)).Draw(() => HoleMapRenderer.RenderPng(m, new MapView { PixelsPerYard = 1.6, SelectedPin = pin }));
     }
+
+    PictureDrawer? _holeMapDrawer, _spotMapDrawer, _greenMapDrawer, _heatDrawer;
+    PictureDrawer Drawer(Action<Bitmap> show) => new(show, ex => Show($"Could not draw the map: {ex.Message}", error: true));
 
     // ───────── assumptions ─────────
     public ObservableCollection<TabViewModel> GroupButtons { get; } = [];
@@ -497,6 +524,7 @@ public partial class HoleSimViewModel : ObservableObject
         Busy = true;
         Show("Running…");
         var m = _model; var sheet = _sheet; int pin = _pin; string player = _player; var settings = RunSettingsNow; var terrain = CurrentTerrain(); double greenFriction = GreenFriction; var wind = HoleWindFor(m); string estimated = Gate.Badge;
+        int build = _buildNumber;
         Task.Run(() =>
         {
             try
@@ -520,12 +548,17 @@ public partial class HoleSimViewModel : ObservableObject
                 });
                 Dispatcher.UIThread.Post(() =>
                 {
-                    if (!ReferenceEquals(m, _model)) return;   // another hole or tee was picked while the drives ran
+                    if (!ReferenceEquals(m, _model))
+                    {
+                        // Another hole or tee was picked while the drives ran, and clears this itself; a new save doesn't.
+                        if (build == _buildNumber) { Busy = false; Show("The course was saved again while the drives ran, so they weren't kept. Run them again."); }
+                        return;
+                    }
                     Busy = false; Show("");
                     ShowResults(run, estimated, png, picks.Select(t => (t.Aim!.Aim, t.Colour)).ToList());
                 });
             }
-            catch (Exception ex) { Dispatcher.UIThread.Post(() => { Busy = false; Show($"The run failed: {ex.Message}", error: true); }); }
+            catch (Exception ex) { Dispatcher.UIThread.Post(() => { if (build != _buildNumber) return; Busy = false; Show($"The run failed: {ex.Message}", error: true); }); }
         });
     }
 

@@ -404,16 +404,16 @@ public sealed class FriedEggPlateRenderer : IPlateRenderer
         c.Restore();
     }
 
-    /// <summary>
-    /// Combs of short pencil strokes hanging downhill from the contour lines (every 0.5 m) wherever the ground drops more
-    /// than 12 %, the way a sketch shows a bank: the contours themselves aren't drawn. Fainter on the turf, fading out
-    /// 35–55 yds from play.
-    /// </summary>
     /// <summary>On the turf: the gentlest bank that gets a comb, and how strong the comb is against the rough's.</summary>
     const double TurfHachureSlope = 0.08, TurfHachureStrength = 1.0;
     /// <summary>The turf's combs are a deep olive, the way a sketch darkens a ridge in green, so they read on the fairway wash.</summary>
     static readonly SKColor TurfLead = SKColor.Parse("#2f3514");
 
+    /// <summary>
+    /// Combs of short pencil strokes hanging downhill from the contour lines (every 0.5 m) wherever the ground drops more
+    /// than 12 %, the way a sketch shows a bank: the contours themselves aren't drawn. Fainter on the turf, fading out
+    /// 35–55 yds from play.
+    /// </summary>
     static void Hachures(SKCanvas c, Heightfield field, LandscapeProjection proj, SKRect bounds, SKPath green, SKPath turf, Func<SKPoint, float> fromPlay, Random rnd)
     {
         // Pencil, not pen: grainy edges (a fine wobble) softened a touch, in graphite rather than black ink.

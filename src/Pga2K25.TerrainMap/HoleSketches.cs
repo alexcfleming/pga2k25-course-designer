@@ -114,16 +114,12 @@ public static class HoleSketches
 
     public static HoleSketchSet Load(string folder)
     {
-        string path = Path.Combine(folder, FileName);
-        if (!File.Exists(path)) return new HoleSketchSet();
-        try { return JsonSerializer.Deserialize<HoleSketchSet>(File.ReadAllText(path), Json) ?? new HoleSketchSet(); }
-        catch (JsonException) { return new HoleSketchSet(); }
+        return KeptFile.Read(Path.Combine(folder, FileName), t => JsonSerializer.Deserialize<HoleSketchSet>(t, Json)) ?? new HoleSketchSet();
     }
 
     public static void Save(string folder, HoleSketchSet set)
     {
-        Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, FileName), JsonSerializer.Serialize(set with { Sheets = set.Sheets.OrderBy(s => s.Hole).ToList() }, Json));
+        KeptFile.Write(Path.Combine(folder, FileName), JsonSerializer.Serialize(set with { Sheets = set.Sheets.OrderBy(s => s.Hole).ToList() }, Json));
     }
 
     /// <summary>

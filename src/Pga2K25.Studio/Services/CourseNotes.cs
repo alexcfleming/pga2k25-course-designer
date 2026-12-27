@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Pga2K25.CourseFormat;
 
 namespace Pga2K25.Studio.Services;
 
@@ -33,18 +34,12 @@ public static class CourseNotes
 
     public static List<CourseNote> Load(string path)
     {
-        if (!File.Exists(path)) return [];
-        try { return JsonSerializer.Deserialize<List<CourseNote>>(File.ReadAllText(path), Json) ?? []; }
-        catch (JsonException) { return []; }
+        return KeptFile.Read(path, t => JsonSerializer.Deserialize<List<CourseNote>>(t, Json)) ?? [];
     }
 
     public static void Save(string path, IEnumerable<CourseNote> notes)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        // Write beside and swap, so a crash mid-write can't lose the notes.
-        string tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(notes.OrderBy(n => n.Created).ToList(), Json));
-        File.Move(tmp, path, overwrite: true);
+        KeptFile.Write(path, JsonSerializer.Serialize(notes.OrderBy(n => n.Created).ToList(), Json));
     }
 
     /// <summary>Pin colour per kind.</summary>

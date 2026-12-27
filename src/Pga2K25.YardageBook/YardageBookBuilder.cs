@@ -31,8 +31,7 @@ public static class YardageBookBuilder
         if (options.Holes is null) options = options with { Holes = CourseHolesFile.Load(outputDir) };
         using var ownLogos = options.Logos is null ? GreensBook.CourseLogoArt.Load(outputDir) : null;
         if (ownLogos is not null) options = options with { Logos = ownLogos };
-        var course = CourseFile.Load(coursePath).ReadModel();
-        course.NotWater = NotWaterMarks.Points(outputDir);
+        var course = CourseFile.Load(coursePath).ReadModel(outputDir);
         var layers = CourseLayers.From(course);
         var selected = holeNumbers?.ToHashSet();
         var holes = course.Holes.Where(h => selected is null || selected.Contains(h.Number)).ToList();

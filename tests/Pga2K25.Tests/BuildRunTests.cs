@@ -1,3 +1,4 @@
+using Pga2K25.CourseFormat;
 using Pga2K25.HoleSim;
 using Pga2K25.Studio.Services;
 using Xunit;
@@ -144,6 +145,7 @@ public sealed class BuildRunTests : IDisposable
     [Theory]
     [InlineData("the course is saved again")]
     [InlineData("something is filled in")]
+    [InlineData("the simulator works out a hole's tee shots")]
     [InlineData("a choice changes")]
     [InlineData("a page is written over")]
     [InlineData("the last build stopped")]
@@ -156,6 +158,10 @@ public sealed class BuildRunTests : IDisposable
         {
             case "the course is saved again": File.WriteAllText(Path.Combine(_dir, "game", "x.course"), "second save"); break;
             case "something is filled in": File.WriteAllText(Path.Combine(_dir, "Place.json"), "{}"); break;
+            case "the simulator works out a hole's tee shots":
+                Directory.CreateDirectory(Path.Combine(_dir, "Hole Sim"));
+                File.WriteAllText(StrategyTypesFile.PathIn(_dir), "{}");
+                break;
             case "a choice changes": extras.YardagePinArcs = true; break;
             case "a page is written over": File.SetLastWriteTime(Path.Combine(_dir, "Course - A.png"), DateTime.Now.AddMinutes(1)); break;
             case "the last build stopped": BuildRecords.Start(_dir, "A"); break;
@@ -174,6 +180,42 @@ public sealed class BuildRunTests : IDisposable
         Assert.NotEqual(BuildInputs.Signature(context, map), BuildInputs.Signature(context with { Extras = ticked }, map));
     }
 
+    // ───────────────────────── pages a product no longer draws ─────────────────────────
+
+    /// <summary>Takes files back a day, as if an earlier build had written them.</summary>
+    void Yesterday(params string[] names) { foreach (var n in names) File.SetLastWriteTime(Path.Combine(_dir, n), DateTime.Now.AddDays(-1)); }
+
+    [Fact]
+    public void APageSwitchedOff_GoesWhenTheProductIsBuiltAgain_AndNothingElseDoes()
+    {
+        void Write(string n) { Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_dir, n))!); File.WriteAllText(Path.Combine(_dir, n), ""); }
+        bool There(string n) => File.Exists(Path.Combine(_dir, n));
+        ProductDefinition Cards(params string[] pages) => new("Cards", " - Data.png", _ => { foreach (var p in pages) Write(p); return "ok"; })
+        {
+            Pages = ["{0} - Data.png", "{0} - Wind.png", "{0} - Studies/*.png"], Pdfs = ["{0} - Wind.pdf"], Others = ["{0} - 3D.html"],
+        };
+        string[] all = ["Links - Data.png", "Links - Wind.png", "Links - Wind.pdf", "Links - 3D.html", "Links - Studies/1.png", "Links - Studies/2.png"];
+        BuildRun.Run([Cards(all)], Context(new Lines()));
+        string[] mine = ["My plan.png", "Links - Studies/my own.png", "Links - Something else.png", "Other course - Wind.png"];
+        foreach (var f in mine) Write(f);
+        Yesterday([.. all, .. mine]);
+
+        BuildRun.Run([Cards("Links - Data.png", "Links - Studies/1.png")], Context(new Lines()));
+
+        Assert.True(There("Links - Data.png") && There("Links - Studies/1.png"));
+        Assert.Empty(new[] { "Links - Wind.png", "Links - Wind.pdf", "Links - 3D.html", "Links - Studies/2.png" }.Where(There));
+        Assert.All(mine, f => Assert.True(There(f), f));
+    }
+
+    [Fact]
+    public void AFailedBuild_LeavesTheOldPages()
+    {
+        File.WriteAllText(Path.Combine(_dir, "Course - A.png"), "");
+        Yesterday("Course - A.png");
+        BuildRun.Run([Product("A", _ => throw new InvalidDataException("no"))], Context(new Lines()));
+        Assert.True(File.Exists(Path.Combine(_dir, "Course - A.png")));
+    }
+
     // ───────────────────────── settings ─────────────────────────
 
     [Fact]
@@ -185,7 +227,7 @@ public sealed class BuildRunTests : IDisposable
         s.Credit = "second";
         s.Save(path);
         Assert.Equal("second", StudioSettings.Load(path).Credit);
-        Assert.Equal("first", StudioSettings.Load(SafeFile.BackupOf(path)).Credit);
+        Assert.Equal("first", StudioSettings.Load(KeptFile.BackupOf(path)).Credit);
 
         File.WriteAllText(path, "{ \"Credit\": \"sec");   // cut off part way
         var back = StudioSettings.Load(path);
@@ -193,7 +235,7 @@ public sealed class BuildRunTests : IDisposable
         back.Credit = "third";
         back.Save(path);
         Assert.Equal("third", StudioSettings.Load(path).Credit);
-        Assert.Equal("first", StudioSettings.Load(SafeFile.BackupOf(path)).Credit);
+        Assert.Equal("first", StudioSettings.Load(KeptFile.BackupOf(path)).Credit);
         Assert.Equal(["settings.json", "settings.json.bak"], Directory.GetFiles(Path.GetDirectoryName(path)!).Select(Path.GetFileName).Order());
     }
 

@@ -85,7 +85,7 @@ public partial class HoleSimViewModel
     {
         _pinMapCancel?.Cancel();
         _pinMaps.Clear(); _pinMapsKey = ""; _loggedMapPins.Clear();
-        HasPinMaps = false; HeatImage = null; LeaveImage = null; BandRows.Clear(); TeeShotRows.Clear(); AngleRows.Clear(); MapStatus = ""; MapBusy = false;
+        HasPinMaps = false; _heatDrawer?.Cancel(); HeatImage = null; LeaveImage = null; BandRows.Clear(); TeeShotRows.Clear(); AngleRows.Clear(); MapStatus = ""; MapBusy = false;
         ApproachColumns.Clear();
         _secondCancel?.Cancel();
         HasSecond = false; SecondMap = null; LayupRows.Clear(); SecondStatus = ""; SecondBusy = false;
@@ -216,7 +216,7 @@ public partial class HoleSimViewModel
         MapBadge = (_greenGate is null || _greenGate.Band == GateBand.Check ? "Green contours unverified" : $"Green contours {_greenGate.BandText}")
             + (CurrentTerrain() is { } tu ? $" · terrain {tu.Label}" : " · flat outside the green") + " · estimated physics, sparse secondary baseline";
         BandRows.Clear(); TeeShotRows.Clear(); AngleRows.Clear();
-        HeatImage = null; HeatSummary = ""; HeatBest = ""; TeeShotSummary = "";
+        _heatDrawer?.Cancel(); HeatImage = null; HeatSummary = ""; HeatBest = ""; TeeShotSummary = "";
         if (maps.Heat is { } heat)
         {
             HeatImage = maps.HeatPng is null ? null : new Bitmap(new MemoryStream(maps.HeatPng));

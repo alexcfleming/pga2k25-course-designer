@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Pga2K25.CourseFormat;
 
 namespace Pga2K25.HoleSim;
 
@@ -122,8 +123,7 @@ public sealed class AssumptionSheet
 
     void ApplyPriors(string path)
     {
-        JsonObject? root;
-        try { root = JsonNode.Parse(File.ReadAllText(path))?.AsObject(); } catch (Exception) { return; }
+        var root = KeptFile.ReadIfFree(path, t => JsonNode.Parse(t) as JsonObject);
         if (root?["rows"] is not JsonObject rows) return;
         foreach (var r in Rows)
         {
@@ -147,8 +147,7 @@ public sealed class AssumptionSheet
         var rows = new JsonObject();
         foreach (var r in Rows.Where(r => r.Confirmed && r.Group != CourseGroup))
             rows[r.Id] = new JsonObject { ["value"] = r.Value, ["source"] = AssumptionRow.Tag(r.Source), ["confirmedAt"] = r.ConfirmedAt!.Value.ToString("o", Inv) };
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, new JsonObject { ["version"] = 1, ["rows"] = rows }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        KeptFile.Write(path, new JsonObject { ["version"] = 1, ["rows"] = rows }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 
     /// <summary>Replaces the course-settings rows with the file's values. Rows whose value changed need confirming again.</summary>

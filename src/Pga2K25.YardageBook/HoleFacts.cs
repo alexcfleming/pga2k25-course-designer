@@ -69,7 +69,7 @@ public sealed record HoleFacts
 
     public static HoleFacts From(HoleAnalysis a, string? name = null)
     {
-        const double Yd = HoleAnalysis.Yard, Ft = HoleAnalysis.Foot;
+        const double Yd = HoleAnalysis.Yard;
         var quality = new List<string>();
         var frame = new RouteFrame(a.Route);
         double lineYards = frame.LengthMetres / Yd;

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Pga2K25.CourseFormat;
 
 namespace Pga2K25.Routing;
 
@@ -94,9 +95,7 @@ public static class RoutingStore
     public static RoutingFile Load(string courseName, string coursePath, HolePool pool, out bool stale, string? folder = null)
     {
         string path = PathFor(courseName, folder);
-        RoutingFile file;
-        try { file = File.Exists(path) ? JsonSerializer.Deserialize<RoutingFile>(File.ReadAllText(path), Json) ?? new() : new(); }
-        catch (JsonException) { file = new(); }
+        var file = KeptFile.Read(path, t => JsonSerializer.Deserialize<RoutingFile>(t, Json)) ?? new();
         string hash = Hash(coursePath);
         stale = file.Routings.Count > 0 && file.CourseFileHash.Length > 0 && file.CourseFileHash != hash;
         var routings = file.Routings.Where(r => !r.IsCourseOrder).ToList();
@@ -111,9 +110,6 @@ public static class RoutingStore
             if (r.Problem(pool) is { } p) throw new InvalidOperationException($"\"{r.Name}\": {p}");
         var saved = file with { CourseFileHash = Hash(coursePath), Routings = file.Routings.Where(r => !r.IsCourseOrder).ToList() };
         string path = PathFor(file.Course, folder);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(saved, Json));
-        File.Move(tmp, path, overwrite: true);
+        KeptFile.Write(path, JsonSerializer.Serialize(saved, Json));
     }
 }

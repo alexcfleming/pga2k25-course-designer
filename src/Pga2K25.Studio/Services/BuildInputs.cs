@@ -41,6 +41,8 @@ public static class BuildInputs
         var own = new[] { BuildRecords.FileName, CourseFolders.StampFile };
         var files = Directory.GetFiles(dir, "*.json").Concat(Directory.GetFiles(dir, "*.csv"))
             .Where(f => !own.Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase) && !Path.GetFileName(f).Contains(" - "));
+        // The tee-shot types the simulator worked out, which the Shot Variety Card prints.
+        files = files.Append(HoleSim.StrategyTypesFile.PathIn(dir));
         string logos = Path.Combine(dir, CourseFormat.CourseLogosFile.Folder);
         if (Directory.Exists(logos)) files = files.Concat(Directory.GetFiles(logos));
         return files.Order(StringComparer.OrdinalIgnoreCase).ToList();

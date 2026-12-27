@@ -153,7 +153,7 @@ public partial class HoleSimViewModel
     {
         _mapCancel?.Cancel();
         _puttingMaps.Clear();
-        GreenMap = null; GreenPinRows.Clear();
+        _greenMapDrawer?.Cancel(); GreenMap = null; GreenPinRows.Clear();
     }
 
     // ───────── Green read step ─────────
@@ -203,7 +203,7 @@ public partial class HoleSimViewModel
         var cancel = new CancellationTokenSource(); _mapCancel = cancel;
         var surface = _greenSurface; var m = _model; double stimp = StimpNow; var settings = _sheet.Putting(); string baselineId = _sheet.BaselineId;
         var pinAt = m.Pins[pin - 1].Frame; string key = _puttingKey;
-        GreenBusy = true; GreenProgress = 0; GreenMap = null;
+        GreenBusy = true; GreenProgress = 0; _greenMapDrawer?.Cancel(); GreenMap = null;
         GreenPinText = $"Rolling putts from every spot on the green to pin {pin}…";
         var progress = new Progress<double>(v => GreenProgress = v * 100);
         Task.Run(() =>
@@ -228,8 +228,8 @@ public partial class HoleSimViewModel
     void ShowGreenMap(PuttingMap map)
     {
         if (_model is null || _greenSurface is null || _putting is null) return;
-        var png = HoleMapRenderer.RenderGreenPng(_model, _greenSurface, map, map.Pin, _putting.Friction * _putting.Settings.StaticFactor * 100);
-        GreenMap = new Bitmap(new MemoryStream(png));
+        var m = _model; var surface = _greenSurface; double stops = _putting.Friction * _putting.Settings.StaticFactor * 100;
+        (_greenMapDrawer ??= Drawer(b => GreenMap = b)).Draw(() => HoleMapRenderer.RenderGreenPng(m, surface, map, map.Pin, stops));
         var pin = _model.Pins[map.Pin - 1];
         var (above, below) = map.AboveBelow(_greenSurface);
         double cup = _greenSurface.Slope(pin.Frame).Length * 100, hold = _putting.Friction * _putting.Settings.StaticFactor * 100;
@@ -267,15 +267,19 @@ public partial class HoleSimViewModel
         GreenBusy = true;
         Task.Run(() =>
         {
-            var putting = _putting ?? PuttingModel.Create(stimp, TableBaseline.LoadShipped(baselineId), settings);
-            var built = missing.Select(p => PuttingMap.Build(surface, putting, p.Number, p.Frame)).ToList();
-            Dispatcher.UIThread.Post(() =>
+            try
             {
-                if (key != _puttingKey) return;
-                _putting = putting; foreach (var map in built) _puttingMaps[map.Pin] = map;
-                GreenBusy = false; UpdateGreenPinRows();
-                if (_puttingMaps.TryGetValue(_greenPin, out var sel)) ShowGreenMap(sel);
-            });
+                var putting = _putting ?? PuttingModel.Create(stimp, TableBaseline.LoadShipped(baselineId), settings);
+                var built = missing.Select(p => PuttingMap.Build(surface, putting, p.Number, p.Frame)).ToList();
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (key != _puttingKey) return;
+                    _putting = putting; foreach (var map in built) _puttingMaps[map.Pin] = map;
+                    GreenBusy = false; UpdateGreenPinRows();
+                    if (_puttingMaps.TryGetValue(_greenPin, out var sel)) ShowGreenMap(sel);
+                });
+            }
+            catch (Exception ex) { Dispatcher.UIThread.Post(() => { if (key != _puttingKey) return; GreenBusy = false; GreenPinText = $"Could not play every pin: {ex.Message}"; }); }
         });
     }
 }

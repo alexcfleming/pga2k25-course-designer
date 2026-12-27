@@ -18,8 +18,7 @@ public static class TerrainMapBuilder
     /// <summary>Writes "&lt;course&gt; - Terrain Map.png" (and .pdf, if asked) to <paramref name="outputDir"/>.</summary>
     public static TerrainMapResult Build(string coursePath, string outputDir, TerrainMapOptions options, IProgress<string>? log = null)
     {
-        var course = CourseFile.Load(coursePath).ReadModel();
-        course.NotWater = NotWaterMarks.Points(outputDir);
+        var course = CourseFile.Load(coursePath).ReadModel(outputDir);
         using var ownLogos = options.Logos is null ? GreensBook.CourseLogoArt.Load(outputDir) : null;
         if (ownLogos is not null) options = options with { Logos = ownLogos };
         var place = CoursePlaces.Load(outputDir);
@@ -169,8 +168,7 @@ public static class HoleSheetBuilder
     public static HoleSheetResult Build(string coursePath, string outputDir, HoleSheetOptions options,
         IEnumerable<int>? holeNumbers = null, IProgress<string>? log = null)
     {
-        var course = CourseFile.Load(coursePath).ReadModel();
-        course.NotWater = NotWaterMarks.Points(outputDir);
+        var course = CourseFile.Load(coursePath).ReadModel(outputDir);
         using var ownLogos = options.Map.Logos is null ? GreensBook.CourseLogoArt.Load(outputDir) : null;
         if (ownLogos is not null) options = options with { Map = options.Map with { Logos = ownLogos } };
         var selected = holeNumbers?.ToHashSet();

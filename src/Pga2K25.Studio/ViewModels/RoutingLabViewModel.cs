@@ -146,10 +146,10 @@ public partial class RoutingLabViewModel : ObservableObject
     {
         try
         {
-            _course = CourseFile.Load(_coursePath).ReadModel();
+            _course = CourseFile.Load(_coursePath).ReadModel(_outputDir);
             _layers = CourseLayers.From(_course);
             _pool = HolePool.From(_course);
-            _teeNames = CourseHolesFile.Load(_outputDir).Tees;
+            _teeNames = TeeSets.Labels(_course, CourseHolesFile.Load(_outputDir).Tees);
             _exposure = ExposureInputs.For(_course, _outputDir);
             _file = RoutingStore.Load(CourseName, _coursePath, _pool, out bool stale, _routingsFolder);
             _undo.Clear(); UndoChanged();

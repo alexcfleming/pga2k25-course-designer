@@ -54,6 +54,10 @@ public sealed record ReadinessLimits
     /// <summary>Largest tee-to-green drop and climb (ft).</summary>
     public double MaxDropFeet { get; init; } = 50;
     public double MaxClimbFeet { get; init; } = 30;
+    /// <summary>Whether a tee-to-green height change (ft) climbs past the limit, judged as the whole feet it is shown in: "+30 ft" isn't over 30.</summary>
+    public bool ClimbsTooFar(double changeFeet) => Math.Round(changeFeet) > MaxClimbFeet;
+    /// <summary>The same for a drop.</summary>
+    public bool DropsTooFar(double changeFeet) => Math.Round(-changeFeet) > MaxDropFeet;
 
     /// <summary>Ground range across the tees, aim points and greens (ft).</summary>
     public double PlotRangeMinFeet { get; init; } = 50;
@@ -105,8 +109,8 @@ public sealed record ReadinessLimits
     /// <summary>Card and straight-line yards this far apart (yds) are both shown.</summary>
     public double StraightDiffYards { get; init; } = 15;
 
-    // §12 width, across the built fairway at driver and 3-wood distance. Provisional. The ranges are a tester's
-    // (Nov 2026, on the Nodens Estate sketches): 25–35 yds at driver distance, 30–50 at 3-wood distance (260–290).
+    // §12 width, across the built fairway at driver and 3-wood distance. Provisional. The ranges were set
+    // in Nov 2026: 25–35 yds at driver distance, 30–50 at 3-wood distance (260–290).
     // Driver distance is the design tee shot above.
 
     /// <summary>Fairway width at driver distance (yds): narrower or wider at any station warns; shared fairways count.</summary>

@@ -47,7 +47,7 @@ public sealed class StrategyTypes
 
     /// <summary>Reads the file in <paramref name="outputDir"/> against the course file's current bytes.</summary>
     public static StrategyTypes ForCourse(string outputDir, string coursePath) =>
-        File.Exists(coursePath) ? Load(StrategyTypesFile.PathIn(outputDir), FileStamp.Read(coursePath).Sha256) : Empty;
+        File.Exists(coursePath) ? Load(StrategyTypesFile.PathIn(outputDir), FileStamp.Read(coursePath).With(CourseFormat.NotWaterMarks.Points(outputDir)).Sha256) : Empty;
 
     public static StrategyTypes Load(string path, string saveHash)
     {

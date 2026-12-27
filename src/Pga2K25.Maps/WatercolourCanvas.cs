@@ -27,7 +27,7 @@ public sealed class WatercolourCanvas
     {
         Width = width; Height = height;
         int n = width * height;
-        _r = new float[n]; _g = new float[n]; _b = new float[n];
+        _r = Field<float>(n); _g = Field<float>(n); _b = Field<float>(n);
         Array.Fill(_r, 1f); Array.Fill(_g, 1f); Array.Fill(_b, 1f);
         N1 = Noise(width, height, n1.Scale, n1.Octaves, seed * 7919 + 1);
         N2 = Noise(width, height, n2.Scale, n2.Octaves, seed * 7919 + 2);
@@ -101,7 +101,8 @@ public sealed class WatercolourCanvas
         using var bmp = new SKBitmap(new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Premul));
         bmp.Erase(SKColors.Transparent);
         using (var c = new SKCanvas(bmp)) draw(c);
-        var px = bmp.GetPixelSpan().ToArray();
+        var px = Field<byte>(Width * Height * 4);
+        bmp.GetPixelSpan().CopyTo(px);
         Rows(y =>
         {
             for (int i = y * Width, end = i + Width; i < end; i++)
@@ -143,7 +144,7 @@ public sealed class WatercolourCanvas
     public SKImage ToImage()
     {
         var info = new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Opaque);
-        var bytes = new byte[Width * Height * 4];
+        var bytes = Field<byte>(Width * Height * 4);
         Rows(y =>
         {
             for (int i = y * Width, end = i + Width; i < end; i++)
@@ -168,7 +169,7 @@ public sealed class WatercolourCanvas
         using (var p = new SKPaint { IsAntialias = true, Color = SKColors.White, Style = SKPaintStyle.Fill })
             draw(c, p);
         var a = bmp.GetPixelSpan();
-        var m = new float[Width * Height];
+        var m = Field<float>(Width * Height);
         for (int i = 0; i < m.Length; i++) m[i] = a[i] / 255f;
         return blur > 0 ? Blur(m, Width, Height, blur) : m;
     }
@@ -183,7 +184,7 @@ public sealed class WatercolourCanvas
     /// <summary>Shifts a field by whole pixels (dx right, dy down), filling with 0.</summary>
     public float[] Shift(float[] src, int dx, int dy)
     {
-        var dst = new float[src.Length];
+        var dst = Field<float>(src.Length, filled: false);
         int w = Width, h = Height;
         Rows(y =>
         {
@@ -201,12 +202,36 @@ public sealed class WatercolourCanvas
     /// <summary>A new field from a per-pixel function of the index.</summary>
     public float[] Map(Func<int, float> f)
     {
-        var dst = new float[Width * Height];
+        var dst = Field<float>(Width * Height);
         Rows(y => { for (int i = y * Width, end = i + Width; i < end; i++) dst[i] = f(i); });
         return dst;
     }
 
     void Rows(Action<int> body) => Parallel.For(0, Height, body);
+
+    // ───────────────────────── working memory ─────────────────────────
+
+    /// <summary>How much may be handed out before what is finished with is cleared away.</summary>
+    const long ClearEvery = 768L << 20;
+    static long _handedOut;
+
+    /// <summary>
+    /// A page-sized field. A painting goes through a hundred or more, each finished with within a step or two, but .NET leaves
+    /// large arrays lying about until it has several gigabytes of them. So they are cleared every <see cref="ClearEvery"/>.
+    /// </summary>
+    /// <param name="filled">True when the caller writes every pixel, so the field needn't be zeroed first.</param>
+    static T[] Field<T>(int n, bool filled = true) where T : unmanaged
+    {
+        long bytes = (long)n * System.Runtime.CompilerServices.Unsafe.SizeOf<T>();
+        if (bytes >= 4 << 20 && Interlocked.Add(ref _handedOut, bytes) > ClearEvery)
+        {
+            Interlocked.Exchange(ref _handedOut, bytes);
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: false);
+        }
+        return filled ? GC.AllocateUninitializedArray<T>(n) : new T[n];
+    }
+
+    static float[] Copy(float[] src) { var c = Field<float>(src.Length); Array.Copy(src, c, src.Length); return c; }
 
     // ───────────────────────── raster maths ─────────────────────────
 
@@ -214,7 +239,7 @@ public sealed class WatercolourCanvas
     public static float[] Noise(int w, int h, int scale, int octaves, int seed)
     {
         var rng = new Random(seed);
-        var outp = new float[w * h];
+        var outp = Field<float>(w * h, filled: false);
         float amp = 1, total = 0;
         for (int o = 0; o < octaves; o++)
         {
@@ -236,17 +261,17 @@ public sealed class WatercolourCanvas
             });
             total += amp; amp *= 0.5f;
         }
-        for (int i = 0; i < outp.Length; i++) outp[i] /= total;
+        Parallel.For(0, h, y => { for (int i = y * w, end = i + w; i < end; i++) outp[i] /= total; });
         return outp;
     }
 
     /// <summary>Gaussian blur approximated by three box blurs (edges clamped).</summary>
     public static float[] Blur(float[] src, int w, int h, float sigma)
     {
-        if (sigma <= 0) return (float[])src.Clone();
+        if (sigma <= 0) return Copy(src);
         var sizes = BoxesForGauss(sigma, 3);
-        var a = (float[])src.Clone();
-        var b = new float[a.Length];
+        var a = Copy(src);
+        var b = Field<float>(a.Length);
         foreach (int size in sizes)
         {
             int r = (size - 1) / 2;
@@ -304,8 +329,8 @@ public sealed class WatercolourCanvas
     {
         // "Infinity" stays small enough for exact double arithmetic in the parabola intersections.
         double inf = 2.0 * (w + h) * (w + h);
-        var d = new double[w * h];
-        for (int i = 0; i < d.Length; i++) d[i] = feature(mask[i]) ? 0 : inf;
+        var d = Field<double>(w * h);
+        Parallel.For(0, h, y => { for (int i = y * w, end = i + w; i < end; i++) d[i] = feature(mask[i]) ? 0 : inf; });
         Parallel.For(0, w, () => (new double[h], new double[h], new int[h], new double[h + 1]), (x, _, buf) =>
         {
             var (f, outp, v, z) = buf;
@@ -314,7 +339,7 @@ public sealed class WatercolourCanvas
             for (int y = 0; y < h; y++) d[y * w + x] = outp[y];
             return buf;
         }, _ => { });
-        var result = new float[w * h];
+        var result = Field<float>(w * h);
         Parallel.For(0, h, () => (new double[w], new double[w], new int[w], new double[w + 1]), (y, _, buf) =>
         {
             var (f, outp, v, z) = buf;

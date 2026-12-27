@@ -26,7 +26,7 @@
     <ScrollViewer>
       <StackPanel Margin="28,24,28,32" Spacing="18" MaxWidth="1400">
         <DockPanel>
-          <TextBox DockPanel.Dock="Right" Width="260" PlaceholderText="Search courses" Text="{Binding Search}" VerticalAlignment="Bottom"/>
+          <TextBox DockPanel.Dock="Right" Width="260" PlaceholderText="Search courses" Text="{Binding Search}" VerticalAlignment="Bottom" AutomationProperties.Name="Search courses"/>
           <StackPanel Spacing="4">
             <TextBlock Classes="h1" Text="Your courses"/>
             <TextBlock Classes="muted">

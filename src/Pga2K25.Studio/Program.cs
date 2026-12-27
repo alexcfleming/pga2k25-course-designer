@@ -4,7 +4,7 @@ namespace Pga2K25.Studio;
 
 static class Program
 {
-    /// <summary>Unhandled errors are appended here, so a crash on a tester's machine can be sent back.</summary>
+    /// <summary>Unhandled errors are appended here, so a crash on someone else's machine can be sent back.</summary>
     public static string CrashLogPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "crash.log");
 

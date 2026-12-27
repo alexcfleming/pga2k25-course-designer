@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Pga2K25.CourseFormat;
 
 namespace Pga2K25.Readiness;
 
@@ -207,19 +208,13 @@ public static class ReadinessStore
 
     public static ReadinessState Load(string path)
     {
-        if (!File.Exists(path)) return new ReadinessState();
-        try { return JsonSerializer.Deserialize<ReadinessState>(File.ReadAllText(path), Json) ?? new ReadinessState(); }
-        catch (JsonException) { return new ReadinessState(); }
+        return KeptFile.Read(path, t => JsonSerializer.Deserialize<ReadinessState>(t, Json)) ?? new ReadinessState();
     }
 
     public static void Save(string path, ReadinessState state)
     {
         state.Modified = DateTime.Now;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        // Write beside and swap, so a crash mid-write can't lose the progress.
-        string tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(state, Json));
-        File.Move(tmp, path, overwrite: true);
+        KeptFile.Write(path, JsonSerializer.Serialize(state, Json));
     }
 
     /// <summary>The course file's content fingerprint (first 16 hex digits of its SHA-256).</summary>

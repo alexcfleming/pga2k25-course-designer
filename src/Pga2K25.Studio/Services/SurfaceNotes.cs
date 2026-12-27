@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Pga2K25.CourseFormat;
 
 namespace Pga2K25.Studio.Services;
 
@@ -26,18 +27,12 @@ public sealed class MaterialNotes
 
     public static MaterialNotes Load(string path)
     {
-        try
-        {
-            if (File.Exists(path)) return JsonSerializer.Deserialize<MaterialNotes>(File.ReadAllText(path), Json) ?? new();
-        }
-        catch (Exception) { /* a damaged file starts empty rather than stopping the card */ }
-        return new();
+        return KeptFile.ReadIfFree(path, t => JsonSerializer.Deserialize<MaterialNotes>(t, Json)) ?? new();
     }
 
     public void Save(string path)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
+        KeptFile.Write(path, JsonSerializer.Serialize(this, Json));
     }
 
     public string? Text(string key) => Notes.TryGetValue(key, out var n) && n.Text.Length > 0 ? n.Text : null;
@@ -80,19 +75,12 @@ public sealed class CourseSurfaceNotes
 
     public static CourseSurfaceNotes Load(string outputDir)
     {
-        string path = Path.Combine(outputDir, FileName);
-        try
-        {
-            if (File.Exists(path)) return JsonSerializer.Deserialize<CourseSurfaceNotes>(File.ReadAllText(path), Json) ?? new();
-        }
-        catch (Exception) { /* as for the material notes */ }
-        return new();
+        return KeptFile.ReadIfFree(Path.Combine(outputDir, FileName), t => JsonSerializer.Deserialize<CourseSurfaceNotes>(t, Json)) ?? new();
     }
 
     public void Save(string outputDir)
     {
-        Directory.CreateDirectory(outputDir);
-        File.WriteAllText(Path.Combine(outputDir, FileName), JsonSerializer.Serialize(this, Json));
+        KeptFile.Write(Path.Combine(outputDir, FileName), JsonSerializer.Serialize(this, Json));
     }
 
     public static void Put(Dictionary<string, string> into, string key, string text)

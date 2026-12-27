@@ -17,6 +17,9 @@ public sealed record ProductDefinition(string Name, string FileSuffix, Func<Buil
     public IReadOnlyList<string> Pages { get; init; } = [];
     public IReadOnlyList<string> Pdfs { get; init; } = [];
 
+    /// <summary>Files it writes besides pages and PDFs, such as the turning 3D page.</summary>
+    public IReadOnlyList<string> Others { get; init; } = [];
+
     /// <summary>Why the product can't be built with this course's choices (no style ticked), or null when it can.</summary>
     public Func<CourseExtras, string?>? CantBuild { get; init; }
 
@@ -136,7 +139,7 @@ public static class Products
             return sheet;
         })
         {
-            Pages = ["{0} - Greens Book.png", "{0} - Greens Book 3D.png", "{0} - Green Studies/*.png"], Pdfs = ["{0} - Greens Book.pdf"],
+            Pages = ["{0} - Greens Book.png", "{0} - Greens Book 3D.png", "{0} - Green Studies/*.png"], Pdfs = ["{0} - Greens Book.pdf"], Others = ["{0} - Greens 3D.html"],
         },
         new("Yardage book", " - Yardage Book.pdf", c =>
         {
@@ -196,7 +199,7 @@ public static class Products
             }
             // The Club Map prints a hole handicap column, ranked by the Course difficulty play-out.
             if (styles.Contains(MapThemeKind.ClubMap))
-                options = options with { StrokeIndex = Pga2K25.HoleSim.CourseDifficulty.TryStrokeIndex(c.CoursePath, c.Log, c.Cancel) };
+                options = options with { StrokeIndex = Pga2K25.HoleSim.CourseDifficulty.TryStrokeIndex(c.CoursePath, c.OutputDir, c.Log, c.Cancel) };
             return ScorecardMapBuilder.Build(c.CoursePath, c.OutputDir, options, styles, pdf: true, log: c.Log)
                 .Files.FirstOrDefault();
         })
@@ -317,7 +320,6 @@ public static class Products
     public static List<string> PdfsOf(ProductDefinition p, ProductPlace place) =>
         p.Pdfs.Select(x => Path.Combine(place.Dir, string.Format(x, place.Stem))).Where(File.Exists).ToList();
 
-    /// <summary>"Hole_07" → "Hole 7"; anything else unchanged.</summary>
     /// <summary>"Hole_07" and "Hole_07 (Charcoal)" read "Hole 7"; other names keep their words.</summary>
     static string PageTitle(string fileStem)
     {

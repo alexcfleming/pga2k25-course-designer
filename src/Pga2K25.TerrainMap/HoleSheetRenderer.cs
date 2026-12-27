@@ -114,7 +114,7 @@ public sealed class HoleSheetRenderer : TerrainInk
         double half = g.Yards / 2;
 
         Text(canvas, "GREEN DETAIL", r.Left, r.Top - 10 * u, 7.2f * u, _sansBold, Ink, tracking: 0.8f * u);
-        Text(canvas, $"{g.Yards:0} × {g.Yards:0} yds  ·  {s.IntervalFeet:0.##} ft contours", r.Right, r.Top - 10 * u, 6.2f * u, _sansItalic, Grey, SKTextAlign.Right);
+        Text(canvas, $"{s.IntervalFeet:0.##} ft contours", r.Right, r.Top - 10 * u, 6.2f * u, _sansItalic, Grey, SKTextAlign.Right);
         using (var under = Stroke(Ink, 0.6f * u)) canvas.DrawLine(r.Left, r.Top - 6 * u, r.Right, r.Top - 6 * u, under);
 
         canvas.Save();
@@ -146,8 +146,9 @@ public sealed class HoleSheetRenderer : TerrainInk
                 canvas.DrawLine(c.X - arm, c.Y, c.X + arm, c.Y, paint);
                 canvas.DrawLine(c.X, c.Y - arm, c.X, c.Y + arm, paint);
             }
-            // A pin on the centre already gives its height.
-            if (!sheet.Routing.Hole.Pins.Any(pin => Vec2.Distance(pin, g.Centre) < 2))
+            // A pin on the centre already gives its height, and one just left of it would have its own height printed over.
+            var label = new SKRect(c.X - 24 * u, c.Y - 2 * u, c.X, c.Y + 12 * u);
+            if (!sheet.Routing.Hole.Pins.Any(pin => Vec2.Distance(pin, g.Centre) < 2) && !pins.Any(q => label.IntersectsWith(new SKRect(q.X - 3 * u, q.Y - 8 * u, q.X + 14 * u, q.Y + 7 * u))))
                 Text(canvas, $"{Feet(s.Feet(g.Centre))}′", c.X - 3.6f * u, c.Y + 7.4f * u, 5f * u, _sansItalic, GreenEdge, SKTextAlign.Right, halo: Paper);
         }
 
@@ -184,8 +185,10 @@ public sealed class HoleSheetRenderer : TerrainInk
             }
         for (int i = 0; i <= 2; i++)
             Text(canvas, $"{i * 10}", bx + i * seg, by + bh + 7 * u, 5.4f * u, _sans, Ink, SKTextAlign.Center);
-        Text(canvas, "yds", bx + 2 * seg + 6 * u, by + bh, 5.4f * u, _sansItalic, Grey);
-        Text(canvas, $"grid 10 yds  ·  index {s.IntervalFeet * s.IndexEvery:0.##} ft", r.Right, by + bh, 5.4f * u, _sansItalic, Grey, SKTextAlign.Right);
+        // The unit follows the last number, and the captions keep to the right in two short lines, clear of the bar.
+        Text(canvas, "yds", bx + 2 * seg + 5 * u, by + bh + 7 * u, 5.4f * u, _sansItalic, Grey);
+        Text(canvas, $"grid 10 yds, index {s.IntervalFeet * s.IndexEvery:0.##} ft", r.Right, by + bh, 5.4f * u, _sansItalic, Grey, SKTextAlign.Right);
+        Text(canvas, $"{g.Yards:0} × {g.Yards:0} yds", r.Right, by + bh + 7 * u, 5.4f * u, _sansItalic, Grey, SKTextAlign.Right);
     }
 
     // ───────────────────────────── design notes ─────────────────────────────
@@ -239,21 +242,6 @@ public sealed class HoleSheetRenderer : TerrainInk
         }
         // The rest of the column ruled for pencil notes.
         Ruled(int.MaxValue);
-    }
-
-    static IEnumerable<string> Wrap(string text, float size, SKTypeface face, float width)
-    {
-        foreach (var para in text.Replace("\r", "").Split('\n'))
-        {
-            var line = "";
-            foreach (var word in para.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            {
-                string next = line.Length == 0 ? word : line + " " + word;
-                if (line.Length > 0 && Measure(next, size, face) > width) { yield return line; line = word; }
-                else line = next;
-            }
-            if (line.Length > 0) yield return line;
-        }
     }
 
     // ───────────────────────────── hole grid ─────────────────────────────
@@ -564,7 +552,7 @@ public sealed class HoleSheetRenderer : TerrainInk
             bx, by + bh + 20 * u, 6 * u, _sansItalic, Grey);
         DrawNorthArrow(canvas, new SKPoint(right - 11 * u, y0 + 14 * u), p.MapDirection(MapProjection.North));
 
-        Text(canvas, $"Terrain from {s.Course.HeightStamps.Count:N0} height stamps; check critical grades in the game.",
+        Text(canvas, "Terrain modelled from the course design. Check critical grades in the game.",
             cols[2], y0 + 3 * rowH, 5.8f * u, _sansItalic, Grey);
         bool credit = !string.IsNullOrWhiteSpace(_o.Credit);
         if (credit)
@@ -615,10 +603,4 @@ public sealed class HoleSheetRenderer : TerrainInk
 
     /// <summary>Whole number without a "-0".</summary>
     static string Feet(double v) => Math.Round(v) is var r && r == 0 ? "0" : $"{r:0}";
-
-    static float Measure(string text, float size, SKTypeface face)
-    {
-        using var font = new SKFont(face, size);
-        return font.MeasureText(text);
-    }
 }

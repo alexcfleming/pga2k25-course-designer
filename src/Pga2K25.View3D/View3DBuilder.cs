@@ -18,8 +18,7 @@ public static class View3DBuilder
 {
     public static View3DResult Build(string coursePath, string outputDir, View3DOptions options, IProgress<string>? log = null)
     {
-        var course = CourseFile.Load(coursePath).ReadModel();
-        course.NotWater = NotWaterMarks.Points(outputDir);
+        var course = CourseFile.Load(coursePath).ReadModel(outputDir);
         var scene = Scene3D.Build(course, options);
         var survey = scene.Survey;
         log?.Report($"Ground: {scene.Width:N0} × {scene.Depth:N0} points at {scene.Cell:0.##} m over " +

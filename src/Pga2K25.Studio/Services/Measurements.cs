@@ -126,13 +126,12 @@ public static partial class Measurements
     public static void Save(string path, IEnumerable<MeasuredLeg> legs)
     {
         legs = legs.Where(m => !m.FromCourseFile);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var sb = new StringBuilder();
         sb.AppendLine("# In-game measure tool, clicked on the route markers (back tee square, aim-point marker, green circle); feet = second point minus first.");
         sb.AppendLine("hole,leg,yards,feet");
         foreach (var m in legs.OrderBy(m => m.Hole).ThenBy(m => m.TeeToAim ? 0 : 1))
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"{m.Hole},{(m.TeeToAim ? "tee-aim" : "aim-green")},{m.Yards},{m.Feet:0.00}"));
-        File.WriteAllText(path, sb.ToString());
+        KeptFile.Write(path, sb.ToString());
     }
 
     /// <summary>

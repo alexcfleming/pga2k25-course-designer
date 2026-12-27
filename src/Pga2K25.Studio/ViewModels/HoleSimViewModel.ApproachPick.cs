@@ -83,11 +83,13 @@ public partial class HoleSimViewModel
         if (HeatNow() is not { } h || _model is not { } m || _greenSurface is null) return;
         if (spot is null)
         {
+            _heatDrawer?.Cancel();
             if (_pinMaps.TryGetValue(_mapPin, out var maps) && maps.HeatPng is { } png) HeatImage = new Bitmap(new MemoryStream(png));
             return;
         }
-        var pickPng = HoleMapRenderer.RenderHeatPng(m, h.Heat, _greenSurface, pick: new HoleMapRenderer.HeatPick(spot.Where, spot.Aim, $"picked: {ApproachSetup.YardsAndSide(m, _mapPin, spot.Where).Yards:0} yds"));
-        HeatImage = new Bitmap(new MemoryStream(pickPng));
+        var surface = _greenSurface;
+        var picked = new HoleMapRenderer.HeatPick(spot.Where, spot.Aim, $"picked: {ApproachSetup.YardsAndSide(m, _mapPin, spot.Where).Yards:0} yds");
+        (_heatDrawer ??= Drawer(b => HeatImage = b)).Draw(() => HoleMapRenderer.RenderHeatPng(m, h.Heat, surface, pick: picked));
         PickTitle = "Picked: " + Describe(m, _mapPin, spot.Where);
         PickLie = $"{Grounds.Name(spot.Lie)} lie. Played with its best aim ({AimWords(spot.Aim - m.Pins[_mapPin - 1].Frame)}), as the map played it.";
         PickYourExpected = $"{spot.Expected:0.00}"; PickYourGreen = $"{spot.GreenHit:P0}";

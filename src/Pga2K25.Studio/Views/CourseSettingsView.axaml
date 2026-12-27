@@ -255,7 +255,7 @@
               <Button Content="Choose…" Click="BrowseCardConfig_Click"/>
               <Button Content="Clear" Command="{Binding ClearCardConfigCommand}"/>
             </StackPanel>
-            <TextBox Text="{Binding CardConfigPath}" IsReadOnly="True" PlaceholderText="None"/>
+            <TextBox Text="{Binding CardConfigPath}" IsReadOnly="True" PlaceholderText="None" AutomationProperties.Name="Card settings file"/>
           </DockPanel>
         </StackPanel>
         </StackPanel>

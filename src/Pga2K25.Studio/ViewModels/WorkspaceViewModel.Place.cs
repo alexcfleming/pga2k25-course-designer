@@ -76,7 +76,7 @@ public partial class WorkspaceViewModel
             string text;
             try
             {
-                var course = _placeCourse ??= CourseFile.Load(path).ReadModel();
+                var course = _placeCourse ??= CourseFile.Load(path).ReadModel(OutputFolder);
                 text = OceanFinder.SeaBearing(course) is int b ? $"Detected: {Compass[(int)Math.Round(b / 45.0) % 8]}, from the surf props" : "No sea found on the plot";
             }
             catch (Exception) { text = ""; }
@@ -144,7 +144,7 @@ public partial class WorkspaceViewModel
         {
             try
             {
-                var course = _placeCourse ??= CourseFile.Load(path).ReadModel();
+                var course = _placeCourse ??= CourseFile.Load(path).ReadModel(OutputFolder);
                 var site = _placeSite ??= SiteInset.Build(course, CourseLayers.From(course));
                 var region = RegionGenerator.Generate(RegionGenerator.Parse(place.Shape), place.Seed, OceanFinder.SeaBearing(place, course), place.SizeKm);
                 const int w = 640, h = 400;

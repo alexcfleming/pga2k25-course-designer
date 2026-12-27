@@ -30,7 +30,7 @@ public static class SheetNotes
     /// <summary>The notes from the readiness record in <paramref name="outputDir"/>; empty notes for every hole when there's none yet.</summary>
     public static Dictionary<int, IReadOnlyList<HoleSheetNote>> Load(string outputDir, string coursePath)
     {
-        var course = CourseFile.Load(coursePath).ReadModel();
+        var course = CourseFile.Load(coursePath).ReadModel(outputDir);
         return For(ReadinessStore.Load(ReadinessStore.PathFor(outputDir)), course.Holes);
     }
 }

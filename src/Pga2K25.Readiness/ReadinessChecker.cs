@@ -202,7 +202,7 @@ public static partial class ReadinessChecker
 
         return new ReadinessReport
         {
-            CourseName = course.Name, Limits = L, Holes = measures, TeeSets = teeSets, Runs = runs, Checks = checks, Macdonald = macdonald,
+            CourseName = course.Name, Limits = L, Holes = measures, TeeSets = teeSets, TeeLabels = CourseFormat.TeeSets.Labels(course, null), Runs = runs, Checks = checks, Macdonald = macdonald,
             Atmosphere = course.Atmosphere, Stimp = stimp, MedianGreenSquareFeet = medGreen,
             PlotRangeFeet = plotRange, MedianFairwayStartYards = medStart,
         };
@@ -727,8 +727,8 @@ public static partial class ReadinessChecker
 
     static IEnumerable<ReadinessCheck> TerrainChecks(List<HoleMeasures> m, double plotRange, ReadinessLimits L)
     {
-        var drops = m.Where(x => -x.ChangeFeet > L.MaxDropFeet).ToList();
-        var climbs = m.Where(x => x.ChangeFeet > L.MaxClimbFeet).ToList();
+        var drops = m.Where(x => L.DropsTooFar(x.ChangeFeet)).ToList();
+        var climbs = m.Where(x => L.ClimbsTooFar(x.ChangeFeet)).ToList();
         var biggestDrop = m.MinBy(x => x.ChangeFeet);
         var parts = new List<string>();
         if (climbs.Count > 0) parts.Add($"Climbs: {string.Join(", ", climbs.Select(x => $"{x.Number} (+{x.ChangeFeet:0} ft)"))}.");

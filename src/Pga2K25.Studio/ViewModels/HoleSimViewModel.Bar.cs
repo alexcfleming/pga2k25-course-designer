@@ -92,6 +92,6 @@ public partial class RailItemViewModel(string label, int indent, bool selected, 
     /// <summary>A step whose view is open below it: drawn in the accent, not filled.</summary>
     public bool IsOpenGroup { get; } = inGroup;
     public string Badge { get; } = badge;
-    public bool HasBadge => badge.Length > 0;
+    public bool HasBadge => Badge.Length > 0;
     [RelayCommand] private void Select() => select?.Invoke();
 }

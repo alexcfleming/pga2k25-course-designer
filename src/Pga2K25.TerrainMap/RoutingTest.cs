@@ -218,10 +218,7 @@ public static class RoutingTest
 
     public static List<RoutingArrow> Load(string outputDir)
     {
-        string path = PathFor(outputDir);
-        if (!File.Exists(path)) return [];
-        try { return JsonSerializer.Deserialize<Saved>(File.ReadAllText(path), Json)?.Arrows ?? []; }
-        catch (JsonException) { return []; }
+        return KeptFile.Read(PathFor(outputDir), t => JsonSerializer.Deserialize<Saved>(t, Json))?.Arrows ?? [];
     }
 
     /// <summary>Saves the arrows, or deletes the file when there are none.</summary>
@@ -230,10 +227,7 @@ public static class RoutingTest
         var list = arrows.ToList();
         string path = PathFor(outputDir);
         if (list.Count == 0) { if (File.Exists(path)) File.Delete(path); return; }
-        Directory.CreateDirectory(outputDir);
-        string tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(new Saved { Arrows = list, Updated = DateTime.Now }, Json));
-        File.Move(tmp, path, overwrite: true);
+        KeptFile.Write(path, JsonSerializer.Serialize(new Saved { Arrows = list, Updated = DateTime.Now }, Json));
     }
 }
 

@@ -42,12 +42,6 @@ public sealed class HoleEstimate
 }
 
 /// <summary>
-/// Hole-direct quantities and costs. Ground inside play splines (fairway, rough, heavy rough, greens, bunkers, waste,
-/// cart paths) and the assumed tee pads is manufactured and gets the hole's zone class; everything else is natural
-/// ground with no earthwork, unless a drawn zone in Estimate.json says otherwise. Areas and path lengths are read off
-/// the course file; drainage, irrigation heads, sod and tee pads come from the rules in quantity-rules.json.
-/// </summary>
-/// <summary>
 /// The scenario-independent part of a hole: terrain, zones and measured areas. Built once, then estimated for each
 /// scenario and fidelity offset (only the earthwork and the prices change).
 /// </summary>
@@ -69,6 +63,12 @@ public sealed class HoleSite
     public required QuantityRow CartPath { get; init; }
 }
 
+/// <summary>
+/// Hole-direct quantities and costs. Ground inside play splines (fairway, rough, heavy rough, greens, bunkers, waste,
+/// cart paths) and the assumed tee pads is manufactured and gets the hole's zone class; everything else is natural
+/// ground with no earthwork, unless a drawn zone in Estimate.json says otherwise. Areas and path lengths are read off
+/// the course file; drainage, irrigation heads, sod and tee pads come from the rules in quantity-rules.json.
+/// </summary>
 public static class HoleEstimator
 {
     public static HoleEstimate Build(CourseModel course, int holeNumber, ZonePresetFile presets, UnitCostFile costs,

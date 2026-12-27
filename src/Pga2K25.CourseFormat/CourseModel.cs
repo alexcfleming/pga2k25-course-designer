@@ -225,7 +225,7 @@ public sealed record HeightStamp(int Index, int Tool, int Type, Vec2 Position, d
 {
     /// <summary>
     /// The brush's size along its own Z (scale.z, m). Usually the same as <see cref="Scale"/>, but a brush can be
-    /// stretched: 784 of a tester's 104,568 stamps are, up to 6× longer one way than the other.
+    /// stretched: 784 of one course's 104,568 stamps are, up to 6× longer one way than the other.
     /// </summary>
     public double ScaleZ { get; init; } = Scale;
 
@@ -365,7 +365,7 @@ public sealed record WaterPath(SurfaceSpline Path, double? Level)
 
     /// <summary>
     /// Running water whose <c>height</c> is below this holds no visible water, and is left out. Read as how full the
-    /// channel is (inferred): Devil's Perch's streams are all 1.0 and show in game; Sangoma's three are 0.01–0.08 and
+    /// channel is (inferred): one course's streams are all 1.0 and show in game; Sangoma's three are 0.01–0.08 and
     /// don't (no river beside the hole 14 pond, and a distance marker stands on dry ground 0.4 m from one's centre line).
     /// </summary>
     public const double MinStreamHeight = 0.25;
@@ -382,8 +382,8 @@ public static class Surfaces
 
     /// <summary>
     /// Path slot 3 of Create Surfaces (often mulch or pine straw). Once read as water: every save with surface-10
-    /// splines has a material in that slot (Halvoy's and Devil's Perch's mulch, the Pinehurst plots' pine straw, Diwata's
-    /// sand pebbles), Luke Muscat's open ones are gravel footpaths in game, and splines never hold water: water is
+    /// splines has a material in that slot (mulch on two courses, pine straw on another,
+    /// sand pebbles on a fourth), open ones are gravel footpaths in game, and splines never hold water: water is
     /// <c>water[]</c> entries and water-tool paths.
     /// </summary>
     public const int Path3 = 10;
@@ -399,12 +399,12 @@ public static class Surfaces
 
     /// <summary>
     /// Surface weathering, splines and brushes alike: a tint over the ground beneath, not a playing surface.
-    /// drgnslyr221 paints bare ground with it on Devil's Perch; Cassimbo's "reverse weathering" splines carry the
+    /// Some designers paint bare ground with it; Cassimbo's "reverse weathering" splines carry the
     /// fairway green out over brown heavy rough, which is why an overhead capture once read them as fairway cut.
     /// </summary>
     public const int Weathering = 18;
 
-    /// <summary>True for an open path-slot-3 spline, drawn as a walking path (Luke Muscat's gravel footpaths).</summary>
+    /// <summary>True for an open path-slot-3 spline, drawn as a walking path (gravel footpaths, on one course).</summary>
     public static bool IsWalkingPath(SurfaceSpline s) => s.Surface == Path3 && !s.Closed;
 }
 
@@ -612,7 +612,7 @@ public sealed class CourseModel
         {
             var h = holes[i]!.AsObject();
             var route = new List<Vec2>();
-            // The routing tool can leave a waypoint on top of the next (Devil's Perch's par 3s put their aim point on
+            // The routing tool can leave a waypoint on top of the next (one course's par 3s put their aim point on
             // the green), which carries no length and would make the approach a zero vector. The later point stays: the
             // last one is the green anchor the pins hang from.
             foreach (var p in Array(h["waypoints"]).Select(ReadVec))

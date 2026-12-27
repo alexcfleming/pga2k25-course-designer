@@ -1,3 +1,4 @@
+using Pga2K25.CourseFormat;
 using System.Text.Json;
 
 namespace Pga2K25.Studio.Services;
@@ -107,10 +108,12 @@ public static class BuildRun
                 continue;
             }
             var watch = System.Diagnostics.Stopwatch.StartNew();
+            var before = BuildRecords.PagesNow(context.OutputDir, p);
             BuildRecords.Start(context.OutputDir, p.Name);
             try
             {
                 p.Build(context with { Log = new StoppableLog(context.Log, Say, context.Cancel) });
+                if (p.StyleNames.Count == 0) BuildRecords.RemoveOld(context.OutputDir, p, before);
                 BuildRecords.Finish(context.OutputDir, p, inputs);
                 results.Add(new(p.Name, BuildOutcome.Built, "", watch.Elapsed.TotalSeconds));
             }
@@ -185,7 +188,7 @@ public static class BuildRecords
         return [];
     }
 
-    public static void Start(string dir, string product) => Change(dir, product, _ => new BuildRecord(DateTime.UtcNow, null));
+    public static void Start(string dir, string product) => Change(dir, product, r => new BuildRecord(DateTime.UtcNow, null) { Files = r?.Files ?? [] });
 
     public static void Finish(string dir, ProductDefinition product, string? inputs) =>
         Change(dir, product.Name, r =>
@@ -208,10 +211,33 @@ public static class BuildRecords
         return r.Files.All(f => new FileInfo(Path.Combine(dir, f)) is { Exists: true } file && file.LastWriteTimeUtc <= finished.AddSeconds(2));
     }
 
+    /// <summary>
+    /// Deletes the pages an earlier build of the product left that this one no longer draws (a card whose wind rose was
+    /// taken off, a hole since removed), so an old page never sits among the new ones. Only files the product is known to
+    /// write: its own fixed names for this course, and those its last record lists.
+    /// </summary>
+    public static void RemoveOld(string dir, ProductDefinition product, IReadOnlyDictionary<string, DateTime> before)
+    {
+        bool Old(string f) => before.TryGetValue(Path.GetRelativePath(dir, f), out var was) && File.Exists(f) && File.GetLastWriteTimeUtc(f) == was;
+        // The course's file stem, from the page just written. With none written there is nothing to compare with.
+        string? main = Directory.GetFiles(dir, "*" + product.FileSuffix).Where(f => !Old(f)).MaxBy(File.GetLastWriteTimeUtc);
+        if (main is null) return;
+        string stem = Path.GetFileName(main)[..^product.FileSuffix.Length];
+        var recorded = Load(dir).GetValueOrDefault(product.Name)?.Files ?? [];
+        var known = product.Pages.Concat(product.Pdfs).Concat(product.Others).Where(p => !p.Contains('*')).Select(p => string.Format(p, stem))
+            .Concat(recorded.Where(f => f.StartsWith(stem + " - ", StringComparison.OrdinalIgnoreCase)));
+        foreach (var f in known.Select(f => Path.Combine(dir, f)).Distinct(StringComparer.OrdinalIgnoreCase).Where(Old).ToList())
+            try { File.Delete(f); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* open in a viewer: the next build tries again */ }
+    }
+
+    /// <summary>The product's files on disk before a build, by name in the product folder, with when each was written.</summary>
+    public static Dictionary<string, DateTime> PagesNow(string dir, ProductDefinition product) =>
+        !Directory.Exists(dir) ? [] : FilesOf(dir, product, DateTime.MinValue.AddDays(1)).ToDictionary(f => f, f => File.GetLastWriteTimeUtc(Path.Combine(dir, f)), StringComparer.OrdinalIgnoreCase);
+
     static List<string> FilesOf(string dir, ProductDefinition product, DateTime started)
     {
         var files = new List<string>();
-        foreach (var pattern in product.Pages.Concat(product.Pdfs).Append("{0}" + product.FileSuffix).Distinct())
+        foreach (var pattern in product.Pages.Concat(product.Pdfs).Concat(product.Others).Append("{0}" + product.FileSuffix).Distinct())
         {
             string rel = string.Format(pattern, "*");
             string folder = rel.EndsWith("/*.png", StringComparison.Ordinal) ? rel[..^"/*.png".Length] : "";
@@ -228,7 +254,7 @@ public static class BuildRecords
         {
             var all = Load(dir);
             all[product] = change(all.GetValueOrDefault(product));
-            try { SafeFile.Write(Path.Combine(dir, FileName), JsonSerializer.Serialize(all, Json)); }
+            try { KeptFile.Swap(Path.Combine(dir, FileName), JsonSerializer.Serialize(all, Json)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* a folder that can't be written fails in the build itself */ }
         }
     }

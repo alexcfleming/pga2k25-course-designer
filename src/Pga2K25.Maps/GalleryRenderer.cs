@@ -71,14 +71,14 @@ public sealed class GalleryRenderer : IDisposable
 
     // ───────────────────────── islands ─────────────────────────
 
+    /// <summary>How many times the last <see cref="BuildIslands"/> couldn't cut the water out (tests expect none).</summary>
+    [ThreadStatic] public static int FailedUnions;
+
     /// <summary>
     /// Each hole's island: its fairways, greens, bunkers, waste and a 9 × 5 m pad at every tee within reach of its line of
     /// play, buffered by <see cref="HaloMetres"/> and closed by <see cref="CloseMetres"/>, then cut back off water (3 m
     /// clear), so a carry over water stays two islands. Holes are then united, joining only where their islands touch.
     /// </summary>
-    /// <summary>How many times the last <see cref="BuildIslands"/> couldn't cut the water out (tests expect none).</summary>
-    [ThreadStatic] public static int FailedUnions;
-
     public static List<List<Vec2>> BuildIslands(CourseLayers layers)
     {
         FailedUnions = 0;

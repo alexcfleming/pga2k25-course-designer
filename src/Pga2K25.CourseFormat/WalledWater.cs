@@ -6,7 +6,7 @@ namespace Pga2K25.CourseFormat;
 /// Water held in by a bunker wall: a closed bunker outline with water on it, the bunker's cut digging the bed. Two
 /// builds are known: water planes (<c>water[]</c> entries) laid along it, all at one level (Alex's Berwick Coast
 /// stream, 17 Nov 2026: one 850 m × 5 m outline and 55 dabs at 8.51 m), or a water-tool body of water drawn round it,
-/// with retaining-wall pieces placed along the bunker's edge (a tester's course, holes 7–9, 18 Nov 2026). Every product draws
+/// with retaining-wall pieces placed along the bunker's edge (18 Nov 2026). Every product draws
 /// the outline as water edged with a wall and plays it as water, not sand.
 /// </summary>
 /// <param name="SplineIndex">The bunker spline's index in <see cref="CourseModel.SurfaceSplines"/>.</param>
@@ -23,7 +23,7 @@ public sealed record WalledWater(int SplineIndex, List<Vec2> Outline, double Lev
     public bool IsStream => Compactness < WalledWaterRules.StreamCompactness;
 }
 
-/// <summary>The rule that finds <see cref="WalledWater"/>, from two courses so far (Berwick Coast and a tester's course).</summary>
+/// <summary>The rule that finds <see cref="WalledWater"/>, from two courses so far .</summary>
 public static class WalledWaterRules
 {
     /// <summary>At least this many plane centres on the outline make it walled water.</summary>
@@ -43,7 +43,7 @@ public static class WalledWaterRules
 
     /// <summary>
     /// ...and the outline is at least this share of the body's area, so a sand island in a lake stays sand. The walled
-    /// pond on the tester's hole 7 is 27 % of the body drawn round it; the other two are 60 % and 80 %.
+    /// smallest walled pond seen is 27 % of the body drawn round it; the other two are 60 % and 80 %.
     /// </summary>
     public const double MinShareOfBody = 0.2;
 

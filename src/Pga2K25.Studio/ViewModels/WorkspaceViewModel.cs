@@ -115,8 +115,7 @@ public partial class WorkspaceViewModel : ObservableObject
     {
         try
         {
-            var course = CourseFile.Load(Entry.Path).ReadModel();
-            course.NotWater = NotWaterMarks.Points(OutputFolder);
+            var course = CourseFile.Load(Entry.Path).ReadModel(OutputFolder);
             // Hilltops are always surveyed; the layer toggle only decides whether they are drawn.
             var survey = TerrainSurvey.Build(course, ViewerOptions() with { ShowSummits = true });
             _measured = Measurements.Load(Measurements.PathIn(OutputFolder));
@@ -272,9 +271,9 @@ public partial class WorkspaceViewModel : ObservableObject
             double model = _survey.Feet(b) - _survey.Feet(a);
             Legs.Add(new LegRowViewModel((m.TeeToAim ? "Tee → aim · " : "Aim → green · ") + $"{m.Yards} yd", m.Feet, model));
         }
-        foreach (var l in _fileLines.Where(l => l.Hole == number))
-            Legs.Add(new LegRowViewModel($"Measure line · {l.Yards} yd", l.Feet, _survey.Feet(l.To) - _survey.Feet(l.From)));
-        HasLegs = Legs.Count > 0;
+        _holeLines = _fileLines.Where(l => l.Hole == number).Select(l => (l.Yards, l.Feet, Model: _survey.Feet(l.To) - _survey.Feet(l.From))).ToList();
+        ShowLines(all: _holeLines.Count <= FewLines);
+        HasLegs = Legs.Count + _holeLines.Count > 0;
 
         WaterRows.Clear();
         foreach (var w in HoleWater.Along(_survey, h)) WaterRows.Add(new WaterRowViewModel(w));
@@ -287,6 +286,32 @@ public partial class WorkspaceViewModel : ObservableObject
             var p = _projection.Map(new Vec2((r[0].X + r[^1].X) / 2, (r[0].Z + r[^1].Z) / 2));
             CentreOn?.Invoke(new Point(p.X, p.Y));
         }
+    }
+
+    /// <summary>Up to this many measure lines are listed one by one; more are summed up in a line, with a button for the list.</summary>
+    const int FewLines = 3;
+    List<(int Yards, double Feet, double Model)> _holeLines = [];
+    public ObservableCollection<LegRowViewModel> LineRows { get; } = [];
+    [ObservableProperty] private string _lineSummary = "";
+    [ObservableProperty] private bool _hasLineSummary;
+    [ObservableProperty] private string _lineButton = "";
+    [RelayCommand] private void ToggleLines() => ShowLines(all: LineRows.Count == 0);
+
+    void ShowLines(bool all)
+    {
+        LineRows.Clear();
+        if (all) foreach (var l in _holeLines) LineRows.Add(new LegRowViewModel($"Line · {l.Yards} yd", l.Feet, l.Model));
+        HasLineSummary = _holeLines.Count > FewLines;
+        LineSummary = HasLineSummary ? MeasureLineWords(_holeLines) : "";
+        LineButton = all ? "Hide the list" : "Show every line";
+    }
+
+    /// <summary>"18 measure lines, 2 to 41 yd. The model is 0.4 ft off on average and 1.2 ft at most."</summary>
+    public static string MeasureLineWords(IReadOnlyList<(int Yards, double Feet, double Model)> lines)
+    {
+        int from = lines.Min(l => l.Yards), to = lines.Max(l => l.Yards);
+        var off = lines.Select(l => Math.Abs(l.Model - l.Feet)).ToList();
+        return $"{lines.Count} measure lines, {(from == to ? $"{to}" : $"{from} to {to}")} yd. The model is {off.Average():0.0} ft off on average and {off.Max():0.0} ft at most.";
     }
 
     void UpdateModelCheck()
@@ -359,7 +384,6 @@ public partial class HoleButtonViewModel(int number, Action<int> select) : Obser
     [RelayCommand] private void Select() => select(Number);
 }
 
-/// <summary>A measured leg against the model: game, model and how far apart they are.</summary>
 /// <summary>One pond or creek in the hole inspector: what the line of play does with it, and where.</summary>
 public sealed class WaterRowViewModel(HoleWaterRow w)
 {

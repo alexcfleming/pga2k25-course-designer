@@ -16,7 +16,7 @@
               <Border Classes="chip" BorderBrush="{StaticResource Control}" BorderThickness="1" Padding="8,1"><TextBlock Text="{Binding Source}" FontSize="12" Foreground="{StaticResource Muted}"/></Border>
               <Border Classes="chip" Background="{StaticResource InfoTint}" Padding="8,1" IsVisible="{Binding HasEvidence}"><TextBlock Text="{Binding Evidence}" FontSize="12" Foreground="{StaticResource InfoInk}" TextWrapping="Wrap"/></Border>
             </WrapPanel>
-            <TextBox Text="{Binding Note}" PlaceholderText="Note" MinHeight="30"/>
+            <TextBox Text="{Binding Note}" PlaceholderText="Note" MinHeight="30" AutomationProperties.Name="{Binding Text, StringFormat='Note: {0}'}"/>
           </StackPanel>
           <Button Grid.Column="2" Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding IsCustom}" MinHeight="28" Padding="10,0" VerticalAlignment="Top"/>
         </Grid>
@@ -35,7 +35,7 @@
             <TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap"/>
             <TextBlock Text="{Binding Detail}" Classes="muted" TextWrapping="Wrap"/>
             <TextBlock Text="{Binding Rule}" Classes="muted small"/>
-            <TextBox Text="{Binding Reason}" PlaceholderText="Why it's deliberate (kept with the mark)" IsVisible="{Binding IsDeliberate}" Margin="0,4,0,0"/>
+            <TextBox Text="{Binding Reason}" PlaceholderText="Why it's deliberate (kept with the mark)" IsVisible="{Binding IsDeliberate}" Margin="0,4,0,0" AutomationProperties.Name="{Binding Title, StringFormat='Why it is deliberate: {0}'}"/>
           </StackPanel>
           <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Top">
             <Button Content="{Binding ShowLabel}" Command="{Binding ShowHoleCommand}" IsVisible="{Binding HasHole}" MinHeight="30" Padding="10,0"/>
@@ -90,7 +90,7 @@
                        IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ChoosingImport}">
-            <ComboBox ItemsSource="{Binding ImportChoices}" SelectedItem="{Binding ImportChoice}" Width="280"/>
+            <ComboBox ItemsSource="{Binding ImportChoices}" SelectedItem="{Binding ImportChoice}" Width="280" AutomationProperties.Name="Course to import"/>
             <Button Classes="primary" Content="Import this course" Command="{Binding ImportChosenCommand}"/>
             <Button Content="Cancel" Command="{Binding CancelImportCommand}"/>
           </StackPanel>
@@ -229,7 +229,7 @@
                   <DataTemplate x:DataType="vm:LimitRowViewModel">
                     <StackPanel Spacing="2" Margin="0,0,8,8">
                       <TextBlock Text="{Binding Label}" Classes="muted small" TextWrapping="Wrap"/>
-                      <TextBox Text="{Binding Value}"/>
+                      <TextBox Text="{Binding Value}" AutomationProperties.Name="{Binding Label}"/>
                     </StackPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -406,7 +406,7 @@
               <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding StartFromFile}"/>
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="Your fairway start (yds)" VerticalAlignment="Center" Classes="small"/>
-                <TextBox Width="64" Text="{Binding OverrideText}" PlaceholderText="from file">
+                <TextBox Width="64" Text="{Binding OverrideText}" PlaceholderText="from file" AutomationProperties.Name="Your fairway start in yards">
                   <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ApplyOverrideCommand}"/></TextBox.KeyBindings>
                 </TextBox>
                 <Button Content="Apply and re-check" Command="{Binding ApplyOverrideCommand}"/>
@@ -421,7 +421,7 @@
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <CheckBox Content="Shared fairway" IsChecked="{Binding Shared}"/>
                 <TextBlock Text="with holes" VerticalAlignment="Center" Classes="small"/>
-                <TextBox Width="90" Text="{Binding SharedWith}" PlaceholderText="e.g. 6, 9"/>
+                <TextBox Width="90" Text="{Binding SharedWith}" PlaceholderText="e.g. 6, 9" AutomationProperties.Name="Holes that share the fairway"/>
               </StackPanel>
               <TextBlock Classes="muted small" TextWrapping="Wrap" Text="A shared fairway still counts in the width checks; it's left out of the fairway-start median."/>
             </StackPanel>
@@ -438,7 +438,7 @@
                     <DataTemplate x:DataType="vm:NoteBoxViewModel">
                       <StackPanel Spacing="3" Margin="0,0,0,6">
                         <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding Label}"/>
-                        <TextBox Text="{Binding Text}" PlaceholderText="{Binding Hint}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44"/>
+                        <TextBox Text="{Binding Text}" PlaceholderText="{Binding Hint}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" AutomationProperties.Name="{Binding Label}"/>
                       </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
@@ -504,7 +504,7 @@
 
             <StackPanel Spacing="4">
               <TextBlock Classes="muted small" Text="Note on this hole"/>
-              <TextBox Text="{Binding Note}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60"/>
+              <TextBox Text="{Binding Note}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" AutomationProperties.Name="Note on this hole"/>
             </StackPanel>
           </StackPanel>
         </Border>
@@ -533,7 +533,7 @@
             <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource ChecklistItemTemplate}"/>
             <DockPanel Margin="0,8,0,0">
               <Button DockPanel.Dock="Right" Content="Add check" Command="{Binding AddItemCommand}" Margin="8,0,0,0"/>
-              <TextBox Text="{Binding NewItemText}" PlaceholderText="Add your own check to this stage"/>
+              <TextBox Text="{Binding NewItemText}" PlaceholderText="Add your own check to this stage" AutomationProperties.Name="Your own check"/>
             </DockPanel>
           </StackPanel>
         </Border>
@@ -597,9 +597,9 @@
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
                       </DockPanel>
                       <UniformGrid Columns="3">
-                        <StackPanel Spacing="2" Margin="0,0,6,0"><TextBlock Text="Style" Classes="muted small"/><TextBox Text="{Binding Style}"/></StackPanel>
-                        <StackPanel Spacing="2" Margin="0,0,6,0"><TextBlock Text="Wind intensity" Classes="muted small"/><TextBox Text="{Binding Wind}"/></StackPanel>
-                        <StackPanel Spacing="2"><TextBlock Text="Player profile" Classes="muted small"/><TextBox Text="{Binding Player}"/></StackPanel>
+                        <StackPanel Spacing="2" Margin="0,0,6,0"><TextBlock Text="Style" Classes="muted small"/><TextBox Text="{Binding Style}" AutomationProperties.Name="{Binding Title, StringFormat='{}{0}: style'}"/></StackPanel>
+                        <StackPanel Spacing="2" Margin="0,0,6,0"><TextBlock Text="Wind intensity" Classes="muted small"/><TextBox Text="{Binding Wind}" AutomationProperties.Name="{Binding Title, StringFormat='{}{0}: wind intensity'}"/></StackPanel>
+                        <StackPanel Spacing="2"><TextBlock Text="Player profile" Classes="muted small"/><TextBox Text="{Binding Player}" AutomationProperties.Name="{Binding Title, StringFormat='{}{0}: player profile'}"/></StackPanel>
                       </UniformGrid>
                       <TextBlock Text="Winds played" Classes="muted small"/>
                       <ItemsControl ItemsSource="{Binding Winds}" ItemTemplate="{StaticResource ToggleTemplate}">
@@ -641,9 +641,9 @@
           <Border Classes="card" Padding="16">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Sign-off"/>
-              <StackPanel Spacing="2"><TextBlock Text="Designer" Classes="muted small"/><TextBox Text="{Binding Designer}"/></StackPanel>
-              <StackPanel Spacing="2"><TextBlock Text="Version" Classes="muted small"/><TextBox Text="{Binding Version}"/></StackPanel>
-              <StackPanel Spacing="2"><TextBlock Text="Tee set names, front to back" Classes="muted small"/><TextBox Text="{Binding TeeNames}" PlaceholderText="Red, Green, White, Blue"/></StackPanel>
+              <StackPanel Spacing="2"><TextBlock Text="Designer" Classes="muted small"/><TextBox Text="{Binding Designer}" AutomationProperties.Name="Designer"/></StackPanel>
+              <StackPanel Spacing="2"><TextBlock Text="Version" Classes="muted small"/><TextBox Text="{Binding Version}" AutomationProperties.Name="Version"/></StackPanel>
+              <StackPanel Spacing="2"><TextBlock Text="Tee set names, front to back" Classes="muted small"/><TextBox Text="{Binding TeeNames}" PlaceholderText="Red, Green, White, Blue" AutomationProperties.Name="Tee set names, front to back"/></StackPanel>
               <StackPanel Spacing="2">
                 <TextBlock Text="The designer's meters as read in the game (%)" Classes="muted small"
                            ToolTip.Tip="Type what the designer shows. Readings win over Studio's estimates; the terrain meter has no estimate, so it needs a reading."/>
@@ -655,10 +655,10 @@
                 </Grid>
                 <TextBox Text="{Binding MetersReadOn, UpdateSourceTrigger=LostFocus}" PlaceholderText="Read on (date)" AutomationProperties.Name="Meters read on"/>
               </StackPanel>
-              <StackPanel Spacing="2"><TextBlock Text="Signed off by" Classes="muted small"/><TextBox Text="{Binding SignName}"/></StackPanel>
-              <StackPanel Spacing="2"><TextBlock Text="Date" Classes="muted small"/><TextBox Text="{Binding SignDate}" PlaceholderText="Year-month-day"/></StackPanel>
+              <StackPanel Spacing="2"><TextBlock Text="Signed off by" Classes="muted small"/><TextBox Text="{Binding SignName}" AutomationProperties.Name="Signed off by"/></StackPanel>
+              <StackPanel Spacing="2"><TextBlock Text="Date" Classes="muted small"/><TextBox Text="{Binding SignDate}" PlaceholderText="Year-month-day" AutomationProperties.Name="Date signed off"/></StackPanel>
               <StackPanel Spacing="2"><TextBlock Text="Notes and known issues going out with this version" Classes="muted small"/>
-                <TextBox Text="{Binding SignNotes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80"/></StackPanel>
+                <TextBox Text="{Binding SignNotes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" AutomationProperties.Name="Notes and known issues"/></StackPanel>
               <Button Classes="primary" Content="Sign off this version" Command="{Binding SignOffCommand}" IsEnabled="{Binding HasReport}"/>
               <TextBlock Text="{Binding SignedStampText}" Classes="muted small" TextWrapping="Wrap"/>
             </StackPanel>

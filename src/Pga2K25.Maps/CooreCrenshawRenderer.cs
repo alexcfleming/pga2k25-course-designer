@@ -493,7 +493,32 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
         return best;
     }
 
-    static bool Near(IReadOnlyList<SKPoint> ring, SKPoint p, double room) => ring.Count > 1 && (Inside(ring, p) || DistanceTo([.. ring, ring[0]], p) < room);
+    /// <summary>A line or outline on the page with the box round it: most spots tried are nowhere near most lines, and the box says so at once.</summary>
+    sealed class PageLine
+    {
+        readonly IReadOnlyList<SKPoint> _points;
+        readonly SKRect _box;
+
+        public PageLine(IEnumerable<SKPoint> points, bool closed = false)
+        {
+            var list = points.ToList();
+            if (closed && list.Count > 0) list.Add(list[0]);
+            _points = list;
+            if (list.Count > 0) _box = new SKRect(list.Min(p => p.X), list.Min(p => p.Y), list.Max(p => p.X), list.Max(p => p.Y));
+        }
+
+        /// <summary>True within <paramref name="room"/> of the line.</summary>
+        public bool Within(SKPoint p, double room) => Close(p, room) && DistanceTo(_points, p) < room;
+
+        /// <summary>True inside the outline.</summary>
+        public bool Holds(SKPoint p) => Close(p, 0) && Inside(_points, p);
+
+        public bool Near(SKPoint p, double room) => Holds(p) || Within(p, room);
+
+        // A hair of slack, so rounding never turns away a point the full measure would have taken.
+        bool Close(SKPoint p, double room) => _points.Count > 1
+            && p.X >= _box.Left - room - 0.01 && p.X <= _box.Right + room + 0.01 && p.Y >= _box.Top - room - 0.01 && p.Y <= _box.Bottom + room + 0.01;
+    }
 
     static bool Inside(IReadOnlyList<SKPoint> ring, SKPoint p)
     {
@@ -507,8 +532,9 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
     void PlaceNumbers()
     {
         var lines = _holes.Select(h => h.Route.Select(Map).ToList()).ToList();
-        var keepOff = _greens.Concat(_sand).Select(r => (IReadOnlyList<SKPoint>)r.Select(Map).ToList()).ToList();
-        var turf = _turf.Select(r => (IReadOnlyList<SKPoint>)r.Select(Map).ToList()).ToList();
+        var beside = lines.Select(l => new PageLine(l)).ToList();
+        var keepOff = _greens.Concat(_sand).Select(r => new PageLine(r.Select(Map), closed: true)).ToList();
+        var turf = _turf.Select(r => new PageLine(r.Select(Map), closed: true)).ToList();
         var tees = _holes.SelectMany(h => h.Hole.Tees.Append(h.BackTee)).Select(Map).ToList();
         for (int i = 0; i < _holes.Count; i++)
         {
@@ -520,10 +546,10 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
                 {
                     var p = new SKPoint(on.X - t.Y * off, on.Y + t.X * off);
                     double cost = Math.Abs(share - 0.5) * 6 + Math.Abs(Math.Abs(off) - 11) * 0.35;
-                    cost += 60 * keepOff.Count(r => Near(r, p, NumberRadius + 1.5)) + 80 * _numbers.Values.Count(q => SKPoint.Distance(p, q) < 2.6 * NumberRadius);
-                    cost += 50 * tees.Count(q => SKPoint.Distance(p, q) < NumberRadius + 7) + 40 * lines.Where((l, j) => j != i && DistanceTo(l, p) < NumberRadius + 2).Count();
-                    if (turf.Any(r => DistanceTo([.. r, r[0]], p) < NumberRadius + 1)) cost += 9;
-                    if (!turf.Any(r => Inside(r, p))) cost += 5;
+                    cost += 60 * keepOff.Count(r => r.Near(p, NumberRadius + 1.5)) + 80 * _numbers.Values.Count(q => SKPoint.Distance(p, q) < 2.6 * NumberRadius);
+                    cost += 50 * tees.Count(q => SKPoint.Distance(p, q) < NumberRadius + 7) + 40 * beside.Where((l, j) => j != i && l.Within(p, NumberRadius + 2)).Count();
+                    if (turf.Any(r => r.Within(p, NumberRadius + 1))) cost += 9;
+                    if (!turf.Any(r => r.Holds(p))) cost += 5;
                     if (cost < best) { best = cost; spot = p; }
                 }
             }
@@ -550,9 +576,9 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
     {
         if (_holes.Count == 0) return;
         var spare = _greens.Where(g => !_holes.Any(h => Geometry.Contains(g, h.Route[^1]) || Geometry.DistanceToEdge(g, h.Route[^1]) < 12)).Take(2);
-        var greens = _greens.Select(g => (IReadOnlyList<SKPoint>)g.Select(Map).ToList()).ToList();
-        var edges = _turf.Concat(_sand).Select(r => r.Append(r[0]).Select(Map).ToList()).ToList();
-        var lines = _holes.SelectMany(LinesOfPlay).Select(l => l.Select(Map).ToList()).ToList();
+        var greens = _greens.Select(g => new PageLine(g.Select(Map), closed: true)).ToList();
+        var edges = _turf.Concat(_sand).Select(r => new PageLine(r.Select(Map), closed: true)).ToList();
+        var lines = _holes.SelectMany(LinesOfPlay).Select(l => new PageLine(l.Select(Map))).ToList();
         var dots = _numbers.Values.Select(p => (p, NumberRadius + 2f)).Concat(_holes.SelectMany(h => h.Hole.Tees).Select(t => (View.Map(t), 6f)))
             .Concat(_trees.Select(t => (new SKPoint(t.At.X, t.At.Y - 5), 5f))).ToList();
         foreach (var g in spare)
@@ -566,7 +592,7 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
                     for (float x = -20; x <= 20; x += 8)
                     {
                         var p = new SKPoint(on.X + dx + x, on.Y + dy - 3);
-                        cost += 25 * dots.Count(d => SKPoint.Distance(d.Item1, p) < d.Item2 + 2) + 25 * greens.Count(r => Near(r, p, 5)) + 15 * lines.Count(l => DistanceTo(l, p) < 4) + 8 * edges.Count(l => DistanceTo(l, p) < 5);
+                        cost += 25 * dots.Count(d => SKPoint.Distance(d.Item1, p) < d.Item2 + 2) + 25 * greens.Count(r => r.Near(p, 5)) + 15 * lines.Count(l => l.Within(p, 4)) + 8 * edges.Count(l => l.Within(p, 5));
                     }
                     foreach (var q in _practice) if (Math.Abs(q.X - on.X - dx) < 50 && Math.Abs(q.Y - on.Y - dy) < 12) cost += 200;
                     if (cost < best) { best = cost; spot = new SKPoint(on.X + dx, on.Y + dy); }

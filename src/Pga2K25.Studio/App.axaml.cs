@@ -32,6 +32,7 @@ public partial class App : Application
                 // With --3d as well, its terrain map opens as the 3D view.
                 if (desktop.Args.Contains("--3d") && main.Current is WorkspaceViewModel workspace) workspace.View3D = true;
             }
+            Task.Run(Services.ScratchPages.Clear);
             desktop.MainWindow = new MainWindow { DataContext = main };
         }
         base.OnFrameworkInitializationCompleted();

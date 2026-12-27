@@ -1,3 +1,4 @@
+using Pga2K25.CourseFormat;
 using System.Text.Json;
 
 namespace Pga2K25.Studio.Services;
@@ -62,7 +63,7 @@ public static class CourseFolders
     }
 
     static void SaveStamp(string dir, CourseStamp stamp) =>
-        File.WriteAllText(Path.Combine(dir, StampFile), JsonSerializer.Serialize(stamp, Json));
+        KeptFile.Swap(Path.Combine(dir, StampFile), JsonSerializer.Serialize(stamp, Json));
 
     /// <summary>
     /// The stamp is this course's: the same file, with the same id when both have one. A file the game has moved

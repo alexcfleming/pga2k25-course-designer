@@ -195,7 +195,7 @@ public static class EstimateData
     public static Dictionary<string, UnitCost> LoadUserCosts(string? path = null)
     {
         path ??= UserCostsPath;
-        return File.Exists(path) ? Load<Dictionary<string, UnitCost>>(path) : new();
+        return KeptFile.Read(path, t => JsonSerializer.Deserialize<Dictionary<string, UnitCost>>(t, Json)) ?? new();
     }
 
     /// <summary>Writes the user's overrides; an empty set deletes the file so the shipped prices apply again.</summary>
@@ -203,15 +203,13 @@ public static class EstimateData
     {
         path ??= UserCostsPath;
         if (overrides.Count == 0) { if (File.Exists(path)) File.Delete(path); return; }
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(overrides, Json));
+        KeptFile.Write(path, JsonSerializer.Serialize(overrides, Json));
     }
 
     /// <summary>Writes a course's Estimate.json (drawn zones and anything else in it are kept as given).</summary>
     public static void SaveInput(string path, EstimateInput input)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(input, Json));
+        KeptFile.Write(path, JsonSerializer.Serialize(input, Json));
     }
 
     /// <summary>Project defaults with a course's overrides applied (an override's status becomes "Estimate.json").</summary>
@@ -238,7 +236,7 @@ public static class EstimateData
         Load<QuantityRules>(path ?? Path.Combine(DataDir, "quantity-rules.json"));
 
     public static EstimateInput LoadInput(string? path) =>
-        path is not null && File.Exists(path) ? Load<EstimateInput>(path) : new EstimateInput();
+        (path is null ? null : KeptFile.Read(path, t => JsonSerializer.Deserialize<EstimateInput>(t, Json))) ?? new EstimateInput();
 
     static T Load<T>(string path) =>
         JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json) ?? throw new InvalidDataException($"Empty file {path}");

@@ -19,7 +19,7 @@ public partial class HoleSimViewModel
     public const string DroneStep = "Drone playthrough";
     public bool IsDrone => Step == DroneStep;
 
-    static readonly string PlaythroughFolder = Path.Combine(Path.GetTempPath(), "CourseDesignerStudio", "3D view");
+    static readonly string PlaythroughFolder = Services.ScratchPages.View3D;
     readonly Dictionary<string, (string Page, PlaythroughPlan Plan)> _drones = [];
     CancellationTokenSource? _droneCancel;
     string? _droneKey;
@@ -149,13 +149,12 @@ public partial class HoleSimViewModel
                 else
                 {
                     report.Report($"Finding the best plan for pin {barPin}…");
-                    cell = StrategyAnalysis.Sweep(m.Number, sheet, _ => h, [barPin], [bar], settings, cache, stamp.Sha256, null, cancel.Token)[0];
+                    cell = StrategyAnalysis.Sweep(m.Number, sheet, _ => h, [barPin], [bar], settings, cache, stamp.With(course.NotWater).Sha256, null, cancel.Token)[0];
                 }
                 report.Report("Playing the plan…");
                 var plan = Playthrough.Plan(h, cell, cancel.Token);
                 cancel.Token.ThrowIfCancellationRequested();
                 report.Report($"Building hole {m.Number} in 3D…");
-                course.NotWater = Pga2K25.CourseFormat.NotWaterMarks.Points(outputDir);
                 var must = plan.Shots.SelectMany(s => new[] { s.From, s.Land, s.Finish });
                 string html = PlaythroughBuilder.Html(course, m.Number, Playthrough.Json(plan, name), must, name);
                 cancel.Token.ThrowIfCancellationRequested();

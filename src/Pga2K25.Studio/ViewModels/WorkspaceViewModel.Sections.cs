@@ -142,7 +142,7 @@ public partial class WorkspaceViewModel
         var extras = Settings.ExtrasFor(Entry.Path, Entry.Id);
         try
         {
-            var tees = Pga2K25.CourseCard.CourseBookBuilder.TeeChoices(_placeCourse ??= Pga2K25.CourseFormat.CourseFile.Load(Entry.Path).ReadModel(), Pga2K25.CourseFormat.CourseHolesFile.Load(OutputFolder));
+            var tees = Pga2K25.CourseCard.CourseBookBuilder.TeeChoices(_placeCourse ??= Pga2K25.CourseFormat.CourseFile.Load(Entry.Path).ReadModel(OutputFolder), Pga2K25.CourseFormat.CourseHolesFile.Load(OutputFolder));
             return new TeeChoiceViewModel("Notes for", tees, extras.CourseBookTee, i => { extras.CourseBookTee = i; Settings.Save(); });
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
@@ -263,8 +263,8 @@ public partial class WorkspaceViewModel
     void RebuildMeasurementRows()
     {
         MeasurementRows.Clear();
-        var all = AllMeasured;
-        foreach (var m in all.OrderBy(m => m.Hole).ThenBy(m => m.TeeToAim ? 0 : 1))
+        var all = AllMeasured; var rows = new List<MeasurementRowViewModel>();
+        foreach (var m in all)
         {
             double? model = null;
             if (_survey?.Holes.FirstOrDefault(h => h.Hole.Number == m.Hole) is { } h)
@@ -273,10 +273,11 @@ public partial class WorkspaceViewModel
                 var (a, b) = m.TeeToAim ? (r[0], r[1]) : (r[^2], r[^1]);
                 model = _survey.Feet(b) - _survey.Feet(a);
             }
-            MeasurementRows.Add(new MeasurementRowViewModel(m, model, () => RemoveMeasurement(m)));
+            rows.Add(new MeasurementRowViewModel(m, model, () => RemoveMeasurement(m)));
         }
-        foreach (var l in _fileLines.OrderBy(l => l.Hole == 0 ? int.MaxValue : l.Hole))
-            MeasurementRows.Add(new MeasurementRowViewModel(l, _survey is null ? null : _survey.Feet(l.To) - _survey.Feet(l.From)));
+        foreach (var l in _fileLines)
+            rows.Add(new MeasurementRowViewModel(l, _survey is null ? null : _survey.Feet(l.To) - _survey.Feet(l.From)));
+        foreach (var r in MeasurementRowViewModel.InOrder(rows)) MeasurementRows.Add(r);
         int replaced = _measured.Count - all.Count(m => !m.FromCourseFile);
         int fromFile = _fileLegs.Count + _fileLines.Count;
         string source = fromFile == 0 ? ""
@@ -303,7 +304,7 @@ public partial class WorkspaceViewModel
         try
         {
             var holes = HoleNumbers.Count > 0 ? HoleNumbers.ToList()
-                : Pga2K25.CourseFormat.CourseFile.Load(Entry.Path).ReadModel().Holes.Select(h => h.Number).ToList();
+                : Pga2K25.CourseFormat.CourseFile.Load(Entry.Path).ReadModel(OutputFolder).Holes.Select(h => h.Number).ToList();
             var product = Products.All.First(p => p.Name == EstimateProduct);
             EstimateInputs = new EstimateInputsViewModel(Pga2K25.Estimate.EstimateBuilder.InputPath(OutputFolder), holes, async () =>
             {
@@ -358,10 +359,11 @@ public partial class RecentCourseViewModel : ObservableObject
 public partial class MeasurementRowViewModel : ObservableObject
 {
     readonly Action? _remove;
+    readonly (int Hole, int Leg) _order;
 
-    MeasurementRowViewModel(string hole, string leg, int yards, double feet, double? model, bool fromFile, Action? remove)
+    MeasurementRowViewModel((int Hole, int Leg) order, string hole, string leg, int yards, double feet, double? model, bool fromFile, Action? remove)
     {
-        _remove = remove;
+        _remove = remove; _order = order;
         Hole = hole; Leg = leg; Yards = $"{yards} yd"; Game = Signed(feet) + " ft";
         CanRemove = !fromFile; Source = fromFile ? "course file" : "typed";
         Model = model is double v ? Signed(v) + " ft" : "—";
@@ -370,11 +372,15 @@ public partial class MeasurementRowViewModel : ObservableObject
     }
 
     public MeasurementRowViewModel(MeasuredLeg m, double? model, Action remove)
-        : this(m.Hole.ToString(), m.TeeToAim ? "Tee → aim" : "Aim → green", m.Yards, m.Feet, model, m.FromCourseFile, remove) { }
+        : this((m.Hole, m.TeeToAim ? 0 : 1), m.Hole.ToString(), m.TeeToAim ? "Tee → aim" : "Aim → green", m.Yards, m.Feet, model, m.FromCourseFile, remove) { }
 
     /// <summary>Another leg of a measure line in the course file.</summary>
     public MeasurementRowViewModel(MeasuredLine l, double? model)
-        : this(l.Hole > 0 ? l.Hole.ToString() : "—", "Measure line", l.Yards, l.Feet, model, true, null) { }
+        : this((l.Hole > 0 ? l.Hole : int.MaxValue, 2), l.Hole > 0 ? l.Hole.ToString() : "—", "Measure line", l.Yards, l.Feet, model, true, null) { }
+
+    /// <summary>The list as it reads: hole by hole, the legs of a hole's own line before any other line near it, and lines near no hole last.</summary>
+    public static IEnumerable<MeasurementRowViewModel> InOrder(IEnumerable<MeasurementRowViewModel> rows) =>
+        rows.OrderBy(r => r._order.Hole).ThenBy(r => r._order.Leg);
 
     static string Signed(double v) => (v > 0.05 ? "+" : v < -0.05 ? "−" : "") + Math.Abs(v).ToString("0.0");
     public string Hole { get; }

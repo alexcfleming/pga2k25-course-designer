@@ -63,8 +63,8 @@ public sealed class GreensBookRenderer : IDisposable
         Text(canvas, $"{courseName}  ·  Par {a.Hole.Par}", titleX, 72, 12, _italic, Grey);
         // The credit and terrain note sit right of the title, the note on two short lines so it clears "HOLE 18".
         Text(canvas, _options.Credit, PageWidth - margin, 40, 11.5f, _regular, Grey, SKTextAlign.Right, tracking: 1.5f);
-        Text(canvas, "Terrain rebuilt from the brush stamps with the designer's brush shapes", PageWidth - margin, 56, 8, _italic, Grey, SKTextAlign.Right);
-        Text(canvas, "checked on 4 in-game greens (spot RMS ≤ 12 %)", PageWidth - margin, 67, 8, _italic, Grey, SKTextAlign.Right);
+        Text(canvas, "Terrain modelled from the course design. Check critical grades in the game.", PageWidth - margin, 56, 8, _italic, Grey, SKTextAlign.Right);
+        Text(canvas, "Checked on 4 in-game greens (spot RMS ≤ 12 %)", PageWidth - margin, 67, 8, _italic, Grey, SKTextAlign.Right);
         Text(canvas, CourseFormat.Attribution.Text, PageWidth - margin, 78, 7, _regular, Grey, SKTextAlign.Right);
 
         if (_options.Show3D)
@@ -235,7 +235,7 @@ public sealed class GreensBookRenderer : IDisposable
     void Header(SKCanvas canvas, float right, float y, float u)
     {
         Text(canvas, _options.Credit, right, y, 9 * u * (u < 1 ? 1 : 1.3f), _regular, Grey, SKTextAlign.Right, tracking: 1.5f * u);
-        Text(canvas, "Terrain rebuilt from the brush stamps with the designer's brush shapes  ·  checked on 4 in-game greens (spot RMS ≤ 12 %)",
+        Text(canvas, "Terrain modelled from the course design. Check critical grades in the game.  ·  Checked on 4 in-game greens (spot RMS ≤ 12 %)",
             right, y + 16 * u * (u < 1 ? 1 : 1.2f), 8 * u * (u < 1 ? 1 : 1.4f), _italic, Grey, SKTextAlign.Right);
         Text(canvas, CourseFormat.Attribution.Text, right, y + 28 * u * (u < 1 ? 1 : 1.2f), 7 * u * (u < 1 ? 1 : 1.4f), _regular, Grey, SKTextAlign.Right);
     }
@@ -544,67 +544,82 @@ public sealed class GreensBookRenderer : IDisposable
         using var rule = Stroke(Faint, 0.5f * u);
         canvas.DrawLine(r.Left, r.Top - 8 * u, r.Right, r.Top - 8 * u, rule);
         float size = overview ? 12 * u : 8;
-        float x = r.Left, y = r.MidY + 3 * u;
+        float y = r.MidY + 3 * u;
         float steepDeg = (float)_options.SteepThresholdDegrees;
+
+        // Measured first: when the samples don't fit between the margins, the gaps between them close up.
         float gap = 22 * (overview ? u * 1.4f : 1);
+        using (var nowhere = new SKNoDrawCanvas((int)Math.Ceiling(r.Right), (int)Math.Ceiling(r.Bottom)))
+        {
+            var (end, gaps) = Samples(nowhere, gap);
+            if (end > r.Right) gap = Math.Max(4 * u, gap - (end - r.Right) / gaps);
+        }
+        Samples(canvas, gap);
 
-        if (_options.ColourSlopes && _options.EffectiveColour == GreenColourMode.Elevation)
+        // Draws every sample from the left margin; where the last one ended, and how many gaps were between them.
+        (float End, int Gaps) Samples(SKCanvas canvas, float gap)
         {
-            float barW = (overview ? 260 : 150) * (overview ? u : 1), barH = (overview ? 10 : 6) * (overview ? u : 1);
-            var bar = new SKRect(x, y - barH - 2 * u, x + barW, y - 2 * u);
-            if (green is not null) Green3DRenderer.DrawElevationLegend(canvas, green, bar, _options.Exaggeration, _regular);
-            x += barW + gap;
-        }
-        else if (_options.ColourSlopes)
-        {
-            float barW = (overview ? 260 : 150) * (overview ? u : 1), barH = (overview ? 10 : 6) * (overview ? u : 1);
-            var bar = new SKRect(x, y - barH - 2 * u, x + barW, y - 2 * u);
-            using (var shader = SKShader.CreateLinearGradient(new SKPoint(bar.Left, 0), new SKPoint(bar.Right, 0),
-                       SlopePalette.Stops.Select(s => s.Colour).ToArray(),
-                       SlopePalette.Stops.Select(s => (float)(s.Pct / SlopePalette.MaxPct)).ToArray(), SKShaderTileMode.Clamp))
-            using (var fill = new SKPaint { Shader = shader, IsAntialias = true })
-                canvas.DrawRect(bar, fill);
-            float tick = overview ? 9.5f * u : 6.5f;
-            for (int pct = 0; pct <= SlopePalette.MaxPct; pct += 2)
-                Text(canvas, pct == (int)SlopePalette.MaxPct ? $"{pct}%+" : $"{pct}", bar.Left + barW * pct / (float)SlopePalette.MaxPct,
-                    bar.Top - 3 * u, tick, _regular, Grey, SKTextAlign.Center);
-            Text(canvas, "slope %", bar.Right + 8 * u, y - 2 * u, size, _regular, Ink);
-            x += barW + 8 * u + Measure("slope %", size) + gap;
-        }
+            float x = r.Left;
+            int gaps = 0;
+            if (_options.ColourSlopes && _options.EffectiveColour == GreenColourMode.Elevation)
+            {
+                float barW = (overview ? 260 : 150) * (overview ? u : 1), barH = (overview ? 10 : 6) * (overview ? u : 1);
+                var bar = new SKRect(x, y - barH - 2 * u, x + barW, y - 2 * u);
+                if (green is not null) Green3DRenderer.DrawElevationLegend(canvas, green, bar, _options.Exaggeration, _regular);
+                x += barW + gap; gaps++;
+            }
+            else if (_options.ColourSlopes)
+            {
+                float barW = (overview ? 260 : 150) * (overview ? u : 1), barH = (overview ? 10 : 6) * (overview ? u : 1);
+                var bar = new SKRect(x, y - barH - 2 * u, x + barW, y - 2 * u);
+                using (var shader = SKShader.CreateLinearGradient(new SKPoint(bar.Left, 0), new SKPoint(bar.Right, 0),
+                           SlopePalette.Stops.Select(s => s.Colour).ToArray(),
+                           SlopePalette.Stops.Select(s => (float)(s.Pct / SlopePalette.MaxPct)).ToArray(), SKShaderTileMode.Clamp))
+                using (var fill = new SKPaint { Shader = shader, IsAntialias = true })
+                    canvas.DrawRect(bar, fill);
+                float tick = overview ? 9.5f * u : 6.5f;
+                for (int pct = 0; pct <= SlopePalette.MaxPct; pct += 2)
+                    Text(canvas, pct == (int)SlopePalette.MaxPct ? $"{pct}%+" : $"{pct}", bar.Left + barW * pct / (float)SlopePalette.MaxPct,
+                        bar.Top - 3 * u, tick, _regular, Grey, SKTextAlign.Center);
+                Text(canvas, "slope %", bar.Right + 8 * u, y - 2 * u, size, _regular, Ink);
+                x += barW + 8 * u + Measure("slope %", size) + gap; gaps++;
+            }
 
-        void ArrowSample(bool steep, string label)
-        {
-            var a = new SlopeArrow(new Vec2(0, 0), new Vec2(1, 0), steep ? 8 : 2, steep);
-            float s = overview ? 0.62f * u * 1.5f : 1f;
-            canvas.Save();
-            canvas.Translate(x + 14 * s, y - 4 * (overview ? u : 1));
-            DrawArrow(canvas, new GreenView.Fixed(28f * s / (float)(_options.ArrowSpacingMetres * 0.85)), a, s, halo: false, _options.ArrowSpacingMetres);
-            canvas.Restore();
-            Text(canvas, label, x + 32 * s, y, size, _regular, Ink);
-            x += 32 * s + Measure(label, size) + gap;
-        }
-        void LineSample(float width, SKColor color, string label, bool dashed = false)
-        {
-            float len = overview ? 30 * u : 24;
-            using var p = Stroke(color, width);
-            if (dashed) p.PathEffect = SKPathEffect.CreateDash([4f, 3f], 0);
-            canvas.DrawLine(x, y - 4 * (overview ? u : 1), x + len, y - 4 * (overview ? u : 1), p);
-            Text(canvas, label, x + len + 6, y, size, _regular, Ink);
-            x += len + 6 + Measure(label, size) + gap;
-        }
+            void ArrowSample(bool steep, string label)
+            {
+                var a = new SlopeArrow(new Vec2(0, 0), new Vec2(1, 0), steep ? 8 : 2, steep);
+                float s = overview ? 0.62f * u * 1.5f : 1f;
+                canvas.Save();
+                canvas.Translate(x + 14 * s, y - 4 * (overview ? u : 1));
+                DrawArrow(canvas, new GreenView.Fixed(28f * s / (float)(_options.ArrowSpacingMetres * 0.85)), a, s, halo: false, _options.ArrowSpacingMetres);
+                canvas.Restore();
+                Text(canvas, label, x + 32 * s, y, size, _regular, Ink);
+                x += 32 * s + Measure(label, size) + gap; gaps++;
+            }
+            void LineSample(float width, SKColor color, string label, bool dashed = false)
+            {
+                float len = overview ? 30 * u : 24;
+                using var p = Stroke(color, width);
+                if (dashed) p.PathEffect = SKPathEffect.CreateDash([4f, 3f], 0);
+                canvas.DrawLine(x, y - 4 * (overview ? u : 1), x + len, y - 4 * (overview ? u : 1), p);
+                Text(canvas, label, x + len + 6, y, size, _regular, Ink);
+                x += len + 6 + Measure(label, size) + gap; gaps++;
+            }
 
-        ArrowSample(true, $"steep > {steepDeg:0.0}°");
-        ArrowSample(false, $"gentle < {steepDeg:0.0}°");
-        if (!overview) LineSample(0.4f, Ink.WithAlpha(150), "2 in. contour");
-        LineSample(overview ? 1.1f * u * 1.4f : 1.1f, Ink, overview ? "6 in. contour" : "6 in. contour (labelled)");
-        if (overview)
-        {
-            using var dot = new SKPaint { Color = Ink, IsAntialias = true };
-            canvas.DrawCircle(x + 5 * u, y - 4 * u, 3 * u, dot);
-            Text(canvas, "pin", x + 14 * u, y, size, _regular, Ink);
-            x += 14 * u + Measure("pin", size) + gap;
+            ArrowSample(true, $"steep > {steepDeg:0.0}°");
+            ArrowSample(false, $"gentle < {steepDeg:0.0}°");
+            if (!overview) LineSample(0.4f, Ink.WithAlpha(150), "2 in. contour");
+            LineSample(overview ? 1.1f * u * 1.4f : 1.1f, Ink, overview ? "6 in. contour" : "6 in. contour (labelled)");
+            if (overview)
+            {
+                using var dot = new SKPaint { Color = Ink, IsAntialias = true };
+                canvas.DrawCircle(x + 5 * u, y - 4 * u, 3 * u, dot);
+                Text(canvas, "pin", x + 14 * u, y, size, _regular, Ink);
+                x += 14 * u + Measure("pin", size) + gap; gaps++;
+            }
+            LineSample(overview ? 1.2f * u * 1.4f : 1.2f, Ink, "estimated outline", dashed: true);
+            return (x - gap, gaps - 1);
         }
-        LineSample(overview ? 1.2f * u * 1.4f : 1.2f, Ink, "estimated outline", dashed: true);
     }
 
     void DrawApproachMark(SKCanvas canvas, SKPoint at, float u)

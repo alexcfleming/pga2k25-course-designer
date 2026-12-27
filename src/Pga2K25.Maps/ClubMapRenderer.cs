@@ -206,12 +206,6 @@ public sealed class ClubMapRenderer : IDisposable
         var big = cv.N1; var mid = cv.N2; var fine = cv.NF;
         float ppm = Projection.PointsPerMetre * px;          // pixels per metre
         SKPoint P(Vec2 v) { var q = Projection.Map(v); return new(q.X * px, q.Y * px); }
-        SKPath Poly(IReadOnlyList<Vec2> ring)
-        {
-            using var b = new SKPathBuilder();
-            b.MoveTo(P(ring[0])); foreach (var q in ring.Skip(1)) b.LineTo(P(q)); b.Close();
-            return b.Detach();
-        }
         float[] Polys(IEnumerable<IReadOnlyList<Vec2>> rings, float blur, bool evenOdd = false) => cv.Mask((c, p) =>
         {
             using var b = new SKPathBuilder { FillType = evenOdd ? SKPathFillType.EvenOdd : SKPathFillType.Winding };

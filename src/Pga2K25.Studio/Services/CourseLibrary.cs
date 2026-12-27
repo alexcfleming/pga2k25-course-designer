@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Pga2K25.CourseFormat;
 
 namespace Pga2K25.Studio.Services;
@@ -19,7 +20,19 @@ public static class CourseLibrary
         var paths = new List<string>();
         if (Directory.Exists(settings.CoursesFolder)) paths.AddRange(Directory.GetFiles(settings.CoursesFolder, "*.course"));
         paths.AddRange(settings.ExtraCourses.Where(File.Exists));
-        return paths.Distinct(StringComparer.OrdinalIgnoreCase).Select(Read).OrderByDescending(c => c.Saved).ToList();
+        return paths.Distinct(StringComparer.OrdinalIgnoreCase).Select(ReadOrReuse).OrderByDescending(c => c.Saved).ToList();
+    }
+
+    static readonly ConcurrentDictionary<string, (DateTime Written, long Length, CourseEntry Entry)> Known = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>What was read last time when the file hasn't been saved since. An unreadable file is always tried again.</summary>
+    static CourseEntry ReadOrReuse(string path)
+    {
+        var info = new FileInfo(path);
+        if (Known.TryGetValue(path, out var k) && k.Written == info.LastWriteTimeUtc && k.Length == info.Length) return k.Entry;
+        var entry = Read(path);
+        if (entry.Error is null) Known[path] = (info.LastWriteTimeUtc, info.Length, entry);
+        return entry;
     }
 
     public static CourseEntry Read(string path)

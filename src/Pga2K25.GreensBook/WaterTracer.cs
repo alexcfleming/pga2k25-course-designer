@@ -50,7 +50,7 @@ public sealed record WaterOptions
 
     /// <summary>
     /// A stroke whose entries are this big or bigger (median of the longer half-size, m) is a water plane; smaller
-    /// ones are painted dabs. Berwick Coast's stream dabs are 6–26 m; Luke Muscat's planes are 35–99 m.
+    /// ones are painted dabs. Berwick Coast's stream dabs are 6–26 m; placed planes are 35–99 m.
     /// </summary>
     public double PlaneMinHalfSize { get; init; } = 30;
 
@@ -101,7 +101,7 @@ public sealed class WaterMap
 /// painted streams (brush-sized dabs; the game cuts their channel) and water planes (large rectangles; the game
 /// leaves the ground alone and the water shows where the land dips below the plane). The record fields are
 /// identical and the ground doesn't separate them either (about a third of Berwick Coast's stream footprint lies
-/// below its level, against a quarter of Luke Muscat's planes), so the kind goes by size: see
+/// below its level, against a quarter of one course's planes), so the kind goes by size: see
 /// <see cref="WaterOptions.PlaneMinHalfSize"/>. Water made with the designer's own tools is stored apart, as object
 /// paths (<see cref="CourseModel.WaterPaths"/>), and is traced alongside: a body of water fills its outline, running
 /// water is a ribbon of its width.
@@ -227,7 +227,6 @@ public static class WaterTracer
     /// is the wall's outline (the maps' water areas). Traced on their own, Berwick Coast's 10 m dabs drew a 10 m stroke
     /// wandering either side of its 5 m wall.
     /// </summary>
-    /// <summary>Water-tool paths to trace: a body of water round a bunker wall is the wall's outline instead.</summary>
     static IEnumerable<WaterPath> UsablePaths(CourseModel course, WaterOptions o)
     {
         var walled = o.IncludeWalled ? [] : WalledWaterRules.ClaimedPaths(course);
@@ -391,7 +390,6 @@ public static class WaterTracer
 
     static (int, int)[] Neighbours(int ix, int iz) => [(ix + 1, iz), (ix - 1, iz), (ix, iz + 1), (ix, iz - 1)];
 
-    /// <summary>4-connected components of the wet cells; -1 for dry.</summary>
     /// <summary>
     /// Dries every piece of water a "not water in game" mark falls in (<see cref="CourseModel.NotWater"/>). A mark
     /// just off a shoreline still counts: the nearest wet cell within 3 m takes it.
