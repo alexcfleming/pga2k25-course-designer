@@ -273,6 +273,8 @@ Speed
   the watercolour hole pictures, also build in about half the time.
 - The Artisan Plan, Coore & Crenshaw, RGD Style 3, Routing Plan and Course
   Record maps build in a quarter to three quarters of the time.
+- Trent Jones hole pictures finish on courses with very big woods. One hole
+  could hold the build up for a quarter of an hour or more.
 - Opening the simulator on a large course no longer freezes the window for
   several seconds.
 - The library only re-reads courses you have saved since.
