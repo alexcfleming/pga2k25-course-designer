@@ -156,7 +156,7 @@ public static class EstimateBuilder
         using (var stream = File.Create(pdf))
         using (var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
         {
-            Title = $"{report.CourseName} — Construction Estimate", Creator = "PGA 2K25 Course Designer", RasterDpi = 200,
+            Title = $"{report.CourseName} — Construction Estimate", Creator = "PGA 2K25 Course Designer", RasterDpi = 200, EncodingQuality = 100,
         }))
         {
             foreach (var page in pages)

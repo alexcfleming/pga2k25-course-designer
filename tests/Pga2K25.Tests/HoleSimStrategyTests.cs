@@ -379,23 +379,26 @@ public class HoleSimStrategyTests
     /// 6.3, the Dec 9 open item: on Cassimbo hole 3 from the back tee, pin 1, Power Drive, calm, the aim sweep priced the
     /// 3-wood over the scrub (most of its drives finish in the scrub) at 5.05 and its full play-out at 6.34. The sweep
     /// took the baseline's recovery value for a scrub finish; the play-out chops out through the same scrub. With
-    /// scrub and other uncovered finishes played on from, every line's two prices agree to within 0.30 (the rest is
-    /// the heat map's own one-shot view of fairway finishes, common to every line), and no line is mostly scrub.
+    /// scrub and other uncovered finishes played on from, no line is mostly scrub. The rest
+    /// of the gap, 0.10 to 0.21, came from the maps, which look one shot ahead; 7.7 plays every finish on, so the two
+    /// prices agree to within 0.10, on a par 3 (hole 2) as on a par 5.
     /// </summary>
     [Trait("Speed", "Slow")]
-    [Fact]
-    public void Cassimbo_3_aim_sweep_and_play_out_agree()
+    [Theory]
+    [InlineData(2, 3)]
+    [InlineData(3, 1)]
+    public void Cassimbo_aim_sweep_and_play_out_agree(int hole, int pin)
     {
         var file = CourseFile.Load(Path.Combine(TestPaths.SamplesDir, "cassimbo.course"));
         var course = Samples.Cassimbo; var sheet = Sheet.Value;
         var baseline = TableBaseline.LoadShipped(sheet.BaselineId);
-        var m = HoleModelBuilder.Build(course, file.Description, 3, new HoleModelOptions());
+        var m = HoleModelBuilder.Build(course, file.Description, hole, new HoleModelOptions());
         Assert.Equal("T4", m.Tee.Name);
         var green = GreenSurface.Build(m, ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number));
         var c = ApproachSetup.Build(m, green, null, sheet, baseline, AssumptionSheet.Stimp(course.GreenSpeed) ?? 10).Context;
         var h = new StrategyHole { Model = m, Context = c, Sheet = sheet, Ground = c.Ground };
         var bar = new StrategyCondition("bar", "Power · T4 · calm", "power", m.TeeIndex, WindSetting.Calm);
-        var cell = StrategyAnalysis.Grade(h, 1, bar, new RunSettings { SamplesPerAim = 1500 });
+        var cell = StrategyAnalysis.Grade(h, pin, bar, new RunSettings { SamplesPerAim = 1500 });
         var grade = cell.TeeGrade(LinePricing.ThroughHole);
         var plan = new HolePlan { Context = h.In(bar), Player = sheet.Profile("power"), Reach = sheet.Reach("power"), DriveAim = 0 };
         var played = StrategyPlayouts.Run(plan, grade, sheet.TeeClubs("power").ToDictionary(x => x.Club, x => x.Profile), sheet.Strategy().BlowupOver);
@@ -404,7 +407,7 @@ public class HoleSimStrategyTests
         foreach (var p in played)
         {
             double gap = Math.Abs(p.Aim.Expected - p.Expected);
-            Assert.True(gap <= 0.30, $"line {p.Letter} ({p.Club}, aim {p.Aim.Offset.Lat:0}): sweep {p.Aim.Expected:0.00}, play-out {p.Expected:0.00}");
+            Assert.True(gap <= 0.10, $"line {p.Letter} ({p.Club}, aim {p.Aim.Offset.Lat:0}): sweep {p.Aim.Expected:0.00}, play-out {p.Expected:0.00}");
             Assert.True(p.Aim.Share(HoleSim.Ground.Scrub) < 0.5, $"line {p.Letter} finishes {p.Aim.Share(HoleSim.Ground.Scrub):0%} in scrub");
         }
     }

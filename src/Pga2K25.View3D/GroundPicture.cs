@@ -7,14 +7,14 @@ namespace Pga2K25.View3D;
 
 /// <summary>
 /// The picture draped over the model's ground, looking straight down: natural ground tinted by slope and shore,
-/// then the drawn surfaces (rough, fairway, waste, roads, paths, greens, bunkers) and the water beds. Pixel (0, 0)
+/// then the drawn surfaces (heavy rough, rough, fairway, waste, roads, paths, greens, bunkers) and the water beds. Pixel (0, 0)
 /// is the model's <see cref="Scene3D.Origin"/>; X runs right and Z runs down. Flat colour only: the page lights it.
 /// </summary>
 public static class GroundPicture
 {
     static readonly SKColor Native = SKColor.Parse("#7f8c58"), NativeDry = SKColor.Parse("#9c956a"), Rock = SKColor.Parse("#8d8577");
     static readonly SKColor Beach = SKColor.Parse("#d8caa0"), SeaBedShallow = SKColor.Parse("#b3aa84"), SeaBedDeep = SKColor.Parse("#4a6866");
-    static readonly SKColor Rough = SKColor.Parse("#5f8a43"), Fairway = SKColor.Parse("#7ab356"), FairwayStripe = SKColor.Parse("#84bd5f");
+    static readonly SKColor HeavyRough = SKColor.Parse("#6b7d3f"), Rough = SKColor.Parse("#5f8a43"), Fairway = SKColor.Parse("#7ab356"), FairwayStripe = SKColor.Parse("#84bd5f");
     static readonly SKColor Green = SKColor.Parse("#93d06d"), Fringe = SKColor.Parse("#6fa74f");
     static readonly SKColor Sand = SKColor.Parse("#ecdcaa"), Waste = SKColor.Parse("#cdbd94");
     static readonly SKColor Path = SKColor.Parse("#c9bfa8"), Road = SKColor.Parse("#b3a283");
@@ -92,9 +92,12 @@ public static class GroundPicture
     /// <summary>The surface picture's longer side at most, pixels: the drone's ground picture is finer than its edges need.</summary>
     const int MaxKinds = 4096;
 
+    /// <summary>Heavy rough's green in the surface picture: between native ground (0) and mown grass (255). look.js reads it.</summary>
+    const byte LongGrass = 90;
+
     /// <summary>
     /// The same view as flat marks for what each spot is, so the page can draw sand, turf and native grass as such:
-    /// red sand, green mown grass (rough, fairway, green), blue bare ground (paths, roads, rocks, water beds, the shore),
+    /// red sand, green mown grass (rough, fairway, green), dark green heavy rough (long grass, <see cref="LongGrass"/>), blue bare ground (paths, roads, rocks, water beds, the shore),
     /// red and blue together waste, black native ground.
     /// </summary>
     static byte[] KindsPng(Scene3D scene, int w, int h)
@@ -121,7 +124,7 @@ public static class GroundPicture
             canvas.Scale((float)(1 / sx), (float)(1 / sz));
             canvas.Translate((float)-scene.Origin.X, (float)-scene.Origin.Z);
             var l = survey.Layers;
-            Fill(canvas, l.Grass, mown); Fill(canvas, l.Fairways, mown);
+            Fill(canvas, l.HeavyRough, new SKColor(0, LongGrass, 0)); Fill(canvas, l.Grass.Except(l.HeavyRough), mown);
             Fill(canvas, l.WasteAreas, waste); Stroke(canvas, l.WasteRibbons, waste); Dab(canvas, l.WasteBrushes, waste);
             Stroke(canvas, l.Roads, bare); Fill(canvas, l.PathAreas, bare); Stroke(canvas, l.Paths, bare);
             using (var fringe = new SKPaint { IsAntialias = true, Color = mown, Style = SKPaintStyle.StrokeAndFill, StrokeWidth = FringeMetres * 2, StrokeJoin = SKStrokeJoin.Round })
@@ -142,7 +145,9 @@ public static class GroundPicture
 
     static void DrawSurfaces(SKCanvas canvas, CourseLayers layers)
     {
-        Fill(canvas, layers.Grass, Rough);
+        // Heavy rough lies under rough and fairway, as the simulator reads the ground.
+        Fill(canvas, layers.HeavyRough, HeavyRough);
+        Fill(canvas, layers.Grass.Except(layers.HeavyRough), Rough);
         Fill(canvas, layers.Fairways, Fairway);
         // Mowing stripes: a soft repeating band across every fairway.
         using (var stripes = new SKPaint { IsAntialias = true })

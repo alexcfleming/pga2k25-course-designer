@@ -387,6 +387,7 @@ On the sample courses little changes, because few trees stand in play: on Murray
   - **Drive only** values a drive by where it finishes, as Lines did before 5.3.
   - **Through the hole** values it by what the rest of the hole costs from there, the approach heat map's spots and the green's putting map included, so a better angle into the pin counts.
   - A finish none of the maps value (scrub, native ground, heavy rough, or beyond the heat map) is played on from by the same golfer as the line play-outs, so the aim sweep and a line's full play-out price a drive into the same place alike (6.3). Each 5-yd patch is played 120 times the first time a drive finishes there. Water keeps its penalty plus the baseline's rough value at the spot.
+  - Since 7.7 every finish off the green and out of the water is played on from, the ones the maps cover too. The maps look one shot ahead and take the baseline's score after it, which made every line 0.10 to 0.21 cheaper than its play-out. The maps themselves, and the grades of approaches played from the fairway, are as they were. How far a line counts as mapped still goes by the maps.
   - **Pricing** switches the tab between them. Lines has the same switch on its tee shot, and both now default to **Through the hole**.
 - **Line play-outs.** The next shot (the approach on a par 4, the second shot on a par 5) is graded from the middle of the best line's finishes, where its stick ends on the map. Each line's best club and aim is played through the whole hole 600 times, with the same draws for every line (seed 61). The ledger shows:
   - its expected score both ways, and the angle credit (through-the-hole less drive-only, against the best line)
@@ -421,12 +422,12 @@ The findings sent to Record:
 A finding made in a wind gets `@wind-…` added, as Lines findings do. Sending also saves `<products>/Hole Sim/strategy types.json`: per hole, the tee-shot and next-shot types for each pin and condition graded on that save, with any exception, the save's hash and the date. A run on the save an entry came from adds to it; a run on a newer save replaces it. Building a calm [strategy sheet](strategy-sheet.md) writes the hole's entry too. The [Shot variety card](course-cards.md#shot-variety-card) and the [Routing Lab](routing-lab.md) read it (5.3), showing "not analysed" for a hole with no entry or an old one.
 
 On Cassimbo hole 3 from T4, pin 1, Power Drive, calm (CLI, flat ground outside the green, placeholder physics and thresholds):
-- **Through the hole:** two lines. A: driver, 35 to 5 left of the marker, 5.16 (double+ 6%). B: 3-wood, 10 to 5 left, 5.38 (double+ 9%), 0.14 behind. The tee shot is unclassified; the nearest rule is Detour.
+- **Through the hole:** one line, not single. Driver, 35 left of the marker, 5.15 in its play-out (double+ 5%); the next play is 0.16 behind. The tee shot is unclassified; the nearest rule is Penal. Before 7.7 the 3-wood, 10 to 5 left, counted as a second line at 0.14 behind; played on from, it falls just outside.
 - **Drive only:** two lines, the driver (40 left to the marker) and the 3-wood (10 left), with the 3-wood 0.16 behind.
-- **Play-out note:** each line's aim-sweep price sits 0.10 to 0.19 under its full play-out, a little beyond their ranges, so the verdict card still prints the note. The gap is the same size for both lines, so it doesn't change which is best.
+- **Play-out note:** before 7.7 each line's aim-sweep price sat 0.10 to 0.19 under its full play-out, so the verdict card printed the note. The two now agree to within 0.06 on the holes tried (Cassimbo 2, 3, 4 and 6, Blackwolf Lenz Heights 1 and 5, Nodens Estate 3).
 - **Before 6.3** the sweep priced a drive into the scrub at the baseline's recovery value, and the 3-wood over the scrub (60 to 55 left) came out as a third line at 5.05 against 6.34 in its play-out. That line made the tee shot read Heroic + Detour and gave a coupling finding. Played on from, the scrub finishes cost what the play-out says and the line drops out.
 - **Second shot:** unclassified, played from the middle of line A's finishes. The nearest rule is Heroic, 0.22 threshold units short.
-- **Time:** 18 s for the bar's pin, both pricings and the play-outs.
+- **Time:** about 10 s for the bar's pin, both pricings and the play-outs.
 
 On Cassimbo hole 1 in Studio, the grid (4 pins × 2 calm columns) took about 3 minutes after the bar's result. Pins 1, 3 and 4 read Detour for Power Drive, and four cells read One line, not single.
 

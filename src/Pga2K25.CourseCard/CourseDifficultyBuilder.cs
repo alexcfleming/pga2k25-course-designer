@@ -53,7 +53,7 @@ public static class CourseDifficultyBuilder
             using var stream = File.Create(stem + ".pdf");
             using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
             {
-                Title = $"{data.CourseName} — {FileName}", Creator = "PGA 2K25 Course Designer", RasterDpi = (float)config.Dpi,
+                Title = $"{data.CourseName} — {FileName}", Creator = "PGA 2K25 Course Designer", RasterDpi = (float)config.Dpi, EncodingQuality = 100,
             });
             Draw(doc.BeginPage(size.Width, size.Height));
             doc.EndPage();

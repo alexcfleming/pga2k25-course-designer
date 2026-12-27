@@ -47,6 +47,9 @@ For each page:
      - An X that touches the outline, or runs past it, would hide the shape or cut it in pieces. Shapes are looked for with loose marks and spurs taken off the outline as well, and four small patches that meet where two strokes cross are put back together as one crossed shape.
      - Loose ends are led on to the ends they face, over 3 to 11 pt. A shape closed that way is taken only when three quarters of its outline was drawn.
      - A scalloped edge is counted by its bites (four or more), so a rough bunker outline isn't trees. A shape nothing can be told about, beside a tree its own size, is another tree.
+     - Small trees (7.7): a tree's curves are read from the outside of its pen line, where they show, so a small scalloped shape with a squiggle in it is a tree and not a crossed bunker. It is filled out to that line.
+     - A crossed shape cut by the edge of the strip is closed by the edge (7.7). Bunkers drawn inside a mound are bunkers, and the mound is left alone.
+     - A green drawn with a pen that skipped is looked for in the fainter ink too, when nothing darker closes round the pin (7.7).
      - These are readings of a drawing and some will be wrong: click one on the map to set it.
    - **Fairways** are found across the whole course (`SketchFairways`), because an edge often stops at a green or a bunker, and two holes that share a fairway each show only one side of it. Every sheet's lines are put on the ground together. Line ends are carried on to the next line they point at, and an area counts as a fairway when a ball too big for the gaps left stays inside it, a good length of a hole's line of play runs through it, and it keeps within 55 yds of that line. An area that several holes play through is one fairway, listed with all of them. An end left open is closed straight across only when nothing else gives the hole a fairway.
 5. **Pencil.** Pencil is grey and darker than anything printed within 3 px on the matching sheet. Printed lines, labels and the route drop out even where the frame fit is a pixel or two off.
@@ -96,7 +99,7 @@ Because the sketch is tied to the ground, it stays put if the map's area or the 
   - *By type* fills each shape by what it is, with a key, under plain lines. Sheets with no shapes (pencil, or imported by an earlier version) keep their hole's colour.
   - *By hole* gives each hole's lines their own colour (the swatches in *Imported sheets*); the selected hole is drawn on top.
   - *Plain* is lines alone.
-- **Correcting a shape:** with *By type* on, click a shape and pick what it is under *This is*. *Something else* takes its fill away. A shared fairway is one shape.
+- **Correcting a shape:** with *By type* on, click a shape and pick what it is under *This is*. *Something else* takes its fill away. A shape left unfilled because its outline has gaps can be clicked too (7.7): the loose ends of its lines are joined, up to 14 m apart, and it takes the kind you pick (`OpenShapes`). At least half of the outline must be drawn. It stays when the sheet is imported again. A shared fairway is one shape.
 - **Opacity** sets how strongly the sketches show.
 - **Traced lines:** drawn as lines at a steady width at any zoom, in each hole's colour.
   - **Shot lines and aim points** adds the construction lines, thin and dashed.

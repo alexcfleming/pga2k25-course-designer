@@ -168,6 +168,8 @@ public static class LineGrading
         var cands = new LineCandidate[offsets.Count];
         var perShot = new double[offsets.Count][];
         string club = fromTee ? "Tee shot" : "Approach";
+        // A par 3's tee shots are set beside their full play-outs, so a miss is played on from here as it is there (7.7).
+        var playOn = fromTee ? new PlayOnMap(c, pin, c.Golfer.MaxCarry, cancel) : null;
         Parallel.For(0, offsets.Count, new ParallelOptions { CancellationToken = cancel }, k =>
         {
             var o = offsets[k]; var aim = pinAt + right * o.Lat + dir * o.Along;
@@ -175,7 +177,9 @@ public static class LineGrading
             for (int i = 0; i < n; i++)
             {
                 var s = ShotEngine.Shoot(c, from, aim, pin, draws[i].Distance, draws[i].Side, fromTee);
-                values[i] = 1 + s.After + s.Penalty; counts[(int)s.Lie] += 1.0 / n;
+                bool onGreen = s.Lie == Ground.Green && c.Green.OnGreen(s.Finish);
+                values[i] = 1 + (playOn is not null && !onGreen && s.Lie != Ground.Water ? playOn.At(s.Finish, s.Lie) : s.After + s.Penalty);
+                counts[(int)s.Lie] += 1.0 / n;
                 if (fins.Count < 150) fins.Add(s.Finish);
             }
             perShot[k] = values;
@@ -214,8 +218,9 @@ public static class LineGrading
     /// Reprices each aim's drives through the hole: the same drives as the drive-only run (same generator per drive),
     /// each worth 1 + <see cref="ShotValue.After"/> for its finish. That value is the finish's whole cost, penalties
     /// included, so no penalty is added on top (unlike the drive-only formula, where the lie table carries it).
-    /// A finish the putting, short-game and heat maps don't value, other than water, is played on from instead (<see cref="PlayOnMap"/>, 6.3),
-    /// so the sweep prices it as the line's full play-out does.
+    /// A finish off the green, other than water, is played on from (<see cref="PlayOnMap"/>), so the sweep prices it as the
+    /// line's full play-out does: since 6.3 where no map values it, and since 7.7 where the short-game and heat maps do too.
+    /// Those maps look one shot ahead and take the baseline for a miss, which is too kind round a green set in scrub.
     /// </summary>
     static List<LineCandidate> ThroughHole(HoleModel hole, ShotContext shots, ApproachHeatMap heat, PlayOnMap playOn, PlayerProfile profile, int pin, GroundTable ground,
         RunSettings settings, TerrainUse? terrain, ShotWind? wind, List<LineCandidate> driveOnly, CancellationToken cancel)
@@ -232,7 +237,8 @@ public static class LineGrading
                 var (_, finish) = GeometryRun.Drive(hole, hole.Grid, ground, profile, d.Offset.Lat, GeometryRun.SampleRandom(settings, i), terrain, wind);
                 var lie = hole.Grid.At(finish);
                 var v = ShotValue.ThroughHole(shots, heat, finish, lie, pin);
-                if (PlayOnMap.PlaysOn(v.By, lie)) v = new FinishValue(playOn.At(finish, lie), ValuedBy.PlayedOn);
+                // What the maps cover is still counted as covered by them; only its price is the play-out's.
+                if (PlayOnMap.PlaysOn(v.By, lie)) v = new FinishValue(playOn.At(finish, lie), PlayOnMap.MapValued(v.By) ? v.By : ValuedBy.PlayedOn);
                 values[i] = 1 + v.Strokes; by[(int)v.By] += 1.0 / n;
             }
             double mean = values.Average(), sd = Math.Sqrt(values.Sum(x => (x - mean) * (x - mean)) / Math.Max(1, n - 1));

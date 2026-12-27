@@ -45,7 +45,7 @@ public sealed class PenSheet
 
     readonly int _w, _h;
     readonly byte[] _dark;
-    readonly bool[] _ink, _soft;
+    readonly bool[] _ink, _soft, _pale;
 
     public int Width => _w;
     public int Height => _h;
@@ -54,7 +54,7 @@ public sealed class PenSheet
     /// <summary>Whether the sheet was drawn in pen; if not, its ink here isn't to be relied on.</summary>
     public bool IsPen { get; }
 
-    PenSheet(int w, int h, byte[] dark, bool[] ink, bool[] soft, bool isPen) => (_w, _h, _dark, _ink, _soft, IsPen) = (w, h, dark, ink, soft, isPen);
+    PenSheet(int w, int h, byte[] dark, bool[] ink, bool[] soft, bool[] pale, bool isPen) => (_w, _h, _dark, _ink, _soft, _pale, IsPen) = (w, h, dark, ink, soft, pale, isPen);
 
     /// <summary>
     /// The pen on <paramref name="scan"/>, both it and <paramref name="print"/> (the sheet as printed) being the frame
@@ -104,6 +104,18 @@ public sealed class PenSheet
             // Neutral: neither contour brown, water blue nor the green site's ring.
             ink[i] = Math.Abs(r - b) < 38 * 9 && g - Math.Max(r, b) < 14 * 9;
         }
+        // A pen that skipped or ran dry: too pale to be called ink, but grey, where the contours are warmer than the paper.
+        double scanWarm = MedianWarmth(s, norm);
+        var pale = new bool[n];
+        for (int y = 1; y < h - 1; y++)
+        for (int x = 1; x < w - 1; x++)
+        {
+            int i = y * w + x;
+            if (dark[i] < 60 || black[i] || brown[i]) continue;
+            int warm = 0;
+            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { int j = 4 * (i + dy * w + dx); warm += s[j] - s[j + 2]; }
+            pale[i] = warm < (scanWarm + 8) * 9;
+        }
         // Whole blobs that are firm somewhere, whatever they are drawn with.
         var blobs = Blobs(ink, w, h);
         foreach (var blob in blobs)
@@ -129,7 +141,7 @@ public sealed class PenSheet
             foreach (int i in blob) if (middle[i]) { length++; if (core[i] > PenDark) penned++; }
             if (blob.Count < 42 || penned < 0.55 * length || blob.Count < 3.4 * length) foreach (int i in blob) ink[i] = false;
         }
-        return new PenSheet(w, h, dark, ink, soft, isPen);
+        return new PenSheet(w, h, dark, ink, soft, pale, isPen);
     }
 
     /// <summary>One part of the sheet (the map strip or the green detail), its strokes joined where the print had cut them.</summary>
@@ -139,6 +151,7 @@ public sealed class PenSheet
         int w = box.Width, h = box.Height;
         var ink = new bool[w * h];
         var soft = new bool[w * h];
+        var pale = new bool[w * h];
         var dark = new byte[w * h];
         for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)
@@ -146,13 +159,14 @@ public sealed class PenSheet
             int i = (y + box.Top) * _w + x + box.Left;
             ink[y * w + x] = _ink[i];
             soft[y * w + x] = _ink[i] || _soft[i];
+            pale[y * w + x] = soft[y * w + x] || _pale[i];
             dark[y * w + x] = _dark[i];
         }
-        return new Part(box, Join(ink, dark, w, h), ink, dark, soft);
+        return new Part(box, Join(ink, dark, w, h), ink, dark, soft, pale);
     }
 
     /// <summary>The ink of a part of the sheet. Coordinates handed out are the whole frame's.</summary>
-    public sealed class Part(SKRectI box, bool[] ink, bool[] unjoined, byte[]? dark = null, bool[]? soft = null)
+    public sealed class Part(SKRectI box, bool[] ink, bool[] unjoined, byte[]? dark = null, bool[]? soft = null, bool[]? pale = null)
     {
         public SKRectI Box { get; } = box;
         public bool[] Ink { get; } = ink;
@@ -223,18 +237,22 @@ public sealed class PenSheet
         /// <summary>The closed shapes of the green detail: the green, and the bunkers and trees round it.</summary>
         public List<PenShape> GreenShapes(PenPlace place)
         {
-            var found = Closed(place.PixelsPerYard, 25);
+            var found = Closed(place.PixelsPerYard, 25, inked: 15, faint: pale);
+            // A pot bunker is smaller than anything else drawn here but the loop of a letter, which holds nothing.
+            static bool Enough(Region r) => r.Yards >= 25 || r.IsX;
+            static bool Small(Region r) => r.Yards < 25 && r.HoldsInk && r.Solid > 0.88 && r.Aspect < 2;
             // The green is the largest closed shape near the middle of the square.
             var centre = new SKPoint(place.Green.X - Box.Left, place.Green.Y - Box.Top);
             bool IsGreen(Region r) => r.Yards >= 250 && !r.Ring && SKPoint.Distance(r.Centre, centre) < 17 * place.PixelsPerYard;
             var green = found.Where(IsGreen).MaxBy(r => r.Yards) ?? Gappy(Ink, place.PixelsPerYard, 2.8, IsGreen)
-                ?? (soft is null ? null : Gappy(soft, place.PixelsPerYard, 2.8, IsGreen));
+                ?? (soft is null ? null : Gappy(soft, place.PixelsPerYard, 2.8, IsGreen))
+                ?? (pale is null ? null : Gappy(pale, place.PixelsPerYard, 2.8, IsGreen));
             if (green is not null && !found.Contains(green)) found.Add(green);
-            return found.Where(r => r == green || !r.Ring && !IsSliver(r, found)).Select(r => new PenShape(
+            return found.Where(r => r == green || !r.Ring && !IsSliver(r, found) && (Enough(r) || Small(r))).Select(r => new PenShape(
                 r == green ? SketchKinds.Green
                 : r.IsX ? SketchKinds.Bunker
                 : r.Rough > 1.13 && r.Aspect < 2.5 || r.IsScalloped ? SketchKinds.Tree
-                : r.Yards > 250 || r.Marks > 3 || r.Mended && !r.HasCross ? SketchKinds.Other : SketchKinds.Bunker, Offset(r.Outline), r.Yards)).ToList();
+                : r.Yards > 250 || r.Marks > 3 || r.Mended && !r.HasCross && !Small(r) && (r.Aspect < 2.5 || r.Solid < 0.8) ? SketchKinds.Other : SketchKinds.Bunker, Offset(r.Outline), r.Yards)).ToList();
         }
 
         /// <summary>A shape whose outline has gaps, up to <paramref name="yards"/> across: the smallest closing that makes one that will do.</summary>
@@ -250,10 +268,10 @@ public sealed class PenSheet
         /// Loose ends are led on to the ends they face (<see cref="Mend"/>), over short breaks first, and a shape that
         /// closes is taken when nearly all of its outline was drawn.
         /// </summary>
-        List<Region> Closed(double k, double least)
+        List<Region> Closed(double k, double least, double inked = double.MaxValue, bool[]? faint = null)
         {
             var found = new List<Region>();
-            bool Enough(Region r) => r.Yards >= least || r.IsX && r.Yards >= 0.4 * least;
+            bool Enough(Region r) => r.Yards >= least || r.IsX && r.Yards >= 0.4 * least || r.Yards >= inked && r.HoldsInk;
             void Add(List<Region> regions, bool[] near, bool mended)
             {
                 foreach (var r in regions)
@@ -292,13 +310,23 @@ public sealed class PenSheet
                 foreach (var from in new[] { plain, clean, joined }) ways.Add((() => Mend(from, W, H, reach), drawn, true));
             // Last, with the strokes too pale to be sure of.
             if (soft is not null) ways.Add((() => Mend(WithoutSpurs(WithoutMarks(soft, W, H), W, H), W, H, 24), Dilate(soft, W, H, 4), true));
+            if (faint is not null) ways.Add((() => Mend(WithoutMarks(faint, W, H), W, H, 24), Dilate(faint, W, H, 4), true));
             foreach (var (regions, near, mended) in ways.AsParallel().AsOrdered().Select(w => (Regions(w.Walls(), W, H, k, marksIn: unjoined), w.Near, w.Mended)).ToList())
                 Add(regions, near, mended);
             // One shape can still have been found twice, once with its X cut out of it.
             foreach (var r in found.Where(r => r.IsX).ToList())
                 found.RemoveAll(o => o != r && !o.IsX && o.Yards < r.Yards && o.Yards > 0.3 * r.Yards && o.Outline.All(q => r.Contains(new(q.X, q.Y)) || Away(q, r.Outline) < 8));
             // A shape with others drawn in it (bunkers cut in one mound) is the ground round them.
-            return found.Select(r => r.Ring ? r : r with { Ring = found.Where(o => o != r && o.Yards < 0.8 * r.Yards && r.Contains(o.Centre)).Sum(o => o.Yards) > 0.25 * r.Yards }).ToList();
+            return found.Select(r =>
+            {
+                if (r.Ring) return r;
+                if (Inside(r).Sum(o => o.Yards) > 0.25 * r.Yards) return r with { Ring = true };
+                // One the printed route runs through, or whose bunkers touch, has an outline that winds in between them.
+                if (r.Solid > 0.8 || r.Yards > 1500) return r;
+                var round = r with { Outline = Hull(r.Outline) };
+                return Inside(round).Count() >= 2 && Inside(round).Sum(o => o.Yards) > 0.25 * r.Yards ? round with { Ring = true } : r;
+            }).ToList();
+            IEnumerable<Region> Inside(Region r) => found.Where(o => o != r && o.Yards < 0.8 * r.Yards && r.Contains(o.Centre));
         }
 
         /// <summary>How much of an outline (0–1) runs along the ink.</summary>
@@ -327,6 +355,27 @@ public sealed class PenSheet
             return r.Solid < 0.8 && near > 0.3 * r.Outline.Count || near > 0.45 * r.Outline.Count && r.Aspect > 3;
         }
 
+        /// <summary>The least a patch of paper on the strip can be to be looked at (square yards): the inside of a small tree.</summary>
+        const double Smallest = 20;
+
+        /// <summary>
+        /// Shapes the edge of the strip cuts through, with an X in them: the strip's edge closes them. Without the X there
+        /// would be no telling a shape from any two lines that run off the paper. (A neighbour's green is whole on its own sheet.)
+        /// </summary>
+        List<Region> AtEdge(double k, List<Region> known)
+        {
+            var walls = Join(WithoutMarks(unjoined, W, H), dark, W, H);
+            var near = Dilate(Ink, W, H, 4);
+            const int edge = 3;
+            for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+                if (x < edge || y < edge || x >= W - edge || y >= H - edge) walls[y * W + x] = near[y * W + x] = true;
+            bool AtRim((float X, float Y) p) => p.X < edge + 8 || p.Y < edge + 8 || p.X > W - edge - 9 || p.Y > H - edge - 9;
+            return Regions(walls, W, H, k, marksIn: unjoined).Where(r => (r.IsX || r.HasCross && r.Marks <= 3 && r.Solid > 0.9) && r.Yards is >= 40 and < 1500 && r.Solid > 0.8 && r.Aspect < 6
+                && r.Outline.Any(AtRim) && Drawn(r.Outline, near) > 0.9
+                && !known.Any(o => o.Contains(r.Centre) || r.Contains(o.Centre))).ToList();
+        }
+
         /// <summary>
         /// The closed shapes of the map strip. A cross marks a bunker and a scalloped edge trees, as is usual on a
         /// sketch; a plain box by the tee is a tee; the large shape along the hole is a fairway
@@ -341,12 +390,13 @@ public sealed class PenSheet
             double length = Math.Max(1, up.Length);
             double Along(SKPoint p) => ((p.X - tee.X) * up.X + (p.Y - tee.Y) * up.Y) / length;
             double Aside(SKPoint p) => Math.Abs((p.X - tee.X) * up.Y - (p.Y - tee.Y) * up.X) / length;
-            var regions = Closed(k, 40);
+            var greens = place.Greens.Select(g => new SKPoint(g.X - Box.Left, g.Y - Box.Top)).ToList();
+            var regions = Closed(k, Smallest);
+            if (!onlySure) regions.AddRange(AtEdge(k, regions).Where(r => !greens.Any(r.Contains)));
             bool IsFairway(Region r) => !r.Mended && !r.Contains(tee) && r.Yards >= FairwayYards && Along(r.Centre) > 0.15 * length;
 
             bool IsGreen(Region r) => r.Contains(green) && r.Yards is > 150 and < 1500;
             if (findGreen && !regions.Any(IsGreen) && Gappy(Ink, k, 9, IsGreen) is { } gappy) regions.Add(gappy);
-            var greens = place.Greens.Select(g => new SKPoint(g.X - Box.Left, g.Y - Box.Top)).ToList();
             var tees = place.Tees.Select(t => new SKPoint(t.X - Box.Left, t.Y - Box.Top)).ToList();
 
             var rings = regions.Where(r => r.Ring && r.Yards < 1500).ToList();
@@ -355,14 +405,15 @@ public sealed class PenSheet
             {
                 double along = Along(r.Centre);
                 string kind;
+                if (r.Yards < 40 && !r.IsX) { judged.Add((SketchKinds.Other, r)); continue; }        // only ever one more tree in a row
                 if (r.Yards is > 150 and < 1500 && greens.Any(r.Contains)) kind = SketchKinds.Green;
                 else if (r.Contains(tee)) kind = r.Yards < FairwayYards ? SketchKinds.Tee : SketchKinds.Other;
                 else if (IsFairway(r)) kind = SketchKinds.Fairway;
-                else if (r.IsX && !r.Ring) kind = SketchKinds.Bunker;                        // a plain X says so, whatever the edge
+                else if (r.IsX && !r.Ring && !r.IsSmallTree) kind = SketchKinds.Bunker;                        // a plain X says so, whatever the edge
                 else if (r.Yards is > 100 and < 1500 && r.Solid > 0.88 && tees.Any(r.Contains)) kind = SketchKinds.Tee;   // a neighbour's
                 else if (r.Ring) kind = SketchKinds.Other;                                   // the lip round a bunker
                 else if (IsSliver(r, regions)) continue;
-                else if (r.Rough > 1.17 && r.Aspect < 2 && r.Solid > 0.76 || r.IsScalloped) kind = SketchKinds.Tree;
+                else if (r.Rough > 1.17 && r.Aspect < 2 && r.Solid > 0.76 || r.IsScalloped || r.IsX && r.IsSmallTree) kind = SketchKinds.Tree;
                 else if (r.HasCross && r.Marks <= 3 && r.Solid > 0.75) kind = SketchKinds.Bunker;
                 else if (rings.Any(o => o.Contains(r.Centre))) kind = SketchKinds.Bunker;    // bunkers cut in one mound
                 else if (along < 0.42 * length && r.Yards > 150 && r.Rough < 1.07 && r.Solid > 0.92) kind = SketchKinds.Tee;
@@ -377,9 +428,11 @@ public sealed class PenSheet
             // Trees come in rows and clumps: a shape nothing could be told about, beside a tree its own size, is one more.
             for (bool more = !onlySure; more;)
             {
-                int at = judged.FindIndex(u => u.Kind == SketchKinds.Other && !u.Region.Ring && u.Region.Yards < 400 && u.Region.Aspect < 2 && judged.Any(t =>
-                    t.Kind == SketchKinds.Tree && t.Region.Yards < 2.2 * u.Region.Yards && u.Region.Yards < 2.2 * t.Region.Yards
-                    && SKPoint.Distance(t.Region.Centre, u.Region.Centre) < 2 * k * Math.Sqrt(t.Region.Yards)));
+                int at = judged.FindIndex(u => u.Kind == SketchKinds.Other && !u.Region.Ring && u.Region.Yards < 400 && u.Region.Aspect < 2 && (u.Region.Yards >= 40 || !u.Region.Mended) && judged.Any(t =>
+                    t.Kind == SketchKinds.Tree && (Alike(t.Region.Yards, u.Region.Yards) || u.Region.Yards < 100 && Alike(t.Region.FarYards, u.Region.FarYards, 3))
+                    && !t.Region.Contains(u.Region.Centre) && !u.Region.Contains(t.Region.Centre)
+                    && SKPoint.Distance(t.Region.Centre, u.Region.Centre) < 2.1 * k * Math.Sqrt(Math.Max(t.Region.Yards, u.Region.Yards < 100 ? t.Region.FarYards : 0))));
+                static bool Alike(double a, double b, double by = 2.2) => a < by * b && b < by * a;
                 more = at >= 0;
                 if (more) judged[at] = (SketchKinds.Tree, judged[at].Region);
             }
@@ -387,7 +440,9 @@ public sealed class PenSheet
             foreach (var (kind, r) in judged)
             {
                 if (kind == SketchKinds.Other && (r.Yards < 100 || r.Mended)) continue;      // the loop of a letter
-                shapes.Add(new PenShape(kind, Offset(r.Outline), r.Yards));
+                // There is little paper inside a tree this small: it is shown to the far side of its line.
+                bool tiny = kind == SketchKinds.Tree && r.Yards < 100;
+                shapes.Add(new PenShape(kind, Offset(tiny ? r.Far : r.Outline), tiny ? r.FarYards : r.Yards));
             }
             return shapes;
         }
@@ -403,6 +458,21 @@ public sealed class PenSheet
     {
         /// <summary>How many separate bites its edge takes out of its hull: a scalloped edge takes one between every two curves.</summary>
         public int Bites { get; init; }
+
+        /// <summary>The far side of the pen line round it, with that side's <see cref="Bites"/> (by 2 px), <see cref="Rough"/> and area.</summary>
+        public List<(float X, float Y)> Far { get; init; } = Outline;
+        public int FarBites { get; init; }
+        public double FarRough { get; init; } = 1;
+        public double FarYards { get; init; }
+
+        /// <summary>
+        /// A small tree with a squiggle in it that crosses itself like an X. Inside a thick pen line its curves all but
+        /// vanish; on the far side of the line they show. A bunker drawn with an X has a plain edge on both sides.
+        /// </summary>
+        public bool IsSmallTree => Yards < 200 && Aspect < 2 && Solid > 0.8 && FarBites >= 4 && FarRough > 1.04;
+
+        /// <summary>Something is drawn inside, whatever it is.</summary>
+        public bool HoldsInk { get; init; }
 
         /// <summary>Cut off from a larger shape: it shares a good part of that one's edge.</summary>
         public bool IsPartOf(Region o)
@@ -510,12 +580,38 @@ public sealed class PenSheet
             // The squiggle in a small tree can cross itself too: its scallops say what it is.
             int bites = BitesOf(outline, hull);
             if (isX && bites >= 4 && area < 300 * k * k && AspectOf(outline) < 2 && Length(simple) > 1.07 * Length(hull)) isX = false;
+            // The far side of the pen line shows a small tree's curves that the paper inside it is too narrow to.
+            var far = Outline(Through(full, bw, bh, x0 - 3, y0 - 3, ink, w, h, area < 40 * k * k ? 14 : 8), bw, bh);
+            if (far.Count < 8) far = outline;
+            var farHull = Hull(far);
+            bool holdsInk = Enumerable.Range(0, marks.Length).Count(i => marks[i]) > 0.03 * area;
             double cx = simple.Average(p => p.X), cy = simple.Average(p => p.Y);
             regions.Add(new Region(area / (k * k), Length(simple) / Math.Max(1, Length(hull)), Area(simple) / hullArea, AspectOf(outline),
                 patch.Count < 0.75 * area && !((cross || isX) && patch.Count > 0.6 * area), isX || cross && strokes >= 16,
-                new SKPoint((float)cx + x0 - 3, (float)cy + y0 - 3), simple.Select(p => (p.X + x0 - 3, p.Y + y0 - 3)).ToList()) { IsX = isX, HasDot = dotted, Marks = count, Bites = bites });
+                new SKPoint((float)cx + x0 - 3, (float)cy + y0 - 3), simple.Select(p => (p.X + x0 - 3, p.Y + y0 - 3)).ToList()) { IsX = isX, HasDot = dotted, Marks = count, Bites = bites, HoldsInk = holdsInk,
+                FarBites = BitesOf(far, farHull, 2), FarRough = Length(Simplify(far, 1)) / Math.Max(1, Length(farHull)), Far = Simplify(far, 1.5).Select(p => (p.X + x0 - 3, p.Y + y0 - 3)).ToList(), FarYards = Area(far) / (k * k) });
         }
         return regions;
+    }
+
+    /// <summary>A shape grown out through the ink round it, <paramref name="reach"/> px at most; it doesn't cross paper.</summary>
+    static bool[] Through(bool[] shape, int bw, int bh, int left, int top, bool[] ink, int w, int h, int reach)
+    {
+        var grown = (bool[])shape.Clone();
+        var edge = Enumerable.Range(0, shape.Length).Where(i => shape[i]).ToList();
+        for (int step = 0; step < reach && edge.Count > 0; step++)
+        {
+            var next = new List<int>();
+            foreach (int i in edge)
+                foreach (int j in Beside(i, bw, bh))
+                {
+                    int x = j % bw + left, y = j / bw + top;
+                    if (grown[j] || j % bw == 0 || j % bw == bw - 1 || j / bw == 0 || j / bw == bh - 1 || x < 0 || y < 0 || x >= w || y >= h || !ink[y * w + x]) continue;
+                    grown[j] = true; next.Add(j);
+                }
+            edge = next;
+        }
+        return Fill(grown, bw, bh);
     }
 
     /// <summary>
@@ -632,7 +728,7 @@ public sealed class PenSheet
     }
 
     /// <summary>How many times an outline dips into its hull and comes back, by 3 px or more each way.</summary>
-    static int BitesOf(List<(float X, float Y)> outline, List<(float X, float Y)> hull)
+    static int BitesOf(List<(float X, float Y)> outline, List<(float X, float Y)> hull, double least = 3)
     {
         var deep = outline.Select(p => Away(p, hull)).ToList();
         int start = deep.IndexOf(deep.Min()), bites = 0;
@@ -644,13 +740,13 @@ public sealed class PenSheet
             if (rising)
             {
                 high = Math.Max(high, d);
-                if (high - low >= 3 && high - d >= 3) { bites++; rising = false; low = d; }
-                else if (high - low < 3 && d < low) low = high = d;
+                if (high - low >= least && high - d >= least) { bites++; rising = false; low = d; }
+                else if (high - low < least && d < low) low = high = d;
             }
             else
             {
                 low = Math.Min(low, d);
-                if (d - low >= 3) { rising = true; high = d; }
+                if (d - low >= least) { rising = true; high = d; }
             }
         }
         return bites;
@@ -1109,7 +1205,7 @@ public sealed class PenSheet
     }
 
     /// <summary>Everything within <paramref name="r"/> px of the mask.</summary>
-    static bool[] Dilate(bool[] m, int w, int h, int r)
+    internal static bool[] Dilate(bool[] m, int w, int h, int r)
     {
         var spans = Enumerable.Range(-r, 2 * r + 1).Select(dy => (Dy: dy, Half: (int)Math.Sqrt(r * r - dy * dy + 0.5))).ToArray();
         var o = (bool[])m.Clone();
@@ -1141,7 +1237,7 @@ public sealed class PenSheet
     }
 
     /// <summary>The mask with its holes filled; its box must have an empty margin.</summary>
-    static bool[] Fill(bool[] m, int w, int h)
+    internal static bool[] Fill(bool[] m, int w, int h)
     {
         var outside = new bool[m.Length];
         var stack = new Stack<int>([0]);

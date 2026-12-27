@@ -71,6 +71,11 @@ public class GreensBookTests
 
             Assert.Equal(2, result.Greens.Count);
             Assert.Equal("%PDF-"u8.ToArray(), File.ReadAllBytes(result.PdfPath!).Take(5).ToArray());
+            // The green's colours are kept at full picture quality: at the lowest, which 7.6 used, they break into blocks.
+            var pdf = File.ReadAllBytes(result.PdfPath!);
+            var steps = Enumerable.Range(0, pdf.Length - 5).Where(i => pdf[i] == 0xFF && pdf[i + 1] == 0xDB && pdf[i + 2] == 0 && pdf[i + 4] == 0).Select(i => pdf[i + 5]).ToList();
+            Assert.NotEmpty(steps);
+            Assert.All(steps, s => Assert.InRange(s, 1, 2));
             using (var sheet = SKBitmap.Decode(result.SheetPath!))
                 Assert.Equal(((int)GreensBookRenderer.SheetWidth, (int)GreensBookRenderer.SheetHeight), (sheet.Width, sheet.Height));
             Assert.Equal(2, result.StudyPaths.Count);
