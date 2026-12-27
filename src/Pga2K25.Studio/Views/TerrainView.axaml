@@ -872,7 +872,7 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding !HasSelectedShape}"
-                           Text="Shapes are read from the drawing. If one is wrong, click it on the map and pick what it is."/>
+                           Text="Shapes are read from the drawing. If one is wrong or not filled, click it on the map and pick what it is."/>
                 <Border Background="{StaticResource Tint}" CornerRadius="8" Padding="12" IsVisible="{Binding HasSelectedShape}">
                   <StackPanel Spacing="8">
                     <TextBlock Text="{Binding SelectedShapeText}" FontWeight="Medium" FontSize="14" TextWrapping="Wrap"/>

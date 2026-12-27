@@ -105,7 +105,7 @@ public static class FriedEggSheetRenderer
         using var stream = File.Create(path);
         using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
         {
-            Title = $"{courseName} — {ProductName} — Hole {a.Hole.Number}", Author = o.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 300,
+            Title = $"{courseName} — {ProductName} — Hole {a.Hole.Number}", Author = o.Credit, Creator = "PGA 2K25 Course Designer", RasterDpi = 300, EncodingQuality = 100,
         });
         var canvas = doc.BeginPage(PageWidth * PointsPerUnit, PageHeight * PointsPerUnit);
         canvas.Scale(PointsPerUnit);

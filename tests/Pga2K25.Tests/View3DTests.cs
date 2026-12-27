@@ -175,6 +175,31 @@ public class View3DTests
         Assert.Equal("Red", Tees(["Front", "Back"])[0].Item1);
     }
 
+    /// <summary>Heavy rough is long grass, not mown: it has its own mark in the surface picture, under rough and fairway.</summary>
+    [Fact]
+    public void HeavyRough_IsLongGrass_NotMown()
+    {
+        var scene = Scene3D.Build(Samples.Course("cassimbo.course"), Coarse());
+        var picture = GroundPicture.Build(scene, Coarse() with { MaxTexture = 1024 });
+        using var kinds = SkiaSharp.SKBitmap.Decode(picture.Kinds);
+        double x = (scene.Width - 1) * scene.Cell / kinds.Width, z = (scene.Depth - 1) * scene.Cell / kinds.Height;
+        var l = scene.Survey.Layers;
+        var above = l.Grass.Except(l.HeavyRough).Concat(l.Greens).Concat(l.WasteAreas).Concat(l.PathAreas).Concat(l.WaterAreas).Concat(l.MergedBunkers()).ToList();
+        Assert.NotEmpty(l.HeavyRough);
+        int longGrass = 0, looked = 0, mown = 0;
+        for (int py = 0; py < kinds.Height; py += 4)
+            for (int px = 0; px < kinds.Width; px += 4)
+            {
+                var at = new Vec2(scene.Origin.X + (px + 0.5) * x, scene.Origin.Z + (py + 0.5) * z);
+                if (l.Fairways.Any(f => Geometry.Contains(f, at)) && kinds.GetPixel(px, py) is { Red: 0, Green: 255, Blue: 0 }) mown++;
+                if (!l.HeavyRough.Any(h => Geometry.Contains(h, at)) || above.Any(a => Geometry.Contains(a, at))) continue;
+                looked++;
+                if (kinds.GetPixel(px, py) is { Red: 0, Green: > 74 and < 106, Blue: 0 }) longGrass++;
+            }
+        Assert.True(looked > 50 && mown > 50, $"{looked} heavy rough spots, {mown} fairway spots");
+        Assert.True(longGrass > 0.8 * looked, $"{longGrass} of {looked} heavy rough spots are marked as long grass");   // the rest is edges, paths and rocks
+    }
+
     [Fact, Trait("Speed", "Slow")]
     public void Build_WritesOneSelfContainedPageWithTheGroundPackedInside()
     {

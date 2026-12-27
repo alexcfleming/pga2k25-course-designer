@@ -136,14 +136,32 @@ public partial class WorkspaceViewModel
         return geometry;
     }
 
-    /// <summary>Picks the smallest shape under a click, or clears the pick.</summary>
+    /// <summary>
+    /// Picks the smallest shape under a click, or clears the pick. Where nothing but a fairway is, or nothing at all, a
+    /// shape drawn there with gaps in its outline is closed and picked instead.
+    /// </summary>
     void SelectShapeAt(Point px)
     {
         var at = _projection is null ? default : _projection.Unmap(new SKPoint((float)px.X, (float)px.Y));
         var under = ShownShapes().Where(s => s.Shape.Kind != SketchKinds.Dot && s.Shape.Contains(at)).OrderBy(s => s.Shape.SquareYards).ToList();
+        if ((under.Count == 0 || under[0].Shape.Kind == SketchKinds.Fairway) && OpenShapeAt(at) is { } open && (under.Count == 0 || open.Shape.SquareYards < 0.5 * under[0].Shape.SquareYards)) under.Insert(0, open);
         if (under.Count == 0) { ClearShape(); return; }
         ShowShape(under[0]);
         ShowSketchesCard();
+    }
+
+    /// <summary>The smallest open shape round a point on the sheets being shown, the selected hole's first.</summary>
+    (int Hole, SketchShape Shape)? OpenShapeAt(Vec2 at)
+    {
+        if (_projection is null || !FillingShapes) return null;
+        bool one = SketchMode == TerrainSettings.SketchesThisHole;
+        foreach (var sheets in _sketches.Where(s => HasShapes(s) && !(s.Meta.Hole == _selectedHole && SketchScan)).GroupBy(s => s.Meta.Hole == _selectedHole).OrderByDescending(g => g.Key))
+        {
+            if (one && !sheets.Key) continue;
+            var found = sheets.Select(s => (s.Meta.Hole, Shape: OpenShapes.Find(s.Traced!, at))).Where(f => f.Shape is not null).OrderBy(f => f.Shape!.SquareYards).FirstOrDefault();
+            if (found.Shape is { } shape) return (found.Hole, shape);
+        }
+        return null;
     }
 
     void ClearShape()
@@ -175,7 +193,8 @@ public partial class WorkspaceViewModel
         catch (Exception ex) { Status = $"Could not save the change: {ex.Message}"; return; }
         var changed = s.Shape with { Kind = kind, Picked = true };
         var list = s.Hole == 0 ? _fairways : _sketches.First(k => k.Meta.Hole == s.Hole).Traced!.Shapes;
-        list[list.IndexOf(s.Shape)] = changed;
+        if (list.IndexOf(s.Shape) is >= 0 and var i) list[i] = changed;
+        else list.Add(changed);
         ShowShape((s.Hole, changed));
     }
 

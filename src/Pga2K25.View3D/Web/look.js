@@ -31,7 +31,7 @@
   }
 
   // Ground detail, drawn by the ground's own shader over the draped picture. What each spot is comes from the surface
-  // picture (red sand, green mown, blue bare; black is native), not from guessing at colours. Every layer fades out
+  // picture (red sand, green mown, dark green heavy rough, blue bare; black is native), not from guessing at colours. Every layer fades out
   // where a pixel covers more than the detail, so nothing shimmers from far off.
   function groundDetail(shader, kinds, texelsPerMetre) {
     Object.assign(shader.uniforms, { lKinds: { value: kinds }, lLod: { value: Math.max(0, Math.log2(1.4 * texelsPerMetre)) } });
@@ -158,7 +158,7 @@
   }
 
   // Native grass close to the eye. The course file holds none, so it is made up: the same tufts in the same spots every
-  // time, only on native ground (never on a drawn surface, water, the shore or a steep face). The ground is cut into
+  // time, only on native ground and, shorter and greener, in heavy rough (never on a drawn surface, water, the shore or a steep face). The ground is cut into
   // tiles, each filled once when it first comes near; tufts thin out with distance and shrink away before the edge.
   function nativeGrass(kindsImage) {
     const TILE = 10, PER = 2200, REACH = 75, HIGH = 60, MAX = 60000, STRIDE = 8;
@@ -171,9 +171,10 @@
     const c = document.createElement('canvas'), W = c.width = Math.min(2048, kindsImage.width), Hh = c.height = Math.max(1, Math.round(kindsImage.height * W / kindsImage.width));
     const g2 = c.getContext('2d', { willReadFrequently: true }); g2.drawImage(kindsImage, 0, 0, W, Hh);
     const px = g2.getImageData(0, 0, W, Hh).data;
+    // 1 on native ground, 0.6 (its tufts' height) in heavy rough, 0 anywhere else.
     const native = (x, zw) => {
       const i = (clamp((zw - G.minZ) / (maxZ - G.minZ) * Hh | 0, 0, Hh - 1) * W + clamp((x - G.minX) / (maxX - G.minX) * W | 0, 0, W - 1)) * 4;
-      return px[i] < 50 && px[i + 1] < 50 && px[i + 2] < 50;
+      return px[i] > 49 || px[i + 2] > 49 ? 0 : px[i + 1] < 50 ? 1 : px[i + 1] > 74 && px[i + 1] < 106 ? 0.6 : 0;
     };
     // The game makes a green and a tee for a hole whose designer painted none, and nothing marks them on the pictures:
     // the grass keeps clear of a pin or tee that stands on native ground.
@@ -211,11 +212,12 @@
       const r = lookRandom((Math.imul(tx, 73856093) ^ Math.imul(tz, 19349663)) >>> 0), out = []; r(); r();
       for (let i = 0; i < PER; i++) {
         const x = (tx + r()) * TILE, zw = (tz + r()) * TILE, turn = r() * 6.283, a = r(), b = r(), d = r(), f = r();
-        if (!inside(x, zw) || !native(x, zw) || (close && cleared(x, zw))) continue;
+        if (!inside(x, zw) || (close && cleared(x, zw))) continue;
+        const tall = native(x, zw); if (!tall) continue;
         const y = ground(x, zw); if (S.sea != null && y < S.sea + 1.2) continue;
         const gx = (ground(x + 0.7, zw) - y) / 0.7, gz = (ground(x, zw + 0.7) - y) / 0.7; if (gx * gx + gz * gz > 0.4) continue;
         const patch = 0.5 + 0.5 * Math.sin(x * 0.21 + Math.sin(zw * 0.17) * 2) * Math.sin(zw * 0.19 + 1); if (f > 0.25 + 0.75 * patch) continue;
-        out.push(x, y - 0.03, -zw, turn, (0.32 + 0.4 * a) * (0.65 + 0.5 * patch), i / PER, b, 0.7 + 0.6 * d);
+        out.push(x, y - 0.03, -zw, turn, (0.32 + 0.4 * a) * (0.65 + 0.5 * patch) * tall, i / PER, tall < 1 ? 0.6 + 0.4 * b : b, 0.7 + 0.6 * d);
       }
       const made = new Float32Array(out);
       if (tiles.size > 900) tiles.clear();

@@ -49,8 +49,9 @@ public sealed record SketchLine(bool Construction, double[] Xz, bool Fine = fals
 /// One closed shape, its outline as X, Z, X, Z … metres. <see cref="Kind"/> is one of <see cref="SketchKinds"/>, read from
 /// the drawing or, when <see cref="Picked"/>, set by hand. <see cref="Holes"/> and <see cref="Islands"/> are for
 /// fairways found across the sheets: the holes it serves, and large patches inside it that aren't fairway.
+/// <see cref="Added"/> is one the import left open, closed by a click on the map (<see cref="OpenShapes"/>).
 /// </summary>
-public sealed record SketchShape(string Kind, double[] Xz, double SquareYards, bool Picked = false, int[]? Holes = null, double[][]? Islands = null)
+public sealed record SketchShape(string Kind, double[] Xz, double SquareYards, bool Picked = false, int[]? Holes = null, double[][]? Islands = null, bool Added = false)
 {
     public IEnumerable<Vec2> Points() { for (int i = 0; i + 1 < Xz.Length; i += 2) yield return new Vec2(Xz[i], Xz[i + 1]); }
 
@@ -164,7 +165,13 @@ public static class HoleSketches
         }
         if (set.Sheets.FirstOrDefault(s => s.Hole == hole) is not { Lines.Length: > 0 } sheet) return false;
         string path = Path.Combine(folder, sheet.Lines);
-        if (LoadLines(path) is not { } lines || !Replace(lines.Shapes, shape, kind)) return false;
+        if (LoadLines(path) is not { } lines) return false;
+        if (!Replace(lines.Shapes, shape, kind))
+        {
+            // An open shape isn't on the sheet's list until it is said what it is.
+            if (!shape.Added) return false;
+            lines.Shapes.Add(shape with { Kind = kind, Picked = true });
+        }
         WriteLines(path, lines);
         return true;
     }
@@ -863,8 +870,11 @@ public static class HoleSketches
     static List<SketchShape> KeepPicked(List<SketchShape> shapes, IEnumerable<SketchShape>? before)
     {
         var picked = before?.Where(b => b.Picked).ToList() ?? [];
-        return shapes.Select(s => picked.FirstOrDefault(b => Vec2.Distance(b.Centre(), s.Centre()) < 6 && b.SquareYards < 1.5 * s.SquareYards && s.SquareYards < 1.5 * b.SquareYards)
+        var kept = shapes.Select(s => picked.FirstOrDefault(b => Vec2.Distance(b.Centre(), s.Centre()) < 6 && b.SquareYards < 1.5 * s.SquareYards && s.SquareYards < 1.5 * b.SquareYards)
             is { } b ? s with { Kind = b.Kind, Picked = true } : s).ToList();
+        // A shape closed by hand is still open on the sheet, so nothing drawn again stands for it.
+        kept.AddRange(picked.Where(b => b.Added && b.Kind != SketchKinds.Other && !kept.Any(s => s.Kind != SketchKinds.Dot && Vec2.Distance(b.Centre(), s.Centre()) < 6)));
+        return kept;
     }
 
     /// <summary>"fairway shared with hole 9, 1 green, 3 bunkers …" for an import's report.</summary>

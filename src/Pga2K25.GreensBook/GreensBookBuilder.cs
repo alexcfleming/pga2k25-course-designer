@@ -110,6 +110,7 @@ public static class GreensBookBuilder
                 Author = options.Credit,
                 Creator = "PGA 2K25 Course Designer",
                 RasterDpi = 300,
+                EncodingQuality = 100,   // left out it is 0, which breaks the green's colours into blocks
             });
             renderer.DrawSheet(doc.BeginPage(GreensBookRenderer.PageWidth, GreensBookRenderer.PageHeight), course.Name, greens,
                 GreensBookRenderer.PageWidth, GreensBookRenderer.PageHeight);

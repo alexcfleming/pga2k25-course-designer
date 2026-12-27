@@ -1,8 +1,10 @@
 namespace Pga2K25.HoleSim;
 
 /// <summary>
-/// What a finish the hole's maps don't value is worth when the play-out's own golfer plays on from it (6.3): strokes
-/// still to play from scrub, native ground, heavy rough and spots beyond the heat map. Water keeps its own value (the
+/// What a finish off the green is worth when the play-out's own golfer plays on from it: strokes still to play from
+/// scrub, native ground, heavy rough and spots beyond the heat map (6.3), and from the spots the short-game and heat
+/// maps cover (7.7). Those maps look one shot ahead and price a miss at the baseline; on Cassimbo 3, with scrub round the
+/// green, a chip plays 0.3 strokes harder than its map says, and every line's play-out came out 0.12 to 0.16 above its sweep. Water keeps its own value (the
 /// penalty, then the baseline's rough at the spot): the play-out plays on from inside the water, which is no better a
 /// guide to a drop than the baseline is. Through-the-hole tee pricing used the baseline there, which knows a lie and a distance but not the
 /// hole: on Cassimbo 3 a 3-wood into the scrub 230 yds out was priced at the baseline's recovery (about 4.0 to go)
@@ -45,11 +47,14 @@ public sealed class PlayOnMap
     /// <summary>How many cells have been played so far.</summary>
     public int CellsPlayed => _cells.Count;
 
-    /// <summary>True for a valuation the play-out agrees with: the putting, short-game and heat maps. Everything else is played on, except water.</summary>
+    /// <summary>True for a finish the hole's own maps cover: the putting, short-game and heat maps.</summary>
     public static bool MapValued(ValuedBy by) => by is ValuedBy.Putting or ValuedBy.ShortGame or ValuedBy.HeatMap;
 
-    /// <summary>True when a finish is played on from rather than valued by the maps: not map-valued, and not in water.</summary>
-    public static bool PlaysOn(ValuedBy by, Ground lie) => !MapValued(by) && lie != Ground.Water;
+    /// <summary>
+    /// True when a finish is played on from: everywhere but in water and on the green, where the play-out uses the putting
+    /// map too (7.7; before, only finishes no map covered).
+    /// </summary>
+    public static bool PlaysOn(ValuedBy by, Ground lie) => by != ValuedBy.Putting && lie != Ground.Water;
 
     /// <summary>Expected strokes still to play from a finish with this lie, penalties included.</summary>
     public double At(FramePoint finish, Ground lie)

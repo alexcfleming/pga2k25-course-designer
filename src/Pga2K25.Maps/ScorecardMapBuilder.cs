@@ -73,7 +73,7 @@ public static class ScorecardMapBuilder
         using var stream = File.Create(path);
         using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
         {
-            Title = $"{courseName} — {sheet.PdfTitle}", Author = credit, Creator = "PGA 2K25 Course Designer", RasterDpi = sheet.PdfRasterDpi,
+            Title = $"{courseName} — {sheet.PdfTitle}", Author = credit, Creator = "PGA 2K25 Course Designer", RasterDpi = sheet.PdfRasterDpi, EncodingQuality = 100,
         });
         // Pages are laid out in hundredths of an inch; a PDF counts in points.
         var canvas = doc.BeginPage(sheet.Page.Width * 72 / 100, sheet.Page.Height * 72 / 100);

@@ -155,7 +155,7 @@ public static class CourseCardBuilder
                 using var stream = File.Create(stem + ".pdf");
                 using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
                 {
-                    Title = $"{data.CourseName} — {name}", Creator = "PGA 2K25 Course Designer", RasterDpi = (float)config.Dpi,
+                    Title = $"{data.CourseName} — {name}", Creator = "PGA 2K25 Course Designer", RasterDpi = (float)config.Dpi, EncodingQuality = 100,
                 });
                 draw(doc.BeginPage(size.Width, size.Height));
                 doc.EndPage();
@@ -179,7 +179,7 @@ public static class CourseCardBuilder
             using var stream = File.Create(combined);
             using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
             {
-                Title = $"{data.CourseName} — {CombinedName}", Creator = "PGA 2K25 Course Designer", RasterDpi = (float)config.Dpi,
+                Title = $"{data.CourseName} — {CombinedName}", Creator = "PGA 2K25 Course Designer", RasterDpi = (float)config.Dpi, EncodingQuality = 100,
             });
             foreach (var (name, size, draw) in pages.OrderBy(p => Array.IndexOf(order, p.Name)))
             {

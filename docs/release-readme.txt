@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.6.2
+COURSE DESIGNER STUDIO - release 7.7.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -249,6 +249,25 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.7.0
+Four fixes.
+- 3D view: heavy rough now shows as long grass. It was painted as if it
+  were mown. The drone clip shows it the same way.
+- Greens book PDF: the colours of the "From above" map are smooth. They
+  used to break into blocks, in every PDF viewer. Other PDFs keep their
+  pictures at full quality too. The PNG pictures were always right.
+- Strategy: a line's price from the aim sweep now agrees with its full
+  play-out. It used to come out 0.1 to 0.2 strokes too low, because the
+  shot after next was taken from a table instead of played. A line that
+  only just counted before may drop out, or a new one may appear. Lines
+  uses the same prices when it is set to Through the hole.
+- Hole sketches: small trees, bunkers inside a mound, crossed shapes cut
+  by the edge of the sheet and faintly drawn greens are read better.
+  Import a scan again to get this. A shape left unfilled because its
+  outline has gaps can now be clicked on the map: pick what it is under
+  This is, and it fills in and stays.
+Not checked yet: this version has not been opened on Windows.
 
 NEW IN 7.6.2
 One new hole illustration style. Tick Shackelford under Styles to build on

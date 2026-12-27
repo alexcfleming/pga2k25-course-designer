@@ -18,6 +18,8 @@ public sealed class CourseLayers
     public required List<List<Vec2>> Grass { get; init; }      // fairway, rough & heavy-rough areas
     /// <summary>The fairway (surface 2) areas among <see cref="Grass"/>, for themes that mow them lighter than the rough.</summary>
     public List<List<Vec2>> Fairways { get; } = [];
+    /// <summary>The heavy rough (surface 4) areas among <see cref="Grass"/>, for views that show it as long grass.</summary>
+    public List<List<Vec2>> HeavyRough { get; } = [];
     public required List<List<Vec2>> Greens { get; init; }
     public required List<List<Vec2>> BunkerAreas { get; init; }
     public required List<Ribbon> BunkerRibbons { get; init; }
@@ -123,6 +125,7 @@ public sealed class CourseLayers
             {
                 if (GrassSurfaces.Contains(s.Surface)) layers.Grass.Add(pts);
                 if (s.Surface == Surfaces.Fairway) layers.Fairways.Add(pts);
+                else if (s.Surface == Surfaces.HeavyRough) layers.HeavyRough.Add(pts);
                 else if (s.Surface == Surfaces.Green) layers.Greens.Add(pts);
                 else if (s.Surface == Surfaces.Bunker) layers.BunkerAreas.Add(pts);
                 else if (s.Surface == Surfaces.Path3) layers.PathAreas.Add(pts);
@@ -207,6 +210,7 @@ public sealed class CourseLayers
             WaterWallOver = WaterWalls.Select((w, i) => (w, i)).Where(x => Near(x.w)).Select(x => WaterWallOver[x.i]).ToList(),
         };
         routed.Fairways.AddRange(Fairways.Where(f => grass.Contains(f)));
+        routed.HeavyRough.AddRange(HeavyRough.Where(f => grass.Contains(f)));
         routed.PathAreas.AddRange(Keep(PathAreas));
         routed.WaterBodies.AddRange(WaterBodies);
         return routed;

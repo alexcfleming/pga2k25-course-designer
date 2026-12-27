@@ -145,6 +145,27 @@ public class SketchTests
         Assert.All(found, f => Assert.False(f.Contains(new Vec2(30, 120))));
     }
 
+    /// <summary>
+    /// A bunker drawn with one wide gap, a cross in it and a dashed line ending near the gap: a click in it finds it whole.
+    /// Nothing is found beside it, or between lines that go nowhere near round.
+    /// </summary>
+    [Fact]
+    public void AnOpenShape_IsFoundRoundAClick()
+    {
+        var bunker = Pts(18, 0, 0, 0, 0, 14, 40, 14, 40, 0, 30, 0);
+        var sheet = Drawn(bunker, Pts(18, 5, 22, 9), Pts(22, 5, 18, 9), Pts(15, -12, 17, -4), Pts(-40, -30, -40, 60));
+        foreach (var at in new[] { new Vec2(10, 7), new Vec2(20, 7), new Vec2(35, 3) })
+        {
+            var shape = OpenShapes.Find(sheet, at)!;
+            Assert.NotNull(shape);
+            Assert.True(shape is { Added: true, Picked: false, Kind: SketchKinds.Other });
+            Assert.InRange(shape.SquareYards, 0.9 * 560 * 1.196, 1.05 * 560 * 1.196);
+            Assert.True(Vec2.Distance(shape.Centre(), new Vec2(20, 7)) < 1.5);
+        }
+        Assert.Null(OpenShapes.Find(sheet, new Vec2(-20, 7)));
+        Assert.Null(OpenShapes.Find(sheet, new Vec2(20, 30)));
+    }
+
     [Fact]
     public void SetKind_IsSaved_AndRemoveKeepsAFairwayItsOtherHoleStillHas()
     {
@@ -165,8 +186,12 @@ public class SketchTests
             Assert.True(HoleSketches.SetKind(dir, 1, tree, SketchKinds.Bunker));
             Assert.True(HoleSketches.SetKind(dir, 0, shared, SketchKinds.Water));
             Assert.False(HoleSketches.SetKind(dir, 1, tree with { Xz = [1, 1, 2, 2, 3, 3] }, SketchKinds.Bunker));
+            var open = tree with { Xz = [20, 20, 30, 20, 30, 30], Added = true };
+            Assert.True(HoleSketches.SetKind(dir, 2, open, SketchKinds.Bunker));
+            Assert.True(HoleSketches.SetKind(dir, 2, open, SketchKinds.Water));   // set again: still one shape
+            Assert.Equal([(SketchKinds.Tree, false), (SketchKinds.Water, true)], HoleSketches.LoadLines(Path.Combine(dir, "2.json"))!.Shapes.Select(s => (s.Kind, s.Picked)));
             Assert.Equal((SketchKinds.Bunker, true), HoleSketches.LoadLines(Path.Combine(dir, "1.json"))!.Shapes.Select(s => (s.Kind, s.Picked)).Single());
-            Assert.Equal(SketchKinds.Tree, HoleSketches.LoadLines(Path.Combine(dir, "2.json"))!.Shapes.Single().Kind);
+            Assert.Equal(SketchKinds.Tree, HoleSketches.LoadLines(Path.Combine(dir, "2.json"))!.Shapes[0].Kind);
             var kept = HoleSketches.Load(dir).Fairways.Single();
             Assert.Equal(SketchKinds.Water, kept.Kind);
             Assert.True(kept.Contains(new Vec2(10, 10)));
@@ -220,6 +245,13 @@ public class SketchTests
                 Line(Enumerable.Range(0, 41).Select(i => Page(bunkerAt + f * (11 * Math.Sin(i * Math.PI / 20)) + s * (7 * Math.Cos(i * Math.PI / 20)))));
                 Line(new[] { Page(bunkerAt + f * 3 + s * 3), Page(bunkerAt - f * 3 - s * 3) });
                 Line(new[] { Page(bunkerAt + f * 3 - s * 3), Page(bunkerAt - f * 3 + s * 3) });
+                // A small tree: a scalloped edge with a squiggle that crosses itself. And a bunker with a wide gap in its edge.
+                var treeAt = green - f * 60 - s * 26;
+                Line(Enumerable.Range(0, 97).Select(i => i * Math.PI / 48).Select(t => Page(treeAt + (f * Math.Sin(t) + s * Math.Cos(t)) * (4.4 + 0.7 * Math.Cos(8 * t)))));
+                Line(new[] { Page(treeAt + f * 1.8 + s * 1.8), Page(treeAt - f * 1.8 - s * 1.8) });
+                Line(new[] { Page(treeAt + f * 1.8 - s * 1.8), Page(treeAt - f * 1.8 + s * 1.8) });
+                var openAt = green - f * 125 - s * 24;
+                Line(Enumerable.Range(22, 33).Select(i => Page(openAt + f * (11 * Math.Sin(i * Math.PI / 20)) + s * (7 * Math.Cos(i * Math.PI / 20)))));
                 // On the green detail: a green 12 m in radius about its middle, and a dot 5 m right of it.
                 var g = sheet.Green!;
                 SKPoint Detail(Vec2 w)
@@ -254,9 +286,17 @@ public class SketchTests
                 Assert.InRange(putting.SquareYards, 0.85 * Math.PI * 144 * 1.196, 1.15 * Math.PI * 144 * 1.196);
                 Assert.Contains(lines.Shapes, q => q.Kind == SketchKinds.Dot && Vec2.Distance(q.Centre(), green + s * 5) < 1);
 
+                Assert.Contains(lines.Shapes, q => q.Kind == SketchKinds.Tree && Vec2.Distance(q.Centre(), treeAt) < 2);
+                Assert.DoesNotContain(lines.Shapes, q => q.Contains(openAt));
+                var open = OpenShapes.Find(lines, openAt)!;
+                Assert.NotNull(open);
+                Assert.True(Vec2.Distance(open.Centre(), openAt) < 2, "the open bunker isn't where it was drawn");
+
                 Assert.True(HoleSketches.SetKind(folder, 7, bunker, SketchKinds.Water));
+                Assert.True(HoleSketches.SetKind(folder, 7, open, SketchKinds.Bunker));
                 var again = Read().Sheet;
                 Assert.Contains(again.Shapes, q => q is { Kind: SketchKinds.Water, Picked: true } && Vec2.Distance(q.Centre(), bunkerAt) < 2);
+                Assert.Contains(again.Shapes, q => q is { Kind: SketchKinds.Bunker, Added: true } && q.Contains(openAt));
             }
             finally { Directory.Delete(dir, recursive: true); }
         }
