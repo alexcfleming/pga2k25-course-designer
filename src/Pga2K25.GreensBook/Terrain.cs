@@ -24,9 +24,9 @@ public sealed record TerrainModelOptions
     /// the soft round, hard round and big square use their measured shapes; and there is no final blur, since the
     /// measured shapes already include the game's smoothing. A flatten still reaches its value at the brush's
     /// strongest point: Plot Starter's evidence for otherwise is one soft-round reading, and reaching the value fits
-    /// Cassimbo's greens and Devil's Perch far better. Against the icon model (false) over every measured set
-    /// (2026-11-10): calibration plot 11.6 → 1.4 ft, Sangoma's markers 2.7 → 1.5 and 7.6 → 5.3 ft, Devil's Perch
-    /// 15.5 → 11.2 ft, Halvoy 8.1 → 4.3 ft, Berwick's saved points 1.6 → 0.8 ft, all four Cassimbo greens better
+    /// Cassimbo's greens and a wooded course far better. Against the icon model (false) over every measured set
+    /// (2026-11-10): calibration plot 11.6 → 1.4 ft, Sangoma's markers 2.7 → 1.5 and 7.6 → 5.3 ft, the wooded course
+    /// 15.5 → 11.2 ft, another course 8.1 → 4.3 ft, Berwick's saved points 1.6 → 0.8 ft, all four Cassimbo greens better
     /// (hole 7 12.6 → 10.0 % of range); typed route legs a little worse (Berwick 2.21 → 2.32, Murray 9.3 → 9.5 ft).
     /// </summary>
     public bool MeasuredBrushes { get; init; } = true;
@@ -49,7 +49,7 @@ public sealed record TerrainModelOptions
     /// 9.5 → 10.5 ft over 8 legs, from its twenty 642–1000 m soft-round flattens. The soft round was measured at scales 50 and 400 only (the hard round at 200, the big square at 100 and 1000), and stretched over Sangoma's ten 720 m lowers it sank the ground by
     /// hole 14's pond about 6 m: 4,300 m² of water running to the plane's edges, against a small banked pond in game
     /// (about 2,100 m² with the limit). It also fits Sangoma's in-game heights better (2026-11-13): 5.27 → 4.01 ft,
-    /// 1.53 → 1.41 ft and 0.76 → 0.66 ft over its three saved marker sets; Devil's Perch 12.41 → 12.50 ft.
+    /// 1.53 → 1.41 ft and 0.76 → 0.66 ft over its three saved marker sets; the wooded course 12.41 → 12.50 ft.
     /// </summary>
     public double? SoftRoundMeasuredMaxScale { get; init; } = 450;
 

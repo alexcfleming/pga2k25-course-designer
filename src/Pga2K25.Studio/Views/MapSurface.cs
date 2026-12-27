@@ -389,7 +389,7 @@ public sealed class MapSurface : Control
     }
 
     /// <summary>A small label on a white halo, centred on a screen point.</summary>
-    static void Tag(DrawingContext ctx, string s, Point centre, IBrush ink, FontWeight weight)
+    static void DrawTag(DrawingContext ctx, string s, Point centre, IBrush ink, FontWeight weight)
     {
         var t = Text(s, 10, ink, weight);
         var box = new Rect(centre.X - t.Width / 2 - 4, centre.Y - t.Height / 2 - 1, t.Width + 8, t.Height + 2);
@@ -426,7 +426,7 @@ public sealed class MapSurface : Control
                     u /= u.Length;
                     var n = new Vector(-u.Y, u.X);
                     if (n.X > 0) n = -n;  // labels on the left of the screen
-                    Tag(ctx, z.Label, c + n * (a.ZoneWidth * _scale / 2 + 12), ink, FontWeight.SemiBold);
+                    DrawTag(ctx, z.Label, c + n * (a.ZoneWidth * _scale / 2 + 12), ink, FontWeight.SemiBold);
                 }
             }
 
@@ -438,7 +438,7 @@ public sealed class MapSurface : Control
             {
                 Point a = ToScreen(w.From), b = ToScreen(w.To);
                 ctx.DrawLine(walkPen, a, b);
-                Tag(ctx, w.Label, new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2), ink, FontWeight.Normal);
+                DrawTag(ctx, w.Label, new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2), ink, FontWeight.Normal);
             }
         }
 
@@ -502,7 +502,7 @@ public sealed class MapSurface : Control
                 ctx.DrawEllipse(colour, white, m, 9, 9);
                 var bang = Text("!", 12, Brushes.White, FontWeight.Bold);
                 ctx.DrawText(bang, new Point(m.X - bang.Width / 2, m.Y - bang.Height / 2));
-                Tag(ctx, c.Label, m + new Vector(0, -20), colour, FontWeight.SemiBold);
+                DrawTag(ctx, c.Label, m + new Vector(0, -20), colour, FontWeight.SemiBold);
             }
     }
 

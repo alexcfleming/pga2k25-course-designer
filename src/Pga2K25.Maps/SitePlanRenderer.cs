@@ -109,7 +109,12 @@ public sealed partial class SitePlanRenderer : IDisposable
     (MapProjection, bool) Place()
     {
         var land = LandEdge();
-        MapProjection? Fit(bool right, IEnumerable<double> turns) => CourseFit.Largest(land, Room, p => IsOpen(p, right), turns, LargestScale);
+        SKRect title = TitleBox;   // measures its lettering each time it is asked, so once for the thousands of spots tried here
+        MapProjection? Fit(bool right, IEnumerable<double> turns)
+        {
+            SKRect north = Side(NorthBox, right), lettering = Side(title, right);
+            return CourseFit.Largest(land, Room, p => Room.Contains(p) && !north.Contains(p) && !lettering.Contains(p), turns, LargestScale);
+        }
         (MapProjection P, bool Right)? Better(IEnumerable<double> turns) => (Fit(false, turns), Fit(true, turns)) switch
         {
             ({ } l, { } r) => r.PointsPerMetre > l.PointsPerMetre * WorthSwapping ? (r, true) : (l, false),
@@ -122,7 +127,7 @@ public sealed partial class SitePlanRenderer : IDisposable
         if (turned is { } t && (up is null || t.P.PointsPerMetre > up.Value.P.PointsPerMetre * WorthTurning)) return t;
         if (up is { } n) return n;
         // Nothing clears at any size: use the strip beside the lettering.
-        var strip = new SKRect(TitleBox.Right, Room.Top, Room.Right, Room.Bottom);
+        var strip = new SKRect(title.Right, Room.Top, Room.Right, Room.Bottom);
         return (CourseFit.Capped(MapProjection.Fit(land, strip, MapProjection.NorthUpRotation, 1.0), new SKPoint(strip.MidX, strip.MidY), LargestScale), false);
     }
 

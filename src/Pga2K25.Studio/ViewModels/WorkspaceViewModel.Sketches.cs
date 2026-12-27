@@ -292,18 +292,28 @@ public partial class WorkspaceViewModel
         string folder = SketchFolder;
         Task.Run(() =>
         {
-            var set = HoleSketches.Load(folder);
+            HoleSketchSet set;
             var loaded = new List<LoadedSketch>();
-            foreach (var meta in set.Sheets)
+            try
             {
-                string path = Path.Combine(folder, meta.Pencil);
-                if (meta.Frame.Length != 4 || !File.Exists(path)) continue;
-                using var decoded = SKBitmap.Decode(path);
-                if (decoded is null) continue;
-                using var alpha = decoded.Copy(SKColorType.Alpha8);
-                if (alpha is null) continue;
-                var traced = meta.Lines.Length > 0 ? HoleSketches.LoadLines(Path.Combine(folder, meta.Lines)) : null;
-                loaded.Add(new LoadedSketch(meta, alpha.GetPixelSpan().ToArray(), alpha.Width, alpha.Height, traced));
+                set = HoleSketches.Load(folder);
+                foreach (var meta in set.Sheets)
+                {
+                    string path = Path.Combine(folder, meta.Pencil);
+                    if (meta.Frame.Length != 4 || !File.Exists(path)) continue;
+                    using var decoded = SKBitmap.Decode(path);
+                    if (decoded is null) continue;
+                    using var alpha = decoded.Copy(SKColorType.Alpha8);
+                    if (alpha is null) continue;
+                    var traced = meta.Lines.Length > 0 ? HoleSketches.LoadLines(Path.Combine(folder, meta.Lines)) : null;
+                    loaded.Add(new LoadedSketch(meta, alpha.GetPixelSpan().ToArray(), alpha.Width, alpha.Height, traced));
+                }
+            }
+            catch (Exception ex)
+            {
+                Program.LogCrash(ex);
+                Dispatcher.UIThread.Post(() => SketchSummary = $"The sketches could not be read: {ex.Message}");
+                return;
             }
             Dispatcher.UIThread.Post(() =>
             {

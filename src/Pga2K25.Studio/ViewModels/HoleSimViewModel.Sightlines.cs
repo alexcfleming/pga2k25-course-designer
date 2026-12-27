@@ -131,7 +131,7 @@ public partial class HoleSimViewModel
     void UpdateSightCompare()
     {
         if (_sight is null || _model is null) { SightCompare = ""; return; }
-        string? yours = _live.SightlineTee == _model.Tee.Name ? _live.Sightline : null;
+        string? yours = _live.SightlineFrom(_model.Tee);
         if (yours is null)
         {
             SightCompare = $"No Live checks answer for {_model.Tee.Name} yet. Answer it in Set up › Live checks from the game (the model's answer won't show there, so it can't steer yours).";

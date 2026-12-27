@@ -250,6 +250,7 @@ static int RoutingCommand(string path, string[] rest)
     var pool = Pga2K25.Routing.HolePool.From(course);
     var file = Pga2K25.Routing.RoutingStore.Load(course.Name ?? Path.GetFileNameWithoutExtension(path), path, pool, out bool stale);
     var teeNames = outDir is null ? (IReadOnlyList<string>)[] : CourseHolesFile.Load(outDir).Tees;
+    teeNames = TeeSets.Labels(course, teeNames);
     Console.WriteLine($"{course.Name}: {pool.Holes.Count} holes in the pool, {pool.TeeSets} tee sets, routings play {pool.Plays}.");
     if (stale) Console.WriteLine("The course file has changed since these routings were saved; every figure below is from the file as it is now.");
 
@@ -1462,10 +1463,9 @@ static int TeeView(string path, string[] rest)
     }
     if (holes is null) throw new ArgumentException("give --holes 7,12 or --holes all");
     var file = CourseFile.Load(path);
-    var course = file.ReadModel();
+    var course = file.ReadModel(outDir);
     string stem = string.Concat((string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(path) : course.Name)
         .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
-    course.NotWater = NotWaterMarks.Points(outDir);
     var settings = TeeViewFile.Load(outDir);
     settings = settings with { TreeFeet = trees ?? settings.TreeFeet, CameraFeet = camera ?? settings.CameraFeet, BackFeet = back ?? settings.BackFeet };
     var numbers = holes == "all" ? course.Holes.Select(h => h.Number).ToList() : holes.Split(',').Select(h => int.Parse(h, CultureInfo.InvariantCulture)).ToList();
@@ -1697,7 +1697,7 @@ static int Scorecard(string path, string[] rest)
     if (regionShape is not null) options = options with { Watermark = CliRegion(path, regionShape, regionSeed, regionKm) };
     themes = themes.ToList();
     if (themes.Contains(MapThemeKind.ClubMap) && options.StrokeIndex is null)
-        options = options with { StrokeIndex = Pga2K25.HoleSim.CourseDifficulty.TryStrokeIndex(path, new SyncProgress(Console.WriteLine)) };
+        options = options with { StrokeIndex = Pga2K25.HoleSim.CourseDifficulty.TryStrokeIndex(path, outDir, new SyncProgress(Console.WriteLine)) };
     ScorecardMapBuilder.Build(path, outDir, options, themes, pdf, log: new SyncProgress(Console.WriteLine));
     return 0;
 }

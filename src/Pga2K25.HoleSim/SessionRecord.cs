@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Pga2K25.CourseFormat;
 
 namespace Pga2K25.HoleSim;
 
@@ -67,11 +68,7 @@ public sealed class SessionRecord
 
     public static SessionRecord LoadOrNew(string path, string course, int hole, int par, DateTime now)
     {
-        try
-        {
-            if (File.Exists(path) && JsonSerializer.Deserialize<SessionRecord>(File.ReadAllText(path), Json) is { } r && r.Hole == hole) return r;
-        }
-        catch (Exception) { /* an unreadable record starts afresh; the old file is overwritten on the first save */ }
+        if (KeptFile.ReadIfFree(path, t => JsonSerializer.Deserialize<SessionRecord>(t, Json)) is { } r && r.Hole == hole) return r;
         return new SessionRecord { Course = course, Hole = hole, Par = par, Started = now, Updated = now };
     }
 
@@ -115,8 +112,7 @@ public sealed class SessionRecord
 
     public void Save(string path)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
+        KeptFile.Write(path, JsonSerializer.Serialize(this, Json));
         File.WriteAllText(Path.ChangeExtension(path, ".md"), ToMarkdown());
     }
 

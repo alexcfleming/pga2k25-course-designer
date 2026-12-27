@@ -39,6 +39,7 @@ public partial class WorkspaceViewModel
     public void Leave()
     {
         _saveTimer?.Stop();
+        if (_notesSave?.IsEnabled == true) SaveNotesNow();
         _optSave?.Flush();
         EstimateInputs?.Flush();
         Readiness?.Flush();

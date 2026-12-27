@@ -31,7 +31,7 @@ public partial class WorkspaceViewModel
         Task.Run(() =>
         {
             CourseModel course;
-            try { course = _placeCourse ??= CourseFile.Load(path).ReadModel(); }
+            try { course = _placeCourse ??= CourseFile.Load(path).ReadModel(OutputFolder); }
             catch (Exception) { return; }
             int sets = course.Holes.Count == 0 ? 1 : course.Holes.Max(h => Math.Max(1, h.Tees.Count));
             Dispatcher.UIThread.Post(() =>
@@ -62,7 +62,7 @@ public partial class WorkspaceViewModel
         Task.Run(() =>
         {
             IReadOnlyList<CourseCard.HoleNote> notes;
-            try { notes = CourseCard.HoleNotes.For(_placeCourse ??= CourseFile.Load(path).ReadModel()); }
+            try { notes = CourseCard.HoleNotes.For(_placeCourse ??= CourseFile.Load(path).ReadModel(OutputFolder)); }
             catch (Exception) { return; }
             Dispatcher.UIThread.Post(() =>
             {

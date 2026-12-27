@@ -51,7 +51,7 @@ public partial class HoleSimViewModel
         foreach (var a in new[] { "All", "Most", "Some", "None" })
         {
             string answer = a;
-            SightlineButtons.Add(new TabViewModel(a, _live.Sightline == a && _live.SightlineTee == m.Tee.Name, () => SetSightline(answer)));
+            SightlineButtons.Add(new TabViewModel(a, _live.SightlineFrom(m.Tee) == a, () => SetSightline(answer)));
         }
 
         DriveRows.Clear();
@@ -153,7 +153,6 @@ public partial class HoleSimViewModel
                     row.SetWhere((ReferenceEquals(rows, GreenSpotRows) ? GreenSpotText(spot) : row.Where) + " · course file");
                     rows[i] = row;
                 }
-            int n = 0;
             foreach (var p in _file.Extra.Where(p => !ReferenceEquals(p, zero)))
             {
                 var spot = new MeasureSpot(p.Spot, p.Where, (int)Math.Round(p.Where.Length), Model(p.Where) - Model(m.GreenFrame), false);
@@ -168,7 +167,7 @@ public partial class HoleSimViewModel
         int typed = SpotRows.Concat(GreenSpotRows).Count(r => !r.FromFile && r.HasReading);
         FileReadingsText = $"{_file.Spots.Count} spot{(_file.Spots.Count == 1 ? "" : "s")} and {_file.Extra.Count} more point{(_file.Extra.Count == 1 ? "" : "s")} read from the course file's measure lines, zero at {ZeroName}."
             + (typed > 0 && was != _zeroPin ? $" {typed} typed reading{(typed == 1 ? " was" : "s were")} taken against {(was == -1 ? "the tee" : was == 0 ? "the green centre" : $"pin {was}")}: check {(typed == 1 ? "it" : "them")}." : "")
-            + (_fileZero.Spot is "tee" or "G" ? "" : $" No point sits on the {m.Tee.Name} tee or on G, so heights are against the point nearest the green; start the line on the tee next time to match the game's readout.")
+            + (zero.Spot is "tee" or "G" ? "" : $" No point sits on the {m.Tee.Name} tee or on G, so heights are against the point nearest the green; start the line on the tee next time to match the game's readout.")
             + " Rows from the file can't be typed over: move or delete the point in the game and save.";
         UpdateZeroModel();
         ReadingsChanged();
@@ -178,8 +177,9 @@ public partial class HoleSimViewModel
     {
         if (_model is null) return;
         var labels = SpotRows.Select(r => (r.Spot.Where, r.Spot.Name, r.HasReading ? SKColor.Parse("#2D6A42") : SKColor.Parse("#D9A033"))).ToList();
-        var png = HoleMapRenderer.RenderPng(_model, new MapView { PixelsPerYard = 1.3, SelectedPin = _zeroPin <= 0 ? 1 : _zeroPin, ShowWidths = false, Overlay = new MapOverlay([], [], labels) });
-        SpotMap = new Bitmap(new MemoryStream(png));
+        var m = _model; int pin = _zeroPin <= 0 ? 1 : _zeroPin;
+        (_spotMapDrawer ??= Drawer(b => SpotMap = b)).Draw(() =>
+            HoleMapRenderer.RenderPng(m, new MapView { PixelsPerYard = 1.3, SelectedPin = pin, ShowWidths = false, Overlay = new MapOverlay([], [], labels) }));
     }
 
     FramePoint ZeroPoint => _fileZero is { } z ? z.Where : _zeroPin switch { -1 => new FramePoint(0, 0), 0 => _model!.GreenFrame, _ => _model!.Pins[_zeroPin - 1].Frame };
@@ -347,7 +347,7 @@ public partial class HoleSimViewModel
         (_chosenTerrain, _chosenGate) = options.First(o => o.Model.Id == _chosenId);
         foreach (var c in _chosenGate.Checks) GateChecks.Add(new GateCheckRowViewModel(c));
         GateTitle = $"{_chosenGate.BandText}: {_chosenTerrain.Name}";
-        GateDetail = _chosenGate.Reason + (_chosenGate.HeldOutRmsInches is { } h && !_chosenTerrain.Id.EndsWith("+fit") ? $" Held-back readings alone: RMS {h:0.#} in." : "");
+        GateDetail = _chosenGate.Reason + (_chosenGate.HeldOutRmsInches is { } h && !_chosenTerrain.Id.EndsWith("+fit") ? $" Held-back readings alone: RMS {h / 12:0.0} ft." : "");
         GateBrush = Brush.Parse(_chosenGate.Band switch { GateBand.Trustworthy => "#2D6A42", GateBand.Indicative => "#D9A033", _ => "#A32D2D" });
 
         ModeButtons.Clear();
@@ -471,7 +471,7 @@ public sealed partial class GateCandidateViewModel(string name, GateResult gate,
 {
     public string Name { get; } = name;
     public string Band { get; } = gate.BandText;
-    public string Error { get; } = double.IsNaN(gate.RmsInches) ? "—" : $"RMS {gate.RmsInches:0.#} in · {gate.Percent:0}%";
+    public string Error { get; } = double.IsNaN(gate.RmsInches) ? "—" : $"RMS {gate.RmsInches / 12:0.0} ft · {gate.Percent:0}%";
     public string Reason { get; } = gate.Reason;
     public IBrush BandInk { get; } = Brush.Parse(gate.Band switch { GateBand.Trustworthy => "#2D6A42", GateBand.Indicative => "#7A4A0E", _ => "#A32D2D" });
     public bool IsChosen { get; } = chosen;
@@ -481,9 +481,9 @@ public sealed partial class GateCandidateViewModel(string name, GateResult gate,
 public sealed class GateCheckRowViewModel(ReadingCheck c)
 {
     public string Spot { get; } = c.Reading.Spot;
-    public string Model { get; } = $"{c.ModelFt * 12:+0;-0;0} in";
-    public string Reading { get; } = $"{c.Reading.Inches:+0;-0;0} in";
-    public string Error { get; } = $"{c.ErrorInches:+0;-0;0} in";
+    public string Model { get; } = $"{c.ModelFt:+0.0;-0.0;0} ft";
+    public string Reading { get; } = $"{c.Reading.Feet:+0.0;-0.0;0} ft";
+    public string Error { get; } = $"{c.ErrorInches / 12:+0.0;-0.0;0} ft";
     public string Use { get; } = c.Reading.HeldOut ? "held back" : "fit";
     public IBrush ErrorInk { get; } = Math.Abs(c.ErrorInches) > 12 ? Brush.Parse("#A32D2D") : Brush.Parse("#18211C");
 }

@@ -144,6 +144,8 @@ public sealed record ReadinessReport
     public required ReadinessLimits Limits { get; init; }
     public required IReadOnlyList<HoleMeasures> Holes { get; init; }
     public required IReadOnlyList<TeeSetTotal> TeeSets { get; init; }
+    /// <summary>The game's tee colours, shortest set to longest; "Tee 1"… where the game gave none.</summary>
+    public IReadOnlyList<string> TeeLabels { get; init; } = [];
     public required IReadOnlyList<SameParRun> Runs { get; init; }
     public required IReadOnlyList<ReadinessCheck> Checks { get; init; }
     public Atmosphere? Atmosphere { get; init; }

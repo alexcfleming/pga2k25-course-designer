@@ -14,11 +14,11 @@ public sealed record PinGreenResult(int Hole, int Pin, double AveragePutts, doub
 public static class PinGreenRatings
 {
     /// <summary>Plays every pin on every hole. About a second or two a hole on Cassimbo's greens.</summary>
-    public static List<PinGreenResult> Measure(string coursePath, IProgress<string>? progress = null, CancellationToken cancel = default)
+    public static List<PinGreenResult> Measure(string coursePath, string? outputDir = null, IProgress<string>? progress = null, CancellationToken cancel = default)
     {
         var stamp = FileStamp.Read(coursePath);
         var file = CourseFile.Load(coursePath);
-        var course = file.ReadModel();
+        var course = outputDir is null ? file.ReadModel() : file.ReadModel(outputDir);
         var sheet = AssumptionSheet.Load();
         var baseline = TableBaseline.LoadShipped(sheet.BaselineId);
         double stimp = AssumptionSheet.Stimp(course.GreenSpeed) ?? 10;

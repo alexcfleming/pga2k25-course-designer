@@ -45,9 +45,19 @@ public partial class LibraryViewModel : ObservableObject
         Busy = true;
         Task.Run(() =>
         {
-            var entries = CourseLibrary.Scan(_main.Settings);
-            var folders = CourseFolders.Read(_main.Settings.OutputRoot);
-            var cards = entries.Select(e => new CourseCardViewModel(e, _main, folders)).ToList();
+            List<CourseCardViewModel> cards;
+            try
+            {
+                var entries = CourseLibrary.Scan(_main.Settings);
+                var folders = CourseFolders.Read(_main.Settings.OutputRoot);
+                cards = entries.Select(e => new CourseCardViewModel(e, _main, folders)).ToList();
+            }
+            catch (Exception ex)
+            {
+                Program.LogCrash(ex);
+                Dispatcher.UIThread.Post(() => { Busy = false; Status = $"Could not list the courses: {ex.Message} Press Refresh to try again."; });
+                return;
+            }
             Dispatcher.UIThread.Post(() =>
             {
                 _all = cards;

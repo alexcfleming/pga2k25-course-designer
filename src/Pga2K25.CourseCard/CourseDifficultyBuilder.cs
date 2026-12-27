@@ -18,14 +18,14 @@ public static class CourseDifficultyBuilder
     public static CourseDifficultyBuild Build(string coursePath, string outputDir, CourseCardConfig config, IProgress<string>? log = null,
         CancellationToken cancel = default, int samples = CourseDifficulty.DefaultSamples, CourseDifficultyResult? measured = null)
     {
-        var course = CourseFile.Load(coursePath).ReadModel();
+        var course = CourseFile.Load(coursePath).ReadModel(outputDir);
         config = config with
         {
             LogoPath = config.LogoPath ?? (CourseLogosFile.Load(outputDir).Pick(LogoKind.Seal, LogoTone.Colour) is { } seal
                 ? CourseLogosFile.ImagePath(outputDir, seal.File) : null),
         };
         var data = CourseCardData.From(course, CourseHolesFile.Load(outputDir), config.TeeNames, []);
-        var result = measured ?? CourseDifficulty.MeasureOrReuse(coursePath, samples, log, cancel);
+        var result = measured ?? CourseDifficulty.MeasureOrReuse(coursePath, outputDir, samples, log, cancel);
         if (result.Holes.Count == 0) throw new InvalidDataException("No hole has a tee, a route and a pin to play, so there is no difficulty to estimate.");
         log?.Report($"Played {result.Holes.Count} holes for both players in {result.Seconds:0} s.");
 

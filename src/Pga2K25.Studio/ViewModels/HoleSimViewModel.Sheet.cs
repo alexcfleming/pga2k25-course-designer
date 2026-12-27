@@ -116,7 +116,7 @@ public partial class HoleSimViewModel
                 var data = StrategySheetBuilder.Build(new StrategySheetInput
                 {
                     CourseName = course.Name, HoleNumber = m.Number, TeeNames = m.Tees.Select(t => t.Name).ToList(), HoleAt = HoleAt, Sheet = sheet,
-                    Settings = settings, Cache = cache, SaveHash = stamp.Sha256, Wind = sheetWind, Rose = rose, Warnings = warnings,
+                    Settings = settings, Cache = cache, SaveHash = stamp.With(course.NotWater).Sha256, Wind = sheetWind, Rose = rose, Warnings = warnings,
                 }, progress);
                 report.Report("Drawing the sheet…");
                 var analysis = HoleAnalysis.Analyze(course, layers, course.Holes.First(x => x.Number == m.Number), yardage, StrategySheetRenderer.MapAspect, water);
@@ -138,7 +138,7 @@ public partial class HoleSimViewModel
                 }
                 // The calm sheet's cells are the Shot variety card's two golfers: they analyse the hole for it (D6).
                 if (sheetWind.IsCalm)
-                    StrategyTypesFile.Write(StrategyTypesFile.PathIn(outputDir), m.Number, m.Par, stamp.Sha256, DateTime.Now, data.Power.Cells.Concat(data.Normal.Cells));
+                    StrategyTypesFile.Write(StrategyTypesFile.PathIn(outputDir), m.Number, m.Par, stamp.With(course.NotWater).Sha256, DateTime.Now, data.Power.Cells.Concat(data.Normal.Cells));
                 Dispatcher.UIThread.Post(() =>
                 {
                     SheetBusy = false;

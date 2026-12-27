@@ -97,7 +97,7 @@ public static class OverheadPlans
             var hole = new StrategyHole { Model = m, Context = ctx, Sheet = sheet, Ground = ctx.Ground };
             var condition = new StrategyCondition("bar", $"{(options.Player == "power" ? "Power" : "Normal")} · {m.Tee.Name} · calm", options.Player, m.TeeIndex, WindSetting.Calm);
             int pin = Math.Clamp(options.Pin, 1, m.Pins.Count);
-            var cell = StrategyAnalysis.Sweep(number, sheet, _ => hole, [pin], [condition], options.Settings, cache, stamp.Sha256, null, cancel)[0];
+            var cell = StrategyAnalysis.Sweep(number, sheet, _ => hole, [pin], [condition], options.Settings, cache, stamp.With(course.NotWater).Sha256, null, cancel)[0];
             var ways = Ways(hole, cell, options.MaxWays, cancel);
             return new OverheadHole(number, m.Par, m.Tee.Yards, m.Tee.World, pin, ways);
         }

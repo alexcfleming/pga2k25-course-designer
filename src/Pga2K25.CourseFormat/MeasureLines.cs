@@ -18,7 +18,7 @@ public sealed record MeasureLine(IReadOnlyList<DistanceMarker> Points)
 /// <summary>
 /// Reads the measure tool's lines. The file keeps each leg as two entries that point at each other
 /// (<c>{position, adjacentMarkers: [the other end]}</c>); a line clicked on through several points repeats the shared
-/// point once per leg (Halvoy, Berwick Coast). Legs are joined into lines where their ends are the same point.
+/// point once per leg (seen on two courses). Legs are joined into lines where their ends are the same point.
 /// </summary>
 public static class MeasureLines
 {

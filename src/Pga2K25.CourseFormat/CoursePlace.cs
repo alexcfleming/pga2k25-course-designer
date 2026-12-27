@@ -100,18 +100,11 @@ public static class CoursePlaces
     /// <summary>The course's place, or an empty one when there's no file (or it can't be read).</summary>
     public static CoursePlace Load(string outputDir)
     {
-        string path = PathFor(outputDir);
-        if (!File.Exists(path)) return new CoursePlace();
-        try { return JsonSerializer.Deserialize<CoursePlace>(File.ReadAllText(path), Json) ?? new CoursePlace(); }
-        catch (JsonException) { return new CoursePlace(); }
+        return KeptFile.Read(PathFor(outputDir), t => JsonSerializer.Deserialize<CoursePlace>(t, Json)) ?? new CoursePlace();
     }
 
     public static void Save(string outputDir, CoursePlace place)
     {
-        Directory.CreateDirectory(outputDir);
-        // Write beside and swap, so a crash mid-write can't lose the place.
-        string path = PathFor(outputDir), tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(place, Json));
-        File.Move(tmp, path, overwrite: true);
+        KeptFile.Write(PathFor(outputDir), JsonSerializer.Serialize(place, Json));
     }
 }

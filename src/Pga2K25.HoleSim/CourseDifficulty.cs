@@ -66,14 +66,14 @@ public static class CourseDifficulty
     /// <summary>Play-outs per pin per player; the Summary tab's own figure.</summary>
     public const int DefaultSamples = 600;
 
-    /// <summary>Plays every hole. About a minute for 18 holes on Cassimbo once the golfer fit is cached (a few seconds more the first time).</summary>
-    public static CourseDifficultyResult Measure(string coursePath, int samples = DefaultSamples, IProgress<string>? progress = null,
+    /// <summary>Plays every hole, with the "not water in game" marks from <paramref name="outputDir"/>. About a minute for 18 holes on Cassimbo once the golfer fit is cached (a few seconds more the first time).</summary>
+    public static CourseDifficultyResult Measure(string coursePath, string? outputDir, int samples = DefaultSamples, IProgress<string>? progress = null,
         CancellationToken cancel = default, string? fitCacheFolder = null)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var stamp = FileStamp.Read(coursePath);
         var file = CourseFile.Load(coursePath);
-        var course = file.ReadModel();
+        var course = outputDir is null ? file.ReadModel() : file.ReadModel(outputDir);
         var sheet = AssumptionSheet.Load();
         var baseline = TableBaseline.LoadShipped(sheet.BaselineId);
         double stimp = AssumptionSheet.Stimp(course.GreenSpeed) ?? 10;
@@ -120,18 +120,19 @@ public static class CourseDifficulty
     /// The result kept from an earlier build of this same save, or a new play-out, kept for the next product that needs it
     /// (<see cref="CourseDifficultyStore"/>).
     /// </summary>
-    public static CourseDifficultyResult MeasureOrReuse(string coursePath, int samples = DefaultSamples, IProgress<string>? progress = null,
+    public static CourseDifficultyResult MeasureOrReuse(string coursePath, string? outputDir, int samples = DefaultSamples, IProgress<string>? progress = null,
         CancellationToken cancel = default, string? cacheFolder = null)
     {
         var stamp = FileStamp.Read(coursePath);
-        if (CourseDifficultyStore.Load(stamp, samples, cacheFolder) is { } kept)
+        var inputs = outputDir is null ? stamp : stamp.With(NotWaterMarks.Points(outputDir));
+        if (CourseDifficultyStore.Load(inputs, samples, cacheFolder) is { } kept)
         {
             progress?.Report("Every hole has already been played for this save, so that result is used again.");
             return kept;
         }
-        var result = Measure(coursePath, samples, progress, cancel, cacheFolder);
+        var result = Measure(coursePath, outputDir, samples, progress, cancel, cacheFolder);
         // Saved again while it was playing: the result may be from either save, so it isn't kept.
-        if (FileStamp.Read(coursePath).Sha256 == stamp.Sha256) CourseDifficultyStore.Save(stamp, result, cacheFolder);
+        if (FileStamp.Read(coursePath).Sha256 == stamp.Sha256) CourseDifficultyStore.Save(inputs, result, cacheFolder);
         return result;
     }
 
@@ -180,13 +181,13 @@ public static class CourseDifficulty
     /// an HCP column (the Club Map scorecard). Null, with the reason logged, when the play-out can't be run;
     /// the product then prints dashes rather than failing.
     /// </summary>
-    public static Dictionary<int, int>? TryStrokeIndex(string coursePath, IProgress<string>? log = null,
+    public static Dictionary<int, int>? TryStrokeIndex(string coursePath, string? outputDir, IProgress<string>? log = null,
         CancellationToken cancel = default, int samples = DefaultSamples)
     {
         try
         {
             log?.Report("Hole handicaps: playing out every hole…");
-            var result = MeasureOrReuse(coursePath, samples, log, cancel);
+            var result = MeasureOrReuse(coursePath, outputDir, samples, log, cancel);
             return result.Ranked.Count == 0 ? null : StrokeIndex(result.Ranked);
         }
         catch (Exception e) when (e is not OperationCanceledException)

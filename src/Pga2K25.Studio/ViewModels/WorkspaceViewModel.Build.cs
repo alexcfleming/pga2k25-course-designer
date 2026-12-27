@@ -50,6 +50,11 @@ public partial class WorkspaceViewModel
     async Task BuildAsync(IReadOnlyList<ProductDefinition> products, IReadOnlyCollection<string>? styles = null, bool skipUnchanged = false)
     {
         if (Busy) return;
+        if (_main.Building is { } other)
+        {
+            Status = $"{other.CourseName} is still building. Open it to see how far it has got or to cancel, then build this course.";
+            return;
+        }
         if (RenamePending)
         {
             Status = "Rename the products to the course's new name first (see the notice at the top)";
@@ -57,6 +62,7 @@ public partial class WorkspaceViewModel
             return;
         }
         Busy = true;
+        _main.Building = this;
         HasBuildNotice = false;
         ShowBuildLog = false;
         Log.Clear();
@@ -87,6 +93,7 @@ public partial class WorkspaceViewModel
             CanCancelBuild = false;
             BuildCount = "";
             Busy = false;
+            _main.Building = null;
         }
         try { CourseFolders.Stamp(Settings, Entry); } catch (Exception) { /* unstamped still works */ }
         RefreshProducts();

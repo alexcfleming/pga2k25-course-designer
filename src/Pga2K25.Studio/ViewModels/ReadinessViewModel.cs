@@ -176,6 +176,9 @@ public partial class ReadinessViewModel : ObservableObject
 
     // ───────────────────────── running the checks ─────────────────────────
 
+    /// <summary>Something outside this page that the checks read has changed.</summary>
+    public void Recheck() => Rerun();
+
     [RelayCommand] private void Rerun()
     {
         if (Busy) { _rerunAgain = true; return; }
@@ -188,7 +191,7 @@ public partial class ReadinessViewModel : ObservableObject
         {
             try
             {
-                var course = CourseFile.Load(_coursePath).ReadModel();
+                var course = CourseFile.Load(_coursePath).ReadModel(_outputDir);
                 var report = ReadinessChecker.Run(course, limits, overrides: overrides, meters: meters);
                 string stamp = ReadinessStore.Stamp(_coursePath);
                 Dispatcher.UIThread.Post(() =>
@@ -636,7 +639,7 @@ public partial class ReadinessViewModel : ObservableObject
             try
             {
                 var clock = System.Diagnostics.Stopwatch.StartNew();
-                var results = PinGreenRatings.Measure(path, progress);
+                var results = PinGreenRatings.Measure(path, _outputDir, progress);
                 var rated = PinGreenRatings.Rate(results);
                 string stamp = ReadinessStore.Stamp(path);
                 var ratings = results.Select(r => new GreenPinRating($"{r.Hole}.{r.Pin}", rated[(r.Hole, r.Pin)], r.AveragePutts, r.HardShare, r.CupSlopePct, r.TooSteep)).ToList();
@@ -677,7 +680,7 @@ public partial class ReadinessViewModel : ObservableObject
         if (_report is null) return;
         int tees = Math.Max(1, _report.TeeSets.Count);
         for (int i = 0; i < 2; i++)
-            Profiles.Add(new ProfileViewModel(i, _state.Profile(i), tees, _state.Info.TeeNames, _state.Info.PrevailingWind, () => { Save(); RefreshSummary(); RebuildItemStates(); }));
+            Profiles.Add(new ProfileViewModel(i, _state.Profile(i), tees, _state.Info.TeeNames.Count > 0 ? _state.Info.TeeNames : _report.TeeLabels, _state.Info.PrevailingWind, () => { Save(); RefreshSummary(); RebuildItemStates(); }));
     }
 
     // ───────────────────────── publish gate ─────────────────────────
@@ -721,7 +724,7 @@ public partial class ReadinessViewModel : ObservableObject
         if (t.Length > 0 && v is null) { Show($"\"{text}\" isn't a percentage; type a number like 62.7.", error: true); return; }
         set(v);
         Save();
-        if (HasReport && !Busy) Rerun();
+        if (HasReport) Rerun();   // while a check is running, it runs once more when that one ends
     }
     public string MeterObjects { get => MeterText(_state.Info.Meters.Objects); set => SetMeter(value, v => _state.Info.Meters.Objects = v); }
     public string MeterMemory { get => MeterText(_state.Info.Meters.Memory); set => SetMeter(value, v => _state.Info.Meters.Memory = v); }

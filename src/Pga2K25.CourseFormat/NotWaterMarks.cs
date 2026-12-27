@@ -29,10 +29,7 @@ public static class NotWaterMarks
 
     public static List<NotWaterMark> Load(string outputDir)
     {
-        string path = PathFor(outputDir);
-        if (!File.Exists(path)) return [];
-        try { return JsonSerializer.Deserialize<List<NotWaterMark>>(File.ReadAllText(path), Json) ?? []; }
-        catch (JsonException) { return []; }
+        return KeptFile.Read(PathFor(outputDir), t => JsonSerializer.Deserialize<List<NotWaterMark>>(t, Json)) ?? [];
     }
 
     /// <summary>The marks' points, ready for <see cref="CourseModel.NotWater"/>.</summary>
@@ -40,9 +37,6 @@ public static class NotWaterMarks
 
     public static void Save(string outputDir, IEnumerable<NotWaterMark> marks)
     {
-        Directory.CreateDirectory(outputDir);
-        string path = PathFor(outputDir), tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(marks.ToList(), Json));
-        File.Move(tmp, path, overwrite: true);
+        KeptFile.Write(PathFor(outputDir), JsonSerializer.Serialize(marks.ToList(), Json));
     }
 }

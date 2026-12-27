@@ -357,10 +357,11 @@ public sealed class HoleAnalysis
 
         // Tee sets: yardage by the game's rule; elevation of each tee relative to the green.
         int sets = Math.Max(1, hole.Tees.Count);
+        var teeNames = CourseFormat.TeeSets.Known(course, o.TeeNames ?? o.Holes?.Tees);
         var teeSets = Enumerable.Range(0, sets).Select(i =>
         {
             var tee = hole.Tees.Count > 0 ? hole.Tees[Math.Min(i, hole.Tees.Count - 1)] : back;
-            string name = (o.TeeNames ?? o.Holes?.Tees)?.ElementAtOrDefault(i) is { Length: > 0 } n ? n : $"T{i + 1}";
+            string name = teeNames.ElementAtOrDefault(i) ?? $"T{i + 1}";
             return new TeeSet(name, (int)Math.Round(hole.TeeSetLength(i) / Yard), tee, Feet(tee));
         }).ToList();
         double holeYards = teeSets[^1].Yards;

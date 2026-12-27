@@ -22,7 +22,7 @@ public sealed record SurfaceMaterial(string? Name, double Blend)
 /// The look of the ground as the designer set it, read from the course file: theme and backdrop, the material of each
 /// Create Surfaces slot (bunker, the five path slots, green, fringe, fairway and the roughs), the four Terrain
 /// Painting layers, and Surface Weathering (the material each grass turns into where weathering is painted, its edge
-/// blending, and how much is painted). Matched to the designer's own lists on 12 Nov 2026 (Halvoy's Mulch in slot 3,
+/// blending, and how much is painted). Matched to the designer's own lists on 12 Nov 2026 (mulch in slot 3 on one course,
 /// Murray Estate's edge blending 85).
 /// </summary>
 public sealed class CourseSurfaces

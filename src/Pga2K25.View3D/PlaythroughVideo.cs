@@ -179,7 +179,7 @@ public static class PlaythroughVideo
             var d = new DevTools();
             d._ws.Options.KeepAliveInterval = TimeSpan.Zero;
             await d._ws.ConnectAsync(new Uri(url), cancel);
-            d._reader = Task.Run(d.ReadLoop);
+            d._reader = Task.Run(d.ReadLoop, CancellationToken.None);   // it ends with the socket, not the token
             return d;
         }
 

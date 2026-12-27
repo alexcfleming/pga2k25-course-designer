@@ -17,7 +17,7 @@ public static class Greens3DViewerBuilder
 {
     public static Greens3DViewerResult Build(string coursePath, string outputDir, GreensBookOptions options, IEnumerable<int>? holeNumbers = null, IProgress<string>? log = null)
     {
-        var course = CourseFile.Load(coursePath).ReadModel();
+        var course = CourseFile.Load(coursePath).ReadModel(outputDir);
         var selected = holeNumbers?.ToHashSet();
         var greens = course.Holes.Where(h => selected is null || selected.Contains(h.Number)).OrderBy(h => h.Number)
             .Select(h => GreenAnalyzer.Analyze(course, h, options)).ToList();

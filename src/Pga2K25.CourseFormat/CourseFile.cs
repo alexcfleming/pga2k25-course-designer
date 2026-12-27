@@ -44,6 +44,17 @@ public sealed class CourseFile
         return model;
     }
 
+    /// <summary>
+    /// The course as its products should draw it: with the designer's "not water in game" marks from <paramref name="outputDir"/>.
+    /// Everything that plays, measures or draws a course reads it this way, so a pond marked dry is dry everywhere.
+    /// </summary>
+    public CourseModel ReadModel(string outputDir)
+    {
+        var model = ReadModel();
+        model.NotWater = NotWaterMarks.Points(outputDir);
+        return model;
+    }
+
     /// <summary>The course description blob's unpacked size in bytes (what the game's file size counter follows).</summary>
     public long DescriptionBytes { get; private set; }
 

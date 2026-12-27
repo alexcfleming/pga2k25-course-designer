@@ -330,10 +330,10 @@ public sealed class TerrainMapRenderer : TerrainInk
             }
             y += RowH * u;
         }
-        Text(canvas, $"Change: green vs back tee.  Green site (drawn green, or {_o.GreenSiteRadiusMetres * TerrainSurvey.YardsPerMetre:0} yds round) as the", r.Left, y + 6 * u, 6.6f * u, _sansItalic, Grey);
-        y += 10 * u;
-        Text(canvas, "ground lies, before shaping: tilt of its best-fit plane, ± most the ground departs from it.", r.Left, y + 6 * u, 6.6f * u, _sansItalic, Grey);
-        y += 22 * u;
+        string note = $"Change: green vs back tee.  Green site (drawn green, or {_o.GreenSiteRadiusMetres * TerrainSurvey.YardsPerMetre:0} yds round) as the " +
+                      "ground lies, before shaping: tilt of its best-fit plane, ± most the ground departs from it.";
+        foreach (var line in Wrap(note, 6.6f * u, _sansItalic, r.Width)) { Text(canvas, line, r.Left, y + 6 * u, 6.6f * u, _sansItalic, Grey); y += 10 * u; }
+        y += 12 * u;
         }
 
         // The designer's budget counters, estimated (the file doesn't store them).
@@ -555,9 +555,8 @@ public sealed class TerrainMapRenderer : TerrainInk
         Heading("NOTES");
         string[] notes =
         [
-            $"Terrain rebuilt from the course's {s.Course.HeightStamps.Count:N0} height stamps",
-            "with the designer's brush shapes. Check critical",
-            "grades in the game before committing a design.",
+            "Terrain modelled from the course design.",
+            "Check critical grades in the game.",
             $"Sheet covers {(s.Max.X - s.Min.X) * TerrainSurvey.YardsPerMetre:N0} × {(s.Max.Z - s.Min.Z) * TerrainSurvey.YardsPerMetre:N0} yds.",
         ];
         foreach (var n in notes) { Text(canvas, n, r.Left, y + 4 * u, 6.8f * u, _sansItalic, Grey); y += 10 * u; }

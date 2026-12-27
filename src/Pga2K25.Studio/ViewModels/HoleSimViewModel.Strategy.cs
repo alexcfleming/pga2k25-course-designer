@@ -79,8 +79,11 @@ public partial class HoleSimViewModel
         if (_strategyCellKey != StrategyBarKey()) StartStrategy(windSweep: false);
     }
 
+    /// <summary>The save the hole was read from, with its "not water in game" marks.</summary>
+    string SaveKey => _stamp?.With(_course?.NotWater ?? []).Sha256 ?? "";
+
     /// <summary>The bar's state the shown result belongs to: save, hole, tee, pin, player, wind.</summary>
-    string StrategyBarKey() => _model is null || _stamp is null ? "" : $"{_stamp.Sha256}|{_model.Number}|{_model.TeeIndex}|{_pin}|{_player}|{WindNow().Label}|{ShotKey()}|{StrategyCache.AssumptionsHash(_sheet)}";
+    string StrategyBarKey() => _model is null || _stamp is null ? "" : $"{SaveKey}|{_model.Number}|{_model.TeeIndex}|{_pin}|{_player}|{WindNow().Label}|{ShotKey()}|{StrategyCache.AssumptionsHash(_sheet)}";
 
     void BuildStrategyPricingButtons()
     {
@@ -156,7 +159,7 @@ public partial class HoleSimViewModel
                 }
                 var bar = new StrategyCondition("bar", $"{(playerId == "power" ? "Power" : "Normal")} · {m.Tee.Name} · {(wind.IsCalm ? "calm" : wind.Setting.Label)}", playerId, m.TeeIndex, wind.Setting);
                 report.Report($"Grading pin {barPin}, both pricings…");
-                var cell = StrategyAnalysis.Sweep(m.Number, sheet, HoleAt, [barPin], [bar], settings, cache, stamp.Sha256, null, cancel.Token)[0];
+                var cell = StrategyAnalysis.Sweep(m.Number, sheet, HoleAt, [barPin], [bar], settings, cache, stamp.With(course.NotWater).Sha256, null, cancel.Token)[0];
                 // Each line of the shown pricing played through the whole hole (E3), paired draws.
                 var grade = cell.TeeGrade(pricing);
                 string pk = PlayoutKey(barKey, pricing);
@@ -185,7 +188,7 @@ public partial class HoleSimViewModel
                 // The robustness grid: every pin in the default conditions (cached cells come straight back).
                 var pins = m.Pins.Select(p => p.Number).ToList();
                 var conditions = StrategyAnalysis.DefaultConditions(m.Tees.Select(t => t.Name).ToList(), m.TeeIndex, rose);
-                var grid = StrategyAnalysis.Sweep(m.Number, sheet, HoleAt, pins, conditions, settings, cache, stamp.Sha256, progress, cancel.Token).ToList();
+                var grid = StrategyAnalysis.Sweep(m.Number, sheet, HoleAt, pins, conditions, settings, cache, stamp.With(course.NotWater).Sha256, progress, cancel.Token).ToList();
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (cancel.IsCancellationRequested || !ReferenceEquals(m, _model)) return;
@@ -194,7 +197,7 @@ public partial class HoleSimViewModel
                     if (!windSweep) { StrategyBusy = false; StrategyStatus = ""; }
                 });
                 if (!windSweep) return;
-                var windGrid = StrategyAnalysis.Sweep(m.Number, sheet, HoleAt, [barPin], StrategyAnalysis.WindConditions(sheet, m.TeeIndex), settings, cache, stamp.Sha256, progress, cancel.Token).ToList();
+                var windGrid = StrategyAnalysis.Sweep(m.Number, sheet, HoleAt, [barPin], StrategyAnalysis.WindConditions(sheet, m.TeeIndex), settings, cache, stamp.With(course.NotWater).Sha256, progress, cancel.Token).ToList();
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (cancel.IsCancellationRequested || !ReferenceEquals(m, _model)) return;
@@ -337,7 +340,7 @@ public partial class HoleSimViewModel
         string path = StrategyTypesFile.PathIn(_outputDir);
         try
         {
-            StrategyTypesFile.Write(path, m.Number, m.Par, _stamp.Sha256, DateTime.Now, _strategyGrid.Append(cell).Concat(_strategyWindGrid));
+            StrategyTypesFile.Write(path, m.Number, m.Par, SaveKey, DateTime.Now, _strategyGrid.Append(cell).Concat(_strategyWindGrid));
             StrategySaved = $"Sent {_strategyFindings.Count} finding{(_strategyFindings.Count == 1 ? "" : "s")} to Record, and saved the shot types to {path}";
         }
         catch (Exception ex) { StrategySaved = $"Sent the findings, but couldn't save the shot types: {ex.Message}"; }

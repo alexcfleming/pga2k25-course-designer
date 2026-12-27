@@ -293,7 +293,7 @@ public sealed class FieldGuideRenderer : IDisposable
         if (holes.Count == 0) return;
         int sets = holes.Max(h => Math.Max(1, h.Tees.Count));
         var order = Enumerable.Range(0, sets).Reverse().Take(4).ToList();
-        var names = _o.Holes?.Tees ?? [];
+        var names = TeeSets.Labels(_course, _o.Holes?.Tees);
         int Yards(Hole h, int set) => (int)Math.Round(h.TeeSetLength(Math.Min(set, h.Tees.Count - 1)) / 0.9144);
         var front = holes.Take(9).ToList(); var back = holes.Skip(9).ToList();
         var cols = new List<(string Head, Func<int, string> Cell, Func<string> Par)>();
@@ -326,7 +326,7 @@ public sealed class FieldGuideRenderer : IDisposable
         for (int s = 0; s < order.Count; s++)
         {
             int set = s;
-            string label = (order[s] < names.Count ? names[order[s]] : $"Tee {order[s] + 1}").ToUpperInvariant();
+            string label = names[order[s]].ToUpperInvariant();
             Row(label, i => cols[i].Cell(set), false);
         }
         Row("PAR", i => cols[i].Par(), true);

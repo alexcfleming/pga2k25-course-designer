@@ -240,11 +240,12 @@ public sealed class CourseRecordRenderer : IDisposable
         float k = Projection.PointsPerMetre;
         var b = path.Bounds; float step = Math.Max(5 * k, 4f);
         using var scribble = Stroke(InkSoft, 1.1f * Px);
+        var holds = PathCells.Test(path);
         for (float y = b.Top; y < b.Bottom; y += step)
             for (float x = b.Left; x < b.Right; x += step)
             {
                 var at = new SKPoint(x + (float)rng.NextDouble() * step, y + (float)rng.NextDouble() * step);
-                if (!path.Contains(at.X, at.Y)) continue;
+                if (!holds(at.X, at.Y)) continue;
                 float r = (float)(1.2 + rng.NextDouble() * 0.8) * k; r = Math.Max(r, 1.3f);
                 float start = (float)(rng.NextDouble() * 360), sweep = (float)(110 + rng.NextDouble() * 90);
                 canvas.DrawArc(new SKRect(at.X - r, at.Y - r, at.X + r, at.Y + r), start, sweep, false, scribble);
@@ -542,7 +543,7 @@ public sealed class CourseRecordRenderer : IDisposable
         if (holes.Count == 0) return;
         int sets = holes.Max(h => Math.Max(1, h.Tees.Count));
         var order = Enumerable.Range(0, sets).Reverse().ToList();   // longest first
-        var names = _o.Holes?.Tees ?? [];
+        var names = TeeSets.Labels(_course, _o.Holes?.Tees);
         int Yards(Hole h, int set) => (int)Math.Round(h.TeeSetLength(set) / 0.9144);
         var front = holes.Take(9).ToList(); var back = holes.Skip(9).ToList();
         var rows = new List<(string Label, int[] Yds, int Par, bool Total)>();
@@ -579,7 +580,7 @@ public sealed class CourseRecordRenderer : IDisposable
         // Header: the tee set names.
         for (int c = 0; c < order.Count; c++)
         {
-            string n = order[c] < names.Count ? names[order[c]] : $"Tee {order[c] + 1}";
+            string n = names[order[c]];
             canvas.DrawText(n, colX[1 + c] + teeW / 2, y, SKTextAlign.Center, headFont, muted);
         }
         canvas.DrawText("Par", colX[^1] + parW / 2, y, SKTextAlign.Center, headFont, muted);

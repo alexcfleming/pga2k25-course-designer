@@ -407,7 +407,10 @@ public sealed class HoleIllustrationRenderer : IPlateRenderer
         }
 
         const float Left = 64, Right = 786;
-        Spaced(canvas, courseName.ToUpperInvariant(), Left, 90, 30, _regular, _s.Ink, 0.10f);
+        // A long course name is set smaller, so it stops short of the hole number.
+        string title = courseName.ToUpperInvariant();
+        float room = Right - SpacedWidth($"HOLE NO. {a.Hole.Number}", 19, _regular, 0.12f) - 48 - Left;
+        Spaced(canvas, title, Left, 90, Math.Min(30, 30 * room / Math.Max(1, SpacedWidth(title, 30, _regular, 0.10f))), _regular, _s.Ink, 0.10f);
         if (!string.IsNullOrWhiteSpace(plate.HoleName))
             Spaced(canvas, plate.HoleName.Trim(), Left + 4, 125, 15, _italic, _s.Muted, 0);
         Spaced(canvas, $"HOLE NO. {a.Hole.Number}", Right, 84, 19, _regular, _s.Ink, 0.12f, SKTextAlign.Right);
@@ -440,6 +443,14 @@ public sealed class HoleIllustrationRenderer : IPlateRenderer
     }
 
     static SKFont Font(SKTypeface face, float points) => new(face, points * 100f / 72) { Subpixel = true, Edging = SKFontEdging.SubpixelAntialias };
+
+    /// <summary>How wide <see cref="Spaced"/> sets a text.</summary>
+    static float SpacedWidth(string text, float points, SKTypeface face, float tracking)
+    {
+        using var font = Font(face, points);
+        var widths = font.GetGlyphWidths(font.GetGlyphs(text));
+        return widths.Sum() + tracking * font.Size * Math.Max(0, widths.Length - 1);
+    }
 
     /// <summary>Tracked text (tracking as a fraction of the size) as one positioned run; returns the right edge.</summary>
     static float Spaced(SKCanvas canvas, string text, float x, float y, float points, SKTypeface face, SKColor colour, float tracking, SKTextAlign align = SKTextAlign.Left)

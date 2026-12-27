@@ -82,8 +82,8 @@ public sealed partial class ScorecardMapRenderer
     {
         var (names, yards) = TeeColumns(course);
         var sets = championshipOnly ? [names.Count - 1] : StripTeeSets(names.Count);
-        // As in the side tables: the championship row is "Yards" unless the Holes card names it.
-        if (championshipOnly && (_o.Holes?.Tees ?? []).ElementAtOrDefault(names.Count - 1) is not { Length: > 0 }) names[^1] = "Yards";
+        // As in the side tables: the championship row is "Yards" unless the Holes card or the game names it.
+        if (championshipOnly && TeeSets.Known(course, _o.Holes?.Tees)[^1] is null) names[^1] = "Yards";
         bool card = IsModernIllustrated;
         SKColor headInk = card ? Scenery.SandLit : _t.Ink;
         var holes = course.Holes;

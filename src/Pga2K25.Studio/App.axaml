@@ -10,7 +10,7 @@
     <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
     <SolidColorBrush x:Key="Muted" Color="#56605A"/>
     <SolidColorBrush x:Key="Hairline" Color="#DDE1DA"/>
-    <SolidColorBrush x:Key="Control" Color="#C9CFC6"/>
+    <SolidColorBrush x:Key="Control" Color="#868F82"/>
     <SolidColorBrush x:Key="Accent" Color="#2D6A42"/>
     <SolidColorBrush x:Key="AccentDark" Color="#245836"/>
     <SolidColorBrush x:Key="AccentTint" Color="#E4EFE6"/>

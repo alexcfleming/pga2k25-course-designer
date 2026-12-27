@@ -1,3 +1,4 @@
+using Pga2K25.CourseFormat;
 using System.Text.Json;
 
 namespace Pga2K25.Studio.Services;
@@ -96,7 +97,7 @@ public sealed class StudioSettings
     /// <summary>The settings, or the backup's when the file is damaged or missing, or the defaults when neither can be read.</summary>
     public static StudioSettings Load(string path)
     {
-        foreach (var file in new[] { path, SafeFile.BackupOf(path) })
+        foreach (var file in new[] { path, KeptFile.BackupOf(path) })
         {
             try
             {
@@ -122,7 +123,7 @@ public sealed class StudioSettings
 
     public void Save(string path)
     {
-        SafeFile.Write(path, JsonSerializer.Serialize(this, Json), backup: _readable);
+        KeptFile.Swap(path, JsonSerializer.Serialize(this, Json), () => { if (_readable) File.Copy(path, KeptFile.BackupOf(path), overwrite: true); });
         _readable = true;
     }
 }

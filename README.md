@@ -2,7 +2,7 @@
 
 A custom Windows desktop application that analyses PGA TOUR 2K25 Course Designer `.course` files and produces print-style companion material. It only reads course files; it never edits or writes them.
 
-> Status: **Greens books** (one-page PNG of all greens with slope colour, per-green studies, PDF; terrain calibrated against in-game spot elevations) **scorecard maps** (vintage, modern, illustrated, RGD Style 1, Modern Illustrated, Routing Plan, Course Portrait, Travis Sketch, MacKenzie Sketch, Hanse Design, RGD Style 2, Cutten Map and Thompson themes) **yardage books** (an 18-page portrait PDF workbook, optional PNG per hole) and **terrain maps** (one large contour sheet of a routed plot, plus a Letter-size sketch sheet per hole with its design notes) and **course cards** (compass rose, hole data card with hazards and green notes, course data card, green size card, wind card and shot variety card) are working.
+> Status: **Greens books** (one-page PNG of all greens with slope colour, per-green studies, PDF; terrain calibrated against in-game spot elevations) **scorecard maps** (28 styles, from plain vintage and modern sheets to pencil plans and painted prints: see [Scorecard maps](docs/scorecard-maps.md)) **yardage books** (an 18-page portrait PDF workbook, optional PNG per hole) and **terrain maps** (one large contour sheet of a routed plot, plus a Letter-size sketch sheet per hole with its design notes) and **course cards** (compass rose, hole data card with hazards and green notes, course data card, green size card, wind card and shot variety card) are working.
 
 ## Documentation
 
@@ -54,7 +54,7 @@ Requires the .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`).
 dotnet test
 ```
 
-The full suite takes a few minutes. While working, run the fast tier (`tools	est.ps1`, about 10 s) or one area (`tools	est.ps1 area HoleSim`); run everything before a commit or release. See [docs/testing.md](docs/testing.md).
+The full suite takes a few minutes. While working, run the fast tier (`tools\test.ps1`, about 30 s) or one area (`tools\test.ps1 area HoleSim`); run everything before a commit or release. See [docs/testing.md](docs/testing.md).
 
 ```bash
 dotnet run --project src/Pga2K25.Cli -- greensbook samples/courses/shinnecockhills.course -o out --studies

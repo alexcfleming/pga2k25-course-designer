@@ -531,7 +531,7 @@
                               </StackPanel>
                             </Border>
                             <StackPanel Spacing="6" IsVisible="{Binding IsEditing}">
-                              <TextBox Text="{Binding EditText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" PlaceholderText="A note on this choice; leave blank to remove it"/>
+                              <TextBox Text="{Binding EditText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" PlaceholderText="A note on this choice; leave blank to remove it" AutomationProperties.Name="Note on this choice"/>
                               <RadioButton Content="{Binding EveryCourseLabel}" IsChecked="{Binding ForEveryCourse}" FontSize="12"/>
                               <RadioButton Content="{Binding CourseOnlyLabel}" IsChecked="{Binding !ForEveryCourse}" FontSize="12"/>
                               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -546,7 +546,7 @@
                     <Border Classes="surfacenote" Margin="0,4,0,0" IsVisible="{Binding HasNote}">
                       <DockPanel>
                         <Button DockPanel.Dock="Right" Content="&#x270E;" Command="{Binding EditCommand}" Padding="5,0" Background="Transparent" BorderThickness="0"
-                                VerticalAlignment="Top" Foreground="{StaticResource Accent}" ToolTip.Tip="Edit this note"/>
+                                VerticalAlignment="Top" Foreground="{StaticResource Accent}" ToolTip.Tip="Edit this note" AutomationProperties.Name="Edit this note"/>
                         <StackPanel Spacing="2">
                           <TextBlock Text="{Binding NoteTitle}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource WarnInk}"/>
                           <TextBlock Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource WarnInk}"/>
@@ -557,7 +557,7 @@
                             Background="Transparent" BorderThickness="0" Foreground="{StaticResource Accent}" FontSize="12" HorizontalAlignment="Left"/>
                     <StackPanel Spacing="6" IsVisible="{Binding IsEditing}">
                       <TextBlock Text="{Binding NoteTitle}" Classes="muted small"/>
-                      <TextBox Text="{Binding EditText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" PlaceholderText="How these work together on this course; leave blank to remove"/>
+                      <TextBox Text="{Binding EditText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" PlaceholderText="How these work together on this course; leave blank to remove" AutomationProperties.Name="{Binding NoteTitle}"/>
                       <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}"/>
                         <Button Content="Cancel" Command="{Binding CancelCommand}"/>
@@ -682,7 +682,7 @@
             </StackPanel>
             <StackPanel Spacing="6" IsVisible="{Binding HasLegs}">
               <TextBlock Text="Measured in game vs model" FontWeight="Medium"/>
-              <Grid ColumnDefinitions="*,56,56,64">
+              <Grid ColumnDefinitions="*,46,48,60">
                 <TextBlock Text="Leg" Classes="muted small"/>
                 <TextBlock Grid.Column="1" Text="Game" Classes="muted small" TextAlignment="Right"/>
                 <TextBlock Grid.Column="2" Text="Model" Classes="muted small" TextAlignment="Right"/>
@@ -691,8 +691,22 @@
               <ItemsControl ItemsSource="{Binding Legs}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:LegRowViewModel">
-                    <Grid ColumnDefinitions="*,56,56,64" Margin="0,2">
-                      <TextBlock Text="{Binding Label}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                    <Grid ColumnDefinitions="*,46,48,60" Margin="0,2">
+                      <TextBlock Text="{Binding Label}" FontSize="14" TextWrapping="Wrap"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Game}" Classes="mono" FontSize="14" TextAlignment="Right"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Model}" Classes="mono" FontSize="14" TextAlignment="Right"/>
+                      <TextBlock Grid.Column="3" Text="{Binding Diff}" Classes="mono" FontSize="14" TextAlignment="Right" Foreground="{Binding DiffBrush}"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding LineSummary}" FontSize="14" TextWrapping="Wrap" IsVisible="{Binding HasLineSummary}" Margin="0,4,0,0"/>
+              <Button Content="{Binding LineButton}" Command="{Binding ToggleLinesCommand}" IsVisible="{Binding HasLineSummary}" HorizontalAlignment="Left"/>
+              <ItemsControl ItemsSource="{Binding LineRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LegRowViewModel">
+                    <Grid ColumnDefinitions="*,46,48,60" Margin="0,2">
+                      <TextBlock Text="{Binding Label}" FontSize="14" TextWrapping="Wrap"/>
                       <TextBlock Grid.Column="1" Text="{Binding Game}" Classes="mono" FontSize="14" TextAlignment="Right"/>
                       <TextBlock Grid.Column="2" Text="{Binding Model}" Classes="mono" FontSize="14" TextAlignment="Right"/>
                       <TextBlock Grid.Column="3" Text="{Binding Diff}" Classes="mono" FontSize="14" TextAlignment="Right" Foreground="{Binding DiffBrush}"/>

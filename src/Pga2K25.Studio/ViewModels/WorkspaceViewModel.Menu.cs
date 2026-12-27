@@ -133,7 +133,12 @@ public partial class WorkspaceViewModel
             }
             RefreshNextSteps();
         }
-        readiness.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ReadinessViewModel.OpenChecks) or nameof(ReadinessViewModel.HasReport) or nameof(ReadinessViewModel.Busy)) Update(); };
+        readiness.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ReadinessViewModel.OpenChecks) or nameof(ReadinessViewModel.HasReport) or nameof(ReadinessViewModel.Busy)) Update();
+            // Typed there, so the box on Course setup follows: a later edit here must not put the old names back.
+            if (e.PropertyName is nameof(ReadinessViewModel.TeeNames) && readiness.TeeNames != TeeNamesText) TeeNamesText = readiness.TeeNames;
+        };
         Update();
     }
 }

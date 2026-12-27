@@ -115,7 +115,7 @@ public class HoleSimTests
     {
         var back = HoleModelBuilder.Build(Cassimbo, 3);
         var front = HoleModelBuilder.Build(Cassimbo, 3, new HoleModelOptions { TeeIndex = 0 });
-        Assert.Equal("T1", front.Tee.Name);
+        Assert.Equal("Red", front.Tee.Name);                      // the game's colour for the front set (7.8; "T1" before)
         Assert.True(front.GreenFrame.Along < back.GreenFrame.Along - 30);
         Assert.True(front.GreenFrontYards < back.GreenFrontYards - 30);
     }

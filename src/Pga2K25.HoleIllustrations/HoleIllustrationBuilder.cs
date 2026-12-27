@@ -84,8 +84,7 @@ public static class HoleIllustrationBuilder
         if (options.Holes is null) options = options with { Holes = CourseHolesFile.Load(outputDir) };
         if (options.Look == IllustrationLook.Shackelford && ReferenceEquals(options.KeyPoints, IllustrationOptions.NoKeyPoints))
             options = options with { KeyPoints = PlacedKeyPoints(outputDir) };
-        var course = CourseFile.Load(coursePath).ReadModel();
-        course.NotWater = NotWaterMarks.Points(outputDir);
+        var course = CourseFile.Load(coursePath).ReadModel(outputDir);
         var layers = CourseLayers.From(course);
         var selected = holeNumbers?.ToHashSet();
         var holes = course.Holes.Where(h => selected is null || selected.Contains(h.Number)).ToList();

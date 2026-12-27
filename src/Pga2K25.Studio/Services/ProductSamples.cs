@@ -14,21 +14,21 @@ public sealed record ProductSample(string Purpose, string Makes, string Caption)
     static readonly Dictionary<string, ProductSample> All = new()
     {
         ["Terrain map"] = new("The whole course on one sheet, with contours, spot heights and shaded ground.",
-            "One page, saved as a picture and a PDF in the output folder.", "Sample: Cassimbo"),
+            "One page, saved as a picture and a PDF in the output folder.", "Sample: Blackwolf Lenz Heights"),
         ["Hole sheets"] = new("A printed page for each hole, with contours and heights, that you can sketch on and scan back in.",
-            "One page a hole, saved as pictures and a PDF in the output folder.", "Sample: Cassimbo, hole 1"),
+            "One page a hole, saved as pictures and a PDF in the output folder.", "Sample: Blackwolf Lenz Heights, hole 13"),
         ["Course cards"] = new("The course in charts and tables: hole lengths and directions, green sizes, wind and the kinds of shot each hole asks for.",
-            "A page for each card, saved as pictures and PDFs in the output folder.", "Sample: Cassimbo, course data card"),
+            "A page for each card, saved as pictures and PDFs in the output folder.", "Sample: Blackwolf Lenz Heights, course data card"),
         [Products.DifficultyProduct] = new("How hard each hole plays, from every hole and pin played by the hole design simulator.",
-            "One page, saved as a picture and a PDF in the output folder. It takes a few minutes.", "Sample: Cassimbo"),
+            "One page, saved as a picture and a PDF in the output folder. It takes a few minutes.", "Sample: Blackwolf Lenz Heights"),
         ["Greens book"] = new("Every green to one scale, coloured by its slope, then a study page for each.",
-            "Saved as pictures and a PDF in the output folder.", "Sample: Cassimbo"),
+            "Saved as pictures and a PDF in the output folder.", "Sample: Blackwolf Lenz Heights"),
         ["Yardage book"] = new("A tall page for each hole with the distances a player wants from the tee and into the green.",
-            "One page a hole, saved as pictures and a PDF in the output folder.", "Sample: Cassimbo, hole 1"),
+            "One page a hole, saved as pictures and a PDF in the output folder.", "Sample: Blackwolf Lenz Heights, hole 13"),
         [Products.CourseBookProduct] = new("The whole course in words: a scorecard, then each hole's tees, heights, fairway, hazards and green.",
-            "A text file, saved in the output folder.", "Sample: Cassimbo, first page"),
+            "A text file, saved in the output folder.", "Sample: Blackwolf Lenz Heights, first page"),
         ["Construction estimate"] = new("What the course might cost to build for real, with the low, likely and high figures and what they rest on.",
-            "Saved as pictures and a PDF in the output folder.", "Sample: Cassimbo, summary"),
+            "Saved as pictures and a PDF in the output folder.", "Sample: Blackwolf Lenz Heights, summary"),
     };
 
     /// <summary>The words for a product with one look; null for one that comes in styles, whose page is a gallery of samples.</summary>

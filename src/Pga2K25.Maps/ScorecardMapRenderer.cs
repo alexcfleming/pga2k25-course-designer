@@ -102,7 +102,7 @@ public sealed partial class ScorecardMapRenderer : IDisposable
         families.FirstOrDefault(f => string.Equals(SKTypeface.FromFamilyName(f)?.FamilyName, f, StringComparison.OrdinalIgnoreCase))
         ?? SKTypeface.Default.FamilyName;
 
-    public void Dispose() { _title.Dispose(); _body.Dispose(); _bodyBold.Dispose(); _italic.Dispose(); _display.Dispose(); _label.Dispose(); _landscape?.Dispose(); _scenery?.Dispose(); _hand?.Dispose(); _script?.Dispose(); _serifBold?.Dispose(); _serif?.Dispose(); _serifItalic?.Dispose(); _ornament?.Dispose(); _aerial?.Dispose(); if (_contours is not null) foreach (var (minor, major) in _contours) { minor.Dispose(); major.Dispose(); } }
+    public void Dispose() { _title.Dispose(); _body.Dispose(); _bodyBold.Dispose(); _italic.Dispose(); _display.Dispose(); _label.Dispose(); _landscape?.Dispose(); _scenery?.Dispose(); _hand?.Dispose(); _script?.Dispose(); _serifBold?.Dispose(); _serif?.Dispose(); _serifItalic?.Dispose(); _ornament?.Dispose(); _aerial?.Dispose(); _property?.Dispose(); if (_contours is not null) foreach (var (minor, major) in _contours) { minor.Dispose(); major.Dispose(); } }
 
     /// <summary>Chooses page orientation and rotation, returning the page size in logical units.</summary>
     public (SKSize Page, bool Landscape, double Rotation) Plan(CourseLayers layers)
@@ -484,14 +484,12 @@ public sealed partial class ScorecardMapRenderer : IDisposable
 
     /// <summary>
     /// Tee set columns (shortest → longest). Sets and yardages always come from the course file
-    /// (the game's rule: tee → waypoints[1] → green); the Holes card only names the columns.
+    /// (the game's rule: tee → waypoints[1] → green); the Holes card, or the game's tee colours, only name the columns.
     /// </summary>
     (List<string> Names, Func<Hole, int, int> Yards) TeeColumns(CourseModel course)
     {
         int sets = course.Holes.Count == 0 ? 1 : course.Holes.Max(h => Math.Max(1, h.Tees.Count));
-        var tees = _o.Holes?.Tees ?? [];
-        var names = Enumerable.Range(0, sets)
-            .Select(i => tees.ElementAtOrDefault(i) is { Length: > 0 } n ? n : sets == 1 ? "Yards" : $"Tee {i + 1}").ToList();
+        var names = TeeSets.Known(course, _o.Holes?.Tees).Select((n, i) => n ?? (sets == 1 ? "Yards" : $"Tee {i + 1}")).ToList();
         int Yards(Hole h, int set) => (int)Math.Round(h.TeeSetLength(set) / Yard);
         return (names, Yards);
     }
@@ -505,11 +503,11 @@ public sealed partial class ScorecardMapRenderer : IDisposable
 
     float DrawTable(SKCanvas canvas, CourseModel course, SKRect area, bool splitNines, float rowH = 15.5f, float size = 9.5f)
     {
-        // The map's table shows the championship (longest) tees only, headed by their name when the Holes card gives
-        // one; the yardage book and hole data card carry every set.
+        // The map's table shows the championship (longest) tees only, headed by their name when the Holes card or
+        // the game gives one; the yardage book and hole data card carry every set.
         var (allNames, allYards) = TeeColumns(course);
         int back = allNames.Count - 1;
-        bool backNamed = (_o.Holes?.Tees ?? []).ElementAtOrDefault(back) is { Length: > 0 };
+        bool backNamed = TeeSets.Known(course, _o.Holes?.Tees)[^1] is not null;
         var names = new List<string> { backNamed ? allNames[back] : "Yards" };
         int yards(Hole h, int _) => allYards(h, back);
         var holes = course.Holes;

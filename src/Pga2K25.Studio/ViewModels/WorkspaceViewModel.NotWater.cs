@@ -79,6 +79,9 @@ public partial class WorkspaceViewModel
         try { NotWaterMarks.Save(OutputFolder, _notWater); }
         catch (Exception ex) { Status = $"Not saved: {ex.Message}"; return; }
         RebuildNotWaterRows();
+        if (_placeCourse is { } read) read.NotWater = _notWater.Select(m => m.Point).ToList();
+        HoleSim?.RereadWater();
+        Readiness?.Recheck();
         Resurvey();
         Status = status;
     }

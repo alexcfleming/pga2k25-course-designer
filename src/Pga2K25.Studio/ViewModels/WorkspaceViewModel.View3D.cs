@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Pga2K25.CourseFormat;
 using Pga2K25.TerrainMap;
+using Pga2K25.Studio.Services;
 using Pga2K25.View3D;
 
 namespace Pga2K25.Studio.ViewModels;
@@ -16,7 +17,7 @@ namespace Pga2K25.Studio.ViewModels;
 public partial class WorkspaceViewModel
 {
     /// <summary>Where built pages are kept: scratch files, one per course, replaced on each build.</summary>
-    static readonly string View3DFolder = Path.Combine(Path.GetTempPath(), "CourseDesignerStudio", "3D view");
+    static readonly string View3DFolder = ScratchPages.View3D;
 
     [ObservableProperty] private bool _view3D;
     /// <summary>What to say in place of the model while there isn't one: building, or why it failed.</summary>

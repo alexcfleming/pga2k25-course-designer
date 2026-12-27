@@ -36,7 +36,7 @@ public static class GreensBookBuilder
         outputs ??= new GreensBookOutputs();
         using var ownLogos = options.Logos is null ? CourseLogoArt.Load(outputDir) : null;
         if (ownLogos is not null) options = options with { Logos = ownLogos };
-        var course = CourseFile.Load(coursePath).ReadModel();
+        var course = CourseFile.Load(coursePath).ReadModel(outputDir);
         var selected = holeNumbers?.ToHashSet();
         var holes = course.Holes.Where(h => selected is null || selected.Contains(h.Number)).ToList();
         if (holes.Count == 0) throw new InvalidOperationException("No matching holes found in the course.");

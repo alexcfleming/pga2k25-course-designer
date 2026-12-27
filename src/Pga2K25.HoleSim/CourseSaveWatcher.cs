@@ -13,6 +13,16 @@ public sealed record FileStamp(string Path, DateTime ModifiedUtc, long Length, s
         return new FileStamp(path, info.LastWriteTimeUtc, info.Length, hash);
     }
 
+    /// <summary>
+    /// The save as it is played: with "not water in game" marks its hash takes them in, so anything kept for the course
+    /// with a pond isn't used again once the pond is marked dry. With no marks it is the file's own hash.
+    /// </summary>
+    public FileStamp With(IReadOnlyList<CourseFormat.Vec2> dry) => dry.Count == 0 ? this : this with
+    {
+        Sha256 = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
+            string.Join('|', dry.Select(p => FormattableString.Invariant($"{p.X:R},{p.Z:R}")).Order(StringComparer.Ordinal).Prepend(Sha256))))).ToLowerInvariant(),
+    };
+
     public string ShortHash => Sha256.Length >= 10 ? Sha256[..10] : Sha256;
 }
 

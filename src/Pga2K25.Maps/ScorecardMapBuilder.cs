@@ -14,8 +14,7 @@ public static class ScorecardMapBuilder
     public static ScorecardMapResult Build(string coursePath, string outputDir, ScorecardMapOptions options,
         IEnumerable<MapThemeKind>? themes = null, bool pdf = false, float scale = 3, IProgress<string>? log = null)
     {
-        var course = CourseFile.Load(coursePath).ReadModel();
-        course.NotWater = NotWaterMarks.Points(outputDir);
+        var course = CourseFile.Load(coursePath).ReadModel(outputDir);
         var place = CoursePlaces.Load(outputDir);
         if (options.PlaceLines.Count == 0) options = options with { PlaceLines = place.PlaceLines };
         if (string.IsNullOrWhiteSpace(options.About)) options = options with { About = place.About.Trim() };
@@ -36,7 +35,7 @@ public static class ScorecardMapBuilder
         if (ownLogos is not null) options = options with { Logos = ownLogos };
         if (options.Holes.Tees.Count > 0 && options.Holes.Tees.Count != course.Holes.Max(h => Math.Max(1, h.Tees.Count)))
             log?.Report($"Holes card names {options.Holes.Tees.Count} tee sets but the course file has {course.Holes.Max(h => Math.Max(1, h.Tees.Count))}; " +
-                        "extra names are not used, missing ones print as \"Tee n\".");
+                        "extra names are not used, missing ones print the game's tee colour, or \"Tee n\".");
 
         Directory.CreateDirectory(outputDir);
         string baseName = SafeFileName(string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(coursePath) : course.Name);

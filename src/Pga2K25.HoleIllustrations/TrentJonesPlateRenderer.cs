@@ -402,18 +402,25 @@ public sealed class TrentJonesPlateRenderer : IPlateRenderer
             return b.Detach();
         }
 
-        /// <summary>A wood's outline as a run of small crowns.</summary>
+        /// <summary>
+        /// A wood's outline as a run of small crowns. A wood can run right round the course, so only the crowns on or beside
+        /// the strip are drawn; each still takes its size from the pen's own run of numbers, wherever it stands.
+        /// </summary>
         SKPath Crowns(IReadOnlyList<Vec2> mass)
         {
             using var solid = Projection.Path(mass);
             var parts = new List<SKPath>();
+            var seen = SKRect.Create(_w, _h); seen.Inflate(20 * _s, 20 * _s);
             using (var m = new SKPathMeasure(solid, true))
                 for (float t = 0; t < m.Length; t += 4.6f * _s)
                 {
                     m.GetPositionAndTangent(t, out var p, out _);
-                    parts.Add(Circle(p, (2.4f + 1.4f * (float)_rng.NextDouble()) * _s));
+                    float r = (2.4f + 1.4f * (float)_rng.NextDouble()) * _s;
+                    if (seen.Contains(p)) parts.Add(Circle(p, r));
                 }
-            using var union = InkLines.Union(parts.Prepend(solid));
+            // The crowns hide the wood's own edge, so a plainer one does; a traced edge can have tens of thousands of points.
+            using var plain = Projection.Path(PortraitParcel.SimplifyClosed(mass, 0.3));
+            using var union = InkLines.UnionOfMany([plain, .. parts]);
             foreach (var p in parts) p.Dispose();
             return InkLines.Wobble(union, 1.4f, _rng);
         }

@@ -190,8 +190,7 @@ public partial class WorkspaceViewModel
         {
             var (result, sheet, picture) = await Task.Run(() =>
             {
-                var file = CourseFile.Load(path); var course = file.ReadModel();
-                course.NotWater = NotWaterMarks.Points(dir);
+                var file = CourseFile.Load(path); var course = file.ReadModel(dir);
                 int tees = course.Holes.First(h => h.Number == hole).Tees.Count;
                 var (r, s) = TeeViews.Build(course, file.Description, hole, sketches, settings, folder, tees > 1 ? Math.Max(0, tees - 1 - fromBack) : null, CourseHolesFile.Load(dir).Tees);
                 return (r, s, new Bitmap(new MemoryStream(File.ReadAllBytes(s))));

@@ -28,7 +28,7 @@
               <TextBlock Classes="muted" TextWrapping="Wrap" Text="Where the game saves your courses. Every .course file in it appears in the library; files are only ever read."/>
               <DockPanel Margin="0,6,0,0">
                 <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" Click="BrowseCourses_Click"/>
-                <TextBox Text="{Binding CoursesFolder}"/>
+                <TextBox Text="{Binding CoursesFolder}" AutomationProperties.Name="Courses folder"/>
               </DockPanel>
             </StackPanel>
             <StackPanel Spacing="4">
@@ -36,13 +36,13 @@
               <TextBlock Classes="muted" TextWrapping="Wrap" Text="Products and measurements go in a folder per course inside this one."/>
               <DockPanel Margin="0,6,0,0">
                 <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" Click="BrowseOutput_Click"/>
-                <TextBox Text="{Binding OutputRoot}"/>
+                <TextBox Text="{Binding OutputRoot}" AutomationProperties.Name="Output folder"/>
               </DockPanel>
             </StackPanel>
             <StackPanel Spacing="4">
               <TextBlock Classes="h2" Text="Designer credit"/>
               <TextBlock Classes="muted" TextWrapping="Wrap" Text="Your name as the course designer, printed on the terrain map, hole sheets, greens book, yardage book and scorecard maps. Leave it blank for no credit."/>
-              <TextBox Text="{Binding Credit}" PlaceholderText="Your name" Margin="0,6,0,0" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320"/>
+              <TextBox Text="{Binding Credit}" PlaceholderText="Your name" Margin="0,6,0,0" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320" AutomationProperties.Name="Designer credit"/>
             </StackPanel>
             <StackPanel Spacing="4">
               <TextBlock Classes="h2" Text="Online wind data"/>

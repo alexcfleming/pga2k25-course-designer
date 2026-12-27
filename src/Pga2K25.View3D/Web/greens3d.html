@@ -70,7 +70,7 @@ let tags = [];
 const state = { i: 0, stop: 2, colour: 'elevation', heat: false, az: 0, el: 33, zoom: 1 };
 const holeSel = document.getElementById('hole');
 DATA.greens.forEach((g, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${g.hole} · par ${g.par}`; holeSel.appendChild(o); });
-document.getElementById('credit').textContent = (DATA.credit ? DATA.credit + ' · ' : '') + 'Terrain model rebuilt from the brush stamps; confirm in game';
+document.getElementById('credit').textContent = (DATA.credit ? DATA.credit + ' · ' : '') + 'Terrain modelled from the course design. Check critical grades in the game.';
 
 // Green frame (u right, v away from the player, z up) → three.js (x right, y up, z toward the viewer).
 const V = (u, v, z, e) => new THREE.Vector3(u, z * e, -v);

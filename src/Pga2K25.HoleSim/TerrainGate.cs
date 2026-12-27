@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Pga2K25.CourseFormat;
 
 namespace Pga2K25.HoleSim;
 
@@ -107,13 +108,13 @@ public static class TerrainGate
         else if (range < minRangeInches)
         {
             band = GateBand.Check;
-            reason = $"The readings span only {range:0} in, too flat to judge the error as a share of the range.";
+            reason = $"The readings span only {range / 12:0.0} ft, too flat to judge the error as a share of the range.";
         }
         else
         {
             double pct = rms / range * 100;
             band = pct < TrustworthyPct ? GateBand.Trustworthy : pct <= IndicativePct ? GateBand.Indicative : GateBand.Check;
-            reason = $"RMS {rms:0.#} in = {pct:0}% of the {range:0} in range" + (fitted ? " (held-out readings only)." : ".");
+            reason = $"RMS {rms / 12:0.0} ft = {pct:0}% of the {range / 12:0.0} ft range" + (fitted ? " (held-out readings only)." : ".");
         }
         return new GateResult(model.Id, model.Name, checks, rms, range, heldRms, band, reason);
     }
@@ -173,6 +174,9 @@ public sealed class LiveChecks
     public List<SavedReading> Readings { get; set; } = [];
     public string? Sightline { get; set; }
     public string? SightlineTee { get; set; }
+
+    /// <summary>The sightline answer given from <paramref name="tee"/>; one saved before tees took the game's colours has "T4" for it.</summary>
+    public string? SightlineFrom(TeeInfo tee) => SightlineTee is { } t && (t == tee.Name || t == $"T{tee.Index + 1}") ? Sightline : null;
     public List<Drive> Drives { get; set; } = [];
 
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
@@ -181,15 +185,12 @@ public sealed class LiveChecks
 
     public static LiveChecks Load(string path, int hole)
     {
-        try { if (File.Exists(path)) return JsonSerializer.Deserialize<LiveChecks>(File.ReadAllText(path), Json) ?? new LiveChecks { Hole = hole }; }
-        catch (Exception) { }
-        return new LiveChecks { Hole = hole };
+        return KeptFile.ReadIfFree(path, t => JsonSerializer.Deserialize<LiveChecks>(t, Json)) ?? new LiveChecks { Hole = hole };
     }
 
     public void Save(string path)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
+        KeptFile.Write(path, JsonSerializer.Serialize(this, Json));
     }
 
     public IReadOnlyList<HeightReading> ToReadings(HoleModel hole) => Readings.Select(r => new HeightReading(

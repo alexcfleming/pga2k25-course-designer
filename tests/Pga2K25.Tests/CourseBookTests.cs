@@ -197,7 +197,7 @@ public class CourseBookTests
     {
         Assert.Equal(["Red", "White", "Blue", "Black"],
             CourseBookBuilder.TeeChoices(Course.Value, new CourseHoles { TeeNames = ["Red", "White", "Blue", "Black"] }));
-        Assert.Equal(["T1", "T2", "T3", "T4"], CourseBookBuilder.TeeChoices(Course.Value, new CourseHoles()));
+        Assert.Equal(["Red", "Green", "White", "Blue"], CourseBookBuilder.TeeChoices(Course.Value, new CourseHoles()));
     }
 
     [Fact]

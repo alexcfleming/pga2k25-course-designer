@@ -5,6 +5,7 @@ using Pga2K25.CourseFormat;
 using Pga2K25.CourseCard;
 using Pga2K25.HoleSim;
 using Pga2K25.Overhead;
+using Pga2K25.Studio.Services;
 using Pga2K25.View3D;
 
 namespace Pga2K25.Studio.ViewModels;
@@ -19,7 +20,6 @@ public partial class OverheadViewModel : ObservableObject
     public const string PowerPlayer = "Power Drive", NormalPlayer = "Normal", Widescreen = "Widescreen (1920 × 1080)", Phone = "Phone (1080 × 1920)",
         BestWay = "Best way (A)", SecondWay = "Second way (B)", BackTee = "Back tee", Folder = "Overhead playthroughs";
 
-    static readonly string PageFolder = Path.Combine(Path.GetTempPath(), "CourseDesignerStudio", "Overhead");
     static readonly string SimFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
 
     readonly string _coursePath, _outputDir, _credit;
@@ -32,7 +32,7 @@ public partial class OverheadViewModel : ObservableObject
         _coursePath = coursePath; _outputDir = outputDir; _credit = credit; CourseName = courseName;
         try
         {
-            var course = CourseFile.Load(coursePath).ReadModel();
+            var course = CourseFile.Load(coursePath).ReadModel(outputDir);
             Holes = course.Holes.Select(h => h.Number).Order().ToList();
             Pins = Enumerable.Range(1, Math.Max(1, course.Holes.Select(h => h.Pins.Count).DefaultIfEmpty(1).Max())).ToList();
             // Shortest first in the file; the list reads from the back tee forward.
@@ -102,13 +102,12 @@ public partial class OverheadViewModel : ObservableObject
         {
             try
             {
-                var stamp = FileStamp.Read(_coursePath); var file = CourseFile.Load(_coursePath); var course = file.ReadModel();
-                course.NotWater = NotWaterMarks.Points(_outputDir);
+                var stamp = FileStamp.Read(_coursePath); var file = CourseFile.Load(_coursePath); var course = file.ReadModel(_outputDir);
                 var sheet = AssumptionSheet.Load(Path.Combine(SimFolder, "assumptions-confirmed.json"));
                 var holes = OverheadPlans.Build(course, file.Description, stamp, sheet, options, out var skipped, _cache, SimFolder, progress, cancel.Token);
                 string html = OverheadBuilder.Html(course, CourseName, holes, options, progress, cancel.Token);
                 string what = $"{OverheadBuilder.HolesText(holes.Select(h => h.Number).ToList())} ({tee}, pin {options.Pin}, {player})";
-                string path = Path.Combine(PageFolder, Safe($"{CourseName} - {what}") + $" {DateTime.Now:HHmmss}.html");
+                string path = Path.Combine(ScratchPages.Overhead, Safe($"{CourseName} - {what}") + $" {DateTime.Now:HHmmss}.html");
                 cancel.Token.ThrowIfCancellationRequested();
                 OverheadBuilder.Write(path, html);
                 Dispatcher.UIThread.Post(() =>

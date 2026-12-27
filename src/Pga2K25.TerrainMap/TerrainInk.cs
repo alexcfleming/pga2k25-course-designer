@@ -888,6 +888,28 @@ public abstract class TerrainInk : IDisposable
 
     protected static SKPaint Fill(SKColor c) => new() { Color = c, IsAntialias = true, Style = SKPaintStyle.Fill };
 
+    /// <summary>The text in lines no wider than <paramref name="width"/>, broken between words.</summary>
+    protected static IEnumerable<string> Wrap(string text, float size, SKTypeface face, float width)
+    {
+        foreach (var para in text.Replace("\r", "").Split('\n'))
+        {
+            var line = "";
+            foreach (var word in para.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string next = line.Length == 0 ? word : line + " " + word;
+                if (line.Length > 0 && Measure(next, size, face) > width) { yield return line; line = word; }
+                else line = next;
+            }
+            if (line.Length > 0) yield return line;
+        }
+    }
+
+    protected static float Measure(string text, float size, SKTypeface face)
+    {
+        using var font = new SKFont(face, size);
+        return font.MeasureText(text);
+    }
+
     protected void Text(SKCanvas canvas, string text, float x, float y, float size, SKTypeface face, SKColor color,
         SKTextAlign align = SKTextAlign.Left, SKColor? halo = null, float tracking = 0)
     {

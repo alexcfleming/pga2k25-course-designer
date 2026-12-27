@@ -76,18 +76,11 @@ public static class CourseHolesFile
     /// <summary>The course's hole entries, or empty ones when there's no file (or it can't be read).</summary>
     public static CourseHoles Load(string outputDir)
     {
-        string path = PathFor(outputDir);
-        if (!File.Exists(path)) return new CourseHoles();
-        try { return JsonSerializer.Deserialize<CourseHoles>(File.ReadAllText(path), Json) ?? new CourseHoles(); }
-        catch (JsonException) { return new CourseHoles(); }
+        return KeptFile.Read(PathFor(outputDir), t => JsonSerializer.Deserialize<CourseHoles>(t, Json)) ?? new CourseHoles();
     }
 
     public static void Save(string outputDir, CourseHoles holes)
     {
-        Directory.CreateDirectory(outputDir);
-        // Write beside and swap, so a crash mid-write can't lose the entries.
-        string path = PathFor(outputDir), tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(holes, Json));
-        File.Move(tmp, path, overwrite: true);
+        KeptFile.Write(PathFor(outputDir), JsonSerializer.Serialize(holes, Json));
     }
 }
