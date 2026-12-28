@@ -1,4 +1,5 @@
 using Pga2K25.CourseFormat;
+using Pga2K25.GreensBook;
 using SkiaSharp;
 
 namespace Pga2K25.Maps;
@@ -105,7 +106,7 @@ public sealed class ClubMapRenderer : IDisposable
         ribbons.AddRange(polys.Select(p => new Ribbon(p.Append(p[0]).ToList(), 50)));
         foreach (var h in layers.Holes.Where(h => h.Route.Count >= 2)) ribbons.Add(new Ribbon(h.Route, 70));
         var routes = layers.Holes.Where(h => h.Route.Count >= 1).Select(h => h.Route).ToList();
-        var discs = course.PlacedObjects.Where(o => Landscape.IsTree(o) || Landscape.IsBush(o))
+        var discs = course.AsPlanted().Where(o => Landscape.IsTree(o) || Landscape.IsBush(o))
             .Where(o => routes.Any(r => Near(r, o.Position, 90)))
             .Select(o => new Disc(o.Position, 6 + 3 * o.Scale)).ToList();
         if (polys.Count + ribbons.Count + discs.Count == 0) return [];
@@ -290,7 +291,7 @@ public sealed class ClubMapRenderer : IDisposable
         fw = null;
 
         // 5. Trees: clumps washed grey-green to dark, teal in places, with a scalloped pen outline.
-        var trees = _course.PlacedObjects.Where(o => Landscape.IsTree(o) || Landscape.IsBush(o))
+        var trees = _course.AsPlanted().Where(o => Landscape.IsTree(o) || Landscape.IsBush(o))
             .Select(o => (o.Position, Math.Max(U(2.6f), (3.2f + 2.0f * (float)o.Scale) * ppm))).ToList();
         var tm0 = Discs(trees, 0);
         var tm = cv.Map(i => tm0[i] * inside[i]);          // only the trees on the property

@@ -1,4 +1,5 @@
 using Pga2K25.CourseFormat;
+using Pga2K25.GreensBook;
 using SkiaSharp;
 
 namespace Pga2K25.Maps;
@@ -13,11 +14,11 @@ static class PlantSpots
     public static IEnumerable<(PlantKind Kind, SKPoint At, double Scale)> On(CourseModel course, MapProjection projection, int seed, params PlantKind[] kinds)
     {
         var rnd = new Random(seed);
-        foreach (var o in course.PlacedObjects)
-            if (PlantSpecies.Of(o.AssetPath) is { } s && kinds.Contains(s.Kind)) yield return (s.Kind, projection.Map(o.Position), o.Scale);
+        foreach (var o in course.AsPlanted())
+            if (o.Species is { } s && kinds.Contains(s.Kind)) yield return (s.Kind, projection.Map(o.Position), o.Scale);
         foreach (var g in course.PlacedClusters)
         {
-            if (PlantSpecies.Of(g.AssetPath) is not { } s || !kinds.Contains(s.Kind)) continue;
+            if (g.Species is not { } s || !kinds.Contains(s.Kind)) continue;
             for (int i = Math.Min(g.Count, MaxScatter); i > 0; i--)
             {
                 double a = rnd.NextDouble() * Math.PI * 2, d = Math.Sqrt(rnd.NextDouble()) * g.Radius;
@@ -26,7 +27,7 @@ static class PlantSpots
         }
         foreach (var area in course.PlacedAreas)
         {
-            if (PlantSpecies.Of(area.AssetPath) is not { } s || !kinds.Contains(s.Kind) || area.Outline.Count < 3) continue;
+            if (area.Species is not { } s || !kinds.Contains(s.Kind) || area.Outline.Count < 3) continue;
             double x0 = area.Outline.Min(p => p.X), x1 = area.Outline.Max(p => p.X), z0 = area.Outline.Min(p => p.Z), z1 = area.Outline.Max(p => p.Z);
             for (int want = Math.Min(area.EstimatedCount, MaxScatter), tries = want * 4; want > 0 && tries > 0; tries--)
             {

@@ -1,11 +1,16 @@
 using System.Runtime.CompilerServices;
+using Pga2K25.CourseFormat;
 
-namespace Pga2K25.CourseFormat;
+namespace Pga2K25.GreensBook;
 
 /// <summary>One tree or bush standing on the course.</summary>
 /// <param name="Placed">True for a plant placed singly, where the file puts it; false for one of a scatter group or a
 /// planted area, whose spot is made up (the game scatters them from a seed the file doesn't hold).</param>
-public sealed record PlantSpot(Vec2 At, double Scale, PlantSpecies Species, bool Placed);
+public sealed record PlantSpot(Vec2 At, double Scale, PlantSpecies Species, bool Placed)
+{
+    /// <summary>How far (m) a buried plant's foot is under the ground.</summary>
+    public double SunkMetres { get; init; }
+}
 
 /// <summary>
 /// Where every planted tree and bush stands: the ones placed singly, then the right number for each scatter group and
@@ -25,15 +30,15 @@ public static class PlantSpots
 
     /// <summary>How many trees and bushes the file holds or implies, before thinning.</summary>
     public static int InFile(CourseModel course) =>
-        course.PlacedObjects.Count(o => Woody(o.AssetPath) is not null)
-        + course.PlacedClusters.Where(c => Woody(c.AssetPath) is not null).Sum(c => c.Count)
-        + course.PlacedAreas.Where(a => Woody(a.AssetPath) is not null).Sum(a => a.EstimatedCount);
+        course.PlacedObjects.Count(o => Woody(o.Species) is not null)
+        + course.PlacedClusters.Where(c => Woody(c.Species) is not null).Sum(c => c.Count)
+        + course.PlacedAreas.Where(a => Woody(a.Species) is not null).Sum(a => a.EstimatedCount);
 
     public static IReadOnlyList<PlantSpot> Of(CourseModel course, int limit)
     {
         var plants = new List<PlantSpot>();
-        foreach (var o in course.PlacedObjects)
-            if (Woody(o.AssetPath) is { } s) plants.Add(new PlantSpot(o.Position, Math.Clamp(o.Scale, 0.3, 4), s, true));
+        foreach (var o in course.AsPlanted())
+            if (Woody(o.Species) is { } s) plants.Add(new PlantSpot(o.Position, o.Sunk?.Scale ?? Drawn(o.Scale), s, true) { SunkMetres = o.Sunk?.Metres ?? 0 });
 
         // Singles are kept whole; scatter is thinned evenly when the course holds more than the limit.
         int scattered = InFile(course) - plants.Count;
@@ -41,18 +46,18 @@ public static class PlantSpots
         var random = new Random(2025);
         foreach (var g in course.PlacedClusters)
         {
-            if (Woody(g.AssetPath) is not { } species) continue;
+            if (Woody(g.Species) is not { } species) continue;
             int n = (int)Math.Round(g.Count * keep);
             for (int i = 0; i < n; i++)
             {
                 double r = g.Radius * Math.Sqrt(random.NextDouble()), a = random.NextDouble() * Math.Tau;
-                plants.Add(new PlantSpot(g.Centre + new Vec2(Math.Cos(a) * r, Math.Sin(a) * r), 0.8 + 0.4 * random.NextDouble(), species, false));
+                plants.Add(new PlantSpot(g.Centre + new Vec2(Math.Cos(a) * r, Math.Sin(a) * r), (0.8 + 0.4 * random.NextDouble()) * species.Size, species, false));
             }
         }
         foreach (var area in course.PlacedAreas)
         {
             var o = area.Outline;
-            if (o.Count < 3 || Woody(area.AssetPath) is not { } species) continue;
+            if (o.Count < 3 || Woody(area.Species) is not { } species) continue;
             double x0 = o.Min(p => p.X), x1 = o.Max(p => p.X), z0 = o.Min(p => p.Z), z1 = o.Max(p => p.Z);
             int n = (int)Math.Round(area.EstimatedCount * keep);
             for (int i = 0, tries = 0; i < n && tries < n * 20; tries++)
@@ -60,11 +65,14 @@ public static class PlantSpots
                 var at = new Vec2(x0 + random.NextDouble() * (x1 - x0), z0 + random.NextDouble() * (z1 - z0));
                 if (!Geometry.Contains(o, at)) continue;
                 i++;
-                plants.Add(new PlantSpot(at, 0.8 + 0.4 * random.NextDouble(), species, false));
+                plants.Add(new PlantSpot(at, (0.8 + 0.4 * random.NextDouble()) * species.Size, species, false));
             }
         }
         return plants;
     }
 
-    static PlantSpecies? Woody(string assetPath) => PlantSpecies.Of(assetPath) is { Kind: PlantKind.Tree or PlantKind.Bush } s ? s : null;
+    /// <summary>A plant's size as it is drawn: very small and very large ones are held in.</summary>
+    public static double Drawn(double scale) => Math.Clamp(scale, 0.3, 4);
+
+    static PlantSpecies? Woody(PlantSpecies? species) => species is { Kind: PlantKind.Tree or PlantKind.Bush } s ? s : null;
 }

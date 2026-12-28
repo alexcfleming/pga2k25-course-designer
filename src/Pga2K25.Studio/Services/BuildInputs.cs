@@ -23,6 +23,7 @@ public static class BuildInputs
             Add(text, context.CoursePath);
             foreach (var file in SideFiles(context.OutputDir)) Add(text, file);
             Add(text, EstimateData.UserCostsPath);
+            Add(text, CourseFormat.PlantBook.UserPath);
             if (context.Extras.CardConfig is { } config && File.Exists(config))
             {
                 Add(text, config);

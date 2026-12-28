@@ -77,7 +77,7 @@ The clip's four sounds are recordings from Freesound, cut to one hit each (32 kH
 
 Not shown, or only roughly:
 
-- **The game's look.** Its tree models, grasses and lighting aren't available. Trees are three leafy stand-in shapes (broadleaf, conifer, bush; simpler ones beyond 160 m) sized from the plant's scale and tinted by species.
+- **The game's look.** Its tree models, grasses and lighting aren't available. Plants are five leafy stand-in shapes (broadleaf, conifer, and a spiky, a rounded and a twiggy bush; simpler ones beyond 160 m), sized from the plant's scale and the height in the [plant list](plant-list.md) and tinted by species. A buried tree shows only its top.
 - **Trees right beside the eye.** Anything of a tree within 20 m of the camera (3 m for a bush) is cut away, so a tee or green among trees still gives a clear view; the tree keeps its shadow.
 - **The course's grass and flowers** (the native grass up close is made up), and anything the game plants by itself (that vegetation isn't in the course file).
 - **Rocks, buildings and other props.**

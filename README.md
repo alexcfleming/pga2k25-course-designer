@@ -17,6 +17,7 @@ A custom Windows desktop application that analyses PGA TOUR 2K25 Course Designer
 - [Terrain map](docs/terrain-map.md): contour planning sheet of the plot with the routing as sticks and dots; terrain model notes and options.
 - [3D view](docs/3d-view.md): the terrain map's ground as a 3D model in Studio, or as one web page from the command line; what it shows and what it can't.
 - [Overhead playthrough](docs/overhead-playthrough.md): one hole or a run of holes played from straight above on a topographic map, in Studio or as one web page, with an MP4.
+- [Plant list](docs/plant-list.md): which plants are trees and which are bushes, how tall, exceptions for one course, and buried trees.
 - [View from the tee](docs/tee-view.md): what the game's tee camera sees of a sketched or built hole, with a pencil sketch of the view.
 - [Compare saves](docs/compare-saves.md): the ground raised and lowered between two saves of a course, hole by hole.
 - [Course Designer Studio](docs/studio.md): the desktop app, with a course library, a live terrain map, measurements, product viewers and builds.

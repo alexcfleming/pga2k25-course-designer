@@ -365,7 +365,7 @@ Until 7.1 the simulator only knew where shots land and finish, so a drive went s
 
 What counts as a tree:
 
-- Planted **trees**, not bushes (planting masses already play as scrub on the ground). Trees the game grows by itself aren't in the course file, so they aren't here.
+- Planted **trees**, not bushes, as the [plant list](plant-list.md) has them; a buried tree stands lower by as much as it is sunk, and one showing less than 10 ft counts as a bush (planting masses already play as scrub on the ground). Trees the game grows by itself aren't in the course file, so they aren't here.
 - The spots are the ones the 3D view draws (`PlantSpots`): single trees where the file has them, scatter groups and planted areas at made-up spots. The run's notes say how many of a hole's trees are at made-up spots.
 - Crowns have the 3D view's stand-in sizes times each plant's scale: a broadleaf reaches 4 m out from 3.8 to 10.6 m up, a conifer 3.1 m out from 2.3 to 13.4 m up.
 

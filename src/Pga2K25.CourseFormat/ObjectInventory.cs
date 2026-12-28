@@ -43,15 +43,19 @@ public static class ObjectInventory
         return "Other";
     }
 
+    /// <summary>As <see cref="KindOf(string)"/>, but trees and bushes as the plant list has them.</summary>
+    public static string KindOf(string assetPath, PlantSpecies? plant) =>
+        plant?.Kind switch { PlantKind.Tree => "Trees", PlantKind.Bush => "Bushes", _ => KindOf(assetPath) };
+
     /// <summary>How many of each kind, in <see cref="Kinds"/> order, leaving out kinds with none.</summary>
     public static IReadOnlyList<(string Kind, int Count)> Count(CourseModel course)
     {
         var counts = new Dictionary<string, int>();
-        void Add(string path, int n) { string k = KindOf(path); counts[k] = counts.GetValueOrDefault(k) + n; }
-        foreach (var o in course.PlacedObjects) Add(o.AssetPath, 1);
-        foreach (var c in course.PlacedClusters) Add(c.AssetPath, c.Count);
-        foreach (var a in course.PlacedAreas) Add(a.AssetPath, 1);
-        foreach (var p in course.ObjectPaths) Add(p.AssetPath, 1);
+        void Add(string path, PlantSpecies? plant, int n) { string k = KindOf(path, plant); counts[k] = counts.GetValueOrDefault(k) + n; }
+        foreach (var o in course.PlacedObjects) Add(o.AssetPath, o.Species, 1);
+        foreach (var c in course.PlacedClusters) Add(c.AssetPath, c.Species, c.Count);
+        foreach (var a in course.PlacedAreas) Add(a.AssetPath, a.Species, 1);
+        foreach (var p in course.ObjectPaths) Add(p.AssetPath, null, 1);
         return Kinds.Where(counts.ContainsKey).Select(k => (k, counts[k])).ToList();
     }
 

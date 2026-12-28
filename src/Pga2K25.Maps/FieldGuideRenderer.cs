@@ -1,4 +1,5 @@
 using Pga2K25.CourseFormat;
+using Pga2K25.GreensBook;
 using SkiaSharp;
 
 namespace Pga2K25.Maps;
@@ -130,7 +131,7 @@ public sealed class FieldGuideRenderer : IDisposable
         using (var t = Fill(Tree.WithAlpha(80)))
         {
             t.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 2 * Px);
-            foreach (var o in _course.PlacedObjects.Where(o => Landscape.IsTree(o) || Landscape.IsBush(o)))
+            foreach (var o in _course.AsPlanted().Where(o => Landscape.IsTree(o) || Landscape.IsBush(o)))
                 canvas.DrawCircle(Projection.Map(o.Position), (float)Math.Clamp(o.Scale * 1.8, 2, 6) * k, t);
         }
 

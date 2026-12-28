@@ -419,9 +419,12 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
   const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
   const trees = new THREE.Group();
   {
-    const counts = [0, 0, 0], P = S.plants;
-    for (let i = 0; i < P.length; i += 4) counts[S.species[P[i + 3]].shape]++;
-    const [close, distant] = plantShapes(), materials = plantMaterials();
+    // Shapes: 0 broadleaf, 1 conifer, 2 spiky bush, 3 rounded bush, 4 twiggy bush; then 5 and 6, a buried broadleaf and conifer.
+    const counts = [0, 0, 0, 0, 0, 0, 0], P = S.plants, sunk = new Map();
+    for (let i = 0; i < (S.sunk || []).length; i += 2) sunk.set(S.sunk[i], S.sunk[i + 1]);
+    const slot = n => { const s = S.species[P[n * 4 + 3]].shape; return s < 2 && sunk.has(n) ? s + 5 : s; };
+    for (let n = 0; n * 4 < P.length; n++) counts[slot(n)]++;
+    const [close, distant] = plantShapes().map(g => [...g, g[0], g[1]]), materials = plantMaterials();
     // Each shape is drawn by two meshes, full plants near the eye and simpler ones beyond FULL metres.
     const kindsOf = close.map((_, s) => {
       const n = counts[s], mesh = geo => { const m = new THREE.InstancedMesh(geo, materials[s], Math.max(1, n)); m.count = 0; m.castShadow = true; m.frustumCulled = false; if (n) trees.add(m); return m; };
@@ -430,14 +433,15 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
     const tints = S.species.map((sp, i) => {
       const a = hash(i * 7.3 + sp.name.length), b = hash(i * 3.1 + 11);
       return sp.shape === 1 ? new THREE.Color().setHSL(0.31 + 0.06 * a, 0.28 + 0.12 * b, 0.27 + 0.05 * a)
-           : sp.shape === 2 ? new THREE.Color().setHSL(0.20 + 0.06 * a, 0.36, 0.40 + 0.04 * b)
+           : sp.shape >= 2 ? bushColour(sp.name, sp.shape)
            : new THREE.Color().setHSL(0.22 + 0.08 * a, 0.36 + 0.12 * b, 0.36 + 0.07 * a);
     });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), col = new THREE.Color();
     for (let i = 0, n = 0; i < P.length; i += 4, n++) {
-      const sp = P[i + 3], set = kindsOf[S.species[sp].shape], k = P[i + 2] * (0.85 + 0.3 * hash(n * 1.7));
+      // A buried plant keeps its exact size, so that the top left showing is the top that was worked out.
+      const sp = P[i + 3], set = kindsOf[slot(n)], down = sunk.get(n) || 0, k = P[i + 2] * (down ? 1 : 0.85 + 0.3 * hash(n * 1.7));
       q.setFromAxisAngle(up, hash(n * 2.3 + 5) * Math.PI * 2);
-      m4.compose(at(P[i], P[i + 1], -0.15), q, sc.set(k, k * (0.9 + 0.25 * hash(n * 4.1)), k)).toArray(set.at, set.n * 16);
+      m4.compose(at(P[i], P[i + 1], -(down || 0.15)), q, sc.set(k, k * (down ? 1 : 0.9 + 0.25 * hash(n * 4.1)), k)).toArray(set.at, set.n * 16);
       col.copy(tints[sp]).offsetHSL(0.03 * (hash(n * 5.3) - 0.5), 0, 0.10 * (hash(n * 9.7) - 0.5)).toArray(set.tint, set.n++ * 3);
     }
     for (const set of kindsOf) for (const m of [set.near, set.far]) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, set.n) * 3), 3);

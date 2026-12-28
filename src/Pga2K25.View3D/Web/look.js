@@ -79,8 +79,9 @@
   }
 
   // Plants as crossed cards of leaves round a crown. The stand-in sizes are the old ones: a broadleaf crown about 4 m
-  // out and 11 m high at scale 1, a conifer 3 m and 13 m, a bush 1.3 m and 1.7 m. Each comes twice, the second with
-  // a third of the cards, for plants far from the eye.
+  // out and 11 m high at scale 1, a conifer 3 m and 13 m, a bush about 1.3 m and
+  // 1.8 m in one of three shapes: spiky (gorse, heather), rounded, or open and twiggy. Each comes twice, the second
+  // with a third of the cards, for plants far from the eye.
   function plantShapes() {
     const V = (x, y, z) => new THREE.Vector3(x, y, z);
     const build = (cards, trunk) => {
@@ -121,10 +122,39 @@
           conifer.push({ at: V(Math.cos(a) * q * 0.55, y - q * 0.12, Math.sin(a) * q * 0.55), core: V(0, y - 1.6, 0), w: (q * 0.42 + 0.25) * grow, h: q * 0.55 + (far ? 0.7 : 0.35), turn: 1.5708 - a, tilt: -0.95, s: 0.65 + 0.4 * f });
         }
       }
-      const bush = [...crown(V(0, 0.72, 0), 1.25, 0.95, 34, 0.46, 1.35), ...crown(V(0.55, 0.6, 0.4), 0.8, 0.7, 14, 0.38, 1.35)];
+      // Upright sprays from the ground, leaning out towards the edge; and a skirt of leaves that hides the foot.
+      const spray = (count, radius, height, size, wild) => {
+        const out = [], n = Math.ceil(count / few);
+        for (let i = 0; i < n; i++) {
+          const a = i * 2.39996 + rnd() * 0.5, q = Math.sqrt((i + 0.5) / n), r = radius * q * (0.8 + 0.35 * rnd()), tall = height * (1 - 0.42 * q * q) * (1 - wild / 2 + wild * rnd());
+          out.push({ at: V(Math.cos(a) * r, tall * 0.5, Math.sin(a) * r), core: V(0, -height * 0.25, 0), w: size * grow * (0.8 + 0.4 * rnd()), h: tall * 0.53,
+            turn: 1.5708 - a + (rnd() - 0.5) * 1.2, tilt: 0.18 + 0.4 * q * rnd(), s: 0.5 + 0.7 * rnd() });
+        }
+        return out;
+      };
+      const skirt = (radius, height, count, size) => {
+        const out = [], n = Math.ceil(count / few);
+        for (let i = 0; i < n; i++) {
+          const a = i * 2.39996, r = radius * (0.75 + 0.3 * rnd());
+          out.push({ at: V(Math.cos(a) * r, height * (0.12 + 0.3 * rnd()), Math.sin(a) * r), core: V(0, -0.3, 0), w: size * grow, h: size * grow * 0.8,
+            turn: 1.5708 - a + (rnd() - 0.5) * 0.8, tilt: -0.25, s: 0.5 + 0.25 * rnd() });
+        }
+        return out;
+      };
+      const spiky = [...spray(46, 1.35, 1.75, 0.42, 0.35), ...skirt(1.35, 1.7, 26, 0.42)];
+      const rounded = [...crown(V(0, 0.85, 0), 1.3, 1, 40, 0.42, 1.55), ...crown(V(0.6, 0.7, 0.45), 0.85, 0.85, 16, 0.36, 1.5),
+        ...crown(V(-0.6, 0.65, -0.4), 0.8, 0.8, 16, 0.36, 1.5), ...skirt(1.15, 1.2, 18, 0.4)];
+      const twiggy = spray(20, 1.35, 1.85, 0.7, 0.8);
       return [build(broad, new THREE.CylinderGeometry(0.22, 0.4, 6.4, far ? 4 : 7).translate(0, 3.2, 0)),
-              build(conifer, new THREE.CylinderGeometry(0.1, 0.32, 11, far ? 3 : 6).translate(0, 5.5, 0)), build(bush)];
+              build(conifer, new THREE.CylinderGeometry(0.1, 0.32, 11, far ? 3 : 6).translate(0, 5.5, 0)), build(spiky), build(rounded), build(twiggy)];
     });
+  }
+
+  // A bush's colour, by its name where it is known and by its shape where it isn't.
+  function bushColour(name, shape) {
+    const known = [['Gorse', 0.18, 0.42, 0.31], ['Nature Pack', 0.125, 0.5, 0.31], ['Heather', 0.9, 0.12, 0.34], ['Maple Red', 0.29, 0.4, 0.24], ['Winter', 0.09, 0.12, 0.36], ['Afghan', 0.095, 0.13, 0.4]];
+    const [, h, s, l] = known.find(k => name.includes(k[0])) || (shape === 4 ? known[5] : shape === 2 ? known[0] : ['', 0.25, 0.33, 0.27]);
+    return new THREE.Color().setHSL(h, s, l);
   }
 
   function plantMaterials() {
@@ -143,9 +173,30 @@
         g.strokeStyle = `rgb(${v * 0.93 | 0},${v | 0},${v * 0.9 | 0})`; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + (rnd() - 0.5 + x) * 34, Y + 10 + 22 * rnd()); g.stroke();
       }
     });
+    const spikes = sprite(256, (g, n) => {
+      g.lineWidth = 2.2;
+      const line = (x, y, X, Y) => { g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); };
+      for (let i = 0; i < 260; i++) {
+        const x = n * (0.2 + 0.6 * rnd()), y = n * (0.35 + 0.65 * rnd()), a = -1.57 + (rnd() - 0.5) * 1.5 + (x / n - 0.5) * 1.1, l = n * (0.1 + 0.16 * rnd()), v = 110 + 140 * rnd();
+        g.strokeStyle = `rgb(${v | 0},${v | 0},${v * 0.9 | 0})`; line(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l);
+        for (let k = 0; k < 5; k++) {
+          const t = l * (0.3 + 0.7 * rnd()), b = a + (rnd() - 0.5) * 2, X = x + Math.cos(a) * t, Y = y + Math.sin(a) * t;
+          line(X, Y, X + Math.cos(b) * 9, Y + Math.sin(b) * 9);
+        }
+      }
+    });
+    const twigs = sprite(256, (g, n) => {
+      const branch = (x, y, a, l, w, forks) => {
+        const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l, v = 120 + 90 * rnd();
+        g.strokeStyle = g.fillStyle = `rgb(${v | 0},${v * 0.94 | 0},${v * 0.86 | 0})`; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke();
+        if (forks < 1) for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(X + (rnd() - 0.5) * 12, Y + (rnd() - 0.5) * 12, 3.6, 2.2, rnd() * 3, 0, 6.283); g.fill(); }
+        else for (let i = 0; i < 3; i++) branch(X, Y, a + (rnd() - 0.5) * 1.25, l * (0.62 + 0.25 * rnd()), Math.max(1.6, w * 0.68), forks - 1);
+      };
+      for (let i = 0; i < 7; i++) branch(n * (0.36 + 0.28 * rnd()), n * 0.99, -1.57 + (i - 3) * 0.2 + (rnd() - 0.5) * 0.2, n * 0.25, 4, 4);
+    });
     // A tee or a green among trees would put the camera inside a crown: a tree is cut away within 20 m of the eye, a
-    // bush within 3 m (they still cast their shadows).
-    return [[leaves, 20], [needles, 20], [leaves, 3]].map(([map, clear]) => {
+    // bush within 3 m (they still cast their shadows). The last two are for buried trees, whose tops stand as low as a bush.
+    return [[leaves, 20], [needles, 20], [spikes, 3], [leaves, 3], [twigs, 3], [leaves, 3], [needles, 3]].map(([map, clear]) => {
       const m = new THREE.MeshLambertMaterial({ vertexColors: true, map, alphaTest: 0.5, side: THREE.DoubleSide });
       m.onBeforeCompile = shader => {
         shader.fragmentShader = shader.fragmentShader

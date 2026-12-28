@@ -760,28 +760,28 @@ public sealed class StoneEaglePlateRenderer : IPlateRenderer
         /// </summary>
         List<(SKPoint At, float Scale, TreeForm Form)> Plants(PlantKind kind)
         {
-            var plants = (kind == PlantKind.Tree ? _a.Trees : _a.Scrub).Select(p => (Projection.Pixel(p.Position), (float)p.Scale, Form(p.AssetPath))).ToList();
-            static TreeForm Form(string path) => PlantSpecies.Of(path)?.Form ?? TreeForm.Broadleaf;
-            bool Kind(string path) => PlantSpecies.Of(path)?.Kind == kind;
+            var plants = (kind == PlantKind.Tree ? _a.Trees : _a.Scrub).Select(p => (Projection.Pixel(p.Position), (float)p.Scale, Form(p.Species))).ToList();
+            static TreeForm Form(PlantSpecies? plant) => plant?.Form ?? TreeForm.Broadleaf;
+            bool Kind(PlantSpecies? plant) => plant?.Kind == kind;
             void Fill(Vec2 at, TreeForm form)
             {
                 var p = Projection.Pixel(at); float scale = Next(0.8f, 1.3f);
                 if (OnPaper(p, 0) && At(_turf, p) < 0.1f && At(_water, p) < 0.1f) plants.Add((p, scale, form));
             }
-            foreach (var g in _a.PlantGroups.Where(g => Kind(g.AssetPath)))
+            foreach (var g in _a.PlantGroups.Where(g => Kind(g.Species)))
                 for (int i = 0; i < Math.Min(g.Count, 5000); i++)
                 {
                     double turn = _rng.NextDouble() * Math.Tau, r = g.Radius * Math.Sqrt(_rng.NextDouble());
-                    Fill(g.Centre + new Vec2(Math.Cos(turn) * r, Math.Sin(turn) * r), Form(g.AssetPath));
+                    Fill(g.Centre + new Vec2(Math.Cos(turn) * r, Math.Sin(turn) * r), Form(g.Species));
                 }
-            foreach (var area in _a.PlantedAreas.Where(g => Kind(g.AssetPath)))
+            foreach (var area in _a.PlantedAreas.Where(g => Kind(g.Species)))
             {
                 double x0 = area.Outline.Min(p => p.X), x1 = area.Outline.Max(p => p.X), z0 = area.Outline.Min(p => p.Z), z1 = area.Outline.Max(p => p.Z);
                 int n = (int)Math.Min(20000, (x1 - x0) * (z1 - z0) * Math.Min(area.FillPerSquareMetre, 1 / 9.0));
                 for (int i = 0; i < n; i++)
                 {
                     var p = new Vec2(x0 + _rng.NextDouble() * (x1 - x0), z0 + _rng.NextDouble() * (z1 - z0));
-                    if (Geometry.Contains(area.Outline, p)) Fill(p, Form(area.AssetPath));
+                    if (Geometry.Contains(area.Outline, p)) Fill(p, Form(area.Species));
                 }
             }
             return plants;

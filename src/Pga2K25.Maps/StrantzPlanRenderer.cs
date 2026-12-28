@@ -322,9 +322,9 @@ public sealed partial class StrantzPlanRenderer : IDisposable
     Mask DrawWoods(SKCanvas canvas)
     {
         bool Near(PlacedObject o) => _holes.Count == 0 || _layers.DistanceToPlay(o.Position) < WoodsReachMetres;
-        var plants = _course.PlacedObjects.Where(Landscape.IsTree).Where(Near).ToList();
+        var plants = _course.AsPlanted().Where(Landscape.IsTree).Where(Near).ToList();
         var trees = plants.Select(o => (At: Projection.Map(o.Position), o.Scale)).OrderBy(t => t.At.Y).ThenBy(t => t.At.X).ToList();
-        if (plants.Count < OcmPlanRenderer.FewTrees) plants.AddRange(_course.PlacedObjects.Where(Landscape.IsBush).Where(Near));
+        if (plants.Count < OcmPlanRenderer.FewTrees) plants.AddRange(_course.AsPlanted().Where(Landscape.IsBush).Where(Near));
         var masses = plants.Count == 0 ? [] : ShapeMerger.Merge([], [], plants.Select(o => new Disc(o.Position, 4)).ToList(), closeRadius: 6, smooth: 2, cell: 2)
             .Where(r => Geometry.Area(r) > SmallestWoodSquareMetres).ToList();
         var rings = Rings(masses, 1.1f);

@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Pga2K25.CourseFormat;
+using Pga2K25.GreensBook;
 using Pga2K25.TerrainMap;
 using Pga2K25.View3D;
 

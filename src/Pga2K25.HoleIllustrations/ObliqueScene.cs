@@ -396,20 +396,20 @@ public sealed class ObliqueScene
     List<Plant> FindPlants(Random rnd)
     {
         var all = new List<Plant>();
-        void Add(Vec2 at, string path, double scale)
+        void Add(Vec2 at, PlantSpecies? plant, double scale)
         {
-            if (PlantSpecies.Of(path) is not { Kind: PlantKind.Tree or PlantKind.Bush } s) return;
+            if (plant is not { Kind: PlantKind.Tree or PlantKind.Bush } s) return;
             var (u, v) = Local(at);
             if (FadeAt(u, v) <= .3f || SurfaceAt(u, v) is not (Ground.Native or Ground.Rough or Ground.Waste)) return;
             float r = (float)((s.Kind == PlantKind.Tree ? 4.2 : 1.7) * Math.Clamp(scale, .6, 1.6));
             all.Add(new Plant(u, v, r, s.Kind == PlantKind.Bush ? PlantShape.Bush : s.Form == TreeForm.Conifer ? PlantShape.Conifer : PlantShape.Broadleaf, rnd.Next()));
         }
-        foreach (var p in _a.Trees.Concat(_a.Scrub)) Add(p.Position, p.AssetPath, p.Scale);
+        foreach (var p in _a.Trees.Concat(_a.Scrub)) Add(p.Position, p.Species, p.Scale);
         foreach (var g in _a.PlantGroups)
             for (int i = 0; i < g.Count; i++)
             {
                 double turn = rnd.NextDouble() * Math.Tau, out_ = g.Radius * Math.Sqrt(rnd.NextDouble());
-                Add(g.Centre + new Vec2(Math.Cos(turn) * out_, Math.Sin(turn) * out_), g.AssetPath, .8 + rnd.NextDouble() * .5);
+                Add(g.Centre + new Vec2(Math.Cos(turn) * out_, Math.Sin(turn) * out_), g.Species, .8 + rnd.NextDouble() * .5);
             }
         foreach (var area in _a.PlantedAreas)
         {
@@ -419,7 +419,7 @@ public sealed class ObliqueScene
             for (int i = 0; i < n; i++)
             {
                 var p = new Vec2(x0 + rnd.NextDouble() * (x1 - x0), z0 + rnd.NextDouble() * (z1 - z0));
-                if (Geometry.Contains(area.Outline, p)) Add(p, area.AssetPath, .8 + rnd.NextDouble() * .5);
+                if (Geometry.Contains(area.Outline, p)) Add(p, area.Species, .8 + rnd.NextDouble() * .5);
             }
         }
         // Biggest first; a plant mostly inside another's crown is dropped (looked up by 10 m squares).

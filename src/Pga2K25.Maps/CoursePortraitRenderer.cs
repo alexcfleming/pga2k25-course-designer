@@ -1,4 +1,5 @@
 using Pga2K25.CourseFormat;
+using Pga2K25.GreensBook;
 using SkiaSharp;
 
 namespace Pga2K25.Maps;
@@ -306,7 +307,7 @@ public sealed class CoursePortraitRenderer : IDisposable
             PaintOver(Lines(_layers.WaterWalls.Select(w => ((IReadOnlyList<Vec2>)w.Append(w[0]).ToList(), K(3.5f))), K(0.6f)), "#4e4a3e", 0.85f);
 
         // 7. Bush and tree masses (soft shadow, dark body, sunlit rim) and rocks.
-        var bushes = _course.PlacedObjects.Where(o => Landscape_IsTreeOrBush(o))
+        var bushes = _course.AsPlanted().Where(o => Landscape_IsTreeOrBush(o))
             .Select(o => (o.Position, Math.Max(K(1.6f), 2.2f * (float)o.Scale * S)));
         var bm = Clip(Discs(bushes, K(1)), inside);
         var shadowed = cv.Shift(cv.Blur(bm, K(3)), (int)Math.Round(K(3)), (int)Math.Round(K(4)));

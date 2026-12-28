@@ -77,10 +77,10 @@ public sealed partial class SitePlanRenderer : IDisposable
 
         using (var mown = masks.Mown.Outline())
             _paint = new PaintedLand(Page, p => field.Sample(Projection.Unmap(p)), _land, mown, _rough,
-                _course.PlacedObjects.Where(Landscape.IsBush).Select(o => Projection.Map(o.Position)), Projection.PointsPerMetre);
+                _course.AsPlanted().Where(Landscape.IsBush).Select(o => Projection.Map(o.Position)), Projection.PointsPerMetre);
         // Trees stand on the painted land, not out on the bare paper past its ragged edge.
         var painted = _paint.Painted();
-        var trees = _course.PlacedObjects.Where(Landscape.IsTree).Where(o => Shown(o.Position)).Select(o => Projection.Map(o.Position)).Where(p => painted(p) > 0.6f).OrderBy(p => p.Y).ThenBy(p => p.X).ToList();
+        var trees = _course.AsPlanted().Where(Landscape.IsTree).Where(o => Shown(o.Position)).Select(o => Projection.Map(o.Position)).Where(p => painted(p) > 0.6f).OrderBy(p => p.Y).ThenBy(p => p.X).ToList();
         TreeCount = trees.Count;
         _trees = InkedClumps(trees);
 

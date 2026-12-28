@@ -1,4 +1,5 @@
 using Pga2K25.CourseFormat;
+using Pga2K25.GreensBook;
 
 namespace Pga2K25.TerrainMap;
 
@@ -52,10 +53,10 @@ public sealed class Planting
     {
         ClearedTrees = MapEditShapes.Outlines(course.ClearTrees),
         ClearedDetail = MapEditShapes.Outlines(course.ClearDetail),
-        Singles = course.PlacedObjects.Select(o => PlantSpecies.Of(o.AssetPath) is { } s ? new Single(o.Position, o.Scale, s) : null)
+        Singles = course.AsPlanted().Select(o => o.Species is { } s ? new Single(o.Position, o.Scale, s) : null)
             .OfType<Single>().ToList(),
-        Groups = course.PlacedClusters.Select(c => PlantSpecies.Of(c.AssetPath) is { } s ? new Group(c, s) : null).OfType<Group>().ToList(),
-        Areas = course.PlacedAreas.Select(a => PlantSpecies.Of(a.AssetPath) is { } s ? new Area(a, s) : null).OfType<Area>().ToList(),
+        Groups = course.PlacedClusters.Select(c => c.Species is { } s ? new Group(c, s) : null).OfType<Group>().ToList(),
+        Areas = course.PlacedAreas.Select(a => a.Species is { } s ? new Area(a, s) : null).OfType<Area>().ToList(),
         // Native water is an object path too (GeneratedRiverSetupPrefab), and is drawn as water.
         Walls = course.ObjectPaths.Where(p => p.AssetPath.Contains("/Walls/") && !p.AssetPath.Contains("River", StringComparison.OrdinalIgnoreCase))
             .Select(p => new Wall(p.Points, p.AssetPath.Contains("Fence", StringComparison.OrdinalIgnoreCase))).ToList(),

@@ -24,19 +24,19 @@ public static class HoleNotes
     const double InPlayMetres = 35;
 
     static readonly object Gate = new();
-    static (string Source, IReadOnlyList<Vec2> Dry, IReadOnlyList<HoleNote> Notes)? _last;
+    static (string Source, IReadOnlyList<Vec2> Dry, PlantBook Plants, IReadOnlyList<HoleNote> Notes)? _last;
 
     /// <summary>
     /// The notes for every hole. The last course's are kept, so the hole data card and Studio's course settings page
-    /// read a save once between them; a course saved again or marked dry somewhere new is read afresh.
+    /// read a save once between them; a course saved again or marked dry somewhere new, or read with a changed plant list, is read afresh.
     /// </summary>
     public static IReadOnlyList<HoleNote> For(CourseModel course, IProgress<string>? log = null)
     {
         lock (Gate)
         {
-            if (course.SourceHash.Length > 0 && _last is { } last && last.Source == course.SourceHash && last.Dry.SequenceEqual(course.NotWater)) return last.Notes;
+            if (course.SourceHash.Length > 0 && _last is { } last && last.Source == course.SourceHash && last.Dry.SequenceEqual(course.NotWater) && last.Plants == course.Plants) return last.Notes;
             var (notes, whole) = Read(course, log);
-            if (whole && course.SourceHash.Length > 0) _last = (course.SourceHash, course.NotWater.ToList(), notes);
+            if (whole && course.SourceHash.Length > 0) _last = (course.SourceHash, course.NotWater.ToList(), course.Plants, notes);
             return notes;
         }
     }
