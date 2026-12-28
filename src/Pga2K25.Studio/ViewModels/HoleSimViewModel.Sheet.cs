@@ -55,11 +55,10 @@ public partial class HoleSimViewModel
         int current = _model?.Number ?? 0;
         foreach (var s in sheets)
             BuiltSheets.Add(new BuiltSheetRow(s, s.Hole == current, savedUtc is { } t && s.BuiltUtc < t, OpenBuiltSheet));
-        int holes = sheets.Select(s => s.Hole).Distinct().Count();
         int total = _course?.Holes.Count ?? 0;
         BuiltSheetsSummary = sheets.Count == 0
             ? "No strategy sheets built yet for this course."
-            : $"{holes} of {total} holes have a sheet" + (sheets.Count > holes ? $" ({sheets.Count} sheets with wind versions)" : "") + $". Saved in {StrategySheetFiles.Folder(_outputDir)}";
+            : $"{StrategySheetFiles.CountText(sheets, total)}. Saved in {StrategySheetFiles.Folder(_outputDir)}";
     }
 
     void OpenBuiltSheet(BuiltSheetRow row) => SheetStatus = ShellOpen.Open(row.Path) ?? $"Opened {Path.GetFileName(row.Path)}";
@@ -151,7 +150,7 @@ public partial class HoleSimViewModel
     }
 }
 
-/// <summary>A row of the built-sheets list: "Hole 3 · calm · built 9 Dec, 14:02", with Open PDF.</summary>
+/// <summary>A row of the built-sheets list: "Hole 3 · calm · built 9 Dec, 14:02", with Open PDF. A Fried Egg sheet has its own row under the sheet it was built with.</summary>
 public sealed class BuiltSheetRow
 {
     readonly BuiltSheet sheet; readonly bool isCurrentHole, beforeLastSave;
@@ -164,7 +163,7 @@ public sealed class BuiltSheetRow
 
     public int Hole => sheet.Hole;
     public string Path => sheet.Path;
-    public string Title => $"Hole {sheet.Hole}" + (isCurrentHole ? " (this hole)" : "");
+    public string Title => $"Hole {sheet.Hole}" + (sheet.IsFriedEgg ? " · Fried Egg sheet" : "") + (isCurrentHole ? " (this hole)" : "");
     public string Detail => (sheet.IsCalm ? "calm" : $"wind: {sheet.Wind}") + $" · built {sheet.BuiltUtc.ToLocalTime():d MMM, HH:mm}";
     public bool BeforeLastSave => beforeLastSave;
     public string BeforeLastSaveText => "built before the course's last save";

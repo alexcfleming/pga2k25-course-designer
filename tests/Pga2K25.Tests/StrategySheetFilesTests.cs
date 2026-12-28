@@ -1,5 +1,6 @@
 using Pga2K25.HoleSim;
 using Pga2K25.StrategySheet;
+using Pga2K25.Studio.ViewModels;
 using Xunit;
 
 namespace Pga2K25.Tests;
@@ -43,20 +44,48 @@ public class StrategySheetFilesTests
         => Assert.Empty(StrategySheetFiles.List(Path.Combine(Path.GetTempPath(), "no-such-" + Guid.NewGuid().ToString("N"))));
 
     [Fact]
-    public void The_Fried_Egg_sheet_sits_beside_the_strategy_sheet_and_is_not_listed_as_one()
+    public void Fried_Egg_sheets_are_listed_after_the_strategy_sheet_they_were_built_with()
     {
         string root = Path.Combine(Path.GetTempPath(), "sheetfiles-" + Guid.NewGuid().ToString("N"));
         try
         {
-            Directory.CreateDirectory(StrategySheetFiles.Folder(root));
-            File.WriteAllText(StrategySheetFiles.PathFor(root, 4, WindSetting.Calm), "pdf");
-            string fe = StrategySheetFiles.FriedEggPathFor(root, 4, WindSetting.Calm);
-            File.WriteAllText(fe, "pdf");
+            var gust = WindSetting.Toward(45, 12, "M");
+            string fe = StrategySheetFiles.FriedEggPathFor(root, 4, WindSetting.Calm), feWind = StrategySheetFiles.FriedEggPathFor(root, 4, gust);
             Assert.EndsWith("H04 strategy sheet - Fried Egg.pdf", fe);
-            Assert.Equal(StrategySheetFiles.Folder(root), Path.GetDirectoryName(fe));
-            Assert.Single(StrategySheetFiles.List(root));
+            Directory.CreateDirectory(StrategySheetFiles.Folder(root));
+            foreach (var p in new[] { feWind, fe, StrategySheetFiles.PathFor(root, 4, gust), StrategySheetFiles.PathFor(root, 4, WindSetting.Calm) })
+                File.WriteAllText(p, "pdf");
+
+            var list = StrategySheetFiles.List(root);
+
+            Assert.Equal([(null, false), (null, true), (gust.Label, false), (gust.Label, true)], list.Select(s => (s.Wind, s.IsFriedEgg)).ToList());
+            Assert.Equal(fe, list[1].Path);
+            Assert.Equal(feWind, list[3].Path);
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void A_Fried_Egg_row_says_so_and_opens_its_own_pdf()
+    {
+        string? opened = null;
+        var row = new BuiltSheetRow(new BuiltSheet(12, null, "H12 strategy sheet - Fried Egg.pdf", DateTime.UtcNow, IsFriedEgg: true), true, false, r => opened = r.Path);
+        Assert.Equal("Hole 12 · Fried Egg sheet (this hole)", row.Title);
+        row.OpenCommand.Execute(null);
+        Assert.Equal("H12 strategy sheet - Fried Egg.pdf", opened);
+        Assert.Equal("Hole 12 (this hole)", new BuiltSheetRow(new BuiltSheet(12, null, "x.pdf", DateTime.UtcNow), true, false, _ => { }).Title);
+    }
+
+    [Fact]
+    public void The_built_sheets_count_names_only_the_extra_kinds_that_are_there()
+    {
+        static BuiltSheet S(int hole, string? wind = null, bool fe = false) => new(hole, wind, "x.pdf", DateTime.UtcNow, fe);
+        Assert.Equal("1 of 18 holes has a sheet", StrategySheetFiles.CountText([S(4)], 18));
+        Assert.Equal("2 of 18 holes have a sheet", StrategySheetFiles.CountText([S(4), S(7, "SSE")], 18));
+        Assert.Equal("1 of 18 holes has a sheet (2 PDFs, counting wind versions)", StrategySheetFiles.CountText([S(4), S(4, "SSE")], 18));
+        Assert.Equal("2 of 18 holes have a sheet (3 PDFs, counting Fried Egg sheets)", StrategySheetFiles.CountText([S(4), S(7), S(7, fe: true)], 18));
+        Assert.Equal("1 of 18 holes has a sheet (4 PDFs, counting wind versions and Fried Egg sheets)",
+            StrategySheetFiles.CountText([S(4), S(4, fe: true), S(4, "SSE"), S(4, "SSE", true)], 18));
     }
 
     [Fact]
