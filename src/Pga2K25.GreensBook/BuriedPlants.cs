@@ -23,13 +23,13 @@ public static class BuriedPlants
     /// <summary>The largest a buried top is drawn on the maps, as a bush's size.</summary>
     const double LargestTop = 1.3;
 
-    static readonly ConditionalWeakTable<CourseModel, IReadOnlyList<PlacedObject>> Known = new();
+    static readonly ConditionalWeakTable<IReadOnlyList<PlacedObject>, IReadOnlyList<PlacedObject>> Known = new();
 
     /// <summary>
     /// The course's placed objects with every tree and bush as it shows: buried ones marked and cut down, and all of them
-    /// at the plant list's size. Everything else is passed through. Worked out once per course.
+    /// at the plant list's size. Everything else is passed through. Worked out once per list of objects.
     /// </summary>
-    public static IReadOnlyList<PlacedObject> AsPlanted(this CourseModel course) => Known.GetValue(course, Build);
+    public static IReadOnlyList<PlacedObject> AsPlanted(this CourseModel course) => Known.GetValue(course.PlacedObjects, _ => Build(course));
 
     static bool Woody(PlacedObject o) => o.Species is { Kind: PlantKind.Tree or PlantKind.Bush };
 
