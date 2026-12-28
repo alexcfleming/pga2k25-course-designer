@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -221,6 +222,27 @@ public partial class TerrainView : UserControl
     void RotateLeft_Click(object? sender, RoutedEventArgs e) => _map.RotateBy(-15);
     void RotateRight_Click(object? sender, RoutedEventArgs e) => _map.RotateBy(15);
     void NorthUp_Pressed(object? sender, PointerPressedEventArgs e) => _map.NorthUp();
+
+    /// <summary>Puts the picture on the clipboard as a file and as an image, so it pastes into a chat, an email or a document.</summary>
+    async void CopySharePicture_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_vm is not { SharePicturePath: { } path } vm || TopLevel.GetTopLevel(this) is not { Clipboard: { } clipboard } top) return;
+        try
+        {
+            var item = new DataTransferItem();
+            if (await top.StorageProvider.TryGetFileFromPathAsync(path) is { } file) item.SetFile(file);
+            item.SetBitmap(new Bitmap(new MemoryStream(await File.ReadAllBytesAsync(path))));
+            var data = new DataTransfer();
+            data.Add(item);
+            await clipboard.SetDataAsync(data);
+            vm.SharePictureCopied();
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+            vm.SharePictureError = $"The picture could not be copied: {ex.Message}";
+        }
+    }
 
     async void ImportScans_Click(object? sender, RoutedEventArgs e)
     {

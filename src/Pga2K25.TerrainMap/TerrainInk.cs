@@ -264,6 +264,31 @@ public abstract class TerrainInk : IDisposable
         return Hypsometric[^1].C;
     }
 
+    /// <summary>Clubhouse and other landmarks, named beside their mark.</summary>
+    protected void DrawLandmarks(SKCanvas canvas, TerrainSurvey s, MapProjection p, List<SKPoint[]> routes, List<SKRect> obstacles)
+    {
+        float u = _u;
+        using var ink = Fill(Ink);
+        using var ring = Stroke(Paper, 0.8f * u);
+        foreach (var lm in s.Landmarks)
+        {
+            var at = p.Map(lm.Position);
+            if (lm.Minor)
+            {
+                canvas.DrawCircle(at, 1.6f * u, ink);
+                if (lm.Label.Length > 0)
+                    Text(canvas, lm.Label, at.X + 3 * u, at.Y + 2 * u, 5.4f * u, _sansItalic, Ink, halo: Paper);
+                continue;
+            }
+            var box = new SKRect(at.X - 2.6f * u, at.Y - 2.6f * u, at.X + 2.6f * u, at.Y + 2.6f * u);
+            canvas.DrawRect(box, ink);
+            canvas.DrawRect(box, ring);
+            obstacles.Add(box);
+            PlaceText(canvas, lm.Label, at, 5 * u, 6.6f * u, _sansBoldItalic, Ink, routes.Count > 0 ? routes : [[at, at]], obstacles,
+                preferred: new SKPoint(1, 0));
+        }
+    }
+
     protected void DrawFeatures(SKCanvas canvas, TerrainSurvey s, MapProjection p)
     {
         var L = s.Layers;

@@ -124,6 +124,17 @@ Because the sketch is tied to the ground, it stays put if the map's area or the 
   - the ⟲ ⟳ buttons turn it 15°
   - the north arrow shows north; click it to turn north up
 
+## A picture to share
+
+**Make a picture to share**, on the Hole sketches card, draws the whole course with every hole's sketch on the terrain as one JPG, for sending to someone while the course is still being designed (`SharePicture`).
+
+- It follows the live map: the shading, the *Surfaces* and planting layers, the sketch colours (*By type*, *By hole* or *Plain*), the opacity, shot lines and raw pencil. Every sketch is on it, even with the map set to *This hole* or *Off*.
+- The grid, hilltops, notes and small routing labels are left off. Each hole has a badge by its back tee with its number, par and yards, placed where it covers the least of the drawing.
+- It shows the routing and everything drawn, with 60 m round it, and carries the course's name, *Work in progress*, the date, a key and a scale.
+- About 4,000 px on the map's longer side and never over 6 MB, so it can be emailed.
+- Saved as `<output folder>/<course> - Share Picture.jpg`. Making another replaces it.
+- **Copy** puts it on the clipboard both as a file and as an image. **Open** and **Show in folder** do as they say.
+
 ## Check the sketches (7.9.1)
 
 After an import, **Check sketches** above the map goes through the shapes the import guessed at (`SketchReview`). A shape is a guess when the drawing didn't say outright what it is: no cross, scallops or letters in it, a gap that was closed, or signs that disagree. The import keeps its reasons with each shape (`SketchWhy`), and the question gives them.
@@ -155,6 +166,7 @@ Numbers on the map match the list; pick a line to zoom to it. **Pin these as bui
 
 - `SheetScan` (`src/Pga2K25.TerrainMap`): frame finding, straightening, normalising, pencil and matching.
 - `SketchReview`: what to ask about after an import. `Pga2K25.TeeView/SketchComparison`: the drawing against the built hole.
+- `SharePicture`: the one picture of every sketch on the terrain. `SketchColours`: the sketches' colours, shared with the live map.
 - `SheetCode`: the code on a sheet, with its error correction, and finding it on a scan.
 - `PenSheet`: a pen sheet's ink, lines, marks and shapes.
 - `SketchFairways`: fairways across all the sheets, shared ones included. `SheetFairways`: each sheet's own pieces, and the shape round a click.

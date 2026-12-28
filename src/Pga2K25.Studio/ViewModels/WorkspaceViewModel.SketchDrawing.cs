@@ -17,7 +17,7 @@ namespace Pga2K25.Studio.ViewModels;
 public partial class WorkspaceViewModel
 {
     const string DrawnLine = "Drawn line", OutOfBoundsName = "Out of bounds";
-    static readonly Color BoundaryColour = Color.Parse("#C81E1E"), SelectedColour = Color.Parse("#E8590C");
+    static readonly Color BoundaryColour = ToColour(SketchColours.OutOfBounds), SelectedColour = Color.Parse("#E8590C");
     /// <summary>A click within this many screen pixels of a line picks it, if the line is at least so many metres long.</summary>
     const double LineWithin = 7, LineAtLeast = 40;
     /// <summary>How near a pen line a drawn point must be to snap to it (screen pixels, and never more than so many metres).</summary>
