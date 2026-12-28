@@ -42,8 +42,9 @@ public sealed record SketchLines
 /// <summary>
 /// One traced line: X, Z, X, Z … metres. <see cref="Construction"/>: a shot line, aim point, letter or hatching.
 /// <see cref="Fine"/>: drawn on the green detail, several times the strip's scale, so it is fine work on the ground.
+/// <see cref="Boundary"/>: out of bounds, or the letters that say so (<see cref="OutOfBounds"/>); <see cref="Picked"/> when that was set by hand.
 /// </summary>
-public sealed record SketchLine(bool Construction, double[] Xz, bool Fine = false);
+public sealed record SketchLine(bool Construction, double[] Xz, bool Fine = false, bool Boundary = false, bool Picked = false);
 
 /// <summary>
 /// One closed shape, its outline as X, Z, X, Z … metres. <see cref="Kind"/> is one of <see cref="SketchKinds"/>, read from
@@ -172,6 +173,61 @@ public static class HoleSketches
         return true;
     }
 
+    /// <summary>Sets by hand whether a line on a hole's sheet is out of bounds. False when the line is no longer there.</summary>
+    public static bool SetBoundary(string folder, int hole, SketchLine line, bool boundary)
+    {
+        if (Load(folder).Sheets.FirstOrDefault(s => s.Hole == hole) is not { Lines.Length: > 0 } sheet) return false;
+        string path = Path.Combine(folder, sheet.Lines);
+        if (LoadLines(path) is not { } lines || lines.Lines.FindIndex(l => l.Xz.AsSpan().SequenceEqual(line.Xz)) is not (>= 0 and var i)) return false;
+        lines.Lines[i] = lines.Lines[i] with { Boundary = boundary, Picked = true };
+        WriteLines(path, lines);
+        return true;
+    }
+
+    /// <summary>Finds the fairways again from the saved sheets, after something was set by hand. <paramref name="play"/>: each hole's back tee, aim points and green.</summary>
+    public static void FindFairways(string folder, IReadOnlyDictionary<int, IReadOnlyList<Vec2>> play) => Save(folder, WithFairways(Load(folder), folder, play, out _));
+
+    /// <summary>The same, with the lines of play read from the course as it is now.</summary>
+    public static void FindFairways(string folder, string coursePath) => FindFairways(folder, PlayOf(Maps.CourseLayers.From(CourseFile.Load(coursePath).ReadModel())));
+
+    /// <summary>Each hole's line of play: back tee, aim points, green.</summary>
+    public static Dictionary<int, IReadOnlyList<Vec2>> PlayOf(Maps.CourseLayers layers) =>
+        layers.Holes.GroupBy(o => o.Hole.Number).ToDictionary(g => g.Key, g => (IReadOnlyList<Vec2>)[g.First().BackTee, .. g.First().Route]);
+
+    /// <summary>
+    /// The out-of-bounds lines marked, greens parted from their approaches, and the fairways found, from every saved sheet
+    /// together. A hole with a fairway found so doesn't need the one closed on its own sheet.
+    /// </summary>
+    static HoleSketchSet WithFairways(HoleSketchSet set, string folder, IReadOnlyDictionary<int, IReadOnlyList<Vec2>> play, out Dictionary<int, SketchLines> sheets)
+    {
+        var saved = set.Sheets.Where(s => s.Lines.Length > 0).Select(s => (s.Hole, File: Path.Combine(folder, s.Lines), Lines: LoadLines(Path.Combine(folder, s.Lines))))
+            .Where(s => s.Lines is not null).ToList();
+        sheets = OutOfBounds.Mark(saved.ToDictionary(s => s.Hole, s => s.Lines!));
+        foreach (int hole in sheets.Keys.Where(play.ContainsKey).ToList())
+            sheets[hole] = SketchFairways.PartGreens(sheets[hole], play[hole], play.Where(p => p.Key != hole).Select(p => p.Value[^1]));
+        var fairways = SketchFairways.Find(sheets, play);
+        set = set with { Fairways = KeepPicked(fairways, set.Fairways) };
+        foreach (var (hole, file, _) in saved)
+        {
+            sheets[hole].Shapes.RemoveAll(s => !s.Picked && (s is { Kind: SketchKinds.Fairway, SquareYards: >= PenSheet.FairwayYards } && set.Fairways.Any(f => f.Holes!.Contains(hole))
+                // A fairway with a wavy edge, taken for trees.
+                || s is { Kind: SketchKinds.Tree, SquareYards: >= SheetFairways.LargeTrees } && CoveredBy(s, fairways) > 0.5));
+            WriteLines(file, sheets[hole]);
+        }
+        return set;
+    }
+
+    /// <summary>How much of a shape (0–1) lies in these.</summary>
+    static double CoveredBy(SketchShape shape, List<SketchShape> by)
+    {
+        var points = shape.Points().ToList();
+        int all = 0, on = 0;
+        for (double x = points.Min(p => p.X); x < points.Max(p => p.X); x += 2)
+            for (double z = points.Min(p => p.Z); z < points.Max(p => p.Z); z += 2)
+                if (new Vec2(x, z) is var at && shape.Contains(at)) { all++; if (by.Any(f => f.Contains(at))) on++; }
+        return all == 0 ? 0 : (double)on / all;
+    }
+
     /// <summary>Hole sheet frame straightened at <see cref="SheetScan.PixelsPerPoint"/>.</summary>
     static SKSizeI FrameSize(int k) => new((int)Math.Round(HoleSheet.MapRectPoints.Width * k), (int)Math.Round(HoleSheet.MapRectPoints.Height * k));
 
@@ -256,7 +312,7 @@ public static class HoleSketches
             var before = set.Sheets.FirstOrDefault(s => s.Hole == hole.Number) is { Lines.Length: > 0 } old ? LoadLines(Path.Combine(folder, old.Lines)) : null;
             void Keep(SketchLines lines, string message)
             {
-                lines = lines with { Shapes = KeepPicked(lines.Shapes, before?.Shapes) };
+                lines = KeepPicked(lines, before);
                 WriteLines(Path.Combine(folder, stem + " lines.json"), lines);
                 set.Sheets.RemoveAll(s => s.Hole == hole.Number);
                 set.Sheets.Add(new HoleSketch
@@ -327,16 +383,9 @@ public static class HoleSketches
                 $"hole {hole.Number}, {firm} line{(firm == 1 ? "" : "s")}" + (faint > 0 ? $" and {faint} construction mark{(faint == 1 ? "" : "s")} (shot lines, aim points, hatching)" : ""));
         }
         foreach (var (_, rect, _, _) in pages) rect.Dispose();
-        // The fairways, from every sheet together. A hole with one of these doesn't need the one closed on its own sheet.
-        var onGround = set.Sheets.Where(s => s.Lines.Length > 0).Select(s => (s.Hole, File: Path.Combine(folder, s.Lines), Lines: LoadLines(Path.Combine(folder, s.Lines))))
-            .Where(s => s.Lines is not null).ToList();
-        var play = layers.Holes.GroupBy(o => o.Hole.Number).ToDictionary(g => g.Key, g => (IReadOnlyList<Vec2>)[g.First().BackTee, .. g.First().Route]);
-        set = set with { Fairways = KeepPicked(SketchFairways.Find(onGround.ToDictionary(s => s.Hole, s => s.Lines!), play), set.Fairways) };
-        foreach (var (hole, file, lines) in onGround)
-            if (set.Fairways.Any(f => f.Holes!.Contains(hole)) && lines!.Shapes.RemoveAll(s => s is { Kind: SketchKinds.Fairway, Picked: false, SquareYards: >= PenSheet.FairwayYards }) > 0)
-                WriteLines(file, lines);
+        set = WithFairways(set, folder, PlayOf(layers), out var onGround);
         for (int i = 0; i < results.Count; i++)
-            if (results[i] is { Saved: true, Hole: { } hole } r && onGround.FirstOrDefault(s => s.Hole == hole).Lines is { Shapes.Count: > 0 } lines)
+            if (results[i] is { Saved: true, Hole: { } hole } r && onGround.GetValueOrDefault(hole) is { Shapes.Count: > 0 } lines)
                 results[i] = r with { Message = $"hole {hole}: {Describe(lines, set.Fairways.Where(f => f.Holes!.Contains(hole)), hole)}" };
         Save(folder, set);
         log?.Report($"Sketches for {saved.Count} hole(s) saved: {folder}");
@@ -572,20 +621,20 @@ public static class HoleSketches
                      .Where(x => Matches(x.pi, x.r) && x.Score >= ranked[x.pi][0].Score - NearTie && Clear(x.pi, x.r))
                      .OrderByDescending(x => x.Score).Select(x => (x.pi, x.r)))
             if (holeOf[pi] < 0 && taken.Add(ranked[pi][r].Hole)) holeOf[pi] = r;
-        // Sheets are usually scanned as a stack. Where a file's matched pages run in hole order, a page still without
-        // a hole takes the one its place gives, when that hole is free and matched it nearly as well as any.
+        // Sheets are usually scanned as a stack: a page without a hole, or out of turn, goes by its place in its file.
         foreach (var file in mine.Select(pi => pages[pi].Page.File).Distinct())
         {
             var stack = mine.Where(pi => pages[pi].Page.File == file).ToList();
-            var steps = stack.Where(pi => holeOf[pi] >= 0).GroupBy(pi => course.Holes[ranked[pi][holeOf[pi]].Hole].Number - pages[pi].Page.Page)
-                .OrderByDescending(g => g.Count()).FirstOrDefault();
-            int known = stack.Count(pi => holeOf[pi] >= 0);
-            if (steps is null || steps.Count() < 3 || steps.Count() < 0.8 * known) continue;
-            foreach (int pi in stack.Where(pi => holeOf[pi] < 0))
+            var scores = stack.Select(pi => { var s = new double[n]; foreach (var x in ranked[pi]) s[x.Hole] = x.Score; return s; }).ToArray();
+            var had = stack.Select(pi => holeOf[pi] < 0 ? -1 : ranked[pi][holeOf[pi]].Hole).ToArray();
+            var placed = PageOrder.Place(scores, had, stack.Select(pi => pages[pi].Page.Page).ToArray(), taken.Except(had).ToHashSet());
+            taken.ExceptWith(had);
+            for (int i = 0; i < stack.Count; i++)
             {
-                int r = ranked[pi].FindIndex(x => course.Holes[x.Hole].Number == pages[pi].Page.Page + steps.Key);
-                if (r < 0 || !Matches(pi, r) || ranked[pi][r].Score < ranked[pi][0].Score - OrderWithin) continue;
-                if (taken.Add(ranked[pi][r].Hole)) { holeOf[pi] = r; byOrder[pi] = true; }
+                if (placed[i].Hole >= 0) taken.Add(placed[i].Hole);
+                if (!placed[i].ByOrder) continue;
+                holeOf[stack[i]] = ranked[stack[i]].FindIndex(x => x.Hole == placed[i].Hole);
+                byOrder[stack[i]] = true;
             }
         }
         foreach (int pi in mine)
@@ -593,7 +642,7 @@ public static class HoleSketches
             var p = pages[pi].Page;
             var first = ranked[pi][0];
             int number = course.Holes[first.Hole].Number;
-            if (!Matches(pi, 0))
+            if (holeOf[pi] < 0 && !Matches(pi, 0))
             {
                 results.Add(new ScanResult(p.File, p.Page, null, first.Score, $"doesn't match any hole's sheet (closest hole {number}, {first.Score:0.00})"));
                 log?.Report($"{Path.GetFileName(p.File)} p{p.Page}: doesn't match any hole's sheet (closest hole {number}, {first.Score:0.00}), skipped.");
@@ -769,7 +818,7 @@ public static class HoleSketches
         return new SketchLines { FaintBelow = faintBelow, Lines = traced.Select(t => new SketchLine(t.Construction, ground.Xz(t.Points))).ToList() };
     }
 
-    static void WriteLines(string path, SketchLines lines) =>
+    internal static void WriteLines(string path, SketchLines lines) =>
         File.WriteAllText(path, JsonSerializer.Serialize(lines, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
 
     /// <summary>
@@ -862,6 +911,22 @@ public static class HoleSketches
         }
     }
 
+    /// <summary>What was set by hand on the sheet being replaced, put on the same lines and shapes drawn again.</summary>
+    internal static SketchLines KeepPicked(SketchLines lines, SketchLines? before)
+    {
+        var picked = before?.Lines.Where(l => l.Picked).Select(l => (Line: l, Points: OutOfBounds.Along(OutOfBounds.Points(l.Xz), 2).ToList())).ToList() ?? [];
+        SketchLine Same(SketchLine l)
+        {
+            if (l.Construction || l.Fine || l.Xz.Length < 4) return l;
+            var points = OutOfBounds.Along(OutOfBounds.Points(l.Xz), 2).ToList();
+            foreach (var (was, along) in picked)
+                if (points.Count < 2 * along.Count && along.Count < 2 * points.Count && points.Count(p => along.Any(q => Vec2.Distance(p, q) < 4)) > 0.8 * points.Count)
+                    return l with { Boundary = was.Boundary, Picked = true };
+            return l;
+        }
+        return lines with { Lines = picked.Count == 0 ? lines.Lines : lines.Lines.Select(Same).ToList(), Shapes = KeepPicked(lines.Shapes, before?.Shapes) };
+    }
+
     /// <summary>What was set by hand on the sheet being replaced, put on the same shapes drawn again (centres within 6 m, sizes alike).</summary>
     static List<SketchShape> KeepPicked(List<SketchShape> shapes, IEnumerable<SketchShape>? before)
     {
@@ -869,7 +934,7 @@ public static class HoleSketches
         var kept = shapes.Select(s => picked.FirstOrDefault(b => Vec2.Distance(b.Centre(), s.Centre()) < 6 && b.SquareYards < 1.5 * s.SquareYards && s.SquareYards < 1.5 * b.SquareYards)
             is { } b ? s with { Kind = b.Kind, Picked = true } : s).ToList();
         // A shape closed by hand is still open on the sheet, so nothing drawn again stands for it.
-        kept.AddRange(picked.Where(b => b.Added && b.Kind != SketchKinds.Other && !kept.Any(s => s.Kind != SketchKinds.Dot && Vec2.Distance(b.Centre(), s.Centre()) < 6)));
+        kept.AddRange(picked.Where(b => b.Added && b.Kind != SketchKinds.Other && !kept.Any(s => s.Kind != SketchKinds.Dot && Vec2.Distance(b.Centre(), s.Centre()) < 6 && b.SquareYards < 3 * s.SquareYards && s.SquareYards < 3 * b.SquareYards)));
         return kept;
     }
 

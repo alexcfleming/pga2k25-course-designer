@@ -12,7 +12,12 @@ using SkiaSharp;
 namespace Pga2K25.Studio.ViewModels;
 
 /// <summary>A line of the sketch colour key.</summary>
-public sealed record SketchKeyEntry(string Name, IBrush Brush);
+public sealed record SketchKeyEntry(string Name, IBrush Brush, bool IsLine = false)
+{
+    public double Tall => IsLine ? 3 : 14;
+    public double Wide => IsLine ? 18 : 14;
+    public CornerRadius Round => new(IsLine ? 1.5 : 3);
+}
 
 /// <summary>
 /// The sketches' shapes on the live map: fairways, greens, bunkers, trees and tees filled by what they are, and a click
@@ -31,13 +36,18 @@ public partial class WorkspaceViewModel
         (SketchKinds.Bunker, "Bunker", Color.Parse("#EBBE6E"), 0.85),
         (SketchKinds.Dot, "", Color.FromRgb(Graphite.Red, Graphite.Green, Graphite.Blue), 1),
     ];
+    /// <summary>An open shape this large (square yards) is likelier a fairway than anything else.</summary>
+    const double FairwayGuess = 700;
     const string NoFill = "Something else (no fill)";
     static Color Ink => Color.FromRgb(Graphite.Red, Graphite.Green, Graphite.Blue);
 
     public IReadOnlyList<string> SketchColourings { get; } = [TerrainSettings.ColourByType, TerrainSettings.ColourByHole, TerrainSettings.ColourPlain];
     public IReadOnlyList<SketchKeyEntry> SketchKey { get; } =
-        ShapeFills.Where(f => f.Name.Length > 0).Select(f => new SketchKeyEntry(f.Name, new SolidColorBrush(f.Colour))).ToList();
-    public IReadOnlyList<string> ShapeKinds { get; } = [.. ShapeFills.Where(f => f.Name.Length > 0).Select(f => f.Name), NoFill];
+        ShapeFills.Where(f => f.Name.Length > 0).Select(f => new SketchKeyEntry(f.Name, new SolidColorBrush(f.Colour)))
+            .Append(new SketchKeyEntry(OutOfBoundsName, new SolidColorBrush(BoundaryColour), IsLine: true)).ToList();
+    static readonly string[] KindsOfShape = [.. ShapeFills.Where(f => f.Name.Length > 0).Select(f => f.Name), NoFill], KindsOfLine = [DrawnLine, OutOfBoundsName];
+    /// <summary>What the shape or line picked on the map can be.</summary>
+    public IReadOnlyList<string> ShapeKinds => _line is null ? KindsOfShape : KindsOfLine;
 
     /// <summary>The key shows while shapes are filled by type.</summary>
     public bool ShowSketchKey => FillingShapes && (_fairways.Count > 0 || _sketches.Any(s => HasShapes(s)));
@@ -47,9 +57,18 @@ public partial class WorkspaceViewModel
     (int Hole, SketchShape Shape)? _shape;
     bool _settingShape;
     [ObservableProperty] private string? _selectedShapeKind;
-    public bool HasSelectedShape => _shape is not null;
-    public string SelectedShapeText => _shape is not { } s ? ""
-        : $"{NameOf(s.Shape.Kind)} · {(s.Hole == 0 ? HolesText(s.Shape.Holes ?? []) : $"hole {s.Hole}")} · {s.Shape.SquareYards.ToString("#,0", CultureInfo.InvariantCulture)} sq yd";
+    public bool HasSelectedShape => _shape is not null || _line is not null;
+    /// <summary>The shape picked is one the import left open, shown as it would fill; nothing is saved yet.</summary>
+    public bool ShapeIsOpen => _shape is { Shape: { Added: true, Picked: false } };
+    public bool ShapeIsSet => HasSelectedShape && !ShapeIsOpen;
+    public bool CanFillShape => ShapeIsOpen && SelectedShapeKind is not (null or NoFill);
+    public bool ShowShapeHint => !HasSelectedShape && !DrawingShape;
+    public string SelectedShapeHint => ShapeIsOpen ? "The dashed edge shows what will be filled. Small gaps in the pen line are bridged."
+        : _line is not { } l ? "" : l.Line.Boundary ? "An out-of-bounds line is never used as the edge of a fairway."
+        : "If this is a boundary, pick Out of bounds. The fairways are then found again without it.";
+    public bool HasSelectedShapeHint => SelectedShapeHint.Length > 0;
+    public string SelectedShapeText => _line is { } l ? LineText(l) : _shape is not { } s ? ""
+        : $"{(ShapeIsOpen ? "Open shape" : NameOf(s.Shape.Kind))} · {(s.Hole == 0 ? HolesText(s.Shape.Holes ?? []) : $"hole {s.Hole}")} · {s.Shape.SquareYards.ToString("#,0", CultureInfo.InvariantCulture)} sq yd";
 
     static string NameOf(string kind) => ShapeFills.FirstOrDefault(f => f.Kind == kind).Name is { Length: > 0 } name ? name : "Not filled";
     static string HolesText(int[] holes) => holes.Length == 1 ? $"hole {holes[0]}" : $"shared by holes {string.Join(", ", holes[..^1])} and {holes[^1]}";
@@ -93,7 +112,13 @@ public partial class WorkspaceViewModel
             all.Dispose();
         }
         if (_shape is { } s)
-            using (var path = MapPath(s.Shape)) layers.Add(new ShapeLayer(ToGeometry(path), Color.Parse("#E8590C"), 1, Selected: true));
+            using (var path = MapPath(s.Shape))
+            {
+                if (ShapeIsOpen) layers.Add(new ShapeLayer(ToGeometry(path), ShapeFills.FirstOrDefault(f => f.Name == SelectedShapeKind) is { Name: not null } f ? f.Colour : Colors.White, 0.45));
+                layers.Add(new ShapeLayer(ToGeometry(path), SelectedColour, 1, Selected: true, Dashed: ShapeIsOpen));
+            }
+        if (_line is { } l && _projection is not null) layers.Add(new ShapeLayer(LineGeometry(new SketchLines { Lines = [l.Line] }, _ => true), SelectedColour, 0.45, Selected: true, Wide: true));
+        layers.AddRange(DrawingLayers());
         return layers;
     }
 
@@ -144,58 +169,84 @@ public partial class WorkspaceViewModel
     {
         var at = _projection is null ? default : _projection.Unmap(new SKPoint((float)px.X, (float)px.Y));
         var under = ShownShapes().Where(s => s.Shape.Kind != SketchKinds.Dot && s.Shape.Contains(at)).OrderBy(s => s.Shape.SquareYards).ToList();
-        if ((under.Count == 0 || under[0].Shape.Kind == SketchKinds.Fairway) && OpenShapeAt(at) is { } open && (under.Count == 0 || open.Shape.SquareYards < 0.5 * under[0].Shape.SquareYards)) under.Insert(0, open);
+        // A long line clicked on: a boundary always, another only where no shape is.
+        if ((under.Count == 0 || under[0].Shape.Kind == SketchKinds.Fairway) && LineAt(at, boundary: under.Count > 0) is { } line) { ShowLine(line); ShowSketchesCard(); return; }
+        if ((under.Count == 0 || under[0].Shape.Kind == SketchKinds.Fairway) && OpenShapeAt(at, large: under.Count == 0) is { } open && (under.Count == 0 || open.Shape.SquareYards < 0.5 * under[0].Shape.SquareYards)) under.Insert(0, open);
         if (under.Count == 0) { ClearShape(); return; }
         ShowShape(under[0]);
         ShowSketchesCard();
     }
 
     /// <summary>The smallest open shape round a point on the sheets being shown, the selected hole's first.</summary>
-    (int Hole, SketchShape Shape)? OpenShapeAt(Vec2 at)
+    (int Hole, SketchShape Shape)? OpenShapeAt(Vec2 at, bool large)
     {
         if (_projection is null || !FillingShapes) return null;
         bool one = SketchMode == TerrainSettings.SketchesThisHole;
         foreach (var sheets in _sketches.Where(s => HasShapes(s) && !(s.Meta.Hole == _selectedHole && SketchScan)).GroupBy(s => s.Meta.Hole == _selectedHole).OrderByDescending(g => g.Key))
         {
             if (one && !sheets.Key) continue;
-            var found = sheets.Select(s => (s.Meta.Hole, Shape: OpenShapes.Find(s.Traced!, at))).Where(f => f.Shape is not null).OrderBy(f => f.Shape!.SquareYards).FirstOrDefault();
-            if (found.Shape is { } shape) return (found.Hole, shape);
+            var found = sheets.AsParallel().Select(s => (s.Meta.Hole, Shape: OpenShapes.Find(s.Traced!, at, large))).Where(f => f.Shape is not null).OrderBy(f => f.Shape!.SquareYards).FirstOrDefault();
+            // One as large as a fairway is taken for one until it is said otherwise.
+            if (found.Shape is { } shape) return (found.Hole, shape.SquareYards >= FairwayGuess ? shape with { Kind = SketchKinds.Fairway } : shape);
         }
         return null;
     }
 
     void ClearShape()
     {
-        if (_shape is not null) ShowShape(null);
+        if (HasSelectedShape) ShowShape(null);
     }
 
     void ShowShape((int Hole, SketchShape Shape)? shape)
     {
         _shape = shape;
+        _line = null;
+        ShowPicked(shape is not { } s ? null : ShapeFills.FirstOrDefault(f => f.Kind == s.Shape.Kind).Name is { Length: > 0 } name ? name : NoFill);
+    }
+
+    /// <summary>Shows what is picked, a shape or a line, and what it is.</summary>
+    void ShowPicked(string? kind)
+    {
         _settingShape = true;
-        SelectedShapeKind = shape is not { } s ? null : ShapeFills.FirstOrDefault(f => f.Kind == s.Shape.Kind).Name is { Length: > 0 } name ? name : NoFill;
+        OnPropertyChanged(nameof(ShapeKinds));
+        SelectedShapeKind = null;
+        SelectedShapeKind = kind;
         _settingShape = false;
-        OnPropertyChanged(nameof(HasSelectedShape));
-        OnPropertyChanged(nameof(SelectedShapeText));
+        foreach (string name in new[] { nameof(HasSelectedShape), nameof(SelectedShapeText), nameof(ShapeIsOpen), nameof(ShapeIsSet), nameof(CanFillShape), nameof(ShowShapeHint), nameof(SelectedShapeHint), nameof(HasSelectedShapeHint) })
+            OnPropertyChanged(name);
         OnPropertyChanged(nameof(ShowSketchKey));
         LayersChanged?.Invoke();
     }
 
     partial void OnSelectedShapeKindChanged(string? value)
     {
-        if (_settingShape || value is null || _shape is not { } s) return;
+        if (_settingShape || value is null) return;
+        if (_line is { } line) { _ = SetLineAsync(line, value == OutOfBoundsName); return; }
+        if (_shape is not { } s) return;
         string kind = ShapeFills.FirstOrDefault(f => f.Name == value).Kind ?? SketchKinds.Other;
         if (kind == s.Shape.Kind) return;
+        if (SaveKind(s.Hole, s.Shape, kind)) ShowShape((s.Hole, s.Shape with { Kind = kind, Picked = true }));
+    }
+
+    /// <summary>Saves what a shape is, and puts it among those shown. False, having said why, when it couldn't.</summary>
+    bool SaveKind(int hole, SketchShape shape, string kind)
+    {
         try
         {
-            if (!HoleSketches.SetKind(SketchFolder, s.Hole, s.Shape, kind)) { Status = "That shape has changed since it was shown; the sketches are being read again."; LoadSketches(); return; }
+            if (!HoleSketches.SetKind(SketchFolder, hole, shape, kind)) { Status = "That shape has changed since it was shown; the sketches are being read again."; LoadSketches(); return false; }
         }
-        catch (Exception ex) { Status = $"Could not save the change: {ex.Message}"; return; }
-        var changed = s.Shape with { Kind = kind, Picked = true };
-        var list = s.Hole == 0 ? _fairways : _sketches.First(k => k.Meta.Hole == s.Hole).Traced!.Shapes;
-        if (list.IndexOf(s.Shape) is >= 0 and var i) list[i] = changed;
+        catch (Exception ex) { Status = $"Could not save the change: {ex.Message}"; return false; }
+        var changed = shape with { Kind = kind, Picked = true };
+        var list = hole == 0 ? _fairways : _sketches.First(k => k.Meta.Hole == hole).Traced!.Shapes;
+        if (list.FindIndex(o => o.Xz.AsSpan().SequenceEqual(shape.Xz)) is >= 0 and var i) list[i] = changed;
         else list.Add(changed);
-        ShowShape((s.Hole, changed));
+        return true;
+    }
+
+    /// <summary>Fills the open shape as it is shown.</summary>
+    [RelayCommand] private void FillShape()
+    {
+        if (_shape is { } s && CanFillShape && SaveKind(s.Hole, s.Shape, s.Shape.Kind)) ShowShape((s.Hole, s.Shape with { Picked = true }));
     }
 
     [RelayCommand] private void DoneShape() => ClearShape();

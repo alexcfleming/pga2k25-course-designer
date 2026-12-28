@@ -37,7 +37,7 @@ public partial class TerrainView : UserControl
         _northArrow.RenderTransform = new RotateTransform();
         _view3DHost = this.FindControl<Panel>("View3DHost")!;
         _map.MapPointerMoved += p => _vm?.Hover(p);
-        _map.MapClicked += p => _vm?.MapClicked(p);
+        _map.MapClicked += p => _vm?.MapClicked(p, _map.Zoom);
         _map.PinClicked += id => _vm?.PinClicked(id);
         _map.PinMoved += (id, p) => _vm?.PinMoved(id, p);
         _map.ArrowPlaced += (p, d) => _vm?.ArrowPlaced(p, d);

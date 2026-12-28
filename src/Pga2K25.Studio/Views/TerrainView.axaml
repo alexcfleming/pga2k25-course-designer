@@ -879,14 +879,30 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:SketchKeyEntry">
                       <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,14,4">
-                        <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Brush}" VerticalAlignment="Center"/>
+                        <Border Width="{Binding Wide}" Height="{Binding Tall}" CornerRadius="{Binding Round}" Background="{Binding Brush}" VerticalAlignment="Center"/>
                         <TextBlock Text="{Binding Name}" Classes="small" VerticalAlignment="Center"/>
                       </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding !HasSelectedShape}"
-                           Text="Shapes are read from the drawing. If one is wrong or not filled, click it on the map and pick what it is."/>
+                <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding ShowShapeHint}"
+                           Text="Shapes are read from the drawing. If one is wrong or not filled, click it on the map and pick what it is. Click a long line to mark it out of bounds."/>
+                <Button Content="Draw a shape" Command="{Binding DrawShapeCommand}" IsVisible="{Binding ShowShapeHint}" ToolTip.Tip="For a fairway or anything else the import can't fill: click round its edge"/>
+                <Border Background="{StaticResource Tint}" CornerRadius="8" Padding="12" IsVisible="{Binding DrawingShape}">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="{Binding DrawnText}" FontWeight="Medium" FontSize="14" TextWrapping="Wrap"/>
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Left" Text="This is" Classes="muted small" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                      <ComboBox ItemsSource="{Binding DrawnKinds}" SelectedItem="{Binding DrawnKind}" HorizontalAlignment="Stretch" AutomationProperties.Name="What the drawn shape is"/>
+                    </DockPanel>
+                    <TextBlock Text="Points snap to your pen lines. The shape stays when you import the same sheets again." Classes="muted small" TextWrapping="Wrap"/>
+                    <WrapPanel>
+                      <Button Classes="primary" Content="Finish shape" Command="{Binding FinishShapeCommand}" IsEnabled="{Binding CanFinishShape}" Margin="0,0,8,6"/>
+                      <Button Content="Undo point" Command="{Binding UndoPointCommand}" IsEnabled="{Binding CanUndoPoint}" Margin="0,0,8,6"/>
+                      <Button Content="Cancel" Command="{Binding CancelDrawingCommand}" Margin="0,0,0,6"/>
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
                 <Border Background="{StaticResource Tint}" CornerRadius="8" Padding="12" IsVisible="{Binding HasSelectedShape}">
                   <StackPanel Spacing="8">
                     <TextBlock Text="{Binding SelectedShapeText}" FontWeight="Medium" FontSize="14" TextWrapping="Wrap"/>
@@ -894,7 +910,13 @@
                       <TextBlock DockPanel.Dock="Left" Text="This is" Classes="muted small" VerticalAlignment="Center" Margin="0,0,10,0"/>
                       <ComboBox ItemsSource="{Binding ShapeKinds}" SelectedItem="{Binding SelectedShapeKind}" HorizontalAlignment="Stretch" AutomationProperties.Name="What the shape is"/>
                     </DockPanel>
-                    <Button Content="Done" Command="{Binding DoneShapeCommand}"/>
+                    <TextBlock Text="{Binding SelectedShapeHint}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding HasSelectedShapeHint}"/>
+                    <WrapPanel IsVisible="{Binding ShapeIsOpen}">
+                      <Button Classes="primary" Content="Fill it" Command="{Binding FillShapeCommand}" IsEnabled="{Binding CanFillShape}" Margin="0,0,8,6"/>
+                      <Button Content="Draw it instead" Command="{Binding DrawShapeCommand}" Margin="0,0,8,6"/>
+                      <Button Content="Cancel" Command="{Binding DoneShapeCommand}" Margin="0,0,0,6"/>
+                    </WrapPanel>
+                    <Button Content="Done" Command="{Binding DoneShapeCommand}" IsVisible="{Binding ShapeIsSet}"/>
                   </StackPanel>
                 </Border>
               </StackPanel>

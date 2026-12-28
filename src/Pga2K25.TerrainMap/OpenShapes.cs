@@ -22,12 +22,18 @@ public static class OpenShapes
     /// <summary>Smallest and largest shape (square yards), and the least of its outline that must be drawn.</summary>
     public const double Smallest = 8, Largest = 1500, Drawn = 0.5;
 
-    /// <summary>The shape round <paramref name="at"/> on one sheet, or null when no drawn line goes most of the way round it.</summary>
-    public static SketchShape? Find(SketchLines sheet, Vec2 at)
+    /// <summary>
+    /// The shape round <paramref name="at"/> on one sheet, or null when no drawn line goes most of the way round it. One too
+    /// large to look for closely, such as a fairway, is found as the import finds them (<see cref="SheetFairways.Round"/>).
+    /// </summary>
+    /// <param name="large">Whether to look for one that large at all.</param>
+    public static SketchShape? Find(SketchLines sheet, Vec2 at, bool large = true) => FindSmall(sheet, at) ?? (large ? SheetFairways.Round(sheet, at) : null);
+
+    static SketchShape? FindSmall(SketchLines sheet, Vec2 at)
     {
         int n = (int)(2 * Reach / Cell) + 1, mid = n / 2;
         SKPointI At(Vec2 p) => new((int)Math.Round((p.X - at.X) / Cell) + mid, (int)Math.Round((p.Z - at.Z) / Cell) + mid);
-        var lines = sheet.Lines.Where(l => !l.Construction)
+        var lines = sheet.Lines.Where(l => l is { Construction: false, Boundary: false })
             .Select(l => Enumerable.Range(0, l.Xz.Length / 2).Select(i => new Vec2(l.Xz[2 * i], l.Xz[2 * i + 1])).ToList())
             .Where(l => l.Count > 1 && l.Any(p => Math.Abs(p.X - at.X) < Reach && Math.Abs(p.Z - at.Z) < Reach)).ToList();
         bool Touches(List<Vec2> line, Vec2 end) => lines.Any(l => l != line && Far(l, end) < Met);

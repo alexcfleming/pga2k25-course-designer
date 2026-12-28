@@ -83,7 +83,7 @@ public partial class WorkspaceViewModel
         /// <summary>The traced lines in world X/Z; null for sketches imported before tracing (shown as pencil).</summary>
         public SketchLines? Traced { get; } = traced;
         /// <summary>The traced lines as map-pixel geometry for one projection (edges, the green detail's, construction).</summary>
-        public (object Projection, Avalonia.Media.Geometry Edges, Avalonia.Media.Geometry Fine, Avalonia.Media.Geometry Construction)? Geometry { get; set; }
+        public (object Projection, Avalonia.Media.Geometry Edges, Avalonia.Media.Geometry Fine, Avalonia.Media.Geometry Construction, Avalonia.Media.Geometry Boundary)? Geometry { get; set; }
         public byte[] Alpha { get; } = alpha;
         public int Width { get; } = width;
         public int Height { get; } = height;
@@ -127,17 +127,17 @@ public partial class WorkspaceViewModel
         LayersChanged?.Invoke();
     }
 
-    partial void OnSketchModeChanged(string value) { ClearShape(); SaveLayerSettings(); }
-    partial void OnSketchColouringChanged(string value) { ClearShape(); SaveLayerSettings(); }
+    partial void OnSketchModeChanged(string value) { DrawingShape = false; ClearShape(); SaveLayerSettings(); }
+    partial void OnSketchColouringChanged(string value) { DrawingShape = false; ClearShape(); SaveLayerSettings(); }
     partial void OnSketchOpacityChanged(double value) => SaveLayerSettings();
     partial void OnSketchScanChanged(bool value) => SaveLayerSettings();
     partial void OnSketchConstructionChanged(bool value) => SaveLayerSettings();
-    partial void OnSketchRawPencilChanged(bool value) { ClearShape(); SaveLayerSettings(); }
+    partial void OnSketchRawPencilChanged(bool value) { DrawingShape = false; ClearShape(); SaveLayerSettings(); }
     partial void OnShowNotesChanged(bool value) => SaveLayerSettings();
 
     partial void OnPlacingNoteChanged(bool value)
     {
-        if (value) { MarkingNotWater = false; PlacingTeeMark = null; SetRoutingTool(0); ShowNotes = true; HoverText = "Click the map where the note belongs"; }
+        if (value) { DrawingShape = false; MarkingNotWater = false; PlacingTeeMark = null; SetRoutingTool(0); ShowNotes = true; HoverText = "Click the map where the note belongs"; }
         OnPropertyChanged(nameof(PlacingOnMap));
     }
 
@@ -211,12 +211,13 @@ public partial class WorkspaceViewModel
             if (selected && SketchScan) continue;   // the scan itself is showing
             if (s.Geometry is not { } g || !ReferenceEquals(g.Projection, _projection))
             {
-                s.Geometry = (_projection, LineGeometry(s.Traced, l => l is { Construction: false, Fine: false }), LineGeometry(s.Traced, l => l.Fine), LineGeometry(s.Traced, l => l.Construction));
+                s.Geometry = (_projection, LineGeometry(s.Traced, l => l is { Construction: false, Fine: false, Boundary: false }), LineGeometry(s.Traced, l => l.Fine), LineGeometry(s.Traced, l => l.Construction), LineGeometry(s.Traced, l => l.Boundary));
                 g = s.Geometry.Value;
             }
             var colour = SketchColour(s) ?? Ink;
             if (SketchConstruction) layers.Add(new LineLayer(g.Construction, colour, SketchOpacity * 0.8, Construction: true));
             layers.Add(new LineLayer(g.Edges, colour, SketchOpacity, Construction: false));
+            layers.Add(new LineLayer(g.Boundary, SketchColouring == TerrainSettings.ColourPlain ? colour : BoundaryColour, SketchOpacity, Construction: false));
             layers.Add(new LineLayer(g.Fine, colour, SketchOpacity, Construction: false, Fine: true));
         }
         return layers;
@@ -317,6 +318,7 @@ public partial class WorkspaceViewModel
             }
             Dispatcher.UIThread.Post(() =>
             {
+                DrawingShape = false;
                 ClearShape();
                 _sketches = loaded;
                 _fairways = set.Fairways;
@@ -497,12 +499,15 @@ public partial class WorkspaceViewModel
         return best;
     }
 
-    /// <summary>A click on the map: drops a note while placing, otherwise clears the selection.</summary>
-    public void MapClicked(Point px)
+    /// <summary>A click on the map: drops a note while placing, adds a point while drawing, otherwise picks the shape or line there.</summary>
+    /// <param name="zoom">Screen pixels to a map pixel, so that near means the same at every zoom.</param>
+    public void MapClicked(Point px, double zoom = 1)
     {
+        _clickMetres = 1 / (Math.Max(zoom, 0.05) * ViewerPixelsPerMetre);
         if (MarkingNotWater) { MarkNotWater(px); return; }
         if (PlacingTeeMark is { } mark) { PlaceTeeMark(mark, px); return; }
         DeselectArrow();
+        if (DrawingShape) { AddDrawnPoint(px); return; }
         if (!PlacingNote) { SelectedNote = null; SelectShapeAt(px); return; }
         if (_projection is null || !_mapRect.Contains(new SKPoint((float)px.X, (float)px.Y))) return;
         var w = _projection.Unmap(new SKPoint((float)px.X, (float)px.Y));

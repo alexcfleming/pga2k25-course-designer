@@ -87,6 +87,7 @@ public partial class WorkspaceViewModel
         OnPropertyChanged(nameof(PlacingPar5));
         if (par > 0)
         {
+            DrawingShape = false;
             PlacingNote = false;
             PlacingTeeMark = null;
             MarkingNotWater = false;

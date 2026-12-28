@@ -16,6 +16,7 @@ For each page:
    - The left and right sides are line-fitted (RANSAC) to the darkest pixel across a band around where they should be.
    - The top and bottom are looked for only near where the sides end. The header's rule runs just above the frame and would otherwise pull the top line.
    - A perspective warp takes the four corners to a rectangle at 3 px per point.
+   - One side that reads poorly (a curled edge, a shadow) is allowed when the other three are clear (7.9).
    - Pages with no frame (a plot map, a cover) are skipped.
 2. **Hole, by its code (since 7.2).** Every sheet prints a 20 × 20 cell code beside the north arrow (`SheetCode`). It holds the hole's number, a hash of the course's name, where the back tee and the green are, the sheet's turn and window, the green detail's size and the height of 0 ft. A page with one is not matched by its looks at all.
    - **Which hole.** The hole of that number, when its tee and green are within 40 m of where the code has them. Otherwise the hole that is there now (the course has been renumbered since). Otherwise the hole of that number, when the course's name matches (it has been rerouted since). A code from another course is set aside and the page is matched by its looks.
@@ -24,7 +25,8 @@ For each page:
    - Whether the ground has been reshaped since printing is told by whether the page matches the sheet better with its contours than without them.
 3. **Hole, by its looks.** For sheets printed before 7.2, or whose code can't be read. The page is compared (normalised cross-correlation of small thumbnails) with every hole's sheet, either way up.
    - On a strip sheet only the map strip is compared. The notes column holds handwriting, and its headings change with the hole's par.
-   - Page order doesn't matter, and a page that matches nothing is skipped: below 0.3, or below 0.2 when it is at least 0.1 ahead of every other hole (a pale scan of the right sheet).
+   - **Pages in order (7.9, `PageOrder`).** When most of a file's pages run in hole order, a page that fits its own place nearly as well as any other goes there.
+   - Page order doesn't matter otherwise, and a page that matches nothing is skipped: below 0.3, or below 0.2 when it is at least 0.1 ahead of every other hole (a pale scan of the right sheet).
    - Each hole takes its best page. A page that loses its hole to a better page takes its next hole only when that one matched nearly as well (within 0.05).
    - On Murray Estate, Berwick Coast and Sagan-Khushun, every sheet matched at 0.69–0.91, with the next-best hole at 0.22 or less.
    - **Printed heights.** Unless a course's heights are from the sea, a sheet measures them from the plot's lowest point. Reworking the ground there, or a terrain model change, moves that point and so every printed contour. For each scan file, the best-matched page searches for how far its print's heights are off, within one index-contour period around today's (`HoleSketches.FitDatum`):
@@ -52,6 +54,9 @@ For each page:
      - A green drawn with a pen that skipped is looked for in the fainter ink too, when nothing darker closes round the pin (7.7).
      - These are readings of a drawing and some will be wrong: click one on the map to set it.
    - **Fairways** are found across the whole course (`SketchFairways`), because an edge often stops at a green or a bunker, and two holes that share a fairway each show only one side of it. Every sheet's lines are put on the ground together. Line ends are carried on to the next line they point at, and an area counts as a fairway when a ball too big for the gaps left stays inside it, a good length of a hole's line of play runs through it, and it keeps within 55 yds of that line. An area that several holes play through is one fairway, listed with all of them. An end left open is closed straight across only when nothing else gives the hole a fairway.
+     - **Sheet by sheet first (7.9, `SheetFairways`).** Every piece the pen closes along the hole's line of play is a fairway, so a fairway in two or three pieces, or split by a creek, comes through whole. Gaps in the outline are bridged, and a shape is taken only when enough of its edge was drawn. The search across sheets then fills in what one sheet alone can't.
+     - **Round the greens (7.9).** An approach joined to the green, and the ground between a green and a line drawn round it, are fairway and not green.
+     - **Out of bounds (7.9, `OutOfBounds`).** The letters OB are looked for beside a long line. That line, and what carries it on or repeats it on another sheet, is a boundary: drawn red, and never the edge of a fairway.
 5. **Pencil.** Pencil is grey and darker than anything printed within 3 px on the matching sheet. Printed lines, labels and the route drop out even where the frame fit is a pixel or two off.
    - **Paper that isn't flat.** A phone scan of a curled sheet is still several pixels off in places after straightening. So the sheet is first moved onto the scan tile by tile (`SheetScan.AlignTo`, 40 pt tiles, up to 8 px each). A tile with too little print to tell, or one out of step with its neighbours, takes their median. Pencil within 8 px of the frame is dropped.
    - Coloured ink and the faded blue of the sea are rejected, and specks under 25 px are dropped.
@@ -100,6 +105,9 @@ Because the sketch is tied to the ground, it stays put if the map's area or the 
   - *By hole* gives each hole's lines their own colour (the swatches in *Imported sheets*); the selected hole is drawn on top.
   - *Plain* is lines alone.
 - **Correcting a shape:** with *By type* on, click a shape and pick what it is under *This is*. *Something else* takes its fill away. A shape left unfilled because its outline has gaps can be clicked too (7.7): the loose ends of its lines are joined, up to 14 m apart, and it takes the kind you pick (`OpenShapes`). At least half of the outline must be drawn. It stays when the sheet is imported again. A shared fairway is one shape.
+  - Any size can be clicked since 7.9, whole fairways included. A shape left open shows a dashed edge and its size first, exactly as it would fill. Pick a kind, or press **Fill it**; **Draw it instead** starts an outline by hand.
+- **Out of bounds (7.9):** click a long line and set *This is* to *Out of bounds*, or back to *Drawn line*. The fairways are found again, and the choice stays when the sheet is imported again.
+- **Drawing a shape (7.9):** **Draw a shape**, then click round its edge on the map. Points snap to pen lines near them. **Undo point** takes the last one back, and **Finish shape** fills it. It is kept with the hole it is on, and stays when the sheets are imported again.
 - **Opacity** sets how strongly the sketches show.
 - **Traced lines:** drawn as lines at a steady width at any zoom, in each hole's colour.
   - **Shot lines and aim points** adds the construction lines, thin and dashed.
@@ -127,10 +135,11 @@ Because the sketch is tied to the ground, it stays put if the map's area or the 
 - `SheetScan` (`src/Pga2K25.TerrainMap`): frame finding, straightening, normalising, pencil and matching.
 - `SheetCode`: the code on a sheet, with its error correction, and finding it on a scan.
 - `PenSheet`: a pen sheet's ink, lines, marks and shapes.
-- `SketchFairways`: fairways across all the sheets, shared ones included.
+- `SketchFairways`: fairways across all the sheets, shared ones included. `SheetFairways`: each sheet's own pieces, and the shape round a click.
+- `OutOfBounds`: boundary lines and their letters. `PageOrder`: pages to holes. `DrawnShape`: shapes drawn by hand.
 - `SketchTracer`: pencil to lines, and edges vs construction.
 - `ScanPages`: page images from PDFs (PdfPig) or image files.
 - `HoleSketches`: the import and `sketches.json`.
 - `HoleSheet.LayoutFor`: a sheet's window, rotation and frame corners without surveying terrain.
-- Studio: `Views/MapSurface` (the map canvas: view transform, sketch layers, pins, animation), `ViewModels/WorkspaceViewModel.Sketches`, `ViewModels/WorkspaceViewModel.SketchShapes` (fills and corrections), `Services/CourseNotes`.
-- Tests: `tests/Pga2K25.Tests/SketchTests.cs`, including an end-to-end import of a rendered, turned and pencilled sheet, one printed 0.8 ft off today's heights on bowed paper (Murray Estate), and one printed before a quarter of the height stamps were removed (the brown-ink test; the hairline split is only exercised by real scans); a pen sheet with a fairway, a crossed bunker and a green detail; fairways that two holes share; crossed, scalloped and gapped shapes; the code read with cells misread and off a scan either way up; and coded sheets printed before a renumbering and a rerouting.
+- Studio: `Views/MapSurface` (the map canvas: view transform, sketch layers, pins, animation), `ViewModels/WorkspaceViewModel.Sketches`, `ViewModels/WorkspaceViewModel.SketchShapes` (fills and corrections), `ViewModels/WorkspaceViewModel.SketchDrawing` (boundary lines and drawing by hand), `Services/CourseNotes`.
+- Tests: `tests/Pga2K25.Tests/SketchFairwayTests.cs` for the 7.9 work, and `tests/Pga2K25.Tests/SketchTests.cs`, including an end-to-end import of a rendered, turned and pencilled sheet, one printed 0.8 ft off today's heights on bowed paper (Murray Estate), and one printed before a quarter of the height stamps were removed (the brown-ink test; the hairline split is only exercised by real scans); a pen sheet with a fairway, a crossed bunker and a green detail; fairways that two holes share; crossed, scalloped and gapped shapes; the code read with cells misread and off a scan either way up; and coded sheets printed before a renumbering and a rerouting.

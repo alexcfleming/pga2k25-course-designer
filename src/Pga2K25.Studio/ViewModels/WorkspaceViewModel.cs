@@ -242,7 +242,7 @@ public partial class WorkspaceViewModel : ObservableObject
         if (!_mapRect.Contains(p)) { HoverText = "Off the map"; return; }
         var w = _projection.Unmap(p);
         string grid = _renderer.GridReference(_survey, p) is { } g ? $" · {g}" : "";
-        HoverText = (PlacingNote ? "Click to pin the note · " : PlacingTeeMark is { } mark ? $"Click for {TeeMarkText(mark)} · " : _routingTool > 0 ? $"Par {_routingTool}: press at the tee, drag to aim · " : "") + $"{_survey.Feet(w):0} ft · slope {_survey.SlopePct(w):0.0} %{grid}";
+        HoverText = (PlacingNote ? "Click to pin the note · " : DrawingShape ? "Click round the edge · " : PlacingTeeMark is { } mark ? $"Click for {TeeMarkText(mark)} · " : _routingTool > 0 ? $"Par {_routingTool}: press at the tee, drag to aim · " : "") + $"{_survey.Feet(w):0} ft · slope {_survey.SlopePct(w):0.0} %{grid}";
     }
 
     void SelectHole(int number, bool centre)
