@@ -1065,6 +1065,25 @@
                 <TextBlock DockPanel.Dock="Left" Text="Opacity" Classes="muted small" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <Slider Minimum="0.1" Maximum="1" Value="{Binding SketchOpacity}" AutomationProperties.Name="Sketch opacity"/>
               </DockPanel>
+              <StackPanel Spacing="8">
+                <Button Classes="primary" Content="{Binding SharePictureLabel}" Command="{Binding MakeSharePictureCommand}" IsEnabled="{Binding CanMakeSharePicture}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding !HasSharePicture}"
+                           Text="The whole course with every sketch on it, in the shading and colours showing now."/>
+                <TextBlock Classes="small" Foreground="{StaticResource Bad}" TextWrapping="Wrap" Text="{Binding SharePictureError}"
+                           IsVisible="{Binding SharePictureError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <Border Background="{StaticResource Tint}" CornerRadius="8" Padding="12" IsVisible="{Binding HasSharePicture}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="{Binding SharePictureText}" FontWeight="Medium" FontSize="14" TextWrapping="Wrap"/>
+                    <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding SharePictureHint}"/>
+                    <WrapPanel>
+                      <Button Content="Copy" Click="CopySharePicture_Click" Margin="0,2,5,4" Padding="8,0" ToolTip.Tip="Copy the picture, to paste into a message"/>
+                      <Button Content="Open" Command="{Binding OpenSharePictureCommand}" Margin="0,2,5,4" Padding="8,0"/>
+                      <Button Content="Show in folder" Command="{Binding RevealSharePictureCommand}" Margin="0,2,0,4" Padding="8,0"/>
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
               <Expander HorizontalAlignment="Stretch" Background="Transparent" BorderThickness="0">
                 <Expander.Header>
                   <TextBlock Text="Imported sheets" FontWeight="Medium"/>

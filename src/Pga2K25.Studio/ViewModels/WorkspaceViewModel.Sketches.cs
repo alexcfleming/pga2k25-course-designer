@@ -22,16 +22,11 @@ namespace Pga2K25.Studio.ViewModels;
 /// </summary>
 public partial class WorkspaceViewModel
 {
-    /// <summary>One colour per hole, dark enough to read over the relief shading and distinct side by side.</summary>
-    static readonly string[] HolePalette =
-    [
-        "#C62828", "#1565C0", "#2E7D32", "#6A1B9A", "#E65100", "#00838F", "#AD1457", "#4E342E", "#283593",
-        "#827717", "#D84315", "#00695C", "#8E24AA", "#0277BD", "#558B2F", "#C2185B", "#5D4037", "#37474F",
-    ];
-    static readonly SKColor Graphite = new(0x26, 0x26, 0x26);
+    static readonly SKColor Graphite = SketchColours.Pen;
     const double NoteHoleReachMetres = 120;
 
-    public static Color HoleColour(int hole) => Color.Parse(HolePalette[(hole - 1 + HolePalette.Length) % HolePalette.Length]);
+    public static Color HoleColour(int hole) => ToColour(SketchColours.OfHole(hole));
+    static Color ToColour(SKColor c) => Color.FromRgb(c.Red, c.Green, c.Blue);
 
     public IReadOnlyList<string> SketchModes { get; } = [TerrainSettings.SketchesOff, TerrainSettings.SketchesThisHole, TerrainSettings.SketchesAll];
     public IReadOnlyList<string> NoteKinds => CourseNotes.Kinds;
@@ -332,6 +327,7 @@ public partial class WorkspaceViewModel
                 foreach (var s in loaded.OrderBy(s => s.Meta.Hole))
                     SketchRows.Add(new SketchRowViewModel(s.Meta, HoleColour(s.Meta.Hole), RemoveSketch));
                 HasSketches = loaded.Count > 0;
+                FindSharePicture();
                 HasTracedLines = loaded.Any(s => s.Traced is not null);
                 HasShotLines = loaded.Any(s => s.Traced?.Lines.Any(l => l.Construction) == true);
                 var sources = loaded.Select(s => s.Meta.Source).Distinct(StringComparer.OrdinalIgnoreCase).ToList();

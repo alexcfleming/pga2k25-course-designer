@@ -27,15 +27,7 @@ public partial class WorkspaceViewModel
 {
     /// <summary>Kinds in the order they are laid down, with their fill and how solid it is.</summary>
     static readonly (string Kind, string Name, Color Colour, double Solid)[] ShapeFills =
-    [
-        (SketchKinds.Fairway, "Fairway", Color.Parse("#82C878"), 0.6),
-        (SketchKinds.Water, "Water", Color.Parse("#5096C8"), 0.7),
-        (SketchKinds.Tee, "Tee", Color.Parse("#3C6E96"), 0.7),
-        (SketchKinds.Green, "Green", Color.Parse("#3C9646"), 0.75),
-        (SketchKinds.Tree, "Trees", Color.Parse("#2D5F3C"), 0.7),
-        (SketchKinds.Bunker, "Bunker", Color.Parse("#EBBE6E"), 0.85),
-        (SketchKinds.Dot, "", Color.FromRgb(Graphite.Red, Graphite.Green, Graphite.Blue), 1),
-    ];
+        [.. SketchColours.Fills.Select(f => (f.Kind, f.Name, ToColour(f.Colour), f.Solid))];
     /// <summary>An open shape this large (square yards) is likelier a fairway than anything else.</summary>
     const double FairwayGuess = 700;
     const string NoFill = "Something else (no fill)";
