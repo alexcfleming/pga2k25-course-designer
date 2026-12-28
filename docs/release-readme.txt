@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.9.1
+COURSE DESIGNER STUDIO - release 8.0.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -252,6 +252,26 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 8.0.0
+Bushes look like bushes, and buried trees are buried.
+- The game files some large bushes with its trees, so Studio drew them as
+  36 ft trees. They are now bushes everywhere: 3D view, drone clip,
+  playthrough video, simulator, view from the tee, scorecard maps, hole
+  illustrations, yardage book and plant counts. A course that uses them
+  may show more flags from the tee, and fewer shots stopped by trees.
+- How a plant is drawn (Map > Tools > Planting): say whether a plant is a
+  tree, a large bush or a small bush, pick its shape and set its height.
+  It holds for every course, or for this one only. Your course file isn't
+  changed.
+- Three bush shapes in the 3D view: spiky, rounded, and open and twiggy.
+- Buried trees: a tree you sank into the ground now shows only its top.
+- Make a picture to share (Map > Tools > Hole sketches): the whole course
+  with every hole's sketch on it, as one JPG.
+- Hole design simulator, Strategy: Fried Egg sheets are in the Built sheets
+  list, each with its own Open PDF button.
+Plant heights are estimates until you check them in the game.
+Not checked yet: this version has not been opened on Windows.
 
 NEW IN 7.9.1
 Five new tools. None of them changes a course file.

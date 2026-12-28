@@ -44,7 +44,7 @@ A course opens on **Course home**; the menu down the left has thirteen entries (
   - **View from the tee** (in Tools): what the game's tee camera sees of a sketched or built hole. Put pins 1 to 4 and key positions A to D on the map, then draw it: which flags, green, fairway and hazards show, what is in the way, and a light pencil sketch of the view. **All the holes on one sheet** does every hole (7.9.1). See [View from the tee](tee-view.md).
   - **Notes:** pinned to the ground (Build, Planting, Concept, Note), saved in `Notes.json` beside the products.
   - **Mark dry water** (in Tools): shown when the course has modelled ponds or creeks. Pick it, then click a piece of water that is dry in game. It's marked with a ✕ pin, saved to `NotWater.json` beside the products, and the map re-surveys without it. Rebuild the products to update them. The marks are listed under Map options, each with Remove.
-  - **Planting:** the trees, bushes, grass, flowers and walls placed in the designer, drawn into the map by the terrain renderer, with layer toggles and **Trees by type**. Its panel card counts each layer (≈ for scatter groups and planted areas) and lists the tree species. **On printed sheets** decides whether builds print it: on for the terrain map, off for hole sheets by default. Generated vegetation isn't shown. See [terrain-map.md](terrain-map.md#planting).
+  - **Planting:** the trees, bushes, grass, flowers and walls placed in the designer, drawn into the map by the terrain renderer, with layer toggles and **Trees by type**. Its panel card counts each layer (≈ for scatter groups and planted areas) and lists the tree species. **On printed sheets** decides whether builds print it: on for the terrain map, off for hole sheets by default. Generated vegetation isn't shown. **How a plant is drawn** sets which plants are trees and which are bushes, and their heights ([Plant list](plant-list.md)). See [terrain-map.md](terrain-map.md#planting).
   - **Quick routing** (called Routing test before 7.0): drop par 3, 4 and 5 arrows of fixed placeholder length (185 / 420 / 545 yd), aim them, and bend par 4s and 5s into doglegs. Landing zones show drive and layup areas with their rise, and corridors flag holes that crowd each other. Its card adds up total par, approximate yards, walks and rise, and its table renumbers holes. Saved to `RoutingTest.json` beside the products; Studio only. See [routing-test.md](routing-test.md).
   - Hovering shows the ground height, slope and grid square.
   - Picking a hole centres on it. The hole panel then shows tee and green heights, the change between them, the green site's tilt and ±ft as it lies, and any in-game measurements for its legs against the model. **Water in play** lists the ponds and creeks the hole plays over and those within 30 m of its line (`TerrainMap.HoleWater`):
@@ -164,6 +164,10 @@ This writes `CourseDesignerStudio-<version>-win-x64.zip` to `releases\` beside t
 - **`CourseDesignerStudio.exe`:** self-contained and single-file, so testers don't need to install .NET. 64-bit Windows 10 or 11.
 - **`fonts\lora`:** the course cards load the fonts from beside the exe. The single-file bundler drops them, so the script copies them in.
 - **`README.txt`:** for testers, from `docs/release-readme.txt`.
+
+`tools\check-release.ps1 -Folder <folder>` unzips the result, opens the app and checks that its window comes up with the right version.
+
+**On GitHub:** publishing a release whose tag matches the version (`v8.0.0`) builds the same zip on a Windows machine, checks it and attaches it to that release a few minutes later (`.github/workflows/release-zip.yml`), so nothing is uploaded by hand. A pull request that changes the version or the packaging rehearses this and keeps the zip with its run.
 
 The exe isn't signed, so Windows SmartScreen asks testers to confirm the first run (More info → Run anyway).
 

@@ -1,0 +1,68 @@
+# Builds the Windows zip when a release is published and attaches it to that release, so nobody has to upload it.
+# A pull request that changes the version or the packaging builds the zip too, as a rehearsal, and attaches nothing.
+name: Release zip
+
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths:
+      - .github/workflows/release-zip.yml
+      - tools/package-release.ps1
+      - tools/check-release.ps1
+      - src/Pga2K25.Studio/Pga2K25.Studio.csproj
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the Windows zip
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      # The zip is named after the version in the project file, so a tag that says something else is a mistake.
+      - name: Check the tag matches the version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $version = ([xml](Get-Content src/Pga2K25.Studio/Pga2K25.Studio.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($env:TAG -ne "v$version") { throw "The release's tag is '$env:TAG', but this code is version $version (tag v$version)." }
+      - name: Package
+        run: ./tools/package-release.ps1 -OutDir out
+      - name: Unzip it and open the app
+        run: ./tools/check-release.ps1 -Folder out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window
+          path: out/window.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zip
+          path: out/*.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  attach:
+    name: Attach the zip to the release
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: zip
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" *.zip --clobber --repo "$GITHUB_REPOSITORY"
