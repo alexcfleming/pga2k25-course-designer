@@ -12,7 +12,7 @@ public sealed record MenuPage(string Title, string Icon, params MenuTab[] Tabs);
 public sealed record MenuGroup(string Title, params MenuPage[] Pages);
 
 /// <summary>
-/// The workspace menu (7.0): twelve entries in the order the work goes, every product and tool on exactly one of them.
+/// The workspace menu (7.0): thirteen entries in the order the work goes, every product and tool on exactly one of them.
 /// Products that are chosen the same way share an entry as tabs: the books, the artwork, the cards and the estimate.
 /// </summary>
 public static class WorkspaceMenu
@@ -29,12 +29,13 @@ public static class WorkspaceMenu
         new("Check",
             Page(WorkspaceViewModel.MeasurementsSection, "\uED5E"),
             Page(Products.DifficultyProduct, "\uE9D2"),
-            Page(WorkspaceViewModel.ReadinessSection, "\uEADF")),
+            Page(WorkspaceViewModel.ReadinessSection, "\uEADF"),
+            Page(WorkspaceViewModel.CompareSection, "\uE8F1")),
         new("Produce",
             new MenuPage("Books", "\uE736", new MenuTab("Hole sheets", "Hole sheets"), new MenuTab("Greens book", "Greens book"),
                 new MenuTab("Yardage book", "Yardage book"), new MenuTab("Course book", Products.CourseBookProduct)),
             new MenuPage("Artwork", "\uE790", new MenuTab("Scorecard maps", "Scorecard map"), new MenuTab("Hole illustrations", "Hole illustrations")),
-            new MenuPage("Cards and estimate", "\uECA5", new MenuTab("Course cards", "Course cards"),
+            new MenuPage("Cards and estimate", "\uECA5", new MenuTab("Course cards", "Course cards"), new MenuTab("Course variety", Products.VarietyProduct),
                 new MenuTab("Construction estimate", WorkspaceViewModel.EstimateProduct), new MenuTab("Estimate inputs", WorkspaceViewModel.EstimateInputsSection)),
             Page(WorkspaceViewModel.OverheadSection, "\uE714")),
         new("Setup", Page(WorkspaceViewModel.SettingsSection, "\uE713")),

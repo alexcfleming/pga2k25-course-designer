@@ -56,16 +56,28 @@ const string Usage = """
       --pdf       also write "<course> - Terrain Map.pdf", the same sheet with vector contours and
                   text; the page is the PNG at --print-dpi (default 250)
     pga2k25 sketches <file.course> <scan.pdf|.jpg|.png>... [-o <dir>] [--sheets <built Hole Sheets folder>]
+                    [--questions] [--against-built]
       imports scanned hole sheets with pencil sketching: finds each page's hole by matching it
       against the course's sheets and writes "<course> - Sketches/" (pencil PNG, straightened
       scan and sketches.json, tied to world coordinates) for the Studio's terrain map
-    pga2k25 teeview <file.course> --holes 7,12|all [-o <dir>] [--tee N] [--trees 25] [--camera 6] [--back 10]
+      --questions      lists the shapes the import had to guess at, and what it could not find
+      --against-built  lists where each sketched hole and the hole as built differ
+                       (with either, the scans can be left out to use sheets imported before)
+    pga2k25 teeview <file.course> --holes 7,12|all|sheet [-o <dir>] [--tee N] [--from-back N] [--trees 25] [--camera 6] [--back 10]
       what the game's tee camera sees of a hole: its flags, green, fairway, hazards and the
       positions placed in Studio (TeeView.json in <dir>), as a page and as a pencil drawing in
       "<course> - Tee Views/". Uses the hole's imported sketch when there is one, else the hole as built
+      --holes sheet  every hole's view on one sheet, with the views from positions A to D where
+                  they are placed; --from-back N takes the Nth tee from the back (0 = the back tee)
       --tee N     from tee set N (1 = shortest); default the back tee
       --trees     height in feet assumed for trees on a sketch; --camera and --back place the
                   camera in feet over the ground and behind the marker
+    pga2k25 compare <earlier.course> <later.course> [-o <dir>] [--holes 7,12]
+      what changed between two saves: ground raised and lowered in feet hole by hole, surfaces,
+      tees, pins and planting. Writes the map, and for --holes the hole from above and along its line
+    pga2k25 variety <file.course> [-o <dir>] [--with <other.course>]...
+      pairs of holes that feel alike ("<course> - Course Variety" as PNG and PDF); --with sets
+      other courses beside it, measured the same way
     pga2k25 hole-notes <file.course>
         Prints the hazards and green notes the hole data card writes from the course file.
     pga2k25 cards <file.course> [-o <dir>] [--config course-card.json]
@@ -195,6 +207,8 @@ try
         case "difficulty": return Difficulty(args[1], args[2..]);
         case "hole-notes": return HoleNotesCommand(args[1]);
         case "sketches": return Sketches(args[1], args[2..]);
+        case "compare" when args.Length >= 3: return Compare(args[1], args[2], args[3..]);
+        case "variety": return Variety(args[1], args[2..]);
         case "teeview": return TeeView(args[1], args[2..]);
         case "estimate": return Estimate(args[1], args[2..]);
         case "readiness": return Readiness(args[1], args[2..]);
@@ -1422,30 +1436,89 @@ static int Sketches(string path, string[] rest)
 {
     string outDir = Path.GetDirectoryName(Path.GetFullPath(path))!;
     var scans = new List<string>();
-    string? sheets = null;
+    string? sheets = null, check = null;
     for (int i = 0; i < rest.Length; i++)
     {
         if (rest[i] is "-o" or "--out" && i + 1 < rest.Length) outDir = rest[++i];
+        else if (rest[i] is "--questions" or "--against-built") check = rest[i];
         else if (rest[i] == "--sheets" && i + 1 < rest.Length) sheets = rest[++i];
         else scans.Add(rest[i]);
     }
-    if (scans.Count == 0) throw new ArgumentException("give at least one scan (PDF or image)");
-    var course = CourseFile.Load(path).ReadModel();
+    if (scans.Count == 0 && check is null) throw new ArgumentException("give at least one scan (PDF or image)");
+    var file = CourseFile.Load(path);
+    var course = file.ReadModel();
     string stem = string.Concat((string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(path) : course.Name)
         .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
     var log = new Progress<string>(Console.WriteLine);
     // The Hole sheets build's PNGs, when beside the output, are usually what was printed.
     string built = sheets ?? Path.Combine(outDir, $"{stem} - Hole Sheets");
-    var results = HoleSketches.Import(path, scans, HoleSketches.FolderFor(outDir, stem), new HoleSheetOptions(), log,
-        Directory.Exists(built) ? built : null);
-    foreach (var r in results) Console.WriteLine($"{Path.GetFileName(r.Source)} p{r.Page}: {r.Message}");
+    string folder = HoleSketches.FolderFor(outDir, stem);
+    if (scans.Count > 0)
+    {
+        var results = HoleSketches.Import(path, scans, folder, new HoleSheetOptions(), log, Directory.Exists(built) ? built : null);
+        foreach (var r in results) Console.WriteLine($"{Path.GetFileName(r.Source)} p{r.Page}: {r.Message}");
+    }
+    if (check == "--questions")
+    {
+        var review = SketchReview.Load(folder, course);
+        Console.WriteLine($"{review.Shapes} shapes read, {review.Clear} clear, {review.Doubtful} guessed at, {review.NotFound} not found: {review.Questions.Count} questions" + (review.OlderImport ? " (imported before the reasons were kept)" : ""));
+        foreach (var q in review.Questions) Console.WriteLine($"  {q.Title} {q.Text}");
+    }
+    if (check == "--against-built")
+        foreach (var h in course.Holes.OrderBy(h => h.Number))
+        {
+            if (SketchComparison.Load(folder, course, file.Description, h.Number) is not { } c) continue;
+            Console.WriteLine(c.IsBuilt ? $"Hole {h.Number}: {c.Differences.Count} difference(s). {c.Matches}" : $"Hole {h.Number}: not built yet");
+            foreach (var d in c.Differences) Console.WriteLine($"  {d.Note}");
+        }
+    return 0;
+}
+
+static int Compare(string earlier, string later, string[] rest)
+{
+    string outDir = Path.GetDirectoryName(Path.GetFullPath(later))!; var holes = new List<int>();
+    for (int i = 0; i < rest.Length; i++)
+    {
+        string Next() => i + 1 < rest.Length ? rest[++i] : throw new ArgumentException($"{rest[i]} needs a value");
+        switch (rest[i])
+        {
+            case "-o": case "--out": outDir = Next(); break;
+            case "--holes": case "--hole": holes = Next().Split(',').Select(h => int.Parse(h, CultureInfo.InvariantCulture)).ToList(); break;
+            default: throw new ArgumentException($"unknown option {rest[i]}");
+        }
+    }
+    var c = Pga2K25.CompareSaves.SaveComparison.Of(CourseFile.Load(earlier).ReadModel(), CourseFile.Load(later).ReadModel());
+    foreach (string line in c.Lines) Console.WriteLine(line);
+    foreach (var h in c.Holes.Where(h => h.Changed))
+        Console.WriteLine($"  Hole {h.Number}: raised up to {h.RaisedFeet:0.0} ft, lowered up to {h.LoweredFeet:0.0} ft, {Pga2K25.CompareSaves.SaveComparison.Round(h.SquareYards):N0} sq yds changed");
+    foreach (string f in Pga2K25.CompareSaves.SavePictures.Write(c, outDir, holes)) Console.WriteLine(f);
+    return 0;
+}
+
+static int Variety(string path, string[] rest)
+{
+    string outDir = Path.GetDirectoryName(Path.GetFullPath(path))!; var others = new List<string>();
+    for (int i = 0; i < rest.Length; i++)
+    {
+        string Next() => i + 1 < rest.Length ? rest[++i] : throw new ArgumentException($"{rest[i]} needs a value");
+        switch (rest[i])
+        {
+            case "-o": case "--out": outDir = Next(); break;
+            case "--with": others.Add(Next()); break;
+            default: throw new ArgumentException($"unknown option {rest[i]}");
+        }
+    }
+    var b = CourseVarietyBuilder.Build(path, outDir, others, new Progress<string>(Console.WriteLine));
+    foreach (var c in b.Others.Prepend(b.Course))
+        Console.WriteLine($"{c.Name}: {c.Pairs.Count} of {c.SamePar} pairs alike ({string.Join(", ", c.Pairs.Select(p => $"{p.A.Number} and {p.B.Number}"))}); {c.Bends}");
+    foreach (string f in b.Files) Console.WriteLine(f);
     return 0;
 }
 
 static int TeeView(string path, string[] rest)
 {
     string outDir = Path.GetDirectoryName(Path.GetFullPath(path))!;
-    string? holes = null; int? tee = null; double? trees = null, camera = null, back = null;
+    string? holes = null; int? tee = null; int fromBack = 0; double? trees = null, camera = null, back = null;
     for (int i = 0; i < rest.Length; i++)
     {
         string Next() => i + 1 < rest.Length ? rest[++i] : throw new ArgumentException($"{rest[i]} needs a value");
@@ -1455,19 +1528,29 @@ static int TeeView(string path, string[] rest)
             case "-o": case "--out": outDir = Next(); break;
             case "--holes": case "--hole": holes = Next(); break;
             case "--tee": tee = int.Parse(Next(), CultureInfo.InvariantCulture) - 1; break;
+            case "--from-back": fromBack = int.Parse(Next(), CultureInfo.InvariantCulture); break;
             case "--trees": trees = NextDouble(); break;
             case "--camera": camera = NextDouble(); break;
             case "--back": back = NextDouble(); break;
             default: throw new ArgumentException($"unknown option {rest[i]}");
         }
     }
-    if (holes is null) throw new ArgumentException("give --holes 7,12 or --holes all");
+    if (holes is null) throw new ArgumentException("give --holes 7,12, --holes all, or --holes sheet for every hole on one sheet");
     var file = CourseFile.Load(path);
     var course = file.ReadModel(outDir);
     string stem = string.Concat((string.IsNullOrWhiteSpace(course.Name) ? Path.GetFileNameWithoutExtension(path) : course.Name)
         .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
     var settings = TeeViewFile.Load(outDir);
     settings = settings with { TreeFeet = trees ?? settings.TreeFeet, CameraFeet = camera ?? settings.CameraFeet, BackFeet = back ?? settings.BackFeet };
+    if (holes == "sheet")
+    {
+        var card = CourseHolesFile.Load(outDir);
+        using var all = AllViews.Look(course, file.Description, HoleSketches.FolderFor(outDir, stem), settings, fromBack, card.Tees, card.NameOf);
+        foreach (var v in all.Holes.Concat(all.Marked.Where(v => v.From != "")))
+            Console.WriteLine($"Hole {v.Number}{(v.From == "" ? "" : $" from {v.From}")}, {v.Yards} yds: {v.Shows}{(v.Hidden == "" ? "" : $". {v.Hidden}")}");
+        Console.WriteLine(AllViewsSheet.Write(all, TeeViewSheet.FolderFor(outDir, stem)));
+        return 0;
+    }
     var numbers = holes == "all" ? course.Holes.Select(h => h.Number).ToList() : holes.Split(',').Select(h => int.Parse(h, CultureInfo.InvariantCulture)).ToList();
     foreach (int n in numbers)
     {

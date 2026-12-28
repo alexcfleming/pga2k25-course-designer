@@ -213,19 +213,21 @@ public class StudioTests
     }
 
     [Fact]
-    public void Menu_HasTwelveEntries_WithEveryProductAndToolOnExactlyOne()
+    public void Menu_HasThirteenEntries_WithEveryProductAndToolOnExactlyOne()
     {
         var pages = WorkspaceMenu.Pages.ToList();
         Assert.Equal(["Home", "Design", "Check", "Produce", "Setup"], WorkspaceMenu.Groups.Select(g => g.Title));
-        Assert.Equal(12, pages.Count);
-        Assert.Equal(12, pages.Select(p => p.Icon).Distinct().Count());
+        Assert.Equal(13, pages.Count);
+        Assert.Equal(13, pages.Select(p => p.Icon).Distinct().Count());
         var sections = pages.SelectMany(p => p.Tabs).Select(t => t.Section).ToList();
         Assert.Equal(sections.Count, sections.Distinct().Count());
         // The printed terrain map is on the map's own page; every other product is found by its name.
         foreach (var name in Products.All.Select(p => p.Name).Concat([WorkspaceViewModel.HoleSimSection, WorkspaceViewModel.OverheadSection, WorkspaceViewModel.RoutingLabSection,
-                     WorkspaceViewModel.MeasurementsSection, WorkspaceViewModel.ReadinessSection, WorkspaceViewModel.SettingsSection, WorkspaceViewModel.EstimateInputsSection, WorkspaceViewModel.HomeSection]))
+                     WorkspaceViewModel.MeasurementsSection, WorkspaceViewModel.ReadinessSection, WorkspaceViewModel.SettingsSection, WorkspaceViewModel.EstimateInputsSection, WorkspaceViewModel.CompareSection, WorkspaceViewModel.HomeSection]))
             Assert.Contains(name, sections);
         Assert.Equal("Books", WorkspaceMenu.PageOf("Yardage book").Title);
+        Assert.Equal("Cards and estimate", WorkspaceMenu.PageOf(Products.VarietyProduct).Title);
+        Assert.Contains(WorkspaceMenu.PageOf(WorkspaceViewModel.CompareSection), WorkspaceMenu.Groups.Single(g => g.Title == "Check").Pages);
         Assert.False(new StudioSettings().MenuCollapsed);
     }
 

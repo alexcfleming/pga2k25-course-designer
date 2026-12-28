@@ -74,6 +74,13 @@ public static class Products
 
     public const string CourseBookProduct = "Course book";
 
+    /// <summary>Pairs of holes that feel alike.</summary>
+    public const string VarietyProduct = "Course variety";
+
+    /// <summary>The courses to set beside this one on its Course variety page: those picked that are still on disk, never the course itself.</summary>
+    public static IReadOnlyList<string> VarietyOthers(StudioSettings settings, string coursePath) =>
+        settings.VarietyCourses.Where(p => !string.Equals(p, coursePath, StringComparison.OrdinalIgnoreCase) && File.Exists(p)).Take(CourseVarietyBuilder.MostOthers).ToList();
+
     /// <summary>The build log's line for products "Build all" leaves out.</summary>
     public const string LeftOutOfBuildAll = "{0} takes a minute or more, so Build all leaves it out. Build it from its own page.";
 
@@ -123,6 +130,11 @@ public static class Products
         })
         {
             Pages = ["{0} - Course Difficulty.png"], Pdfs = ["{0} - Course Difficulty.pdf"], InBuildAll = false,
+        },
+        new(VarietyProduct, " - Course Variety.png", c =>
+            CourseVarietyBuilder.Build(c.CoursePath, c.OutputDir, VarietyOthers(c.Settings, c.CoursePath), c.Log, c.Cancel).Files.FirstOrDefault(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase)))
+        {
+            Pages = ["{0} - Course Variety.png"], Pdfs = ["{0} - Course Variety.pdf"],
         },
         // With "3D green" ticked: side-by-side study pages, the 3D sheet and the interactive viewer page.
         new("Greens book", " - Greens Book.png", c =>

@@ -24,7 +24,7 @@ Pass a `.course` path on the command line to open straight into that course.
 
 ## Course workspace
 
-A course opens on **Course home**; the menu down the left has twelve entries (see **The section menu** below).
+A course opens on **Course home**; the menu down the left has thirteen entries (see **The section menu** below).
 
 - **Course home** (new in 7.0, `WorkspaceViewModel.Home.cs`):
   - **Stage:** your own mark for the course: In progress, Finished or Published. It is kept with the course and shown in the library.
@@ -40,8 +40,8 @@ A course opens on **Course home**; the menu down the left has twelve entries (se
   - **Game view** (in Tools) turns the map the way the game first shows a plot: south at the top (+Z away, +X to the right), the north-up map turned round. Fit then shows it that way round; the compass still points north. It is saved with the course's map choices, and printed maps stay north up.
   - **3D** (new in 3.5.0) swaps the map for a 3D model of the same ground, with the surfaces, trees, water and holes on it. Pick a hole to stand on its tee; **Whole course** backs out. **Open in browser** opens the same page in your web browser. See [3D view](3d-view.md).
   - A plot whose pre-made hills setting is on gets an amber chip above the map ("Pre-made hills 33 ft: not on this map"): that ground comes before any brush and the model can't see it.
-  - **Hole sketches:** scanned hole sheets with your drawing on them, laid on the ground, one hole or all at once, with pen shapes filled by type (click one to correct it, click a line to mark it out of bounds, or draw a shape by hand) or lines coloured per hole. See [Hole sketches and notes](hole-sketches.md).
-  - **View from the tee** (in Tools): what the game's tee camera sees of a sketched or built hole. Put pins 1 to 4 and key positions A to D on the map, then draw it: which flags, green, fairway and hazards show, what is in the way, and a light pencil sketch of the view. See [View from the tee](tee-view.md).
+  - **Hole sketches:** scanned hole sheets with your drawing on them, laid on the ground, one hole or all at once, with pen shapes filled by type (click one to correct it, click a line to mark it out of bounds, or draw a shape by hand) or lines coloured per hole. **Check sketches** goes through what an import guessed at, and **Sketch / Built / Both** lays the drawing over the finished hole (7.9.1). See [Hole sketches and notes](hole-sketches.md).
+  - **View from the tee** (in Tools): what the game's tee camera sees of a sketched or built hole. Put pins 1 to 4 and key positions A to D on the map, then draw it: which flags, green, fairway and hazards show, what is in the way, and a light pencil sketch of the view. **All the holes on one sheet** does every hole (7.9.1). See [View from the tee](tee-view.md).
   - **Notes:** pinned to the ground (Build, Planting, Concept, Note), saved in `Notes.json` beside the products.
   - **Mark dry water** (in Tools): shown when the course has modelled ponds or creeks. Pick it, then click a piece of water that is dry in game. It's marked with a ✕ pin, saved to `NotWater.json` beside the products, and the map re-surveys without it. Rebuild the products to update them. The marks are listed under Map options, each with Remove.
   - **Planting:** the trees, bushes, grass, flowers and walls placed in the designer, drawn into the map by the terrain renderer, with layer toggles and **Trees by type**. Its panel card counts each layer (≈ for scatter groups and planted areas) and lists the tree species. **On printed sheets** decides whether builds print it: on for the terrain map, off for hole sheets by default. Generated vegetation isn't shown. See [terrain-map.md](terrain-map.md#planting).
@@ -100,6 +100,7 @@ A course opens on **Course home**; the menu down the left has twelve entries (se
   - **Publish gate:** the publish items, what still blocks the gate, designer, version and tee names, the sign-off, and the lighting recorded from the file. **Sign off this version** ties the sign-off to the course file's fingerprint, so a later change re-opens the gate.
   - **Import a checklist backup…** (in More) reads the HTML checklist's Export backup and brings in the course of the same name, or asks which. It only fills what's still open or empty.
   - **Export record** writes `<course> - Readiness record <date>.html` (printable) and `.json` into the output folder: the final record of the course.
+- **Compare saves** (new in 7.9.1): the ground raised and lowered between two saves of the course, hole by hole (see [Compare saves](compare-saves.md)).
 - **Hole design simulator:** one hole at a time: pick a hole, tee and pin, check the read-back against the game, confirm every assumption (one group at a time or all at once), then run tee shots valued in strokes gained, in calm or in the course's wind, see what each tee can see, and pick approach spots on the map (see [Hole design simulator](hole-simulator.md)). While the section is open it watches the course file. When the designer saves again it lists what changed on that hole and reloads only when you click. Nothing is written to the course.
 - **Playthrough video** (called Overhead playthrough before 7.0): one hole or a run of holes, played from straight above on a topographic map in the Field Guide style, with a height profile that follows the ball. The shots are the hole design simulator's, along up to two lines a hole. **Save MP4** films it in widescreen or phone shape (see [Overhead playthrough](overhead-playthrough.md)).
 - **Routing Lab:** the course's holes as a pool, played in other orders: routings with holes spare or rested, their scorecards, walks, turn and clubhouse distances, same-par runs to review, a sequence list on the left you drag to reorder (or drag hole numbers on the map to swap them), an on-demand sequence suggester and a routing card PDF. Routings are saved in Studio's own folder; the course file is never written (see [Routing Lab](routing-lab.md)).
@@ -123,14 +124,14 @@ Products are listed (and built by **Build all**) in this order: terrain map, hol
 
 **Page layout.** Each page has its title and, where products share a page, its tabs. The model check and the sea-level datum show beside the title on Measurements, where heights are read. Long explanations (Measurements, Course setup, Estimate inputs) are one line with a **How this works** link that opens the rest. On Measurements, a typed reading's ✕ shows when you point at its row. Everything saves as you type: there are no Save buttons. Below 1,120 px wide the menu becomes a rail of icons and pages give up their margins. "Read only" is said once, in Settings: Studio never writes a course file.
 
-**The section menu** (`WorkspaceMenu.cs`), down the left of a course, has twelve entries under five headings:
+**The section menu** (`WorkspaceMenu.cs`), down the left of a course, has thirteen entries under five headings:
 
 | Heading | Entries |
 |---|---|
 | Home | Course home |
 | Design | Map, Hole design simulator, Routing Lab |
-| Check | Measurements, Course difficulty, Publish readiness |
-| Produce | Books (hole sheets, greens book, yardage book, course book), Artwork (scorecard maps, hole illustrations), Cards and estimate (course cards, construction estimate, estimate inputs), Playthrough video |
+| Check | Measurements, Course difficulty, Publish readiness, Compare saves |
+| Produce | Books (hole sheets, greens book, yardage book, course book), Artwork (scorecard maps, hole illustrations), Cards and estimate (course cards, course variety, construction estimate, estimate inputs), Playthrough video |
 | Setup | Course setup |
 
 - An entry with several products opens on the tab you last used. Its dot is the most pressing of its products: amber when any was built before the course's last save or didn't finish, green when built, hollow when none is.

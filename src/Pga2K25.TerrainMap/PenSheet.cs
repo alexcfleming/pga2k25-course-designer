@@ -12,13 +12,30 @@ public static class SketchKinds
     public static readonly string[] All = [Fairway, Green, Bunker, Tree, Tee, Water, Other];
 }
 
+/// <summary>What a shape's kind was told by, saved with it so that Studio can ask about the ones it guessed at (<see cref="SketchReview"/>).</summary>
+public static class SketchWhy
+{
+    /// <summary>Told by where it is: round the green site, round a tee, a large shape along the hole, one with bunkers cut in it.</summary>
+    public const string AtGreen = "at-green", AtTee = "at-tee", FairwaySize = "fairway-size", RoundOthers = "round-others", InMound = "in-mound";
+    /// <summary>Told by how it is drawn: a cross in it, some mark in it, a scalloped edge, a dot in it, a plain box by the tee.</summary>
+    public const string Cross = "cross", Mark = "mark", Scallops = "scallops", Dot = "dot", Box = "box";
+    /// <summary>Guesses: an edge that is only a little wavy, long and narrow, beside a tree, near a short hole's green, a plain outline by the green, nothing to go by.</summary>
+    public const string Wavy = "wavy", Narrow = "narrow", BesideTree = "beside-tree", Approach = "approach", Plain = "plain", Unknown = "unknown";
+    /// <summary>The outline had a gap, which was closed.</summary>
+    public const string Gap = "gap";
+}
+
 /// <summary>A traced line in straightened pixels; <see cref="Mark"/> for letters, arrows, hatching and the like.</summary>
 public sealed record PenLine(IReadOnlyList<(float X, float Y)> Points, bool Mark);
 
 /// <summary>
 /// A closed shape in straightened pixels: its outline and what it looks to be (<see cref="SketchKinds"/>).
 /// </summary>
-public sealed record PenShape(string Kind, IReadOnlyList<(float X, float Y)> Outline, double SquareYards);
+public sealed record PenShape(string Kind, IReadOnlyList<(float X, float Y)> Outline, double SquareYards)
+{
+    /// <summary>What it was told by (<see cref="SketchWhy"/>).</summary>
+    public string[] Why { get; init; } = [];
+}
 
 /// <summary>What a part of a sheet (its map strip or its green detail) needs known about it to judge its shapes, in pixels of that part.</summary>
 public sealed record PenPlace(double PixelsPerYard, SKPoint Tee, SKPoint Green, IReadOnlyList<SKPoint> Greens, IReadOnlyList<SKPoint> Tees);
@@ -248,12 +265,19 @@ public sealed class PenSheet
                 ?? (soft is null ? null : Gappy(soft, place.PixelsPerYard, 2.8, IsGreen))
                 ?? (pale is null ? null : Gappy(pale, place.PixelsPerYard, 2.8, IsGreen));
             if (green is not null && !found.Contains(green)) found.Add(green);
-            return found.Where(r => r == green || !r.Ring && !IsSliver(r, found) && (Enough(r) || Small(r))).Select(r => new PenShape(
-                r == green ? SketchKinds.Green
-                : r.IsX ? SketchKinds.Bunker
-                : r.Rough > 1.13 && r.Aspect < 2.5 || r.IsScalloped ? SketchKinds.Tree
-                : r.Yards > 250 || r.Marks > 3 || r.Mended && !r.HasCross && !Small(r) && (r.Aspect < 2.5 || r.Solid < 0.8) ? SketchKinds.Other : SketchKinds.Bunker, Offset(r.Outline), r.Yards)).ToList();
+            (string Kind, string Why) Judge(Region r) =>
+                r == green ? (SketchKinds.Green, SketchWhy.AtGreen)
+                : r.IsX ? (SketchKinds.Bunker, SketchWhy.Cross)
+                : r.Rough > 1.13 && r.Aspect < 2.5 || r.IsScalloped ? (SketchKinds.Tree, SketchWhy.Scallops)
+                : r.Yards > 250 || r.Marks > 3 || r.Mended && !r.HasCross && !Small(r) && (r.Aspect < 2.5 || r.Solid < 0.8) ? (SketchKinds.Other, SketchWhy.Unknown)
+                : (SketchKinds.Bunker, r.HasCross ? SketchWhy.Mark : SketchWhy.Plain);
+            return found.Where(r => r == green || !r.Ring && !IsSliver(r, found) && (Enough(r) || Small(r)))
+                .Select(r => { var (kind, why) = Judge(r); return new PenShape(kind, Offset(r.Outline), r.Yards) { Why = AllOf(why, r) }; }).ToList();
         }
+
+        /// <summary>What a shape was judged by, and what else its drawing says: scallops with a cross in them, a gap that was closed.</summary>
+        static string[] AllOf(string why, Region r) =>
+            [why, .. r.IsScalloped && why != SketchWhy.Scallops ? [SketchWhy.Scallops] : Array.Empty<string>(), .. r.Mended ? [SketchWhy.Gap] : Array.Empty<string>()];
 
         /// <summary>A shape whose outline has gaps, up to <paramref name="yards"/> across: the smallest closing that makes one that will do.</summary>
         Region? Gappy(bool[] ink, double k, double yards, Func<Region, bool> wanted)
@@ -277,7 +301,8 @@ public sealed class PenSheet
                 foreach (var r in regions)
                 {
                     if (!Enough(r) || mended && (r.Yards > 1500 || r.Solid < 0.7)) continue;
-                    int same = found.FindIndex(o => o.Contains(r.Centre) && o.Yards < 1.5 * r.Yards && r.Yards < 1.5 * o.Yards);
+                    // The middle of a shape that curls round it lies outside: that one is known by having the same middle.
+                    int same = found.FindIndex(o => (o.Contains(r.Centre) || SKPoint.Distance(o.Centre, r.Centre) < 8 && !r.Contains(r.Centre)) && o.Yards < 1.5 * r.Yards && r.Yards < 1.5 * o.Yards);
                     if (same >= 0)
                     {
                         // The same shape again: what can be told about it adds up.
@@ -400,30 +425,30 @@ public sealed class PenSheet
             var tees = place.Tees.Select(t => new SKPoint(t.X - Box.Left, t.Y - Box.Top)).ToList();
 
             var rings = regions.Where(r => r.Ring && r.Yards < 1500).ToList();
-            var judged = new List<(string Kind, Region Region)>();
+            var judged = new List<(string Kind, Region Region, string Why)>();
             foreach (var r in regions)
             {
                 double along = Along(r.Centre);
-                string kind;
-                if (r.Yards < 40 && !r.IsX) { judged.Add((SketchKinds.Other, r)); continue; }        // only ever one more tree in a row
-                if (r.Yards is > 150 and < 1500 && greens.Any(r.Contains)) kind = SketchKinds.Green;
-                else if (r.Contains(tee)) kind = r.Yards < FairwayYards ? SketchKinds.Tee : SketchKinds.Other;
-                else if (IsFairway(r)) kind = SketchKinds.Fairway;
-                else if (r.IsX && !r.Ring && !r.IsSmallTree) kind = SketchKinds.Bunker;                        // a plain X says so, whatever the edge
-                else if (r.Yards is > 100 and < 1500 && r.Solid > 0.88 && tees.Any(r.Contains)) kind = SketchKinds.Tee;   // a neighbour's
-                else if (r.Ring) kind = SketchKinds.Other;                                   // the lip round a bunker
+                string kind, why;
+                if (r.Yards < 40 && !r.IsX) { judged.Add((SketchKinds.Other, r, SketchWhy.Unknown)); continue; }        // only ever one more tree in a row
+                if (r.Yards is > 150 and < 1500 && greens.Any(r.Contains)) (kind, why) = (SketchKinds.Green, SketchWhy.AtGreen);
+                else if (r.Contains(tee)) (kind, why) = (r.Yards < FairwayYards ? SketchKinds.Tee : SketchKinds.Other, SketchWhy.AtTee);
+                else if (IsFairway(r)) (kind, why) = (SketchKinds.Fairway, SketchWhy.FairwaySize);
+                else if (r.IsX && !r.Ring && !r.IsSmallTree) (kind, why) = (SketchKinds.Bunker, SketchWhy.Cross);  // a plain X says so, whatever the edge
+                else if (r.Yards is > 100 and < 1500 && r.Solid > 0.88 && tees.Any(r.Contains)) (kind, why) = (SketchKinds.Tee, SketchWhy.AtTee);  // a neighbour's
+                else if (r.Ring) (kind, why) = (SketchKinds.Other, SketchWhy.RoundOthers);  // the lip round a bunker
                 else if (IsSliver(r, regions)) continue;
-                else if (r.Rough > 1.17 && r.Aspect < 2 && r.Solid > 0.76 || r.IsScalloped || r.IsX && r.IsSmallTree) kind = SketchKinds.Tree;
-                else if (r.HasCross && r.Marks <= 3 && r.Solid > 0.75) kind = SketchKinds.Bunker;
-                else if (rings.Any(o => o.Contains(r.Centre))) kind = SketchKinds.Bunker;    // bunkers cut in one mound
-                else if (along < 0.42 * length && r.Yards > 150 && r.Rough < 1.07 && r.Solid > 0.92) kind = SketchKinds.Tee;
-                else if (r.HasDot && r.Aspect < 2.5 && r.Yards < 700) kind = SketchKinds.Tree;
-                else if (r.Rough > 1.04 && r.Solid > 0.86 && r.Aspect < 2 && r.Yards < 700) kind = SketchKinds.Tree;
-                else if (r.Aspect > 2 && r.Yards < 650 && (r.Yards >= 100 || r.Marks == 1) && !r.Mended && r.Solid > 0.75) kind = SketchKinds.Bunker;
-                else if (!r.Mended && r.Yards > 500 && along > 0.5 * length && Aside(r.Centre) < 35 * k) kind = SketchKinds.Fairway;  // a short hole's approach
-                else kind = SketchKinds.Other;
+                else if (r.Rough > 1.17 && r.Aspect < 2 && r.Solid > 0.76 || r.IsScalloped || r.IsX && r.IsSmallTree) (kind, why) = (SketchKinds.Tree, SketchWhy.Scallops);
+                else if (r.HasCross && r.Marks <= 3 && r.Solid > 0.75) (kind, why) = (SketchKinds.Bunker, SketchWhy.Mark);
+                else if (rings.Any(o => o.Contains(r.Centre))) (kind, why) = (SketchKinds.Bunker, SketchWhy.InMound);  // bunkers cut in one mound
+                else if (along < 0.42 * length && r.Yards > 150 && r.Rough < 1.07 && r.Solid > 0.92) (kind, why) = (SketchKinds.Tee, SketchWhy.Box);
+                else if (r.HasDot && r.Aspect < 2.5 && r.Yards < 700) (kind, why) = (SketchKinds.Tree, SketchWhy.Dot);
+                else if (r.Rough > 1.04 && r.Solid > 0.86 && r.Aspect < 2 && r.Yards < 700) (kind, why) = (SketchKinds.Tree, SketchWhy.Wavy);
+                else if (r.Aspect > 2 && r.Yards < 650 && (r.Yards >= 100 || r.Marks == 1) && !r.Mended && r.Solid > 0.75) (kind, why) = (SketchKinds.Bunker, SketchWhy.Narrow);
+                else if (!r.Mended && r.Yards > 500 && along > 0.5 * length && Aside(r.Centre) < 35 * k) (kind, why) = (SketchKinds.Fairway, SketchWhy.Approach);  // a short hole's approach
+                else (kind, why) = (SketchKinds.Other, SketchWhy.Unknown);
                 if (onlySure && !(kind == SketchKinds.Bunker && r.IsX) && !(kind == SketchKinds.Tree && r.IsScalloped)) continue;
-                judged.Add((kind, r));
+                judged.Add((kind, r, why));
             }
             // Trees come in rows and clumps: a shape nothing could be told about, beside a tree its own size, is one more.
             for (bool more = !onlySure; more;)
@@ -434,15 +459,15 @@ public sealed class PenSheet
                     && SKPoint.Distance(t.Region.Centre, u.Region.Centre) < 2.1 * k * Math.Sqrt(Math.Max(t.Region.Yards, u.Region.Yards < 100 ? t.Region.FarYards : 0))));
                 static bool Alike(double a, double b, double by = 2.2) => a < by * b && b < by * a;
                 more = at >= 0;
-                if (more) judged[at] = (SketchKinds.Tree, judged[at].Region);
+                if (more) judged[at] = (SketchKinds.Tree, judged[at].Region, SketchWhy.BesideTree);
             }
             var shapes = new List<PenShape>();
-            foreach (var (kind, r) in judged)
+            foreach (var (kind, r, why) in judged)
             {
                 if (kind == SketchKinds.Other && (r.Yards < 100 || r.Mended)) continue;      // the loop of a letter
                 // There is little paper inside a tree this small: it is shown to the far side of its line.
                 bool tiny = kind == SketchKinds.Tree && r.Yards < 100;
-                shapes.Add(new PenShape(kind, Offset(tiny ? r.Far : r.Outline), tiny ? r.FarYards : r.Yards));
+                shapes.Add(new PenShape(kind, Offset(tiny ? r.Far : r.Outline), tiny ? r.FarYards : r.Yards) { Why = AllOf(why, r) });
             }
             return shapes;
         }

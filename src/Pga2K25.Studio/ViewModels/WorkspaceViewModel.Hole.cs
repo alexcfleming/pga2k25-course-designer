@@ -62,5 +62,6 @@ public partial class WorkspaceViewModel
         if (section == HoleSimSection) HoleSim?.GoToHole(_selectedHole);
         else if (section == ReadinessSection) Readiness?.GoToHole(_selectedHole);
         else if (section == OverheadSection) Overhead?.GoToHole(_selectedHole);
+        else if (section == CompareSection) CompareSaves?.GoToHole(_selectedHole);
     }
 }

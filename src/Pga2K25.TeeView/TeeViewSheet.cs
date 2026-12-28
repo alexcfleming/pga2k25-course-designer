@@ -42,7 +42,7 @@ public static class TeeViewSheet
     public static string FolderFor(string outputDir, string courseStem) => Path.Combine(outputDir, $"{courseStem} - Tee Views");
     public static string SheetPath(string folder, int hole, string? tee = null) => Path.Combine(folder, $"Hole_{hole:00} tee view{Suffix(tee)}.png");
     public static string PencilPath(string folder, int hole, string? tee = null) => Path.Combine(folder, $"Hole_{hole:00} tee sketch{Suffix(tee)}.png");
-    static string Suffix(string? tee) => string.IsNullOrWhiteSpace(tee) ? "" : " (" + string.Concat(tee.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch)) + ")";
+    internal static string Suffix(string? tee) => string.IsNullOrWhiteSpace(tee) ? "" : " (" + string.Concat(tee.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch)) + ")";
 
     /// <summary>Writes the sheet and the drawing on its own; returns the sheet's path.</summary>
     public static string Write(TeeViewResult r, string folder, string? tee = null)
@@ -141,7 +141,7 @@ public static class TeeViewSheet
     }
 
     /// <summary>Text in lines no wider than <paramref name="width"/>; returns where the next line would go.</summary>
-    static float Wrap(SKCanvas c, string s, float x, float y, float width, SKFont f, SKPaint paint)
+    internal static float Wrap(SKCanvas c, string s, float x, float y, float width, SKFont f, SKPaint paint)
     {
         string line = "";
         foreach (string word in s.Split(' '))

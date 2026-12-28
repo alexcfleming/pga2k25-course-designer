@@ -54,6 +54,10 @@ public sealed record SketchLine(bool Construction, double[] Xz, bool Fine = fals
 /// </summary>
 public sealed record SketchShape(string Kind, double[] Xz, double SquareYards, bool Picked = false, int[]? Holes = null, double[][]? Islands = null, bool Added = false)
 {
+    /// <summary>What the import told its kind by (<see cref="SketchWhy"/>); null on sheets imported before that was kept.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? Why { get; init; }
+
     public IEnumerable<Vec2> Points() { for (int i = 0; i + 1 < Xz.Length; i += 2) yield return new Vec2(Xz[i], Xz[i + 1]); }
 
     public bool Contains(Vec2 p) => Inside(Xz, p) && Islands?.Any(i => Inside(i, p)) != true;
@@ -75,7 +79,14 @@ public sealed record HoleSketchSet
     public List<HoleSketch> Sheets { get; init; } = [];
     /// <summary>The fairways, found from every sheet's lines together, as neighbouring holes may share one.</summary>
     public List<SketchShape> Fairways { get; init; } = [];
+    /// <summary>What the import didn't find and is to be left so (<see cref="SketchReview"/>).</summary>
+    public List<SketchAnswer> Answers { get; init; } = [];
+    /// <summary>What was built otherwise than drawn, and is to stay so.</summary>
+    public List<SketchKept> Kept { get; init; } = [];
 }
+
+/// <summary>A difference between a hole's sketch and the hole as built that was looked at and left: which kind, and where (world metres).</summary>
+public sealed record SketchKept(int Hole, string What, double X, double Z);
 
 /// <summary>What happened to one scanned page; <see cref="Saved"/> when it was imported as <see cref="Hole"/>'s sketch.</summary>
 public sealed record ScanResult(string Source, int Page, int? Hole, double Match, string Message, bool Saved = false);
@@ -137,6 +148,8 @@ public static class HoleSketches
         {
             Sheets = set.Sheets.Where(s => s.Hole != hole).ToList(),
             Fairways = set.Fairways.Where(f => f.Holes?.Any(n => n != hole && set.Sheets.Any(s => s.Hole == n)) == true).ToList(),
+            Answers = set.Answers.Where(a => a.Hole != hole).ToList(),
+            Kept = set.Kept.Where(k => k.Hole != hole).ToList(),
         });
     }
 
@@ -171,6 +184,27 @@ public static class HoleSketches
         }
         WriteLines(path, lines);
         return true;
+    }
+
+    /// <summary>Saves that something the import didn't find is to be left so. It stands in for an earlier answer about the same ground.</summary>
+    public static void SaveAnswer(string folder, SketchAnswer answer)
+    {
+        var set = Load(folder);
+        Save(folder, set with { Answers = [.. set.Answers.Where(a => a.Hole != answer.Hole || a.About != answer.About || a.To < answer.From || a.From > answer.To), answer] });
+    }
+
+    /// <summary>Forgets what was left as built on a hole, so its differences are listed again.</summary>
+    public static void PutBack(string folder, int hole)
+    {
+        var set = Load(folder);
+        Save(folder, set with { Kept = set.Kept.Where(k => k.Hole != hole).ToList() });
+    }
+
+    /// <summary>Saves that a hole is to stay as built where it differs from its sketch.</summary>
+    public static void Keep(string folder, SketchKept kept)
+    {
+        var set = Load(folder);
+        Save(folder, set with { Kept = [.. set.Kept, kept] });
     }
 
     /// <summary>Sets by hand whether a line on a hole's sheet is out of bounds. False when the line is no longer there.</summary>
@@ -807,7 +841,14 @@ public static class HoleSketches
     public static SketchLines? LoadLines(string path)
     {
         if (!File.Exists(path)) return null;
-        try { return JsonSerializer.Deserialize<SketchLines>(File.ReadAllText(path), Json); }
+        try
+        {
+            // Imports up to 7.9.0 could save one shape several times over.
+            return JsonSerializer.Deserialize<SketchLines>(File.ReadAllText(path), Json) is not { } lines ? null : lines with
+            {
+                Shapes = lines.Shapes.GroupBy(s => string.Join(' ', s.Xz)).Select(g => g.FirstOrDefault(s => s.Picked) ?? g.First()).ToList(),
+            };
+        }
         catch (JsonException) { return null; }
     }
 
@@ -875,7 +916,7 @@ public static class HoleSketches
             {
                 lines.AddRange(detail.Select(l => new SketchLine(false, close.Xz(l.Points), Fine: true)));
                 shapes.AddRange(dots.Concat(part.GreenShapes(new PenPlace(close.PixelsPerYard, default, P(close.Pixel(sheet.Routing.GreenSiteCentre)), [], [])))
-                    .Select(s => new SketchShape(s.Kind, close.Xz(s.Outline), Math.Round(s.SquareYards))));
+                    .Select(s => new SketchShape(s.Kind, close.Xz(s.Outline), Math.Round(s.SquareYards)) { Why = s.Why }));
                 var a = ground.Pixel(g.Window[3]); var b = ground.Pixel(g.Window[1]);
                 onDetail = (x, y) => x > a.X && x < b.X && y > a.Y && y < b.Y;
                 stripped = strip.With(detail.Where(l => !l.Mark).SelectMany(l => Dense(l.Points.Select(q => ground.Pixel(close.World(q.X, q.Y))).ToList())), onDetail);
@@ -892,7 +933,7 @@ public static class HoleSketches
             fromStrip.AddRange(strip.StripShapes(place, findGreen: false, onlySure: true).Where(s => OnDetail(s) > 0));
         foreach (var s in fromStrip)
         {
-            var shape = new SketchShape(s.Kind, ground.Xz(s.Outline), Math.Round(s.SquareYards));
+            var shape = new SketchShape(s.Kind, ground.Xz(s.Outline), Math.Round(s.SquareYards)) { Why = s.Why };
             if (OnDetail(s) > 0 && s.Kind is SketchKinds.Bunker or SketchKinds.Tree
                 && shapes.Any(o => o.Kind is SketchKinds.Bunker or SketchKinds.Tree && (Vec2.Distance(o.Centre(), shape.Centre()) < 8 || o.Contains(shape.Centre()) || shape.Contains(o.Centre())))) continue;
             shapes.Add(shape);

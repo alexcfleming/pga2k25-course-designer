@@ -28,6 +28,7 @@ public static class BuildInputs
                 Add(text, config);
                 if (CourseCardConfig.Load(config).LogoPath is { } logo) Add(text, logo);
             }
+            if (product.Name == Products.VarietyProduct) foreach (var other in Products.VarietyOthers(context.Settings, context.CoursePath)) Add(text, other);
             text.Append(context.Settings.Credit).Append('\n').Append(Choices(context.Extras, product));
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString()))).ToLowerInvariant();
         }

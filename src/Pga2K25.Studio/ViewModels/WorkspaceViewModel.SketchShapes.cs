@@ -70,6 +70,9 @@ public partial class WorkspaceViewModel
     public string SelectedShapeText => _line is { } l ? LineText(l) : _shape is not { } s ? ""
         : $"{(ShapeIsOpen ? "Open shape" : NameOf(s.Shape.Kind))} · {(s.Hole == 0 ? HolesText(s.Shape.Holes ?? []) : $"hole {s.Hole}")} · {s.Shape.SquareYards.ToString("#,0", CultureInfo.InvariantCulture)} sq yd";
 
+    /// <summary>A kind's fill on the map, for its button; grey for what isn't a shape.</summary>
+    public static IBrush FillOf(string kind) => new SolidColorBrush(ShapeFills.FirstOrDefault(f => f.Kind == kind) is { Kind: not null } f ? f.Colour : Color.Parse("#9AA09B"));
+
     static string NameOf(string kind) => ShapeFills.FirstOrDefault(f => f.Kind == kind).Name is { Length: > 0 } name ? name : "Not filled";
     static string HolesText(int[] holes) => holes.Length == 1 ? $"hole {holes[0]}" : $"shared by holes {string.Join(", ", holes[..^1])} and {holes[^1]}";
     static bool HasShapes(LoadedSketch s) => s.Traced is { Shapes.Count: > 0 };
@@ -96,6 +99,7 @@ public partial class WorkspaceViewModel
     /// <summary>The fills, one layer a kind, so shapes drawn on two sheets don't darken where they overlap.</summary>
     public IReadOnlyList<ShapeLayer> CurrentShapeLayers()
     {
+        if (SketchViewNow != SketchOnly) return BuiltLayers();
         var shown = ShownShapes().ToList();
         var layers = new List<ShapeLayer>();
         foreach (var (kind, _, colour, solid) in ShapeFills)
@@ -118,6 +122,7 @@ public partial class WorkspaceViewModel
                 layers.Add(new ShapeLayer(ToGeometry(path), SelectedColour, 1, Selected: true, Dashed: ShapeIsOpen));
             }
         if (_line is { } l && _projection is not null) layers.Add(new ShapeLayer(LineGeometry(new SketchLines { Lines = [l.Line] }, _ => true), SelectedColour, 0.45, Selected: true, Wide: true));
+        layers.AddRange(ReviewLayers());
         layers.AddRange(DrawingLayers());
         return layers;
     }
@@ -167,6 +172,7 @@ public partial class WorkspaceViewModel
     /// </summary>
     void SelectShapeAt(Point px)
     {
+        if (SketchViewNow != SketchOnly) return;   // the built hole is showing: there is no shape to pick
         var at = _projection is null ? default : _projection.Unmap(new SKPoint((float)px.X, (float)px.Y));
         var under = ShownShapes().Where(s => s.Shape.Kind != SketchKinds.Dot && s.Shape.Contains(at)).OrderBy(s => s.Shape.SquareYards).ToList();
         // A long line clicked on: a boundary always, another only where no shape is.
@@ -225,7 +231,7 @@ public partial class WorkspaceViewModel
         if (_shape is not { } s) return;
         string kind = ShapeFills.FirstOrDefault(f => f.Name == value).Kind ?? SketchKinds.Other;
         if (kind == s.Shape.Kind) return;
-        if (SaveKind(s.Hole, s.Shape, kind)) ShowShape((s.Hole, s.Shape with { Kind = kind, Picked = true }));
+        if (SaveKind(s.Hole, s.Shape, kind)) { ShowShape((s.Hole, s.Shape with { Kind = kind, Picked = true })); LoadReview(); }
     }
 
     /// <summary>Saves what a shape is, and puts it among those shown. False, having said why, when it couldn't.</summary>
@@ -246,7 +252,7 @@ public partial class WorkspaceViewModel
     /// <summary>Fills the open shape as it is shown.</summary>
     [RelayCommand] private void FillShape()
     {
-        if (_shape is { } s && CanFillShape && SaveKind(s.Hole, s.Shape, s.Shape.Kind)) ShowShape((s.Hole, s.Shape with { Picked = true }));
+        if (_shape is { } s && CanFillShape && SaveKind(s.Hole, s.Shape, s.Shape.Kind)) { ShowShape((s.Hole, s.Shape with { Picked = true })); LoadReview(); }
     }
 
     [RelayCommand] private void DoneShape() => ClearShape();

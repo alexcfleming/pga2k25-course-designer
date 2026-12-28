@@ -117,7 +117,8 @@ public static class TeeViewCheck
     static TargetView View(TeeScene s, (FramePoint At, double[] Eye) cam, TeeTarget t, FramePoint marker, double height) =>
         new(t, t.At.DistanceTo(marker), Enumerable.Range(0, TeeScene.Readings).Select(r => Look(s, cam.At, cam.Eye[r], t.At, r)).ToArray(), height);
 
-    public static TeeViewResult Run(TeeScene s)
+    /// <param name="fixes">Work out what would open the view up too, which is most of the time a check takes.</param>
+    public static TeeViewResult Run(TeeScene s, bool fixes = true)
     {
         var cam = Stand(s, default);
         var flags = s.Pins.Select(p => View(s, cam, p, default, FlagFeet)).ToList();
@@ -155,7 +156,7 @@ public static class TeeViewCheck
         var hazards = s.Hazards.OrderBy(h => h.Yards).Select(h => new HazardView(h, ShareOf(pieces[h.Id]))).ToList();
 
         var result = new TeeViewResult(s, flags, letters, greenShare, fairwayShare, hazards, [], []);
-        return result with { Rows = Describe(result, cam), Fixes = Fixes(result, cam) };
+        return result with { Rows = Describe(result, cam), Fixes = fixes ? Fixes(result, cam) : [] };
     }
 
     // ───────────────────────────── in words ─────────────────────────────

@@ -178,7 +178,7 @@ public partial class WorkspaceViewModel
 
     public IReadOnlyList<SketchLayer> CurrentSketchLayers()
     {
-        if (_projection is null || SketchMode == TerrainSettings.SketchesOff) return [];
+        if (_projection is null || SketchMode == TerrainSettings.SketchesOff || SketchViewNow != SketchOnly) return [];
         var layers = new List<SketchLayer>();
         // The selected hole last, so it sits on top where holes overlap.
         foreach (var s in _sketches.OrderBy(s => s.Meta.Hole == _selectedHole))
@@ -202,20 +202,22 @@ public partial class WorkspaceViewModel
     /// <summary>The traced lines to draw: edges always, construction (shot lines, aim points) when asked for.</summary>
     public IReadOnlyList<LineLayer> CurrentLineLayers()
     {
-        if (_projection is null || SketchMode == TerrainSettings.SketchesOff || SketchRawPencil) return [];
+        string view = SketchViewNow;
+        bool over = view == SketchAndBuilt;   // over the built hole: its own pen lines alone, in ink
+        if (_projection is null || view == BuiltOnly || !over && (SketchMode == TerrainSettings.SketchesOff || SketchRawPencil)) return [];
         var layers = new List<LineLayer>();
         foreach (var s in _sketches.OrderBy(s => s.Meta.Hole == _selectedHole))
         {
             bool selected = s.Meta.Hole == _selectedHole;
-            if (s.Traced is null || (SketchMode == TerrainSettings.SketchesThisHole && !selected)) continue;
-            if (selected && SketchScan) continue;   // the scan itself is showing
+            if (s.Traced is null || ((over || SketchMode == TerrainSettings.SketchesThisHole) && !selected)) continue;
+            if (selected && SketchScan && !over) continue;   // the scan itself is showing
             if (s.Geometry is not { } g || !ReferenceEquals(g.Projection, _projection))
             {
                 s.Geometry = (_projection, LineGeometry(s.Traced, l => l is { Construction: false, Fine: false, Boundary: false }), LineGeometry(s.Traced, l => l.Fine), LineGeometry(s.Traced, l => l.Construction), LineGeometry(s.Traced, l => l.Boundary));
                 g = s.Geometry.Value;
             }
-            var colour = SketchColour(s) ?? Ink;
-            if (SketchConstruction) layers.Add(new LineLayer(g.Construction, colour, SketchOpacity * 0.8, Construction: true));
+            var colour = over ? Ink : SketchColour(s) ?? Ink;
+            if (SketchConstruction && !over) layers.Add(new LineLayer(g.Construction, colour, SketchOpacity * 0.8, Construction: true));
             layers.Add(new LineLayer(g.Edges, colour, SketchOpacity, Construction: false));
             layers.Add(new LineLayer(g.Boundary, SketchColouring == TerrainSettings.ColourPlain ? colour : BoundaryColour, SketchOpacity, Construction: false));
             layers.Add(new LineLayer(g.Fine, colour, SketchOpacity, Construction: false, Fine: true));
@@ -240,14 +242,16 @@ public partial class WorkspaceViewModel
     public IReadOnlyList<MapPin> CurrentPins()
     {
         if (_projection is null) return [];
-        var pins = !ShowNotes ? [] : Notes.Select(n => new MapPin(n.Id, MapPx(new Vec2(n.Model.X, n.Model.Z)), n.Number.ToString(),
+        var pins = !ShowNotes ? [] : Notes.Where(n => !IsListed(n.Model)).Select(n => new MapPin(n.Id, MapPx(new Vec2(n.Model.X, n.Model.Z)), n.Number.ToString(),
             Color.Parse(CourseNotes.ColourOf(n.Kind)), n.Callout)).ToList();
         pins.AddRange(_notWater.Select((m, i) => new MapPin($"{NotWaterPin}{i}", MapPx(m.Point), "✕", Color.Parse("#1E4A70"), "Not water in game")));
         pins.AddRange(TeeMarkPins());
+        pins.AddRange(ReviewPins());
+        pins.AddRange(DifferencePins());
         return pins;
     }
 
-    public string? SelectedPinId => SelectedNote?.Id;
+    public string? SelectedPinId => SelectedNote?.Id ?? (AgainstBuilt.Picked is { } row && ShowBuiltKey ? $"{BuiltPin}{row.Number}" : null);
 
     static SKColor ToSk(Color c) => new(c.R, c.G, c.B);
 
@@ -335,7 +339,9 @@ public partial class WorkspaceViewModel
                     ? "No sketches yet. Scan your marked-up hole sheets (PDF or photos) and import them."
                     : $"{loaded.Count} hole{(loaded.Count == 1 ? "" : "s")} sketched · from {string.Join(", ", sources.Take(2))}{(sources.Count > 2 ? $" and {sources.Count - 2} more" : "")}";
                 TeeViewIntroNow();
-                LayersChanged?.Invoke();
+                _against = null;
+                SketchViewsNow();
+                LoadReview();
             });
         });
     }
@@ -368,6 +374,7 @@ public partial class WorkspaceViewModel
             int saved = results.Count(r => r.Saved), skipped = results.Count - saved;
             Status = saved == 0 ? "No hole sheets found in the scans" :
                 $"Imported sketches for {saved} hole{(saved == 1 ? "" : "s")}{(skipped > 0 ? $"; {skipped} page{(skipped == 1 ? "" : "s")} skipped" : "")}";
+            if (saved > 0) Review.Reset();
             if (saved > 0 && SketchMode == TerrainSettings.SketchesOff) SketchMode = TerrainSettings.SketchesAll;
         }
         catch (Exception ex)
@@ -523,7 +530,8 @@ public partial class WorkspaceViewModel
 
     public void PinClicked(string id)
     {
-        if (id.StartsWith(NotWaterPin, StringComparison.Ordinal) || id.StartsWith(TeeMarkPin, StringComparison.Ordinal)) return;
+        if (id.StartsWith(BuiltPin, StringComparison.Ordinal)) { AgainstBuilt.PickNumber(int.Parse(id[BuiltPin.Length..], System.Globalization.CultureInfo.InvariantCulture)); return; }
+        if (id == ReviewPin || id.StartsWith(NotWaterPin, StringComparison.Ordinal) || id.StartsWith(TeeMarkPin, StringComparison.Ordinal)) return;
         SelectedNote = Notes.FirstOrDefault(n => n.Id == id);
     }
 

@@ -48,6 +48,8 @@ public partial class WorkspaceViewModel
     partial void OnView3DChanged(bool value)
     {
         OnPropertyChanged(nameof(MapView));
+        OnPropertyChanged(nameof(ShowSketchViews));
+        SketchViewsNow();
         if (value) RefreshView3D();
     }
 

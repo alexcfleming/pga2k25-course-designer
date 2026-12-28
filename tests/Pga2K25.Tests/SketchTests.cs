@@ -360,6 +360,45 @@ public class SketchTests
         Assert.Equal(SketchKinds.Tree, shape.Kind);
     }
 
+    /// <summary>
+    /// A bunker curls round so far that the middle of its outline lies outside it. It is still one shape, however many ways of
+    /// reading the ink find it.
+    /// </summary>
+    [Fact]
+    public void PenShapes_AShapeCurledRoundItsMiddle_IsFoundOnce()
+    {
+        // The outer edge of an arc and back along its inner edge.
+        Vec2 At(double degrees, double r) => Middle + new Vec2(r * Math.Cos(degrees * Math.PI / 180), 6 - r * Math.Sin(degrees * Math.PI / 180));
+        var bean = Enumerable.Range(0, 61).Select(i => At(-10 + 200 * i / 60.0, 20)).Concat(Enumerable.Range(0, 61).Select(i => At(190 - 200 * i / 60.0, 9.5))).Append(At(-10, 20)).ToArray();
+        var found = Shapes(bean, Stroke(-2, -10.7, 2, -6.7), Stroke(-2, -6.7, 2, -10.7)).Where(s => s.Kind != SketchKinds.Dot).ToList();
+        Assert.True(found.Count == 1, string.Join(", ", found.Select(s => $"{s.Kind} {s.SquareYards:0}")));
+    }
+
+    [Fact]
+    public void AShapeSavedMoreThanOnce_IsReadOnce_AsItWasSetByHand()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            var tree = new SketchShape(SketchKinds.Tree, [0, 0, 10, 0, 10, 10, 0, 10], 120);
+            HoleSketches.WriteLines(path, new SketchLines { Shapes = [tree, tree with { Kind = SketchKinds.Bunker, Picked = true }, tree, tree with { Xz = [20, 0, 30, 0, 30, 10] }] });
+            Assert.Equal([(SketchKinds.Bunker, true), (SketchKinds.Tree, false)], HoleSketches.LoadLines(path)!.Shapes.Select(s => (s.Kind, s.Picked)));
+        }
+        finally { File.Delete(path); }
+    }
+
+    // ───────────────────────────── why a shape was read as it was ─────────────────────────────
+
+    [Fact]
+    public void PenShapes_SayWhy()
+    {
+        string[] Why(params Vec2[][] strokes) => Assert.Single(Shapes(strokes), s => s.Kind != SketchKinds.Dot).Why;
+        Assert.Equal([SketchWhy.Cross], Why(Around(0, 360, _ => (12, 8)), Stroke(-5, -3, 5, 3), Stroke(-5, 3, 5, -3)));
+        Assert.Equal([SketchWhy.Scallops], Why(Around(0, 360, a => (10 + 2.2 * Math.Abs(Math.Sin(4 * a)), 10 + 2.2 * Math.Abs(Math.Sin(4 * a))))));
+        Assert.Contains(SketchWhy.Gap, Why(Around(16, 344, _ => (12, 8)), Stroke(-5, -3, 5, 3), Stroke(-5, 3, 5, -3)));
+        Assert.Equal([SketchWhy.Narrow], Why(Around(0, 360, _ => (22, 7))));
+    }
+
     // ───────────────────────────── the code on a sheet ─────────────────────────────
 
     /// <summary>The course with other holes, as <see cref="WithStamps"/> does for height stamps.</summary>

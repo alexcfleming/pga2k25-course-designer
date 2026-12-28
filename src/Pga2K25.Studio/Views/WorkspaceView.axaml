@@ -233,6 +233,9 @@
       <Panel Grid.Row="1" IsVisible="{Binding IsOverhead}">
         <views:OverheadView DataContext="{Binding Overhead}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"/>
       </Panel>
+      <Panel Grid.Row="1" IsVisible="{Binding IsCompare}">
+        <views:CompareSavesView DataContext="{Binding CompareSaves}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+      </Panel>
       <Panel Grid.Row="1" IsVisible="{Binding IsRoutingLab}">
         <views:RoutingLabView DataContext="{Binding RoutingLab}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"/>
       </Panel>

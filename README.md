@@ -18,6 +18,7 @@ A custom Windows desktop application that analyses PGA TOUR 2K25 Course Designer
 - [3D view](docs/3d-view.md): the terrain map's ground as a 3D model in Studio, or as one web page from the command line; what it shows and what it can't.
 - [Overhead playthrough](docs/overhead-playthrough.md): one hole or a run of holes played from straight above on a topographic map, in Studio or as one web page, with an MP4.
 - [View from the tee](docs/tee-view.md): what the game's tee camera sees of a sketched or built hole, with a pencil sketch of the view.
+- [Compare saves](docs/compare-saves.md): the ground raised and lowered between two saves of a course, hole by hole.
 - [Course Designer Studio](docs/studio.md): the desktop app, with a course library, a live terrain map, measurements, product viewers and builds.
 - [Quick routing](docs/routing-test.md): sketch a routing in Studio with par 3, 4 and 5 arrows and add up par and approximate yards.
 - [Course cards](docs/course-cards.md): compass rose, hole data card (hazards and green notes read from the course file), course data card, green size card, wind card and shot variety card; validation rules, settings, the 180° blind spot.
@@ -40,6 +41,7 @@ A custom Windows desktop application that analyses PGA TOUR 2K25 Course Designer
 | `src/Pga2K25.Overhead` | The overhead playthrough: the simulator's plays, a map of the ground they cross, and the one-file page (see [docs/overhead-playthrough.md](docs/overhead-playthrough.md)) |
 | `src/Pga2K25.TeeView` | The view from the tee: sight lines from the game's tee camera to flags, green, fairway and hazards, and the pencil drawing (see [docs/tee-view.md](docs/tee-view.md)) |
 | `src/Pga2K25.CourseCard` | Course cards: data from the course file (bearings, scorecard yards), validation, rose / table / composite renderer (bundled Lora font) |
+| `src/Pga2K25.CompareSaves` | Two saves of a course side by side: ground raised and lowered, what else changed, and the pictures (see [docs/compare-saves.md](docs/compare-saves.md)) |
 | `src/Pga2K25.Readiness` | Publish-readiness checks from the course file against editable limits (see [docs/readiness.md](docs/readiness.md)) |
 | `src/Pga2K25.Cli` | `pga2k25 info` / `greensbook` / `scorecard` / `yardage` / `terrain` / `view3d` / `cards` / `estimate` / `readiness` / `calibrate` command line |
 | `src/Pga2K25.Studio` | **Course Designer Studio**, the desktop app (Avalonia; see [docs/studio.md](docs/studio.md)): a course library read from the game's Courses folder, app settings, and a per-course workspace. The workspace has a section menu (terrain map, measurements, course settings) and recent courses, a live terrain map, a hole inspector with in-game measurements against the model, a measurements page to add and remove readings, in-app viewers for every built product (page thumbnails, zoom and pan, open the PDF), and one-click product builds |

@@ -54,6 +54,7 @@ public partial class TerrainView : UserControl
         if (_vm is not null)
         {
             _vm.CentreOn -= CentreOn;
+            _vm.ZoomTo -= ZoomTo;
             _vm.LayersChanged -= PullLayers;
             _vm.ShowFrameRequested -= ShowFrame;
             _vm.FitRequested -= Fit;
@@ -68,6 +69,7 @@ public partial class TerrainView : UserControl
         _vm.View3DHoleRequested += ShowHoleIn3D;
         _vm.View3DShotsRequested += ShowShotsIn3D;
         _vm.CentreOn += CentreOn;
+        _vm.ZoomTo += ZoomTo;
         _vm.LayersChanged += PullLayers;
         _vm.ShowFrameRequested += ShowFrame;
         _vm.FitRequested += Fit;
@@ -197,6 +199,7 @@ public partial class TerrainView : UserControl
     }
 
     void CentreOn(Point px) => _map.CentreOn(px);
+    void ZoomTo(Point px) => _map.CentreOn(px, 1.6);
     void ShowFrame(IReadOnlyList<Point> corners, Vector up) => _map.ShowFrame(corners, up);
     void Fit() => _map.Fit(baseDegrees: _vm?.GameView == true ? 180 : 0);
 
