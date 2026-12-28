@@ -124,7 +124,7 @@ The course file stores planting three ways, and all three are shown:
 - **Scatter groups** (`clusters`): a centre, a radius and a count. The game places the copies itself, so the map draws the circle dashed and tree groups carry their count (×14).
 - **Planted areas** (`splines` with `fillPct`): a closed outline, hatched, labelled with an estimate of area × fill. Reading `fillPct` as instances per m² is inferred: Murray's four Eastern White Pine areas come to 49,371 m², or about 370 trees.
 
-The side panel adds a **Planting** section, with tree totals (≈ where groups or areas are involved) and the six commonest tree species, plus legend rows for the layers that are on. Kind and species come from the asset's folders (`…/Trees/Birch_River/…` is a broadleaf "Birch River"; names with Pine, Larch, Cedar, Spruce, Fir and the like are conifers).
+The side panel adds a **Planting** section, with tree totals (≈ where groups or areas are involved) and the six commonest tree species, plus legend rows for the layers that are on. Kind and species come from the asset's folders (`…/Trees/Birch_River/…` is a broadleaf "Birch River"; names with Pine, Larch, Cedar, Spruce, Fir and the like are conifers), and the [plant list](plant-list.md) corrects the bushes that are filed as trees.
 
 Vegetation the game generates by itself (its tree, plant and grass density settings, which change with each theme) isn't stored in the file and isn't shown; the cleared ground shows where it won't grow. The tree density layer (`treeDensityMap`) is empty on every file seen, so it isn't drawn. The Planting card in Studio adds a **Cleared ground** row with the acres cleared of trees and of detail.
 

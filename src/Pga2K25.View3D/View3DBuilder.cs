@@ -148,6 +148,8 @@ public static class View3DBuilder
             species = scene.Species.Select(s => new { name = s.Name, shape = (int)s.Shape }),
             // x, z, scale, species: four numbers a plant.
             plants = scene.Plants.SelectMany(p => new[] { Math.Round(p.At.X, 1), Math.Round(p.At.Z, 1), R(p.Scale), p.Species }),
+            // The buried ones: which plant, and how far (m) its foot is under the ground.
+            sunk = scene.Plants.Select((p, i) => (p, i)).Where(x => x.p.SunkMetres > 0).SelectMany(x => new[] { x.i, R(x.p.SunkMetres) }),
             plantsInFile = scene.PlantsInFile,
             landmarks = survey.Landmarks.Where(l => !l.Minor).Select(l => new { name = l.Name, at = P(l.Position) }),
         };

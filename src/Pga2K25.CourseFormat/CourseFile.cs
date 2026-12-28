@@ -37,7 +37,7 @@ public sealed class CourseFile
 
     public CourseModel ReadModel()
     {
-        var model = CourseModel.From(Description);
+        var model = CourseModel.From(Description, PlantBook.Current);
         model.DescriptionBytes = DescriptionBytes;
         model.SourceHash = _sourceHash;
         model.Stored = StoredScorecard.Read(Metadata);

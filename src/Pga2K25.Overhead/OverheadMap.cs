@@ -133,7 +133,7 @@ public sealed class OverheadMap
             .Select(r => (JsonNode)new JsonObject { ["w"] = Math.Round(r.Width, 1), ["p"] = Outline(r.Points, 0.2) }).ToArray());
 
         var trees = new JsonArray();
-        foreach (var o in _course.PlacedObjects.Where(o => Inside(o.Position)))
+        foreach (var o in _course.AsPlanted().Where(o => Inside(o.Position)))
         {
             bool tree = Landscape.IsTree(o);
             if (!tree && !Landscape.IsBush(o)) continue;

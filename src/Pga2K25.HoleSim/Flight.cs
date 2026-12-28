@@ -1,4 +1,5 @@
 using Pga2K25.CourseFormat;
+using Pga2K25.GreensBook;
 
 namespace Pga2K25.HoleSim;
 
@@ -20,12 +21,13 @@ public readonly record struct FlightEnd(FramePoint Landing, FlightStop Stop);
 /// One tree as the ball meets it, in the hole's frame (yards) with heights in feet above the ground it stands on. The
 /// crown has the 3D view's stand-in sizes, times the plant's scale: a broadleaf is a ball of leaves 4 m out, from 3.8
 /// to 10.6 m up; a conifer a cone 3.1 m out, from 2.3 to 13.4 m up. The game's own models differ (PLACEHOLDER).
+/// A buried tree stands lower by as much as it is sunk.
 /// </summary>
-public readonly record struct SimTree(FramePoint At, bool Conifer, double Scale)
+public readonly record struct SimTree(FramePoint At, bool Conifer, double Scale, double SunkFt = 0)
 {
     public double RadiusYards => (Conifer ? 3.1 : 4.0) / HoleFrame.Yard * Scale;
-    public double BottomFt => (Conifer ? 2.3 : 3.8) / HoleFrame.Foot * Scale;
-    public double TopFt => (Conifer ? 13.4 : 10.6) / HoleFrame.Foot * Scale;
+    public double BottomFt => (Conifer ? 2.3 : 3.8) / HoleFrame.Foot * Scale - SunkFt;
+    public double TopFt => (Conifer ? 13.4 : 10.6) / HoleFrame.Foot * Scale - SunkFt;
 
     /// <summary>How far out the crown reaches (yards) at a height above the ground; 0 above and below it.</summary>
     public double ReachAt(double heightFt)
@@ -66,7 +68,7 @@ public sealed class TreeStand
     /// <summary>The stand, or null when there are no trees (a hole without trees plays exactly as if there were no rule).</summary>
     public static TreeStand? Of(IReadOnlyList<SimTree> trees, int scattered = 0) => trees.Count == 0 ? null : new TreeStand(trees) { Scattered = scattered };
 
-    /// <summary>The trees on and beside a hole's grid; trees standing in water are left out, as in the 3D view.</summary>
+    /// <summary>The trees on and beside a hole's grid; trees standing in water are left out, as in the 3D view. Bushes, and buried trees showing no more than a bush, stop nothing.</summary>
     public static TreeStand? Of(CourseModel course, SurfaceGrid grid)
     {
         var trees = new List<SimTree>(); int scattered = 0;
@@ -75,7 +77,7 @@ public sealed class TreeStand
             if (p.Species.Kind != PlantKind.Tree) continue;
             var at = grid.Frame.ToFrame(p.At);
             if (at.Lat < grid.LatMin || at.Lat > grid.LatMax || at.Along < grid.AlongMin || at.Along > grid.AlongMax || grid.At(at) == Ground.Water) continue;
-            trees.Add(new SimTree(at, p.Species.Form == TreeForm.Conifer, p.Scale));
+            trees.Add(new SimTree(at, p.Species.Form == TreeForm.Conifer, p.Scale, p.SunkMetres / HoleFrame.Foot));
             if (!p.Placed) scattered++;
         }
         return Of(trees, scattered);

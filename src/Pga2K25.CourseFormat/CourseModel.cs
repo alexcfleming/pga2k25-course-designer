@@ -309,7 +309,17 @@ public sealed record WaterPlane(int Index, Vec2 Position, double HalfX, double H
 /// <param name="AssetPath">Prefab path, e.g. "Assets/Foliage/SpeedTree/Bushes/...".</param>
 /// <param name="Height">Explicit elevation (position.y); null when the object snaps to terrain ("-Infinity").</param>
 /// <param name="Yaw">Turn about the vertical (rotation.y, degrees); positive turns clockwise seen from above. Objects never tilt.</param>
-public sealed record PlacedObject(string AssetPath, Vec2 Position, double Scale, double? Height = null, double Yaw = 0);
+public sealed record PlacedObject(string AssetPath, Vec2 Position, double Scale, double? Height = null, double Yaw = 0)
+{
+    /// <summary>The plant this is, with the plant list's word on tree or bush (<see cref="PlantBook"/>); null for anything else.</summary>
+    public PlantSpecies? Species { get; init; } = PlantBook.Shipped.Of(AssetPath);
+
+    /// <summary>
+    /// Set on a buried plant once the ground is known: how far (m) its foot is sunk, and its own size. <see cref="Scale"/>
+    /// is then the size of what shows.
+    /// </summary>
+    public (double Metres, double Scale)? Sunk { get; init; }
+}
 
 /// <summary>
 /// One camera the designer placed for a hole's flyover (a <c>CameraPlaceholder</c> item): the hole it belongs to
@@ -321,7 +331,11 @@ public sealed record HoleCamera(int Hole, int Shot, int Index, Vec2 Position);
 /// A scatter group from placedObjects4 <c>clusters</c>: the game places <paramref name="Count"/> copies of the asset
 /// within <paramref name="Radius"/> m of <paramref name="Centre"/>, from its own seed, so where each one lands isn't stored.
 /// </summary>
-public sealed record PlacedCluster(string AssetPath, Vec2 Centre, double Radius, int Count);
+public sealed record PlacedCluster(string AssetPath, Vec2 Centre, double Radius, int Count)
+{
+    /// <summary>The plant this is, as for <see cref="PlacedObject.Species"/>.</summary>
+    public PlantSpecies? Species { get; init; } = PlantBook.Shipped.Of(AssetPath);
+}
 
 /// <summary>
 /// A planted area from placedObjects4 <c>splines</c>: a closed outline (its waypoints) the game fills with the asset
@@ -329,6 +343,9 @@ public sealed record PlacedCluster(string AssetPath, Vec2 Centre, double Radius,
 /// </summary>
 public sealed record PlacedArea(string AssetPath, IReadOnlyList<Vec2> Outline, double FillPerSquareMetre)
 {
+    /// <summary>The plant this is, as for <see cref="PlacedObject.Species"/>.</summary>
+    public PlantSpecies? Species { get; init; } = PlantBook.Shipped.Of(AssetPath);
+
     /// <summary>The outline's area (m², shoelace).</summary>
     public double AreaSquareMetres
     {
@@ -418,6 +435,9 @@ public sealed class CourseModel
     /// course in the designer keeps it; a copy saved as a new file gets its own. Empty when the file has none.
     /// </summary>
     public string Id { get; init; } = "";
+
+    /// <summary>The plant list the course was read with (<see cref="PlantBook"/>).</summary>
+    public PlantBook Plants { get; init; } = PlantBook.Shipped;
 
     /// <summary>The SHA-256 of the file this was read from; empty for a course made in memory. Two models with the same one are the same course.</summary>
     public string SourceHash { get; internal set; } = "";
@@ -542,26 +562,31 @@ public sealed class CourseModel
         return GameVersion.Unknown;
     }
 
-    public static CourseModel From(JsonObject desc)
+    /// <param name="plants">The plant list to read trees and bushes by; the shipped one when left out.</param>
+    public static CourseModel From(JsonObject desc, PlantBook? plants = null)
     {
         var version = DetectVersion(desc);
         if (version != GameVersion.PGA2K25)
             throw new NotSupportedException($"Only native PGA 2K25 courses are supported (detected {version}).");
 
+        plants ??= PlantBook.Shipped;
+        string name = desc["name"]?.GetValue<string>() ?? "", courseId = desc["_id"] is JsonValue idValue && idValue.TryGetValue(out string? s) ? s : "";
+        PlantSpecies? Plant(string path) => plants.Of(path, name, courseId);
         return new CourseModel
         {
-            Name = desc["name"]?.GetValue<string>() ?? "",
+            Name = name,
+            Plants = plants,
             Look = CourseSurfaces.From(desc),
-            Id = desc["_id"] is JsonValue id && id.TryGetValue(out string? s) ? s : "",
+            Id = courseId,
             Version = version,
             SchemaVersion = (int)Num(desc["version"]),
             Holes = ReadHoles(desc["holes3"] as JsonArray),
             SurfaceSplines = ReadSplines(desc["surfaceSplines2"] as JsonArray),
             HeightStamps = ReadStamps(desc["height"] as JsonArray),
             SurfaceBrushes = ReadBrushes(desc["surfaceBrushes2"] as JsonArray),
-            PlacedObjects = ReadObjects(desc["placedObjects4"] as JsonArray),
-            PlacedClusters = ReadClusters(desc["placedObjects4"] as JsonArray),
-            PlacedAreas = ReadAreas(desc["placedObjects4"] as JsonArray),
+            PlacedObjects = ReadObjects(desc["placedObjects4"] as JsonArray, Plant),
+            PlacedClusters = ReadClusters(desc["placedObjects4"] as JsonArray, Plant),
+            PlacedAreas = ReadAreas(desc["placedObjects4"] as JsonArray, Plant),
             ObjectPaths = ReadObjectPaths(desc["placedObjects4"] as JsonArray),
             Cameras = ReadCameras(desc["placedObjects4"] as JsonArray),
             WaterBrushes = ReadBrushes(desc["water"] as JsonArray),
@@ -745,18 +770,19 @@ public sealed class CourseModel
         return result;
     }
 
-    static List<PlacedObject> ReadObjects(JsonArray? groups)
+    static List<PlacedObject> ReadObjects(JsonArray? groups, Func<string, PlantSpecies?> plant)
     {
         var result = new List<PlacedObject>();
         if (groups is null) return result;
         foreach (var g in groups)
         {
             string path = g?["Key"]?["path"]?.GetValue<string>() ?? "";
+            var species = plant(path);
             foreach (var item in Array(g?["Value"]?["items"]))
             {
                 double y = Num(item!["position"]?["y"], double.NegativeInfinity);
                 result.Add(new PlacedObject(path, ReadVec(item["position"]), Num(item["scale"]?["x"], 1),
-                    double.IsFinite(y) ? y : null, Num(item["rotation"]?["y"])));
+                    double.IsFinite(y) ? y : null, Num(item["rotation"]?["y"])) { Species = species });
             }
         }
         return result;
@@ -790,12 +816,12 @@ public sealed class CourseModel
 
     static List<Vec2> Waypoints(JsonNode? path) => Array(path?["waypoints"]).Select(w => ReadVec(w?["waypoint"])).ToList();
 
-    static List<PlacedCluster> ReadClusters(JsonArray? groups) =>
+    static List<PlacedCluster> ReadClusters(JsonArray? groups, Func<string, PlantSpecies?> plant) =>
         Entries(groups, "clusters").Select(e => new PlacedCluster(e.Path, ReadVec(e.Entry["position"]),
-            Num(e.Entry["radius"]), (int)Num(e.Entry["count"], 1))).ToList();
+            Num(e.Entry["radius"]), (int)Num(e.Entry["count"], 1)) { Species = plant(e.Path) }).ToList();
 
-    static List<PlacedArea> ReadAreas(JsonArray? groups) =>
-        Entries(groups, "splines").Select(e => new PlacedArea(e.Path, Waypoints(e.Entry["path"]), Num(e.Entry["fillPct"])))
+    static List<PlacedArea> ReadAreas(JsonArray? groups, Func<string, PlantSpecies?> plant) =>
+        Entries(groups, "splines").Select(e => new PlacedArea(e.Path, Waypoints(e.Entry["path"]), Num(e.Entry["fillPct"])) { Species = plant(e.Path) })
             .Where(a => a.Outline.Count >= 3).ToList();
 
     static List<ObjectPath> ReadObjectPaths(JsonArray? groups) =>

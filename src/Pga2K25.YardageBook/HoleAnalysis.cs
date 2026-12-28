@@ -209,32 +209,32 @@ public sealed class HoleAnalysis
         var bunkers = layers.MergedBunkers(o.BunkerMergeMetres).Where(AnyInView).ToList();
         var paths = layers.TrimToPlay(layers.Paths.Concat(layers.Roads), 45).Where(r => AnyInView(r.Points)).ToList();
 
-        var objects = course.PlacedObjects.Where(p => InView(p.Position, 30)).ToList();
-        var trees = objects.Where(p => p.AssetPath.Contains("/Trees/", StringComparison.OrdinalIgnoreCase)).ToList();
-        var scrub = objects.Where(p => p.AssetPath.Contains("/Bushes/", StringComparison.OrdinalIgnoreCase)).ToList();
+        var objects = course.AsPlanted().Where(p => InView(p.Position, 30)).ToList();
+        var trees = objects.Where(Landscape.IsTree).ToList();
+        var scrub = objects.Where(Landscape.IsBush).ToList();
         var rocks = objects.Where(RockCatalogue.IsRock).ToList();
 
         // Vegetation: each plant is a canopy disc; nearby canopies fuse into masses, never across fairways/greens.
         // Scatter groups of trees and bushes join as their whole circle, and planted areas as their outline:
         // the game places those plants itself, so the mass is the honest summary.
-        static bool Woody(string path) => PlantSpecies.Of(path)?.Kind is PlantKind.Tree or PlantKind.Bush;
-        var groups = course.PlacedClusters.Where(c => Woody(c.AssetPath) && InView(c.Centre, 30 + c.Radius)).ToList();
-        var plantedAreas = course.PlacedAreas.Where(a => Woody(a.AssetPath) && AnyInView(a.Outline)).ToList();
+        static bool Woody(PlantSpecies? plant) => plant?.Kind is PlantKind.Tree or PlantKind.Bush;
+        var groups = course.PlacedClusters.Where(c => Woody(c.Species) && InView(c.Centre, 30 + c.Radius)).ToList();
+        var plantedAreas = course.PlacedAreas.Where(a => Woody(a.Species) && AnyInView(a.Outline)).ToList();
         var areas = plantedAreas.Select(a => a.Outline).ToList();
         var canopies = scrub.Select(s => new Disc(s.Position, o.BushRadiusMetres * Math.Max(0.5, s.Scale)))
             .Concat(trees.Select(t => new Disc(t.Position, 2.5 * o.BushRadiusMetres * Math.Max(0.5, t.Scale))))
             .Concat(groups.Select(g => new Disc(g.Centre, Math.Max(g.Radius, o.BushRadiusMetres)))).ToList();
-        var conifers = trees.Where(t => PlantSpecies.Of(t.AssetPath)?.Form == TreeForm.Conifer)
+        var conifers = trees.Where(t => t.Species?.Form == TreeForm.Conifer)
             .Select(t => new Disc(t.Position, 2.5 * o.BushRadiusMetres * Math.Max(0.5, t.Scale))).ToList();
         var vegetation = canopies.Count == 0 && areas.Count == 0 ? [] : ShapeMerger.Merge(areas, [], canopies,
             closeRadius: o.VegetationMergeMetres / 2, smooth: 1.0,
             keepOut: fairways.Concat(greens).Select(g => (IReadOnlyList<Vec2>)g).ToList(), keepOutReach: 2.5)
             .Where(v => Geometry.Area(v) >= o.MinVegetationArea).ToList();
 
-        static bool IsTree(string path) => PlantSpecies.Of(path)?.Kind == PlantKind.Tree;
+        static bool IsTree(PlantSpecies? plant) => plant?.Kind == PlantKind.Tree;
         var treeDiscs = trees.Select(t => new Disc(t.Position, 2.5 * o.BushRadiusMetres * Math.Max(0.5, t.Scale)))
-            .Concat(groups.Where(g => IsTree(g.AssetPath)).Select(g => new Disc(g.Centre, Math.Max(g.Radius, o.BushRadiusMetres)))).ToList();
-        var treeAreas = course.PlacedAreas.Where(a => IsTree(a.AssetPath) && AnyInView(a.Outline)).Select(a => (IReadOnlyList<Vec2>)a.Outline).ToList();
+            .Concat(groups.Where(g => IsTree(g.Species)).Select(g => new Disc(g.Centre, Math.Max(g.Radius, o.BushRadiusMetres)))).ToList();
+        var treeAreas = course.PlacedAreas.Where(a => IsTree(a.Species) && AnyInView(a.Outline)).Select(a => (IReadOnlyList<Vec2>)a.Outline).ToList();
         var woods = treeDiscs.Count == 0 && treeAreas.Count == 0 ? [] : ShapeMerger.Merge(treeAreas, [], treeDiscs,
             closeRadius: o.VegetationMergeMetres / 2, smooth: 1.0,
             keepOut: fairways.Concat(greens).Select(g => (IReadOnlyList<Vec2>)g).ToList(), keepOutReach: 2.5)

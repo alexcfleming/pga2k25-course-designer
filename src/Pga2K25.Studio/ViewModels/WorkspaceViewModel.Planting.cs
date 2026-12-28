@@ -37,6 +37,20 @@ public partial class WorkspaceViewModel
     public bool PrintPlantingOnMap { get => Terrain.PrintPlantingOnMap; set => SetPlanting(t => t.PrintPlantingOnMap = value, redraw: false); }
     public bool PrintPlantingOnSheets { get => Terrain.PrintPlantingOnSheets; set => SetPlanting(t => t.PrintPlantingOnSheets = value, redraw: false); }
 
+    /// <summary>What each plant is drawn as, to be changed here.</summary>
+    [ObservableProperty] private PlantListViewModel? _plantList;
+
+    /// <summary>The plant whose row is open again once the course has been read with its new mark.</summary>
+    string? _plantShown;
+
+    /// <summary>The plant list has changed: the course is read again with it, on the same page, hole and plant.</summary>
+    void ReadWithNewPlants()
+    {
+        string? plant = PlantList?.Selected?.Item;
+        _main.OpenCourse(Entry, Section, _selectedHole);
+        if (_main.Current is WorkspaceViewModel w && w != this) w._plantShown = plant;
+    }
+
     static readonly string[] PlantingProperties =
     [
         nameof(ShowPlanting), nameof(PlantTrees), nameof(PlantBushes), nameof(PlantGrass), nameof(PlantFlowers), nameof(PlantWalls),
@@ -64,6 +78,12 @@ public partial class WorkspaceViewModel
         PlantingRows.Clear();
         TreeSpeciesRows.Clear();
         if (_survey is null) return;
+        if (PlantList is null)
+        {
+            var list = new PlantListViewModel(_survey.Course, ReadWithNewPlants);
+            list.Selected = list.Items.FirstOrDefault(i => i.Item == _plantShown);
+            PlantList = list;
+        }
         var p = _survey.Planting;
         HasPlanting = !p.IsEmpty;
 

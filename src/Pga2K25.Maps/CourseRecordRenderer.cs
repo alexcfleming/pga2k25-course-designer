@@ -1,4 +1,5 @@
 using Pga2K25.CourseFormat;
+using Pga2K25.GreensBook;
 using SkiaSharp;
 
 namespace Pga2K25.Maps;
@@ -208,7 +209,7 @@ public sealed class CourseRecordRenderer : IDisposable
     Stands Trees(float k)
     {
         using var parcel = Parcel.Count >= 3 ? PathOf([Parcel]) : null;
-        var discs = _course.PlacedObjects.Where(o => Landscape.IsTree(o) || Landscape.IsBush(o))
+        var discs = _course.AsPlanted().Where(o => Landscape.IsTree(o) || Landscape.IsBush(o))
             .Where(o => parcel is null || parcel.Contains(Projection.Map(o.Position).X, Projection.Map(o.Position).Y))
             .Select(o => new Disc(o.Position, Math.Clamp(o.Scale * 2.2, 2.5, 9))).ToList();
         if (discs.Count == 0) return new(new SKPath(), []);

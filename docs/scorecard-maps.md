@@ -427,8 +427,8 @@ The Illustrated theme is Vintage with the land around the holes drawn like an ol
 
 - **Hills:** hachures, short strokes running downhill, from the replayed terrain (2 m cells, as on the terrain map). Slope is measured across 24 m and drawn only above 11 %, so dune humps and gentle ground stay quiet and the big landforms show. Steeper ground gets longer, heavier, darker strokes.
 - **Sea:** engraved water lines below the sea level (ocean props' height, else the game's 0 m sea plane): every row in the shallows, every second below 2 m, every third below 6 m. Ponds and creeks keep Vintage's hatch.
-- **Trees:** every placed object under `/Trees/` is a canopy (a centre puff and four lobes) sized by its scale, with a shadow to the lower right, drawn back to front so woods read as massed crowns. Sagan-Khushun has 3,045.
-- **Bushes:** a stipple dot per `/Bushes/` object (Cassimbo has 4,810).
+- **Trees:** every placed tree ([plant list](plant-list.md)) is a canopy (a centre puff and four lobes) sized by its scale, with a shadow to the lower right, drawn back to front so woods read as massed crowns. Sagan-Khushun has 3,045.
+- **Bushes:** a stipple dot per bush (Cassimbo has 4,810).
 - **Scale bar** on a parchment panel.
 - **Legend:** adds Trees and Hills when the course has them.
 

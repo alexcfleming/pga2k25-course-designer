@@ -32,7 +32,7 @@ dotnet run --project src/Pga2K25.Cli -- teeview <file.course> --holes 7,12 [-o <
 
 - **The scene** (`TeeScene`). The hole's surfaces at four cells a yard. A sketch replaces the built hole kind by kind: a sketch with greens and no water keeps the course's ponds. Over a pond, a creek or the sea the surface is the water's level, not the bed under it.
 - **Two readings of the ground.** The replay as it is, and smoothed 4 m. Neither has been checked against the game's camera, so shares are given as a range across both.
-- **Sight lines** (`TeeViewCheck`). A spot shows when the straight line from the camera clears the ground and the trees. A flag counts when some of its 7 ft shows. Trees count as solid from the ground up, so a view under a canopy reads as hidden. Bushes and grasses are left out.
+- **Sight lines** (`TeeViewCheck`). A spot shows when the straight line from the camera clears the ground and the trees. A flag counts when some of its 7 ft shows. Trees count as solid from the ground up, so a view under a canopy reads as hidden. Bushes and grasses are left out; the [plant list](plant-list.md) says which plants are bushes.
 - **What would open it up.** The marker is tried around the tee, within the drawn tee when there is one and within 5 yds when not. Then the check is run without the trees in the way, and the ground to lower is measured. Only changes that help are listed.
 - **The drawing** (`TeeViewPencil`). Each pixel is the first ground its line of sight meets. Heights are stretched up to 2 times so a far green can be read, less on a steep short hole; the sheet says how much. Hidden flags and positions are red and dashed. A hole draws the same way every time.
 

@@ -185,7 +185,7 @@ public sealed partial class LayeredWoodRenderer : IDisposable
         const float apart = 8.5f;
         var taken = new Dictionary<(int, int), List<SKPoint>>();
         var room = SKRect.Inflate(Board, -LargestCrown, -LargestCrown);
-        foreach (var tree in _course.PlacedObjects.Where(Landscape.IsTree).Where(o => _holes.Count == 0 || _layers.DistanceToPlay(o.Position) < WoodsReachMetres))
+        foreach (var tree in _course.AsPlanted().Where(Landscape.IsTree).Where(o => _holes.Count == 0 || _layers.DistanceToPlay(o.Position) < WoodsReachMetres))
         {
             var p = Projection.Map(tree.Position);
             if (!room.Contains(p) || closed.Has(p)) continue;

@@ -203,18 +203,18 @@ public sealed class ArtisanPlanRenderer : IDisposable
 
         var discs = new List<Disc>();
         var areas = new List<IReadOnlyList<Vec2>>();
-        foreach (var o in _course.PlacedObjects)
+        foreach (var o in _course.AsPlanted())
         {
-            if (PlantSpecies.Of(o.AssetPath) is not { } sp || !Near(o.Position)) continue;
+            if (o.Species is not { } sp || !Near(o.Position)) continue;
             double scale = Math.Clamp(o.Scale, 0.5, 2.5);
             double r = sp.Kind switch { PlantKind.Tree => 4.5 * scale, PlantKind.Bush => 2.5 * scale, PlantKind.Grass => 2.0 * scale, _ => 0 };
             if (r > 0) discs.Add(new Disc(o.Position, r));
         }
         foreach (var g in _course.PlacedClusters)
-            if (PlantSpecies.Of(g.AssetPath) is { Kind: not PlantKind.Flower } && g.Count > 0 && Near(g.Centre))
+            if (g.Species is { Kind: not PlantKind.Flower } && g.Count > 0 && Near(g.Centre))
                 discs.Add(new Disc(g.Centre, Math.Max(3, g.Radius)));
         foreach (var a in _course.PlacedAreas)
-            if (PlantSpecies.Of(a.AssetPath) is { Kind: not PlantKind.Flower } && a.Outline.Count >= 3 && a.Outline.Any(Near))
+            if (a.Species is { Kind: not PlantKind.Flower } && a.Outline.Count >= 3 && a.Outline.Any(Near))
                 areas.Add(a.Outline);
         if (discs.Count == 0 && areas.Count == 0) return [];
 

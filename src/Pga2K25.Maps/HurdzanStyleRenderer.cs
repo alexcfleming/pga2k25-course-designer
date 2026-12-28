@@ -180,15 +180,15 @@ public sealed class HurdzanStyleRenderer : IDisposable
             if (kind == PlantKind.Tree) _trees.Add(at);
             else if (kind == PlantKind.Bush) _bushes.Add((at, scale, Tone(asset)));
         }
-        foreach (var o in _course.PlacedObjects)
+        foreach (var o in _course.AsPlanted())
         {
-            if (PlantSpecies.Of(o.AssetPath) is not { } species) continue;
+            if (o.Species is not { } species) continue;
             if (species.Kind == PlantKind.Grass) { if (InReach(o.Position)) _fescue.Add((o.Position, 1.6 * o.Scale, 0.6f)); }
             else Add(species.Kind, o.AssetPath, o.Position, o.Scale);
         }
         foreach (var g in _course.PlacedClusters)
         {
-            if (PlantSpecies.Of(g.AssetPath) is not { } species) continue;
+            if (g.Species is not { } species) continue;
             if (species.Kind == PlantKind.Grass) { _fescue.Add((g.Centre, g.Radius, 0.85f)); continue; }
             for (int i = 0; i < Math.Min(g.Count, MaxScatter); i++)
             {
@@ -198,7 +198,7 @@ public sealed class HurdzanStyleRenderer : IDisposable
         }
         foreach (var area in _course.PlacedAreas)
         {
-            if (PlantSpecies.Of(area.AssetPath) is not { } species || area.Outline.Count < 3 || species.Kind == PlantKind.Grass) continue;
+            if (area.Species is not { } species || area.Outline.Count < 3 || species.Kind == PlantKind.Grass) continue;
             using var b = new SKPathBuilder();
             b.AddPoly(area.Outline.Select(p => new SKPoint((float)p.X, (float)p.Z)).ToArray(), close: true);
             using var path = b.Detach(); var box = path.Bounds;

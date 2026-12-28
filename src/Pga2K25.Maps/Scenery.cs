@@ -98,13 +98,13 @@ public sealed class Scenery : IDisposable
                 default: s.Flowers.Add((at, Blooms[rnd.Next(Blooms.Length)])); break;
             }
         }
-        foreach (var o in course.PlacedObjects)
-            if (PlantSpecies.Of(o.AssetPath) is { } species) Add(species, p.Map(o.Position), o.Scale);
+        foreach (var o in course.AsPlanted())
+            if (o.Species is { } species) Add(species, p.Map(o.Position), o.Scale);
         // Scatter groups and planted areas: the game places those plants itself, so they are spread at random inside
         // the group's circle or the area's outline, right in number (up to a texture's worth) but not plant by plant.
         foreach (var g in course.PlacedClusters)
         {
-            if (PlantSpecies.Of(g.AssetPath) is not { } species || g.Count <= 0) continue;
+            if (g.Species is not { } species || g.Count <= 0) continue;
             double pageArea = Math.PI * Math.Pow(g.Radius * k, 2);
             int n = Math.Min(g.Count, Math.Max(1, (int)(pageArea * MaxScatterPerUnit)));
             for (int i = 0; i < n; i++)
@@ -115,7 +115,7 @@ public sealed class Scenery : IDisposable
         }
         foreach (var a in course.PlacedAreas)
         {
-            if (PlantSpecies.Of(a.AssetPath) is not { } species || a.Outline.Count < 3) continue;
+            if (a.Species is not { } species || a.Outline.Count < 3) continue;
             var outline = a.Outline.Select(p.Map).ToList();
             using var b = new SKPathBuilder();
             b.AddPoly(outline.ToArray(), close: true);

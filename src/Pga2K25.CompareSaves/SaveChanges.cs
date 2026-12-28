@@ -123,15 +123,15 @@ static class SaveChanges
 
     public static IEnumerable<string> Objects(CourseModel before, CourseModel after)
     {
-        static IEnumerable<(string Path, string Key, int Count)> All(CourseModel c) =>
-            c.PlacedObjects.Select(o => (o.AssetPath, $"{o.Position.X:0.0},{o.Position.Z:0.0}", 1))
-                .Concat(c.PlacedClusters.Select(o => (o.AssetPath, $"{o.Centre.X:0.0},{o.Centre.Z:0.0},{o.Radius:0.0}", o.Count)))
-                .Concat(c.PlacedAreas.Select(o => (o.AssetPath, $"{o.FillPerSquareMetre:0.000} {string.Join(' ', o.Outline.Select(p => $"{p.X:0.0},{p.Z:0.0}"))}", 1)))
-                .Concat(c.ObjectPaths.Select(o => (o.AssetPath, string.Join(' ', o.Points.Select(p => $"{p.X:0.0},{p.Z:0.0}")), 1)));
+        static IEnumerable<(string Kind, string Key, int Count)> All(CourseModel c) =>
+            c.PlacedObjects.Select(o => (ObjectInventory.KindOf(o.AssetPath, o.Species), $"{o.AssetPath} {o.Position.X:0.0},{o.Position.Z:0.0}", 1))
+                .Concat(c.PlacedClusters.Select(o => (ObjectInventory.KindOf(o.AssetPath, o.Species), $"{o.AssetPath} {o.Centre.X:0.0},{o.Centre.Z:0.0},{o.Radius:0.0}", o.Count)))
+                .Concat(c.PlacedAreas.Select(o => (ObjectInventory.KindOf(o.AssetPath, o.Species), $"{o.AssetPath} {o.FillPerSquareMetre:0.000} {string.Join(' ', o.Outline.Select(p => $"{p.X:0.0},{p.Z:0.0}"))}", 1)))
+                .Concat(c.ObjectPaths.Select(o => (ObjectInventory.KindOf(o.AssetPath), o.AssetPath + " " + string.Join(' ', o.Points.Select(p => $"{p.X:0.0},{p.Z:0.0}")), 1)));
         var (gone, added) = Different(All(before).ToList(), All(after).ToList(), o => o);
         foreach (string kind in ObjectInventory.Kinds)
         {
-            int Of(List<(string Path, string Key, int Count)> list) => list.Where(o => ObjectInventory.KindOf(o.Path) == kind).Sum(o => o.Count);
+            int Of(List<(string Kind, string Key, int Count)> list) => list.Where(o => o.Kind == kind).Sum(o => o.Count);
             if ((Of(added), Of(gone)) is var (a, g) && a + g > 0) yield return $"{kind}: {AddedRemoved(a, g)}";
         }
     }

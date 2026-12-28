@@ -22,11 +22,9 @@ public sealed record View3DOptions
     public int MaxPlants { get; init; } = PlantSpots.Limit;
 }
 
-/// <summary>What a plant looks like in the model: the file names the species, not its shape.</summary>
-public enum PlantShape { Broadleaf = 0, Conifer = 1, Bush = 2 }
-
-public sealed record ScenePlant(Vec2 At, double Scale, int Species);
-public sealed record SceneSpecies(string Name, PlantShape Shape);
+/// <param name="SunkMetres">How far a buried plant's foot is under the ground.</param>
+public sealed record ScenePlant(Vec2 At, double Scale, int Species, double SunkMetres = 0);
+public sealed record SceneSpecies(string Name, PlantLook Shape);
 public sealed record SceneWater(double Level, IReadOnlyList<List<Vec2>> Shores);
 
 /// <summary>
@@ -104,11 +102,11 @@ public sealed class Scene3D
         var index = new Dictionary<string, int>();
         int Id(PlantSpecies s)
         {
-            string key = $"{s.Kind}/{s.Name}";
+            string key = $"{s.Look}/{s.Name}";
             if (!index.TryGetValue(key, out int id))
             {
                 index[key] = id = species.Count;
-                species.Add(new SceneSpecies(s.Name, s.Kind == PlantKind.Bush ? PlantShape.Bush : s.Form == TreeForm.Conifer ? PlantShape.Conifer : PlantShape.Broadleaf));
+                species.Add(new SceneSpecies(s.Name, s.Look));
             }
             return id;
         }
@@ -117,7 +115,7 @@ public sealed class Scene3D
 
         // The hole simulator's trees are these same spots, so a shot is stopped by a tree the page shows.
         var spots = limit == PlantSpots.Limit ? PlantSpots.Of(survey.Course) : PlantSpots.Of(survey.Course, limit);
-        var plants = spots.Where(p => Dry(p.At)).Select(p => new ScenePlant(p.At, p.Scale, Id(p.Species))).ToList();
+        var plants = spots.Where(p => Dry(p.At)).Select(p => new ScenePlant(p.At, p.Scale, Id(p.Species), p.SunkMetres)).ToList();
         return (species, plants, PlantSpots.InFile(survey.Course));
     }
 }

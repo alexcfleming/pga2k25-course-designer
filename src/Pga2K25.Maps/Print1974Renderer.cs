@@ -135,7 +135,7 @@ public sealed class Print1974Renderer : IDisposable
         string first = seaside ? "SEASIDE COURSE" : landArea > 0 && waterArea > landArea * 0.04 ? "LAKESIDE COURSE" : "INLAND COURSE";
 
         // Tree cover: the share of the land within 12 m of a planted tree (bushes alone don't make a wood; sampled on a 15 m grid).
-        var trees = course.PlacedObjects.Where(Landscape.IsTree).Select(o => o.Position).ToList();
+        var trees = course.AsPlanted().Where(Landscape.IsTree).Select(o => o.Position).ToList();
         int inLand = 0, wooded = 0;
         var landMin = land.Count > 0 ? new Vec2(land.Min(r => r.Min(p => p.X)), land.Min(r => r.Min(p => p.Z))) : min;
         var landMax = land.Count > 0 ? new Vec2(land.Max(r => r.Max(p => p.X)), land.Max(r => r.Max(p => p.Z))) : max;
@@ -303,7 +303,7 @@ public sealed class Print1974Renderer : IDisposable
 
         // ── Masks ──
         var landMask = Cut(Polys(Land, 0, evenOdd: true));
-        var trees = _course.PlacedObjects.Where(o => Landscape.IsTree(o) || Landscape.IsBush(o))
+        var trees = _course.AsPlanted().Where(o => Landscape.IsTree(o) || Landscape.IsBush(o))
             .Select(o => (o.Position, Math.Max(U(1.8f), (3.0f + 2.2f * (float)o.Scale) * ppm))).ToList();
         var discs = Discs(trees, 0);
         // The planted trees merged generously into one mass, keeping the crowns' scallops on its edge.

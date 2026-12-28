@@ -42,7 +42,7 @@
                   <StackPanel><TextBlock Text="View from the tee" FontWeight="Medium"/><TextBlock Classes="muted small" Text="What the game's tee camera sees"/></StackPanel>
                 </Button>
                 <Button Classes="tool" Command="{Binding OpenToolCommand}" CommandParameter="{x:Static vm:WorkspaceViewModel.PlantingCardKey}">
-                  <StackPanel><TextBlock Text="Planting" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Trees and beds by type"/></StackPanel>
+                  <StackPanel><TextBlock Text="Planting" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Trees, bushes and beds; say which is which"/></StackPanel>
                 </Button>
                 <Button Classes="tool" Command="{Binding OpenToolCommand}" CommandParameter="{x:Static vm:WorkspaceViewModel.RoutingCardKey}">
                   <StackPanel><TextBlock Text="Quick routing" FontWeight="Medium"/><TextBlock Classes="muted small" Text="Drop par 3, 4 and 5 arrows"/></StackPanel>
@@ -349,6 +349,35 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+              </StackPanel>
+              <StackPanel Spacing="8" DataContext="{Binding PlantList}" IsVisible="{Binding HasItems, FallbackValue=False}">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="How a plant is drawn" FontWeight="SemiBold"/>
+                  <TextBlock Classes="muted small" TextWrapping="Wrap"
+                             Text="The game files some bushes with its trees. Say what each one is, and every map, view and simulation follows. Your course file isn't changed."/>
+                </StackPanel>
+                <ComboBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" PlaceholderText="Choose a plant" HorizontalAlignment="Stretch" AutomationProperties.Name="Plant"/>
+                <StackPanel Spacing="8" IsVisible="{Binding HasSelection}">
+                  <TextBlock Classes="muted small" Text="{Binding Standing}" TextWrapping="Wrap"/>
+                  <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock Text="It is a" Classes="small" VerticalAlignment="Center"/>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" HorizontalAlignment="Stretch" AutomationProperties.Name="Kind of plant"/>
+                    <TextBlock Grid.Row="1" Text="Shape" Classes="small" VerticalAlignment="Center"/>
+                    <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Shapes}" SelectedItem="{Binding Shape}" HorizontalAlignment="Stretch" AutomationProperties.Name="Shape"/>
+                    <TextBlock Grid.Row="2" Text="Height" Classes="small" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                      <TextBox Text="{Binding Height}" Width="72" AutomationProperties.Name="Height in feet"/>
+                      <TextBlock Text="ft at size 1" Classes="muted small" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Grid>
+                  <CheckBox Content="Height checked in the game" IsChecked="{Binding Measured}" ToolTip.Tip="Off: the height is an estimate"/>
+                  <CheckBox Content="On this course only" IsChecked="{Binding ThisCourseOnly}"/>
+                  <TextBlock Classes="small" Foreground="{StaticResource Bad}" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding HasError}"/>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="primary" Content="Save plant" Command="{Binding SaveCommand}"/>
+                    <Button Content="Put back" Command="{Binding PutBackCommand}" IsVisible="{Binding CanPutBack}" ToolTip.Tip="Undo your own change to this plant"/>
+                  </StackPanel>
+                </StackPanel>
               </StackPanel>
               <TextBlock Classes="muted small" TextWrapping="Wrap"
                          Text="≈ counts come from scatter groups and planted areas, where the game picks the exact spots. Vegetation the game generates by itself isn't shown."/>

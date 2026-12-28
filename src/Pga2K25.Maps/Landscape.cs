@@ -34,8 +34,8 @@ public sealed class Landscape : IDisposable
 
     public bool HasHills => Hachures.Count > 0;
 
-    public static bool IsTree(PlacedObject p) => p.AssetPath.Contains("/Trees/", StringComparison.OrdinalIgnoreCase);
-    public static bool IsBush(PlacedObject p) => p.AssetPath.Contains("/Bushes/", StringComparison.OrdinalIgnoreCase);
+    public static bool IsTree(PlacedObject p) => p.Species?.Kind == PlantKind.Tree;
+    public static bool IsBush(PlacedObject p) => p.Species?.Kind == PlantKind.Bush;
 
     /// <summary>The landscape inside <paramref name="mapRect"/> (page units) under projection <paramref name="p"/>.</summary>
     public static Landscape Build(CourseModel course, MapProjection p, SKRect mapRect)
@@ -86,10 +86,10 @@ public sealed class Landscape : IDisposable
 
         float k = p.PointsPerMetre;
         var view = SKRect.Inflate(mapRect, 10, 10);
-        foreach (var b in course.PlacedObjects.Where(IsBush))
+        foreach (var b in course.AsPlanted().Where(IsBush))
             if (p.Map(b.Position) is var at && view.Contains(at))
                 l.Bushes.Add((at, Math.Max(0.35f, (float)(BushRadiusMetres * k * Math.Max(0.5, b.Scale)))));
-        foreach (var t in course.PlacedObjects.Where(IsTree).Select(t => (At: p.Map(t.Position), t.Scale)).Where(t => view.Contains(t.At)).OrderBy(t => t.At.Y))
+        foreach (var t in course.AsPlanted().Where(IsTree).Select(t => (At: p.Map(t.Position), t.Scale)).Where(t => view.Contains(t.At)).OrderBy(t => t.At.Y))
         {
             float r = Math.Max(1.1f, (float)(TreeRadiusMetres * k * Math.Max(0.5, t.Scale)));
             l.Trees.Add(new Tree(t.At, r, Crown(t.At, r, rnd)));

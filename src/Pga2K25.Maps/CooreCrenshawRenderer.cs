@@ -355,12 +355,12 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
             else if (s.Kind == PlantKind.Bush) bushes.Add(at);
             else if (s.Kind == PlantKind.Grass) grasses.Add(at);
         }
-        foreach (var o in _course.PlacedObjects)
-            if (PlantSpecies.Of(o.AssetPath) is { } s) Add(s, o.Position, o.Scale);
+        foreach (var o in _course.AsPlanted())
+            if (o.Species is { } s) Add(s, o.Position, o.Scale);
         // Scatter groups and planted areas store no positions: their plants are spread at random inside them.
         foreach (var g in _course.PlacedClusters)
         {
-            if (PlantSpecies.Of(g.AssetPath) is not { } s) continue;
+            if (g.Species is not { } s) continue;
             for (int i = Math.Min(g.Count, MaxScatter); i > 0; i--)
             {
                 double a = rnd.NextDouble() * Math.PI * 2, d = Math.Sqrt(rnd.NextDouble()) * g.Radius;
@@ -369,7 +369,7 @@ public sealed partial class CooreCrenshawRenderer : IDisposable
         }
         foreach (var area in _course.PlacedAreas)
         {
-            if (PlantSpecies.Of(area.AssetPath) is not { } s || area.Outline.Count < 3) continue;
+            if (area.Species is not { } s || area.Outline.Count < 3) continue;
             double x0 = area.Outline.Min(p => p.X), x1 = area.Outline.Max(p => p.X), z0 = area.Outline.Min(p => p.Z), z1 = area.Outline.Max(p => p.Z);
             for (int want = Math.Min(area.EstimatedCount, MaxScatter), tries = want * 4; want > 0 && tries > 0; tries--)
             {
