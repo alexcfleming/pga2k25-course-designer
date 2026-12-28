@@ -145,6 +145,12 @@ public sealed record HoleModelOptions
 
     /// <summary>The course's traced ponds and creeks, when already known (trace once per course with <see cref="HoleModelBuilder.TraceWater"/>).</summary>
     public GreensBook.WaterMap? Water { get; init; }
+
+    /// <summary>
+    /// Stand here instead of on a tee: the hole is read from this spot straight to the green, as a par 3 with this as its
+    /// only tee. For looking at a hole from out on the fairway.
+    /// </summary>
+    public Vec2? StandAt { get; init; }
 }
 
 public static class HoleModelBuilder
@@ -179,6 +185,7 @@ public static class HoleModelBuilder
         layers ??= DefaultLayers.GetValue(course, CourseLayers.From);
         var hole = course.Holes.FirstOrDefault(h => h.Number == holeNumber)
             ?? throw new ArgumentException($"The course has no hole {holeNumber}.");
+        if (options.StandAt is { } spot) hole = new Hole(hole.Number, 3, [spot, hole.GreenAnchor], [spot], hole.Pins);
         var water = options.Water ?? TraceWater(course);
         var a = HoleAnalysis.Analyze(course, layers, hole, options.Yardage, 0.4, inlandWater: water);
 

@@ -35,6 +35,9 @@ public sealed class StudioSettings
     /// <summary>Course files added by hand from outside the courses folder (e.g. a published course's saved copy).</summary>
     public List<string> ExtraCourses { get; set; } = [];
 
+    /// <summary>Course files set beside the open course on the Course variety page, the same ones for every course (7.9.1).</summary>
+    public List<string> VarietyCourses { get; set; } = [];
+
     /// <summary>
     /// Courses hidden from the library by Archive. Nothing on disk changes: the course file stays in its folder and
     /// its products stay where they are. Kept by the course's id (from the file), so a course renamed or moved in the

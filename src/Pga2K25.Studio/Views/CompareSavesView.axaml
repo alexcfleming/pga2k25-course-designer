@@ -1,0 +1,120 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Pga2K25.Studio.ViewModels"
+             xmlns:views="using:Pga2K25.Studio.Views"
+             x:Class="Pga2K25.Studio.Views.CompareSavesView"
+             x:DataType="vm:CompareSavesViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="SaveTemplate" x:DataType="vm:SaveChoice">
+      <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding File}"/>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Grid RowDefinitions="Auto,*" RowSpacing="12">
+    <!-- The two saves -->
+    <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="8">
+      <ComboBox ItemsSource="{Binding Saves}" SelectedItem="{Binding Earlier}" ItemTemplate="{StaticResource SaveTemplate}" PlaceholderText="Earlier save" MinWidth="210" AutomationProperties.Name="Earlier save"/>
+      <TextBlock Text="to" Classes="muted" VerticalAlignment="Center"/>
+      <ComboBox ItemsSource="{Binding Saves}" SelectedItem="{Binding Later}" ItemTemplate="{StaticResource SaveTemplate}" PlaceholderText="Later save" MinWidth="210" AutomationProperties.Name="Later save"/>
+      <Button Content="Add a save…" Click="AddSave_Click" ToolTip.Tip="Choose a course file kept somewhere else, or saved under another name"/>
+      <Button Content="Save pictures" Command="{Binding SavePicturesCommand}" IsVisible="{Binding HasResult}" ToolTip.Tip="The map, and the picked hole's two pictures, in the course's output folder"/>
+      <Button Content="Open folder" Command="{Binding OpenFolderCommand}" IsVisible="{Binding HasPictures}"/>
+      <ProgressBar IsIndeterminate="True" Width="90" IsVisible="{Binding Busy}" VerticalAlignment="Center"/>
+      <TextBlock Text="{Binding Status}" Classes="muted small" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="760" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    </WrapPanel>
+    <Border Grid.Row="1" Classes="card" IsVisible="{Binding IsEmpty}">
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="520">
+        <TextBlock Text="Pick two saves of this course" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+        <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
+                   Text="You'll see the ground raised and lowered between them in feet, hole by hole, and what else was changed. The files are only read."/>
+      </StackPanel>
+    </Border>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding HasResult}">
+      <Grid RowDefinitions="*,Auto" RowSpacing="12">
+        <Border Classes="card" ClipToBounds="True" Background="#F2F3EE">
+          <Panel>
+            <views:ZoomImage Source="{Binding Map}" FitWidth="False" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="12"
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False">
+              <StackPanel Width="236" Spacing="5">
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Lowered" FontSize="13"/><TextBlock Grid.Column="1" Text="Raised" FontSize="13"/></Grid>
+                <Border Height="9" CornerRadius="3">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                      <GradientStop Offset="0" Color="#2166AC"/><GradientStop Offset="0.5" Color="#F2F3EE"/><GradientStop Offset="1" Color="#B2452B"/>
+                    </LinearGradientBrush>
+                  </Border.Background>
+                </Border>
+                <Grid ColumnDefinitions="*,Auto,*"><TextBlock Text="8 ft or more" Classes="muted small"/><TextBlock Grid.Column="1" Text="under 0.5" Classes="muted small"/><TextBlock Grid.Column="2" Text="8 ft or more" Classes="muted small" HorizontalAlignment="Right"/></Grid>
+              </StackPanel>
+            </Border>
+          </Panel>
+        </Border>
+        <!-- The picked hole close up -->
+        <StackPanel Grid.Row="1" Spacing="8" IsVisible="{Binding HasHole}">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="close" Command="{Binding ClearHoleCommand}" ToolTip.Tip="Back to the whole course" AutomationProperties.Name="Close the hole"/>
+            <TextBlock Classes="h2" Text="{Binding HoleTitle}" VerticalAlignment="Center"/>
+          </DockPanel>
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Border Classes="card" ClipToBounds="True" Padding="0">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="12,8">
+                  <TextBlock Text="From above" FontWeight="SemiBold"/>
+                  <TextBlock Text="Blue ground was lowered, red was raised." Classes="small" TextWrapping="Wrap"/>
+                </StackPanel>
+                <Image Source="{Binding FromAbove}" Stretch="Uniform" MaxHeight="230" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </DockPanel>
+            </Border>
+            <Border Grid.Column="1" Classes="card" ClipToBounds="True" Padding="0">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="12,8">
+                  <TextBlock Text="Along the line of play" FontWeight="SemiBold"/>
+                  <TextBlock Text="The ground under the line, before and after, from the back tee to the green." Classes="small" TextWrapping="Wrap"/>
+                </StackPanel>
+                <Image Source="{Binding AlongTheLine}" Stretch="Uniform" MaxHeight="230" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </StackPanel>
+      </Grid>
+      <!-- What changed -->
+      <Border Grid.Column="1" Classes="card" Width="372" Padding="0">
+        <ScrollViewer>
+          <StackPanel Margin="16" Spacing="10">
+            <TextBlock Classes="h2" Text="What changed"/>
+            <ItemsControl ItemsSource="{Binding Lines}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Classes="small" TextWrapping="Wrap" Margin="0,0,0,4"/></DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel>
+              <Grid ColumnDefinitions="36,62,78,*" Margin="6,0,6,4">
+                <TextBlock Text="Hole" Classes="muted small"/>
+                <TextBlock Grid.Column="1" Text="Raised, ft" Classes="muted small" TextAlignment="Right"/>
+                <TextBlock Grid.Column="2" Text="Lowered, ft" Classes="muted small" TextAlignment="Right"/>
+                <TextBlock Grid.Column="3" Text="Ground, sq yds" Classes="muted small" TextAlignment="Right" ToolTip.Tip="Ground changed, in square yards"/>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SaveHoleRow">
+                    <Button Classes="nav" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}" Padding="6,0" MinHeight="30" Margin="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            AutomationProperties.Name="{Binding Spoken}">
+                      <Grid ColumnDefinitions="36,62,78,*">
+                        <TextBlock Text="{Binding Number}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Raised}" Classes="mono" TextAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Lowered}" Classes="mono" TextAlignment="Right" VerticalAlignment="Center"/>
+                        <Border Grid.Column="3" Width="{Binding BarWidth}" Height="8" Background="#6F8073" CornerRadius="0,4,4,0" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                        <TextBlock Grid.Column="3" Text="{Binding Area}" Classes="mono" TextAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Pick a hole to see it close up. Most raised and most lowered within 40 yds of the line. Changes under 0.5 ft are left out. Heights are Studio's model, not readings from the game."/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

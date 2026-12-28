@@ -16,13 +16,17 @@ It works on a hole you have only sketched (see [Hole sketches](hole-sketches.md)
 
 Marks and heights are saved in `TeeView.json` beside the products. Pictures go in `<course> - Tee Views`: the whole sheet (`Hole_07 tee view.png`) and the drawing on its own (`Hole_07 tee sketch.png`). The course file is only read.
 
+### Every hole on one sheet (7.9.1)
+
+**All the holes on one sheet** draws every hole's view from the tee picked, small, in order, with the flags that show and how much of the green. It counts tees from the back, so a hole with fewer tees is seen from its front one. A red edge marks a hole where something you would want to see is hidden: a flag, a bunker, or all but 12% of the green (`HoleView.NearlyHidden`). That line is a first draft. Holes with key positions placed also show the view from each of A to D, at standing eye height. It takes about half a minute; **Stop** ends it. The sheet is saved with the other pictures (`All holes tee view.png`).
+
 ## From the command line
 
 ```bash
 dotnet run --project src/Pga2K25.Cli -- teeview <file.course> --holes 7,12 [-o <output dir>] [--tee 1] [--trees 25] [--camera 6] [--back 10]
 ```
 
-`--tee 1` is the shortest tee; without it the back tee is used. `--holes all` does every hole. Marks are read from `TeeView.json` in the output folder.
+`--holes sheet` makes the one sheet of every hole. `--tee 1` is the shortest tee; without it the back tee is used. `--holes all` does every hole on a page of its own. Marks are read from `TeeView.json` in the output folder.
 
 ## How it works (`src/Pga2K25.TeeView`)
 

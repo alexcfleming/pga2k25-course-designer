@@ -16,6 +16,7 @@
     <ProjectReference Include="..\Pga2K25.Overhead\Pga2K25.Overhead.csproj" />
     <ProjectReference Include="..\Pga2K25.StrategySheet\Pga2K25.StrategySheet.csproj" />
     <ProjectReference Include="..\Pga2K25.TeeView\Pga2K25.TeeView.csproj" />
+    <ProjectReference Include="..\Pga2K25.CompareSaves\Pga2K25.CompareSaves.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

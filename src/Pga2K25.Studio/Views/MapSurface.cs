@@ -19,10 +19,20 @@ public sealed record SketchLayer(Bitmap Image, Matrix ToMap, double Opacity);
 public sealed record LineLayer(Geometry Geometry, Color Colour, double Opacity, bool Construction, bool Fine = false);
 
 /// <summary>Filled sketch shapes of one kind in map-bitmap pixels, under the lines; the selected one is also outlined.</summary>
-public sealed record ShapeLayer(Geometry Geometry, Color Colour, double Opacity, bool Selected = false, bool Dashed = false, bool Wide = false, IReadOnlyList<Point>? Points = null);
+public sealed record ShapeLayer(Geometry Geometry, Color Colour, double Opacity, bool Selected = false, bool Dashed = false, bool Wide = false, IReadOnlyList<Point>? Points = null)
+{
+    /// <summary>Drawn over the pen lines rather than under them.</summary>
+    public bool Above { get; init; }
+}
 
 /// <summary>A note pin at a map-bitmap pixel. <see cref="Callout"/> shows beside it when selected or hovered.</summary>
-public sealed record MapPin(string Id, Point At, string Label, Color Colour, string Callout);
+public sealed record MapPin(string Id, Point At, string Label, Color Colour, string Callout)
+{
+    /// <summary>Stands off from its point by this much on screen, joined to it by a line, and can't be dragged.</summary>
+    public Vector? Shift { get; init; }
+    /// <summary>A few words in a box in place of the round pin.</summary>
+    public string? Words { get; init; }
+}
 
 /// <summary>A routing-test landing zone: map-pixel lengths along its arrow, and its label (the rise from the tee).</summary>
 public sealed record MapZone(double From, double To, string Label);
@@ -343,9 +353,11 @@ public sealed class MapSurface : Control
             using (ctx.PushOpacity(layer.Opacity))
                 ctx.DrawImage(layer.Image, new Rect(layer.Image.Size), new Rect(0, 0, layer.Image.PixelSize.Width, layer.Image.PixelSize.Height));
         }
-        if (_shapes.Count > 0)
+        void Shapes(bool above)
+        {
+            if (!_shapes.Any(s => s.Above == above)) return;
             using (ctx.PushTransform(view))
-                foreach (var layer in _shapes)
+                foreach (var layer in _shapes.Where(s => s.Above == above))
                 {
                     var brush = new SolidColorBrush(layer.Colour, layer.Opacity);
                     if (layer.Points is { } points)
@@ -353,6 +365,8 @@ public sealed class MapSurface : Control
                     else ctx.DrawGeometry(layer.Selected ? null : brush,
                         layer.Selected ? new Pen(brush, (layer.Wide ? 10 : 4) / _scale, layer.Dashed ? new DashStyle([3, 2.5], 0) : null, PenLineCap.Round, PenLineJoin.Round) : null, layer.Geometry);
                 }
+        }
+        Shapes(above: false);
         if (_lines.Count > 0)
         {
             // Pens are in map pixels under the view transform, so divide by the zoom for a steady width on screen;
@@ -368,6 +382,7 @@ public sealed class MapSurface : Control
                     ctx.DrawGeometry(null, pen, layer.Geometry);
                 }
         }
+        Shapes(above: true);
         DrawRouting(ctx);
         DrawPins(ctx);
     }
@@ -511,13 +526,47 @@ public sealed class MapSurface : Control
             }
     }
 
+    /// <summary>Where a pin is drawn: on its point, where it is being dragged to, or standing off from its point.</summary>
+    Point Shown(MapPin pin)
+    {
+        if (pin.Shift is not { } shift) return ToScreen(pin.Id == _dragPin ? _dragAt : pin.At);
+        // Those that would lie on one another stand clear, each below the last.
+        const double apart = 28;
+        var stood = new List<Point>();
+        foreach (var p in _pins.Where(p => p.Shift is not null))
+        {
+            var at = ToScreen(p.At) + p.Shift!.Value;
+            for (int i = 0; i < stood.Count; i++)
+                if (Math.Abs(stood[i].X - at.X) < apart && Math.Abs(stood[i].Y - at.Y) < apart) { at = at.WithY(stood[i].Y + apart); i = -1; }
+            if (p.Id == pin.Id) return at;
+            stood.Add(at);
+        }
+        return ToScreen(pin.At) + shift;
+    }
+
     void DrawPins(DrawingContext ctx)
     {
         var white = new Pen(Brushes.White, 2);
         MapPin? callout = null;
         foreach (var pin in _pins)
         {
-            var at = ToScreen(pin.Id == _dragPin ? _dragAt : pin.At);
+            var at = Shown(pin);
+            if (pin.Shift is not null)
+            {
+                var foot = ToScreen(pin.At);
+                if (((Vector)(foot - at)).Length < 0.5 || !Bounds.WithX(0).WithY(0).Contains(foot)) continue;
+                ctx.DrawLine(new Pen(new SolidColorBrush(pin.Colour), 2), foot, at);
+            }
+            if (pin.Words is { } words)
+            {
+                var said = Text(words, 13, new SolidColorBrush(Color.Parse("#18211C")), FontWeight.SemiBold);
+                // The box ends where the line does, and stays inside the window.
+                double w = said.Width + 22, h = said.Height + 12, x = pin.Shift is { X: < 0 } ? at.X - w : at.X;
+                var frame = new Rect(Math.Clamp(x, 6, Math.Max(6, Bounds.Width - w - 6)), Math.Clamp(at.Y - h / 2, 6, Math.Max(6, Bounds.Height - h - 6)), w, h);
+                ctx.DrawRectangle(Brushes.White, new Pen(new SolidColorBrush(pin.Colour), 2), frame, 6, 6);
+                ctx.DrawText(said, new Point(frame.X + 11, frame.Y + 6));
+                continue;
+            }
             bool selected = pin.Id == _selectedPin;
             double r = selected ? PinRadius + 3 : PinRadius;
             if (selected) ctx.DrawEllipse(null, new Pen(new SolidColorBrush(pin.Colour), 2), at, r + 4, r + 4);
@@ -528,7 +577,7 @@ public sealed class MapSurface : Control
         }
         if (callout is null) return;
 
-        var p = ToScreen(callout.Id == _dragPin ? _dragAt : callout.At);
+        var p = Shown(callout);
         var text = Text(callout.Callout, 12, new SolidColorBrush(Color.Parse("#1F2622")), FontWeight.Normal, 240);
         var box = new Rect(p.X + PinRadius + 8, p.Y - 12, text.Width + 20, text.Height + 14);
         if (box.Right > Bounds.Width - 4) box = box.WithX(p.X - PinRadius - 8 - box.Width);
@@ -561,10 +610,10 @@ public sealed class MapSurface : Control
         Math.Clamp(Math.Min((view.Width - 16) / ImageSize.Width, (view.Height - 16) / ImageSize.Height), MinScale, MaxScale);
 
     /// <summary>Centre on a map pixel, zooming in a little if the whole map is showing; keeps the turn.</summary>
-    public void CentreOn(Point map)
+    public void CentreOn(Point map, double closest = 0.6)
     {
-        if (Bounds.Width <= 0) { _fitPending = false; _whenSized = () => CentreOn(map); return; }
-        MoveTo(map, Math.Max(_scale, 0.6), _angle, animate: true);
+        if (Bounds.Width <= 0) { _fitPending = false; _whenSized = () => CentreOn(map, closest); return; }
+        MoveTo(map, Math.Max(_scale, closest), _angle, animate: true);
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
@@ -650,7 +699,8 @@ public sealed class MapSurface : Control
     {
         for (int i = _pins.Count - 1; i >= 0; i--)
         {
-            var d = ToScreen(_pins[i].At) - screen;
+            if (_pins[i].Words is not null) continue;
+            var d = Shown(_pins[i]) - screen;
             if (Math.Sqrt(d.X * d.X + d.Y * d.Y) <= PinRadius + 3) return _pins[i].Id;
         }
         return null;
@@ -755,7 +805,7 @@ public sealed class MapSurface : Control
         }
         else if (_dragPin is not null)
         {
-            _dragAt = ToMap(pos);
+            if (_pins.FirstOrDefault(p => p.Id == _dragPin)?.Shift is null) _dragAt = ToMap(pos);
         }
         else if (_arrowDrag != ArrowDrag.None && _arrowPreview is { } arrow)
         {
@@ -790,7 +840,7 @@ public sealed class MapSurface : Control
             if (HitPin(pos) is { } id) PinClicked?.Invoke(id);
             else MapClicked?.Invoke(ToMap(pos));
         }
-        else if (_dragPin is { } moved)
+        else if (_dragPin is { } moved && _pins.FirstOrDefault(p => p.Id == moved)?.Shift is null)
         {
             PinMoved?.Invoke(moved, _dragAt);
         }

@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.9.0
+COURSE DESIGNER STUDIO - release 7.9.1
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -23,7 +23,10 @@ Reads your .course files and makes printable products from them:
   - Construction estimate: what the course might cost to build as a real
     course, with a low / likely / high range (illustrative, not a bid)
   - View from the tee: what the game's tee camera sees of a sketched or
-    built hole, with a light pencil sketch of the view (PNG)
+    built hole, with a light pencil sketch of the view (PNG), or every
+    hole on one sheet
+  - Course variety: the pairs of holes that feel alike, and how the course
+    compares with your others (PNG and PDF)
 And a Hole design simulator that plays one hole thousands of times, tee
 to cup, and values every shot in strokes gained, to test design
 changes and read each hole's strategy (with a strategy sheet per hole),
@@ -249,6 +252,28 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.9.1
+Five new tools. None of them changes a course file.
+- Check sketches (Map): after you import your hole sheets, Studio asks only
+  about the shapes it had to guess at, the largest first, with your pen
+  drawing beside each question. It also asks about a missing green or a gap
+  in a fairway. Import your sheets again to use it; types you set by hand
+  are kept.
+- Sketch, Built, Both (Map, in the Hole view): once a hole is built, lay
+  your pen lines over it. A list says what came out different: bunkers
+  missing, added or moved, and the fairway and green larger or smaller.
+  Pin the list to the ground as build notes, or keep one as built.
+- Compare saves (new page, under Check): pick two saves of a course and see
+  the ground raised and lowered between them in feet, hole by hole, with
+  the picked hole from above and along its line of play.
+- All the holes on one sheet (Tools > View from the tee): every hole's view
+  from one tee, with a red edge where a flag, a bunker or nearly all of the
+  green is hidden. Holes with A to D marked show the view from those too.
+- Course variety (Cards and estimate): pairs of holes with the same par
+  that feel alike in length, bend, direction, green size and rise. Set your
+  other courses beside it to compare. The limits are a first draft.
+- Fixed: importing sketches could save the same shape more than once.
 
 NEW IN 7.9.0
 - Scanned sketches: far more fairways fill by themselves. Fairways drawn in

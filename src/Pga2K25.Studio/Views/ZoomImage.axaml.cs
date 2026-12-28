@@ -31,6 +31,7 @@ public partial class ZoomImage : UserControl
     readonly Image _image;
     readonly TextBlock _zoomText;
     double _zoom = 0.4;
+    bool _fitted;   // the whole page is showing, and is kept so when the viewer changes size
     PixelSize _lastSize;
     Point? _dragFrom;
     Vector _dragOffset;
@@ -43,6 +44,7 @@ public partial class ZoomImage : UserControl
         _image = this.FindControl<Image>("Picture")!;
         _zoomText = this.FindControl<TextBlock>("ZoomText")!;
         ApplyZoom(_zoom, null);
+        _scroller.SizeChanged += (_, _) => { if (_fitted && !FitWidth) Fit(); };
 
         _image.PointerMoved += (_, e) => ImagePointerMoved?.Invoke(e.GetPosition(_image));
         _scroller.AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
@@ -93,6 +95,7 @@ public partial class ZoomImage : UserControl
         double w = (_scroller.Viewport.Width - 4) / bmp.PixelSize.Width;
         double h = (_scroller.Viewport.Height - 4) / bmp.PixelSize.Height;
         ApplyZoom(Math.Max(0.02, FitWidth ? w : Math.Min(w, h)), null);
+        _fitted = true;
         Dispatcher.UIThread.Post(() => _scroller.Offset = new Vector(0, 0), DispatcherPriority.Background);
     }
 
@@ -103,6 +106,7 @@ public partial class ZoomImage : UserControl
         var a = anchor ?? new Point(_scroller.Viewport.Width / 2, _scroller.Viewport.Height / 2);
         var content = (_scroller.Offset + a) / _zoom;
         _zoom = zoom;
+        _fitted = false;
         _zoomer.LayoutTransform = new ScaleTransform(zoom, zoom);
         _zoomText.Text = $"{zoom * 100:0} %";
         Dispatcher.UIThread.Post(() => _scroller.Offset = content * zoom - a, DispatcherPriority.Background);

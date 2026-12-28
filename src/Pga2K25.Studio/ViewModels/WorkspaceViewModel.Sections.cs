@@ -14,7 +14,7 @@ public partial class WorkspaceViewModel
 {
     public const string HomeSection = "Course home", TerrainSection = "Terrain map", MeasurementsSection = "Measurements", SettingsSection = "Course setup",
         EstimateInputsSection = "Estimate inputs", EstimateProduct = "Construction estimate", ReadinessSection = "Publish readiness",
-        HoleSimSection = "Hole design simulator", RoutingLabSection = "Routing Lab", OverheadSection = "Playthrough video";
+        HoleSimSection = "Hole design simulator", RoutingLabSection = "Routing Lab", OverheadSection = "Playthrough video", CompareSection = "Compare saves";
 
     [ObservableProperty] private string _section = HomeSection;
     public bool IsHome => Section == HomeSection;
@@ -26,6 +26,10 @@ public partial class WorkspaceViewModel
     public bool IsHoleSim => Section == HoleSimSection;
     public bool IsRoutingLab => Section == RoutingLabSection;
     public bool IsOverhead => Section == OverheadSection;
+    public bool IsCompare => Section == CompareSection;
+
+    /// <summary>Compare saves, made when the section first opens.</summary>
+    [ObservableProperty] private CompareSavesViewModel? _compareSaves;
 
     /// <summary>Routing Lab, made when the section first opens (it reads the course and its saved routings).</summary>
     [ObservableProperty] private RoutingLabViewModel? _routingLab;
@@ -66,6 +70,7 @@ public partial class WorkspaceViewModel
         OnPropertyChanged(nameof(ShowNewSave));
         OnPropertyChanged(nameof(IsRoutingLab));
         OnPropertyChanged(nameof(IsOverhead));
+        OnPropertyChanged(nameof(IsCompare));
         OnPropertyChanged(nameof(ShowsHeightStrip));
         OnPropertyChanged(nameof(ShowsModelCheck));
         if (!Busy) Status = "";   // the last page's status line doesn't carry over
@@ -80,6 +85,12 @@ public partial class WorkspaceViewModel
         if (value == RoutingLabSection && RoutingLab is null) RoutingLab = new RoutingLabViewModel(Entry.Path, Entry.Name, OutputFolder, Settings.Credit);
         if (value == OverheadSection && Overhead is null) Overhead = new OverheadViewModel(Entry.Path, Entry.Name, OutputFolder, Settings.Credit);
         Overhead?.SetActive(value == OverheadSection);
+        if (value == CompareSection && CompareSaves is null)
+        {
+            CompareSaves = new CompareSavesViewModel(Entry.Path, Entry.Name, Entry.Id, OutputFolder);
+            CompareSaves.HolePicked += FollowHole;
+            ReadLibrary(CompareSaves.ShowLibrary);
+        }
         EstimateInputs?.Flush();   // leaving it: anything just typed is saved
         if (value == EstimateInputsSection) OpenEstimateInputs();
         if (value == SettingsSection) { LoadCourseFileNotes(); RefreshSettingsSummaries(); }
@@ -119,6 +130,7 @@ public partial class WorkspaceViewModel
         GreensBookProduct => new(product, _place, () => BuildAsync([product]),
             green3D: new Green3DChoicesViewModel(Settings.ExtrasFor(Entry.Path, Entry.Id), _place, Settings.Save)),
         YardageProduct => new(product, _place, () => BuildAsync([product]), YardageChoices(), stylesLabel: "Add:"),
+        Products.VarietyProduct => new(product, _place, () => BuildAsync([product]), beside: BesideCourses()),
         Products.CourseBookProduct => new(product, _place, () => BuildAsync([product]), tee: CourseBookTee()),
         _ => new(product, _place, () => BuildAsync([product])),
     };
@@ -135,6 +147,20 @@ public partial class WorkspaceViewModel
             new StyleChoiceViewModel("Distance arcs from the pin", extras.YardagePinArcs, on => { extras.YardagePinArcs = on; Settings.Save(); return true; }),
         ];
     }
+
+    BesideCoursesViewModel BesideCourses()
+    {
+        var beside = new BesideCoursesViewModel(Settings, Entry.Path, Settings.Save);
+        ReadLibrary(beside.ShowLibrary);
+        return beside;
+    }
+
+    /// <summary>The courses in the library, read in the background (quick once they have been read before), then <paramref name="show"/>.</summary>
+    void ReadLibrary(Action<IReadOnlyList<CourseEntry>> show) => Task.Run(() =>
+    {
+        try { var all = CourseLibrary.Scan(Settings).Where(e => e.Error is null).ToList(); Dispatcher.UIThread.Post(() => show(all)); }
+        catch (Exception ex) { Program.LogCrash(ex); Dispatcher.UIThread.Post(() => show([])); }
+    });
 
     /// <summary>The course book's "Notes for" tee, saved for this course; the back tee to start with. Null when the course can't be read.</summary>
     TeeChoiceViewModel? CourseBookTee()

@@ -21,6 +21,8 @@ public sealed record ProductSample(string Purpose, string Makes, string Caption)
             "A page for each card, saved as pictures and PDFs in the output folder.", "Sample: Blackwolf Lenz Heights, course data card"),
         [Products.DifficultyProduct] = new("How hard each hole plays, from every hole and pin played by the hole design simulator.",
             "One page, saved as a picture and a PDF in the output folder. It takes a few minutes.", "Sample: Blackwolf Lenz Heights"),
+        [Products.VarietyProduct] = new("Pairs of holes that feel alike: every two holes of the same par compared on length, bend, direction, green size and rise. Set your other courses beside it to see how many pairs they have.",
+            "One page, saved as a picture and a PDF in the output folder.", "Sample: Blackwolf Lenz Heights"),
         ["Greens book"] = new("Every green to one scale, coloured by its slope, then a study page for each.",
             "Saved as pictures and a PDF in the output folder.", "Sample: Blackwolf Lenz Heights"),
         ["Yardage book"] = new("A tall page for each hole with the distances a player wants from the tee and into the green.",

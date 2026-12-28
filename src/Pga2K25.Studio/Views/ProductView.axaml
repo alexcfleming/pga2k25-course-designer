@@ -53,6 +53,49 @@
           <TextBlock Text="Build again to write the notes out for this tee." Classes="muted small" VerticalAlignment="Center"/>
         </StackPanel>
       </Border>
+      <!-- Course variety: the courses measured the same way and set beside this one (7.9.1) -->
+      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="14,8" IsVisible="{Binding HasBeside}">
+        <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6" DataContext="{Binding Beside}" x:Name="BesideRow">
+          <TextBlock Text="Set beside it:" Classes="muted small" VerticalAlignment="Center"/>
+          <ItemsControl ItemsSource="{Binding Picked}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:BesideCourseViewModel">
+                <Border Classes="chip" Background="{StaticResource AccentTint}" CornerRadius="8" Padding="10,2,4,2">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource AccentInk}" VerticalAlignment="Center" ToolTip.Tip="{Binding Path}"/>
+                    <Button Classes="close" Command="{Binding RemoveCommand}" ToolTip.Tip="Leave this course out" AutomationProperties.Name="{Binding RemoveName}"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button x:Name="AddCourseButton" Content="Add a course ▾" IsEnabled="{Binding CanAdd}">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedLeft">
+                <StackPanel Width="300" Spacing="2" Button.Click="AddCourse_Click" x:DataType="vm:BesideCoursesViewModel">
+                  <ScrollViewer MaxHeight="320">
+                    <ItemsControl ItemsSource="{Binding Choices}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CourseChoiceViewModel">
+                          <Button Classes="tool" Command="{Binding PickCommand}">
+                            <StackPanel><TextBlock Text="{Binding Name}" FontWeight="Medium"/><TextBlock Text="{Binding Detail}" Classes="muted small"/></StackPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                  <Border Height="1" Background="{StaticResource Hairline}" Margin="8,4"/>
+                  <Button Classes="tool" Click="ChooseCourse_Click">
+                    <StackPanel><TextBlock Text="Choose a file…" FontWeight="Medium"/><TextBlock Text="A course kept somewhere else" Classes="muted small"/></StackPanel>
+                  </Button>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <TextBlock Text="{Binding Hint}" Classes="muted small" VerticalAlignment="Center"/>
+        </WrapPanel>
+      </Border>
       <!-- Greens book: the 3D green, its magnification and colours, and the interactive viewer -->
       <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasGreen3D}">
         <WrapPanel Orientation="Horizontal" ItemSpacing="16" LineSpacing="4" DataContext="{Binding Green3D}">

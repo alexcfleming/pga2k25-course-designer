@@ -148,6 +148,7 @@ public partial class WorkspaceViewModel : ObservableObject
                 foreach (var h in survey.Holes) HoleNumbers.Add(h.Hole.Number);
                 NewHole = HoleNumbers.FirstOrDefault() is int first and > 0 ? first : null;
                 RebuildMeasurementRows();
+                LoadReview();
                 Status = $"{survey.Contours.Count:N0} contour lines every {survey.IntervalFeet:0.##} ft";
                 Render();
                 int keep = Holes.Any(h => h.Number == _selectedHole) ? _selectedHole : Holes.FirstOrDefault()?.Number ?? 0;
@@ -228,7 +229,7 @@ public partial class WorkspaceViewModel : ObservableObject
         return bitmap;
     }
 
-    partial void OnHoleViewChanged(bool value) => OnPropertyChanged(nameof(MapView));
+    partial void OnHoleViewChanged(bool value) { OnPropertyChanged(nameof(MapView)); SketchViewsNow(); }
     partial void OnShadingChanged(string value) { SaveToolbar(); Render(); }
     partial void OnShowSurfacesChanged(bool value) { SaveToolbar(); Render(); }
     partial void OnShowGridChanged(bool value) { SaveToolbar(); Render(); }
@@ -280,6 +281,7 @@ public partial class WorkspaceViewModel : ObservableObject
         HasWater = WaterRows.Count > 0;
 
         TeeViewTakesHole();   // and the map's layers follow
+        SketchViewsNow();
         if (centre && HoleView) RequestFrame(number);
         else if (centre && _projection is not null)
         {

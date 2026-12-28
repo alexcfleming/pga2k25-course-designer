@@ -9,7 +9,7 @@
     <!-- The views load their own XAML and look up named controls, so the name generator would only write a second copy. -->
     <AvaloniaNameGeneratorIsEnabled>false</AvaloniaNameGeneratorIsEnabled>
     <AssemblyName>CourseDesignerStudio</AssemblyName>
-    <Version>7.9.0</Version>
+    <Version>7.9.1</Version>
     <Product>Course Designer Studio</Product>
     <Authors>Alex C. Fleming</Authors>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
@@ -48,6 +48,7 @@
     <ProjectReference Include="..\Pga2K25.Overhead\Pga2K25.Overhead.csproj" />
     <ProjectReference Include="..\Pga2K25.StrategySheet\Pga2K25.StrategySheet.csproj" />
     <ProjectReference Include="..\Pga2K25.TeeView\Pga2K25.TeeView.csproj" />
+    <ProjectReference Include="..\Pga2K25.CompareSaves\Pga2K25.CompareSaves.csproj" />
   </ItemGroup>
 
 </Project>

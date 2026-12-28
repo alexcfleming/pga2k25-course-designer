@@ -7,7 +7,7 @@ using Pga2K25.Studio.Services;
 namespace Pga2K25.Studio.ViewModels;
 
 /// <summary>
-/// The workspace's left menu (<see cref="WorkspaceMenu"/>): twelve entries under five headings, each opening on the tab
+/// The workspace's left menu (<see cref="WorkspaceMenu"/>): thirteen entries under five headings, each opening on the tab
 /// it was last left on. An entry with products carries a dot for built, older than the course file's last save, or not
 /// built. The menu folds to a rail of icons, by hand (remembered in the app settings) or by itself in a small window.
 /// </summary>

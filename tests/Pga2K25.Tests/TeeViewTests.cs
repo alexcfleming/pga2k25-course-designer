@@ -205,6 +205,66 @@ public class TeeViewTests
         finally { Directory.Delete(dir, true); }
     }
 
+    // ───────── every hole on one sheet, and from A to D ─────────
+
+    static HoleModel From(int n, Vec2 at) => HoleModelBuilder.Build(Features.Value.Course, Features.Value.File.Description, n, new HoleModelOptions { StandAt = at });
+
+    [Fact]
+    public void StandingAtAKeyPosition_LooksFromThereStraightAtTheGreen()
+    {
+        var hole = One.Value; var a = hole.Frame.ToWorld(new(12, 260));
+        var there = From(1, a);
+        Assert.Equal(0, Vec2.Distance(there.Tee.World, a), 6);
+        Assert.Equal(0, there.GreenFrame.Lat, 6);
+        Assert.Equal(Vec2.Distance(a, hole.Green) / HoleFrame.Yard, there.GreenFrame.Along, 3);
+        Assert.Equal(hole.Pins.Select(p => p.World), there.Pins.Select(p => p.World));
+        // Trees between the tee and A hide the flags from the tee, not from A.
+        var trees = Sketch(Drawn(SketchKinds.Tree, -40, 40, 200, 215));
+        Assert.StartsWith("0 of 4", Row(Check(hole, trees), "Flags"));
+        Assert.StartsWith("4 of 4", Row(Check(there, trees), "Flags"));
+    }
+
+    [Fact]
+    public void WhatIsHidden_IsSaidInAFewWords()
+    {
+        var clear = new HoleView(1, "", 400, "", Check(One.Value));
+        Assert.Empty(clear.Hidden);
+        Assert.Equal("4 of 4 flags, all of the green", clear.Shows);
+        var blind = new HoleView(1, "", 400, "", Check(One.Value, Sketch(Drawn(SketchKinds.Tree, -60, 60, 200, 215))));
+        Assert.StartsWith("No flag shows, green hidden", blind.Hidden);
+        Assert.Equal("0 of 4 flags, no green", blind.Shows);
+        // One clump beside the line takes some flags and leaves others.
+        var hole = One.Value; Vec2 on = hole.Green, off = hole.Frame.ToWorld(hole.GreenFrame + new FramePoint(60, 0));
+        var two = new TeeViewFile().Place(new(1, "1", on.X, on.Z)).Place(new(1, "2", off.X, off.Z));
+        Assert.StartsWith("1 of 2 flags shows", new HoleView(1, "", 400, "", Check(hole, Sketch(Drawn(SketchKinds.Tree, -4, 4, 200, 215)), two)).Hidden);
+    }
+
+    [Fact, Trait("Speed", "Slow")]
+    public void EveryHole_GoesOnOneSheet_WithTheViewsFromItsKeyPositions()
+    {
+        string dir = Temp();
+        try
+        {
+            var a = One.Value.Frame.ToWorld(new(0, 260));
+            var settings = new TeeViewFile().Place(new(1, "A", a.X, a.Z));
+            var done = new List<int>();
+            var all = AllViews.Look(Features.Value.Course, Features.Value.File.Description, dir, settings, 0, ["Red", "White"], n => n == 1 ? "Step Off" : null, new Now(done.Add));
+            Assert.Equal(Features.Value.Course.Holes.Select(h => h.Number), all.Holes.Select(h => h.Number));
+            Assert.Equal(("Step Off", ""), (all.Holes[0].Name, all.Holes[1].Name));
+            Assert.Equal(["", "A"], all.Marked.Select(v => v.From));   // hole 1 from the tee, then from A
+            Assert.Equal((int)Math.Round(One.Value.GreenFrame.Along) - 260, all.Marked[1].Yards, 1.0);
+            Assert.Equal(all.Holes.Count + 1, done.Count);
+            string path = AllViewsSheet.Write(all, Path.Combine(dir, "views"));
+            using var sheet = SKBitmap.Decode(path);
+            Assert.Equal(3200, sheet.Width);
+            Assert.StartsWith("All holes tee view", Path.GetFileName(path));
+            all.Dispose();
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    sealed class Now(Action<int> report) : IProgress<int> { public void Report(int value) => report(value); }
+
     [Fact]
     public void ItsLetteringShipsWithTheApp() => Assert.Contains(Directory.GetFiles(AppContext.BaseDirectory, "Lora*", SearchOption.AllDirectories), f => f.EndsWith(".ttf"));
 

@@ -89,6 +89,20 @@ Checks that the course asks for different shots into its greens instead of the s
 
 On Cassimbo the Power golfer passes 4 of 7 and the Normal golfer 3: ten different clubs each, but sand wedge on five holes and no mid irons into any green.
 
+## Course variety (7.9.1)
+
+A page of its own (Cards and estimate > Course variety; CLI `variety`). Every two holes with the same par are compared on five things, and a pair alike on four of them is shown side by side:
+
+| Compared | Alike when |
+|---|---|
+| Back tee | within 25 yds |
+| Bend | the same way (under 10° is straight) |
+| Direction | within 45° |
+| Green | within 12% in size |
+| Tee to green | climb or fall within 12 ft |
+
+These limits are a first draft. Bunkers, trees and views are not looked at, so two holes named here can still play differently. **Add a course** sets up other courses beside this one, measured the same way; they are remembered for every course. Code: `CourseVariety`, `CourseVarietyBuilder`, `CourseVarietySheet`.
+
 ## Green size card
 
 - **Area** is the area inside each green's outline, the same smoothed spline the greens book draws (`GreenOutline` / `GreenSizes` in the course format library), so the card, the sheet captions and the study pages always agree.

@@ -48,6 +48,19 @@ public partial class WorkspaceViewModel
     [ObservableProperty] private string _teeViewResultTitle = "";
     [ObservableProperty] private Bitmap? _teeViewPicture;
     [ObservableProperty] private bool _teeViewOpen;
+    /// <summary>The heading over the picture: the hole's, or the whole sheet's.</summary>
+    [ObservableProperty] private string _teeViewOpenTitle = "";
+    /// <summary>The sheet of every hole's view is being drawn: how far it has got.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanDrawTeeView))] private bool _allViewsDrawing;
+    [ObservableProperty] private string _allViewsText = "";
+    [ObservableProperty] private double _allViewsDone;
+    [ObservableProperty] private bool _hasAllViews;
+    (string Sheet, Bitmap Picture, string Title)? _allViews;
+    CancellationTokenSource? _allViewsStop;
+    Bitmap? _teeHolePicture;
+    string? _teeHoleSheet;
+    public bool CanDrawTeeView => !TeeViewDrawing && !AllViewsDrawing;
+    partial void OnTeeViewDrawingChanged(bool value) => OnPropertyChanged(nameof(CanDrawTeeView));
     string? _teeViewSheet;
     bool _loadingTeeView;
     /// <summary>The hole the results on the card belong to.</summary>
@@ -174,7 +187,7 @@ public partial class WorkspaceViewModel
 
     void ClearTeeViewResult()
     {
-        _teeViewHole = 0; _teeViewSheet = null;
+        _teeViewHole = 0; _teeViewSheet = null; _teeHolePicture = null; _teeHoleSheet = null;
         TeeViewRows.Clear(); TeeViewFixes.Clear();
         HasTeeViewResult = HasTeeViewFixes = TeeViewStale = TeeViewOpen = false;
         TeeViewPicture = null; TeeViewError = "";
@@ -182,7 +195,7 @@ public partial class WorkspaceViewModel
 
     [RelayCommand] private async Task DrawTeeView()
     {
-        if (TeeViewDrawing || _selectedHole == 0) return;
+        if (!CanDrawTeeView || _selectedHole == 0) return;
         int hole = _selectedHole, fromBack = HasTeeViewTees ? _teeFromBack : 0;
         PlacingTeeMark = null; TeeViewDrawing = true; TeeViewError = "";
         var settings = _teeView; string path = Entry.Path, dir = OutputFolder, sketches = SketchFolder, folder = TeeViewSheet.FolderFor(OutputFolder, ProductStem);
@@ -197,12 +210,12 @@ public partial class WorkspaceViewModel
             });
             if (hole != _selectedHole) { Status = $"Hole {hole}'s view from the tee is in the Tee Views folder"; return; }   // another hole was picked meanwhile
             ClearTeeViewResult();
-            _teeViewHole = hole; _teeViewSheet = sheet;
+            _teeViewHole = hole; _teeHoleSheet = sheet; _teeHolePicture = picture;
             foreach (var row in result.Rows) TeeViewRows.Add(new TeeViewRowViewModel(row));
             foreach (string fix in result.Fixes) TeeViewFixes.Add(fix);
             HasTeeViewFixes = TeeViewFixes.Count > 0; HasTeeViewResult = true;
             TeeViewResultTitle = $"Hole {hole}" + (result.Scene.TeeText is { } tee ? $", {tee}" : "") + (result.Scene.FromSketch ? ", as sketched" : ", as built");
-            TeeViewPicture = picture; TeeViewOpen = true;
+            ShowTeeView();
             Status = $"Drew hole {hole}'s view from the tee";
         }
         catch (Exception ex)
@@ -213,7 +226,49 @@ public partial class WorkspaceViewModel
         finally { TeeViewDrawing = false; SyncPanel(); }
     }
 
-    [RelayCommand] private void ShowTeeView() => TeeViewOpen = TeeViewPicture is not null;
+    [RelayCommand] private void ShowTeeView() => OpenPicture(_teeHolePicture, _teeHoleSheet, TeeViewResultTitle);
+    [RelayCommand] private void ShowAllViews() { if (_allViews is { } a) OpenPicture(a.Picture, a.Sheet, a.Title); }
+
+    void OpenPicture(Bitmap? picture, string? sheet, string title)
+    {
+        (TeeViewPicture, _teeViewSheet, TeeViewOpenTitle) = (picture, sheet, title);
+        TeeViewOpen = picture is not null;
+    }
+
+    /// <summary>Every hole's view on one sheet, from the tee picked, with the holes that have A to D seen from those too.</summary>
+    [RelayCommand] private async Task DrawAllViews()
+    {
+        if (!CanDrawTeeView || _survey is not { } survey) return;
+        int count = survey.Holes.Count, fromBack = HasTeeViewTees ? _teeFromBack : 0, done = 0;
+        if (count == 0) return;
+        using var stop = new CancellationTokenSource(); _allViewsStop = stop;
+        PlacingTeeMark = null; TeeViewError = ""; AllViewsDrawing = true; AllViewsDone = 0; AllViewsText = $"Hole 1 of {count}…";
+        var settings = _teeView; string path = Entry.Path, dir = OutputFolder, sketches = SketchFolder, folder = TeeViewSheet.FolderFor(OutputFolder, ProductStem);
+        var progress = new Progress<int>(_ => { done++; AllViewsDone = 100.0 * done / count; if (AllViewsDrawing) AllViewsText = done < count ? $"Hole {done + 1} of {count}…" : "Laying out the sheet…"; });
+        try
+        {
+            var (sheet, picture, tee) = await Task.Run(() =>
+            {
+                var file = CourseFile.Load(path); var course = file.ReadModel(dir); var names = CourseHolesFile.Load(dir);
+                using var all = AllViews.Look(course, file.Description, sketches, settings, fromBack, names.Tees, names.NameOf, progress, stop.Token);
+                string s = AllViewsSheet.Write(all, folder);
+                return (s, new Bitmap(new MemoryStream(File.ReadAllBytes(s))), all.TeeText);
+            });
+            _allViews = (sheet, picture, $"All {count} holes" + (tee is null ? ", from the back tees" : $", from the {tee}"));
+            HasAllViews = true;
+            ShowAllViews();
+            Status = $"Drew all {count} views from the tee on one sheet";
+        }
+        catch (OperationCanceledException) { Status = "Stopped drawing the views."; }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+            TeeViewError = $"The sheet could not be drawn: {ex.Message}";
+        }
+        finally { AllViewsDrawing = false; _allViewsStop = null; }
+    }
+
+    [RelayCommand] private void StopAllViews() => _allViewsStop?.Cancel();
     [RelayCommand] private void CloseTeeView() => TeeViewOpen = false;
     [RelayCommand] private void OpenTeeViewFolder()
     {

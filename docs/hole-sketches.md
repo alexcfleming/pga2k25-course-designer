@@ -108,6 +108,7 @@ Because the sketch is tied to the ground, it stays put if the map's area or the 
   - Any size can be clicked since 7.9, whole fairways included. A shape left open shows a dashed edge and its size first, exactly as it would fill. Pick a kind, or press **Fill it**; **Draw it instead** starts an outline by hand.
 - **Out of bounds (7.9):** click a long line and set *This is* to *Out of bounds*, or back to *Drawn line*. The fairways are found again, and the choice stays when the sheet is imported again.
 - **Drawing a shape (7.9):** **Draw a shape**, then click round its edge on the map. Points snap to pen lines near them. **Undo point** takes the last one back, and **Finish shape** fills it. It is kept with the hole it is on, and stays when the sheets are imported again.
+- **Checking the guesses (7.9.1):** see [Check the sketches](#check-the-sketches-791).
 - **Opacity** sets how strongly the sketches show.
 - **Traced lines:** drawn as lines at a steady width at any zoom, in each hole's colour.
   - **Shot lines and aim points** adds the construction lines, thin and dashed.
@@ -123,6 +124,26 @@ Because the sketch is tied to the ground, it stays put if the map's area or the 
   - the ⟲ ⟳ buttons turn it 15°
   - the north arrow shows north; click it to turn north up
 
+## Check the sketches (7.9.1)
+
+After an import, **Check sketches** above the map goes through the shapes the import guessed at (`SketchReview`). A shape is a guess when the drawing didn't say outright what it is: no cross, scallops or letters in it, a gap that was closed, or signs that disagree. The import keeps its reasons with each shape (`SketchWhy`), and the question gives them.
+
+- One question at a time, the largest shape first, with that part of the scan beside it and the shape outlined on the map.
+- Pick what it is, or **Keep as** what was read. **Ask me later** puts it at the end.
+- A hole's doubtful trees are one question; **Ask about them one by one** splits it.
+- Then what wasn't found: a green, or 50 yds or more of fairway. **Draw** starts an outline there; **Leave it as it is** stops the question.
+- Answers are kept when the same sheets are imported again. Sheets imported before 7.9.1 have no reasons kept, so import them again to have them checked.
+
+## Sketch against built (7.9.1)
+
+In the **Hole** view, a hole with a sketch has **Sketch / Built / Both** above the map. *Sketch* is the drawing as before, *Built* fills the course's own fairways, greens and sand, and *Both* lays the pen lines over them and lists what came out different (`SketchComparison`):
+
+- **Bunkers** within 60 yds of the line, from 25 sq yds: not built, not on the sketch, or moved 6 yds or more.
+- **Fairway:** 5 yds or more wider or narrower for 10 yds or more, or missing for 30.
+- **Green:** 10% or more larger or smaller, or moved 6 yds or more.
+
+Numbers on the map match the list; pick a line to zoom to it. **Pin these as build notes** puts them on the ground as Build notes. **Keep as built** takes the picked one off the list, and **Put back** brings them back. The course file is never changed.
+
 ## Notes
 
 - **Adding:** **+ Add note**, then click the map. The note goes to the selected hole if its route is within 120 m, otherwise to the nearest hole within 120 m, otherwise to the course. Change it with *Belongs to*.
@@ -133,6 +154,7 @@ Because the sketch is tied to the ground, it stays put if the map's area or the 
 ## Code
 
 - `SheetScan` (`src/Pga2K25.TerrainMap`): frame finding, straightening, normalising, pencil and matching.
+- `SketchReview`: what to ask about after an import. `Pga2K25.TeeView/SketchComparison`: the drawing against the built hole.
 - `SheetCode`: the code on a sheet, with its error correction, and finding it on a scan.
 - `PenSheet`: a pen sheet's ink, lines, marks and shapes.
 - `SketchFairways`: fairways across all the sheets, shared ones included. `SheetFairways`: each sheet's own pieces, and the shape round a click.
@@ -141,5 +163,5 @@ Because the sketch is tied to the ground, it stays put if the map's area or the 
 - `ScanPages`: page images from PDFs (PdfPig) or image files.
 - `HoleSketches`: the import and `sketches.json`.
 - `HoleSheet.LayoutFor`: a sheet's window, rotation and frame corners without surveying terrain.
-- Studio: `Views/MapSurface` (the map canvas: view transform, sketch layers, pins, animation), `ViewModels/WorkspaceViewModel.Sketches`, `ViewModels/WorkspaceViewModel.SketchShapes` (fills and corrections), `ViewModels/WorkspaceViewModel.SketchDrawing` (boundary lines and drawing by hand), `Services/CourseNotes`.
-- Tests: `tests/Pga2K25.Tests/SketchFairwayTests.cs` for the 7.9 work, and `tests/Pga2K25.Tests/SketchTests.cs`, including an end-to-end import of a rendered, turned and pencilled sheet, one printed 0.8 ft off today's heights on bowed paper (Murray Estate), and one printed before a quarter of the height stamps were removed (the brown-ink test; the hairline split is only exercised by real scans); a pen sheet with a fairway, a crossed bunker and a green detail; fairways that two holes share; crossed, scalloped and gapped shapes; the code read with cells misread and off a scan either way up; and coded sheets printed before a renumbering and a rerouting.
+- Studio: `Views/MapSurface` (the map canvas: view transform, sketch layers, pins, animation), `ViewModels/WorkspaceViewModel.Sketches`, `ViewModels/WorkspaceViewModel.SketchShapes` (fills and corrections), `ViewModels/WorkspaceViewModel.SketchDrawing` (boundary lines and drawing by hand), `ViewModels/WorkspaceViewModel.SketchChecks` (the two checks), `Services/CourseNotes`.
+- Tests: `SketchReviewTests`, `SketchComparisonTests` and `StudioFiveFeaturesTests` for 7.9.1; `tests/Pga2K25.Tests/SketchFairwayTests.cs` for the 7.9 work, and `tests/Pga2K25.Tests/SketchTests.cs`, including an end-to-end import of a rendered, turned and pencilled sheet, one printed 0.8 ft off today's heights on bowed paper (Murray Estate), and one printed before a quarter of the height stamps were removed (the brown-ink test; the hairline split is only exercised by real scans); a pen sheet with a fairway, a crossed bunker and a green detail; fairways that two holes share; crossed, scalloped and gapped shapes; the code read with cells misread and off a scan either way up; and coded sheets printed before a renumbering and a rerouting.

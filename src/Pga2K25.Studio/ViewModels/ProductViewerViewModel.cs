@@ -110,11 +110,15 @@ public partial class ProductViewerViewModel : ObservableObject
     public bool HasGreen3D => Green3D is not null;
     public TeeChoiceViewModel? Tee { get; }
     public bool HasTee => Tee is not null;
+    /// <summary>The Course variety page's other courses; null for every other product.</summary>
+    public BesideCoursesViewModel? Beside { get; }
+    public bool HasBeside => Beside is not null;
 
     public ProductViewerViewModel(ProductDefinition product, ProductPlace place, Func<Task> build,
         IReadOnlyList<StyleChoiceViewModel>? styles = null, Green3DChoicesViewModel? green3D = null, string stylesLabel = "Styles to build:",
-        TeeChoiceViewModel? tee = null, DateTime saved = default, Func<IReadOnlyCollection<string>, Task>? buildStyles = null)
+        TeeChoiceViewModel? tee = null, DateTime saved = default, Func<IReadOnlyCollection<string>, Task>? buildStyles = null, BesideCoursesViewModel? beside = null)
     {
+        Beside = beside;
         _place = place;
         _saved = saved;
         _buildStyles = buildStyles;

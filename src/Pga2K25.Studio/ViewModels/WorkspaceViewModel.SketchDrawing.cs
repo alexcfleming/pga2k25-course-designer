@@ -116,6 +116,7 @@ public partial class WorkspaceViewModel
             DrawnKind = "Fairway";
             HoverText = "Click round the edge of the shape; points snap to your pen lines";
         }
+        else DrawingEnded();
         OnPropertyChanged(nameof(PlacingOnMap));
         OnPropertyChanged(nameof(ShowShapeHint));
         DrawnChanged();
@@ -163,8 +164,10 @@ public partial class WorkspaceViewModel
         int hole = DrawnHole();
         string kind = ShapeFills.FirstOrDefault(f => f.Name == DrawnKind).Kind ?? SketchKinds.Fairway;
         if (!SaveKind(hole, shape, kind)) return;
+        bool forReview = _reviewDrawing;
         DrawingShape = false;
-        ShowShape((hole, shape with { Kind = kind, Picked = true }));
+        if (!forReview) ShowShape((hole, shape with { Kind = kind, Picked = true }));
+        LoadReview();
         Status = "Shape added. It stays when you import the same sheets again.";
     }
 

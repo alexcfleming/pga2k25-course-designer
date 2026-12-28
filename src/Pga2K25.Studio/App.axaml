@@ -206,6 +206,13 @@
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     </Style>
+    <!-- What a sketched shape is: the kind it was read as is marked -->
+    <Style Selector="Button.kind.read">
+      <Setter Property="Background" Value="{StaticResource AccentTint}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+      <Setter Property="Foreground" Value="{StaticResource AccentInk}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
     <Style Selector="TextBox, ComboBox">
       <Setter Property="BorderBrush" Value="{StaticResource Control}"/>
       <Setter Property="CornerRadius" Value="8"/>
