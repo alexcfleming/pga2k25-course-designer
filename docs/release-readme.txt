@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 7.8.0
+COURSE DESIGNER STUDIO - release 7.9.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -249,6 +249,20 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 7.9.0
+- Scanned sketches: far more fairways fill by themselves. Fairways drawn in
+  several pieces, approaches joined to a green and the ground round a green
+  now come through as fairway.
+- Out of bounds is its own thing. Lines you label OB show in red and no
+  longer count as the edge of a fairway. Click any long line to mark it.
+- Click any size of unfilled shape, whole fairways included. A dashed edge
+  shows what will be filled before you fill it.
+- Draw a shape: click round the edge of anything the import can't fill.
+  Points snap to your pen lines, and the shape stays when you import again.
+- Pages of a scan find their holes more reliably.
+- Import your sheets again to use the new reading. Types you set by hand
+  are kept.
 
 NEW IN 7.8.0
 No new products. Faults put right, less waiting, and tidier pages.

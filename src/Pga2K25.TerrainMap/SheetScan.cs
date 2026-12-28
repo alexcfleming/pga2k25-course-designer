@@ -88,7 +88,8 @@ public static class SheetScan
         if (top is null || bottom is null) return null;
 
         SKPoint[] c = [Meet(top.Value, left.Value), Meet(top.Value, right.Value), Meet(bottom.Value, right.Value), Meet(bottom.Value, left.Value)];
-        double quality = new[] { left.Value.Fit, right.Value.Fit, top.Value.Fit, bottom.Value.Fit }.Min();
+        double[] fits = [left.Value.Fit, right.Value.Fit, top.Value.Fit, bottom.Value.Fit];
+        double quality = fits.Min();
 
         // The frame's shape: aspect within 5 % and each corner near where it should be.
         double width = (Dist(c[0], c[1]) + Dist(c[3], c[2])) / 2, height = (Dist(c[0], c[3]) + Dist(c[1], c[2])) / 2;
@@ -97,7 +98,8 @@ public static class SheetScan
         SKPoint[] want = [new(x0, y0), new(x1, y0), new(x1, y1), new(x0, y1)];
         for (int i = 0; i < 4; i++)
             if (Math.Abs(c[i].X - want[i].X) > 2 * bx || Math.Abs(c[i].Y - want[i].Y) > 2 * by) return null;
-        return quality < 0.6 ? null : new FrameFit(c, quality);
+        // One side may be faint, or have pencil or a fold along it, when the shape is right and the others are sure.
+        return quality < 0.45 || fits.Count(f => f < 0.6) > 1 ? null : new FrameFit(c, quality);
     }
 
     readonly record struct Line(double Px, double Py, double Dx, double Dy, double Fit);

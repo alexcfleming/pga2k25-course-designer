@@ -9,6 +9,8 @@ namespace Pga2K25.TerrainMap;
 /// other side on the neighbour's sheet. So the ends of lines are carried on to the next line they point at, and any gap
 /// left is judged the way a ball would find it: a ball too big for the gap, rolled about inside, reaches the whole fairway
 /// and never gets out. The smallest ball that works is used for each hole.
+/// That is how shared fairways are found; one drawn whole on its own sheet, in however many pieces, is found there first
+/// (<see cref="SheetFairways"/>). Out-of-bounds lines are no fairway's edge (<see cref="OutOfBounds"/>).
 /// </summary>
 public static class SketchFairways
 {
@@ -32,14 +34,39 @@ public static class SketchFairways
 
     /// <param name="sheets">Each sketched hole's lines and shapes.</param>
     /// <param name="play">Each hole's line of play: back tee, aim points, green.</param>
-    public static List<SketchShape> Find(IReadOnlyDictionary<int, SketchLines> sheets, IReadOnlyDictionary<int, IReadOnlyList<Vec2>> play)
+    public static List<SketchShape> Find(IReadOnlyDictionary<int, SketchLines> sheets, IReadOnlyDictionary<int, IReadOnlyList<Vec2>> play) =>
+        new SheetFairways(sheets, play).Find(() => AcrossSheets(sheets, play));
+
+    /// <summary>
+    /// A green with its approach drawn on to it reads as one green, or as two: the part at the end of the hole's play is
+    /// the green and the rest is fairway. Shapes set by hand, and other holes' greens, are left alone.
+    /// </summary>
+    public static SketchLines PartGreens(SketchLines sheet, IReadOnlyList<Vec2> play, IEnumerable<Vec2>? otherGreens = null)
+    {
+        const double least = 250;
+        var end = play[^1];
+        var others = otherGreens?.ToList() ?? [];
+        bool Mine(SketchShape s) => s is { Kind: SketchKinds.Green, Picked: false } && !others.Any(o => s.Contains(o) || Vec2.Distance(s.Centre(), o) < 15 && Vec2.Distance(s.Centre(), o) < Vec2.Distance(s.Centre(), end));
+        var shapes = new List<SketchShape>();
+        foreach (var s in sheet.Shapes)
+        {
+            var parts = Mine(s) && s.SquareYards >= 2 * least ? SheetFairways.Parts(sheet, s, least) : [];
+            if (parts.Count > 1) shapes.AddRange(parts.Select(p => s with { Xz = p, SquareYards = SheetFairways.YardsOf(p) }));
+            else shapes.Add(s);
+        }
+        double From(SketchShape s) => s.Contains(end) ? 0 : s.Points().Min(p => Vec2.Distance(p, end));
+        var green = shapes.Where(s => Mine(s) && s.SquareYards >= least).OrderBy(From).ThenBy(s => Vec2.Distance(s.Centre(), end)).FirstOrDefault();
+        return sheet with { Shapes = shapes.Select(s => s != green && green is not null && Mine(s) && s.SquareYards >= least ? s with { Kind = SketchKinds.Fairway } : s).ToList() };
+    }
+
+    static List<SketchShape> AcrossSheets(IReadOnlyDictionary<int, SketchLines> sheets, IReadOnlyDictionary<int, IReadOnlyList<Vec2>> play)
     {
         // The strips' long lines, and the greens and bunkers the edges run up to.
         var lines = new List<List<Vec2>>();
         foreach (var sheet in sheets.Values)
         {
             if (sheet.Shapes.Count == 0) continue;
-            lines.AddRange(sheet.Lines.Where(l => !l.Fine && !l.Construction).Select(l => Points(l.Xz)));
+            lines.AddRange(sheet.Lines.Where(l => l is { Fine: false, Construction: false, Boundary: false }).Select(l => Points(l.Xz)));
             lines.AddRange(sheet.Shapes.Where(s => s.Kind is SketchKinds.Green or SketchKinds.Bunker).Select(s => Points(s.Xz)).Select(p => p.Append(p[0]).ToList()));
         }
         lines.RemoveAll(l => l.Count < 2 || Math.Max(l.Max(p => p.X) - l.Min(p => p.X), l.Max(p => p.Z) - l.Min(p => p.Z)) <= 12);
@@ -285,7 +312,7 @@ public static class SketchFairways
     }
 
     /// <summary>Each pixel's distance to the nearest marked one, in pixels (chamfer, within a few percent).</summary>
-    static float[] Clearance(bool[] marked, int w, int h)
+    internal static float[] Clearance(bool[] marked, int w, int h)
     {
         const float side = 1f, corner = 1.4142f, knight = 2.2361f;
         var d = new float[w * h];

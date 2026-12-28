@@ -19,7 +19,7 @@ public sealed record SketchLayer(Bitmap Image, Matrix ToMap, double Opacity);
 public sealed record LineLayer(Geometry Geometry, Color Colour, double Opacity, bool Construction, bool Fine = false);
 
 /// <summary>Filled sketch shapes of one kind in map-bitmap pixels, under the lines; the selected one is also outlined.</summary>
-public sealed record ShapeLayer(Geometry Geometry, Color Colour, double Opacity, bool Selected = false);
+public sealed record ShapeLayer(Geometry Geometry, Color Colour, double Opacity, bool Selected = false, bool Dashed = false, bool Wide = false, IReadOnlyList<Point>? Points = null);
 
 /// <summary>A note pin at a map-bitmap pixel. <see cref="Callout"/> shows beside it when selected or hovered.</summary>
 public sealed record MapPin(string Id, Point At, string Label, Color Colour, string Callout);
@@ -346,8 +346,13 @@ public sealed class MapSurface : Control
         if (_shapes.Count > 0)
             using (ctx.PushTransform(view))
                 foreach (var layer in _shapes)
-                    ctx.DrawGeometry(layer.Selected ? null : new SolidColorBrush(layer.Colour, layer.Opacity),
-                        layer.Selected ? new Pen(new SolidColorBrush(layer.Colour, layer.Opacity), 4 / _scale, null, PenLineCap.Round, PenLineJoin.Round) : null, layer.Geometry);
+                {
+                    var brush = new SolidColorBrush(layer.Colour, layer.Opacity);
+                    if (layer.Points is { } points)
+                        foreach (var p in points) ctx.DrawEllipse(Brushes.White, new Pen(brush, 2.5 / _scale), p, 5 / _scale, 5 / _scale);
+                    else ctx.DrawGeometry(layer.Selected ? null : brush,
+                        layer.Selected ? new Pen(brush, (layer.Wide ? 10 : 4) / _scale, layer.Dashed ? new DashStyle([3, 2.5], 0) : null, PenLineCap.Round, PenLineJoin.Round) : null, layer.Geometry);
+                }
         if (_lines.Count > 0)
         {
             // Pens are in map pixels under the view transform, so divide by the zoom for a steady width on screen;

@@ -55,8 +55,8 @@ public partial class WorkspaceViewModel
     /// <summary>The tee picked, counted from the back one, so it carries from hole to hole.</summary>
     int _teeFromBack;
 
-    /// <summary>A click on the map is wanted: for a note or for a mark of the tee view.</summary>
-    public bool PlacingOnMap => PlacingNote || PlacingTeeMark is not null;
+    /// <summary>A click on the map is wanted: for a note, a shape being drawn, or a mark of the tee view.</summary>
+    public bool PlacingOnMap => PlacingNote || DrawingShape || PlacingTeeMark is not null;
 
     void LoadTeeView()
     {
@@ -99,7 +99,7 @@ public partial class WorkspaceViewModel
     {
         if (value is not null)
         {
-            PlacingNote = false; MarkingNotWater = false; SetRoutingTool(0);
+            DrawingShape = false; PlacingNote = false; MarkingNotWater = false; SetRoutingTool(0);
             HoverText = $"Click the map where {TeeMarkText(value)} of hole {_selectedHole} goes";
         }
         foreach (var m in TeeMarks) m.IsPicked = m.Name == value;
