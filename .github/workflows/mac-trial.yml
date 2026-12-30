@@ -1,0 +1,73 @@
+# Trial only: does Studio build, open and pass its tests on a Mac? Runs on the trial branch and publishes nothing.
+name: Mac trial
+on:
+  push:
+    branches: [claude/project-thread-g7a5wk]
+permissions:
+  contents: read
+concurrency:
+  group: mac-trial
+  cancel-in-progress: true
+jobs:
+  open:
+    name: Open Studio
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet publish src/Pga2K25.Studio/Pga2K25.Studio.csproj -c Release -r osx-arm64 --self-contained true -o out/app -nologo -clp:ErrorsOnly -p:DebugType=none
+      - run: bash tools/mac-trial.sh out/app out/pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: out/pictures }
+  products:
+    name: Build products
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet build src/Pga2K25.Cli/Pga2K25.Cli.csproj -c Release -nologo -clp:ErrorsOnly -o out/cli
+      - name: Build one of each
+        run: |
+          mkdir -p out/products; c=samples/courses/cassimbo.course
+          exe=$(ls out/cli/*.dll | grep -i cli.dll | head -1)
+          t() { n="$1"; shift; s=$SECONDS; if dotnet "$exe" "$@" > "out/products/$n.log" 2>&1; then echo "OK $n $((SECONDS-s))s"; else echo "FAILED $n $((SECONDS-s))s"; tail -5 "out/products/$n.log"; fi; }
+          t greens greensbook $c -o out/products --pdf
+          t yardage yardage $c -o out/products --holes 1,2
+          t map scorecard $c -o out/products --theme holland --pdf
+          t plates illustrations $c -o out/products --holes 1 --png
+          t terrain terrain $c -o out/products
+          t cards cards $c -o out/products --force
+          t view3d view3d $c -o out/products
+          ls /Applications | grep -iE 'edge|chrome|safari'
+          t mp4 overhead $c --holes 1 --samples 300 -o out/products/overhead.html --mp4 out/products/overhead.mp4
+          ls -la out/products
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: products, path: out/products }
+  test:
+    name: ${{ matrix.name }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Tests - course reading, readiness and water
+            filter: Area!=Products&Area!=HoleSim
+          - name: Tests - simulator
+            filter: Area=HoleSim
+          - name: Tests - illustrations and maps
+            filter: Area=Products&(FullyQualifiedName~Illustration|FullyQualifiedName~MapTests)
+          - name: Tests - books, cards and other products
+            filter: Area=Products&FullyQualifiedName!~Illustration&FullyQualifiedName!~MapTests
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet build Pga2K25.sln -c Release -nologo -v quiet -clp:ErrorsOnly
+      - run: dotnet test tests/Pga2K25.Tests -c Release --no-build -nologo --filter "${{ matrix.filter }}"
