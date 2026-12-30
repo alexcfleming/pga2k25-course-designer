@@ -70,6 +70,55 @@ public class GameDataTests
         Assert.Empty(CourseLayers.From(Samples.Course("sagan-khushun.course")).OutOfBounds);
     }
 
+    /// <summary>Since 8.1 no map or book draws the file's out-of-bounds areas: the picture is the same with them gone.</summary>
+    [Theory]
+    [InlineData("yardage book")]
+    [InlineData("club map")]
+    [InlineData("terrain map")]
+    public void OutOfBounds_IsDrawnOnNothing(string product)
+    {
+        var course = Cassimbo;
+        var o = new TerrainMapOptions { Terrain = new TerrainMapOptions().Terrain with { CellMetres = 3 } };
+        var survey = product == "terrain map" ? TerrainSurvey.Build(course, o) : null;
+        var layers = survey?.Layers ?? CourseLayers.From(course);
+        // An area right across hole 1, so it would show on any page.
+        var green = course.Holes[0].Pins[0];
+        layers.OutOfBounds.Add([new(green.X - 60, green.Z - 60), new(green.X + 60, green.Z - 60), new(green.X + 60, green.Z + 60), new(green.X - 60, green.Z + 60)]);
+        byte[] with = Picture();
+        layers.OutOfBounds.Clear();
+        Assert.Equal(Picture(), with);
+
+        byte[] Picture()
+        {
+            using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(800, 800));
+            var canvas = surface.Canvas;
+            canvas.Clear(SkiaSharp.SKColors.White);
+            if (product == "yardage book")
+            {
+                var rect = YardageBook.YardagePageRenderer.MapRect;
+                var hole = YardageBook.HoleAnalysis.Analyze(course, layers, course.Holes[0], new YardageBook.YardageOptions(), rect.Width / rect.Height);
+                using var page = new YardageBook.YardagePageRenderer(new YardageBook.YardageOptions());
+                page.Draw(canvas, course.Name, hole);
+            }
+            else if (product == "club map")
+            {
+                using var map = new ClubMapRenderer(course, layers, new ScorecardMapOptions { StrokeIndex = Enumerable.Range(1, 18).ToDictionary(h => h, h => h) });
+                canvas.Scale(0.25f);
+                map.Draw(canvas, 0.25f);
+            }
+            else
+            {
+                using var map = new TerrainMapRenderer(o);
+                var size = map.PageSize(survey!);
+                canvas.Scale(800f / size.Width);
+                map.Draw(canvas, survey!);
+            }
+            using var image = surface.Snapshot();
+            using var pixels = image.PeekPixels();
+            return pixels.GetPixelSpan().ToArray();
+        }
+    }
+
     [Fact]
     public void OutOfBoundsCheck_Cassimbo_ListsTheNearHoles()
     {

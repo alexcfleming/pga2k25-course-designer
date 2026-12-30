@@ -258,12 +258,13 @@ NEW IN 8.1.0
   sheet full of contours, or the ground has been reshaped since it was
   printed. The printed contours could be taken for your drawing. Import
   the sheet again to use it.
-- Out-of-bounds areas saved in the course file are no longer drawn on the
-  terrain map, the hole sheets or the picture to share. An old one can
-  stay in the file after you stop using it. Sheets you printed with one on
-  still import. Lines you label OB on a sketch still show in red, and
+- Out-of-bounds areas saved in the course file are no longer drawn on any
+  map, sheet or book: the terrain map, hole sheets, picture to share,
+  yardage book, strategy sheet and Club Map. An old one can stay in the
+  file after you stop using it. Sheets you printed with one on still
+  import. Lines you label OB on a sketch still show in red, and
   Publish readiness still checks the areas in the file.
-Not checked yet: this version has not been opened on Windows.
+Not checked yet: these two changes have not been tried by hand on Windows.
 
 NEW IN 8.0.0
 Bushes look like bushes, and buried trees are buried.

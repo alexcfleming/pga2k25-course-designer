@@ -253,23 +253,7 @@ public sealed class ClubMapRenderer : IDisposable
         Wash(cv.Map(i => inside[i] * Math.Clamp((mid[i] - 0.52f) * 3, 0, 1)), "#9fb08f", 0.35f, edge: 0, grain: 0.2f);
         Wash(cv.Map(i => inside[i] * MathF.Exp(-Math.Max(0, edge[i]) / U(4))), "#7c8c6c", 0.40f, edge: 0, grain: 0.3f);
 
-        // 2. Out of bounds: a pink band painted just inside each out-of-bounds line, as on the print, with a faint
-        // tint over the rest of the area. Kept to the land and a little past its edge, so a large area off the
-        // property doesn't flood the paper.
-        if (_layers.OutOfBounds.Count > 0)
-        {
-            var ob = Polys(_layers.OutOfBounds.Select(r => (IReadOnlyList<Vec2>)r), 0);
-            var dOb = cv.Distance(ob, v => v < 0.5f);
-            float band = U(11);
-            var near = cv.Map(i => S(Math.Clamp(1 + (edge[i] + U(30)) / U(12), 0, 1)));
-            var strip = cv.Map(i => ob[i] < 0.5f ? 0 : S(Math.Clamp((band * (0.8f + 0.4f * mid[i]) - dOb[i]) / U(2.5f) + 0.5f, 0, 1)) * near[i]);
-            strip = cv.Blur(strip, U(0.8f));
-            Wash(cv.Map(i => ob[i] * near[i] * 0.6f), "#ecc6c2", 0.35f, edge: 0, grain: 0.3f);
-            Wash(strip, "#df9e9b", 0.7f, edge: 0.35f, grain: 0.3f);
-            ob = null; dOb = null;
-        }
-
-        // 3. Cart paths and roads: bare paper ribbons; their outline gives the double pen line.
+        // 2. Cart paths and roads: bare paper ribbons; their outline gives the double pen line.
         var paths = Lines(_layers.Paths.Select(r => ((IReadOnlyList<Vec2>)r.Points, Math.Max(U(2.2f), (float)r.Width * ppm)))
             .Concat(_layers.Roads.Select(r => ((IReadOnlyList<Vec2>)r.Points, Math.Max(U(3.5f), (float)r.Width * ppm)))), 0);
         paths = cv.Map(i => paths[i] * inside[i]);
@@ -277,7 +261,7 @@ public sealed class ClubMapRenderer : IDisposable
         InkEdge(paths, U(0.55f), 0.75f, soften: 0.3f);
         paths = null;
 
-        // 4. Fairways and tees: pale yellow-green, darker toward the edges.
+        // 3. Fairways and tees: pale yellow-green, darker toward the edges.
         var tees = new List<IReadOnlyList<Vec2>>();
         foreach (var h in _layers.Holes.Where(h => h.Route.Count >= 2))
         {
@@ -290,7 +274,7 @@ public sealed class ClubMapRenderer : IDisposable
         InkEdge(fw, U(0.9f));
         fw = null;
 
-        // 5. Trees: clumps washed grey-green to dark, teal in places, with a scalloped pen outline.
+        // 4. Trees: clumps washed grey-green to dark, teal in places, with a scalloped pen outline.
         var trees = _course.AsPlanted().Where(o => Landscape.IsTree(o) || Landscape.IsBush(o))
             .Select(o => (o.Position, Math.Max(U(2.6f), (3.2f + 2.0f * (float)o.Scale) * ppm))).ToList();
         var tm0 = Discs(trees, 0);
@@ -305,7 +289,7 @@ public sealed class ClubMapRenderer : IDisposable
         InkEdge(body, U(0.8f), 0.85f, soften: 0.6f);
         body = null;
 
-        // 6. Water: pale lavender-blue, outlined.
+        // 5. Water: pale lavender-blue, outlined.
         var water = Polys(_layers.WaterAreas.Concat(_layers.WaterWalls).Concat(_layers.WaterBodies.SelectMany(b => b)).Select(r => (IReadOnlyList<Vec2>)r), U(0.5f));
         var creeks = Lines(_layers.WaterRibbons.Select(r => ((IReadOnlyList<Vec2>)r.Points, Math.Max(U(1.6f), (float)r.Width * ppm))), U(0.4f));
         var wm = cv.Map(i => Math.Max(water[i], creeks[i]));
@@ -315,20 +299,20 @@ public sealed class ClubMapRenderer : IDisposable
         InkEdge(wm, U(0.9f));
         wm = null;
 
-        // 7. Greens: a touch deeper than the fairways, outlined.
+        // 6. Greens: a touch deeper than the fairways, outlined.
         var gm = Polys(_layers.Greens.Select(g => (IReadOnlyList<Vec2>)g), U(0.4f));
         Paper0(gm, 0.9f);
         Wash(gm, "#aac684", 0.85f, edge: 0.4f, grain: 0.25f);
         InkEdge(gm, U(1.0f));
         gm = null;
 
-        // 8. Bunkers: bare paper with a crisp outline.
+        // 7. Bunkers: bare paper with a crisp outline.
         var bm = Polys(_layers.MergedBunkers(_o.BunkerMergeMetres).Select(b => (IReadOnlyList<Vec2>)b), U(0.3f));
         Paper0(bm, 1);
         InkEdge(bm, U(0.9f), 0.95f, soften: 0.5f);
         bm = null;
 
-        // 9. Buildings: grey-violet, outlined.
+        // 8. Buildings: grey-violet, outlined.
         var houses = _course.PlacedObjects.Where(o => o.AssetPath.Contains("/Clubhouses/", StringComparison.OrdinalIgnoreCase)
                                                   || o.AssetPath.Contains("/Buildings/", StringComparison.OrdinalIgnoreCase))
             .Select(o => (o.Position, Math.Max(U(3), 9f * (float)o.Scale * ppm))).ToList();
@@ -340,7 +324,7 @@ public sealed class ClubMapRenderer : IDisposable
             InkEdge(hm, U(0.9f));
         }
 
-        // 10. Cream paper over everything, and grain.
+        // 9. Cream paper over everything, and grain.
         var paper = Paper;
         float pr = paper.Red / 255f, pg = paper.Green / 255f, pb = paper.Blue / 255f;
         cv.Multiply(i => 1 - 0.03f * (fine[i] - 0.5f));
