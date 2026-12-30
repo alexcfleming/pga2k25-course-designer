@@ -21,20 +21,27 @@ P
 sw_vers; uname -m
 log="$HOME/Library/Application Support/CourseDesignerStudio/crash.log"
 course="$RUNNER_TEMP/cassimbo.course"; cp samples/courses/cassimbo.course "$course"
-shot() {
-  screencapture -x "$out/$1.png" || echo "screencapture failed for $1"
-  osascript -e 'tell application "System Events" to get {name, title of windows} of (processes whose visible is true)' 2>&1 | sed "s/^/[$1] windows: /"
+cat > "$RUNNER_TEMP/win.swift" <<'S'
+import CoreGraphics
+let pid = Int(CommandLine.arguments[1])!
+for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]] where w["kCGWindowOwnerPID"] as? Int == pid && w["kCGWindowLayer"] as? Int == 0 {
+  print(w["kCGWindowNumber"] as! Int); break
+}
+S
+swiftc "$RUNNER_TEMP/win.swift" -o "$RUNNER_TEMP/win"
+shot() { # name, pid: Studio's own window only, so a system message in front of it doesn't cover it
+  local w; w=$("$RUNNER_TEMP/win" "$2"); echo "[$1] window $w"
+  if [ -n "$w" ]; then screencapture -x -o -l"$w" "$out/$1.png"; else screencapture -x "$out/$1.png"; fi
 }
 run() { # name, first wait, second wait, args
   local name="$1" a="$2" b="$3"; shift 3
   "$app/Contents/MacOS/CourseDesignerStudio" "$@" > "$out/$name.log" 2>&1 & local pid=$!
-  sleep "$a"; osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $pid) to true" 2>&1; sleep 1; shot "$name-a"
-  sleep "$b"; shot "$name-b"
+  sleep "$a"; osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $pid) to true" 2>&1; sleep 1; shot "$name-a" $pid
+  sleep "$b"; shot "$name-b" $pid
   if kill -0 $pid 2>/dev/null; then echo "[$name] still running: OK, memory KB $(ps -o rss= -p $pid)"; kill $pid; else wait $pid; echo "[$name] CLOSED BY ITSELF, exit $?"; fi
   wait $pid 2>/dev/null; echo "--- $name output"; head -c 3000 "$out/$name.log"
 }
-run library 12 3
-run course 12 8 "$course"
-run view3d 30 40 "$course" --3d
+run home 15 1 "$course"
+run view3d 45 25 "$course" --3d
 [ -f "$log" ] && { echo "--- error log"; cp "$log" "$out/errors.txt"; head -c 8000 "$log"; } || echo "no error log written"
 ls -la "$HOME/Library/Application Support/CourseDesignerStudio"
