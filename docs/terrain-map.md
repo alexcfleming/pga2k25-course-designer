@@ -128,7 +128,7 @@ The side panel adds a **Planting** section, with tree totals (≈ where groups o
 
 Vegetation the game generates by itself (its tree, plant and grass density settings, which change with each theme) isn't stored in the file and isn't shown; the cleared ground shows where it won't grow. The tree density layer (`treeDensityMap`) is empty on every file seen, so it isn't drawn. The Planting card in Studio adds a **Cleared ground** row with the acres cleared of trees and of detail.
 
-**Out of bounds** (`outOfBounds2`) is drawn on the terrain map, the hole sheets and the yardage book: the ground beyond hatched grey, its edge a dark line with white stakes. Every file seen paints it as filled outlines; brushes and open lines would draw too. It is in the legend when any shows, and Publish readiness checks it against play (`out-of-bounds`).
+**Out of bounds** (`outOfBounds2`) is not drawn on the terrain map, the hole sheets or the picture to share since 8.1: an old area can stay in the file with no way to delete it. The yardage book and the scorecard maps that show it still do. `TerrainMapOptions.ShowOutOfBounds` draws it as before (the ground beyond hatched grey, its edge a dark line with white stakes), which the sketch import uses to read sheets printed before 8.1. Publish readiness checks it against play (`out-of-bounds`).
 
 The code is `Planting` and `PlantSpecies` in `src/Pga2K25.TerrainMap/Planting.cs`, plus `TerrainInk.DrawPlanting`. The extra records (`PlacedCluster`, `PlacedArea`, `ObjectPath`) are read in `CourseModel`.
 

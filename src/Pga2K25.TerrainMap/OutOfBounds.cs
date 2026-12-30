@@ -109,8 +109,8 @@ public static class OutOfBounds
         for (int a = 0; a < letters.Count; a++)
         {
             var x = letters[a];
-            // The two run together.
-            if (x.Loops.Count == 3 && x.Size > 8) found.Add((Middle(x.Points), x.Lines));
+            // The two run together. A lone B, as for a landing spot, crossing a contour or its own pen has a sliver for a third loop.
+            if (x.Loops.Count == 3 && x.Size > 8 && x.Loops.Min() > 4) found.Add((Middle(x.Points), x.Lines));
             for (int b = 0; b < a; b++)
             {
                 var y = letters[b];

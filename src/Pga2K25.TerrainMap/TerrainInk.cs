@@ -315,7 +315,7 @@ public abstract class TerrainInk : IDisposable
         foreach (var d in L.BunkerBrushes)
             canvas.DrawCircle(p.Map(d.Centre), (float)(d.Radius * p.PointsPerMetre), sand);
         foreach (var r in L.Roads.Concat(L.Paths)) DrawRibbon(canvas, p, r, SKColor.Parse("#9a958c").WithAlpha(170));
-        DrawOutOfBounds(canvas, L, p);
+        if (_o.ShowOutOfBounds) DrawOutOfBounds(canvas, L, p);
     }
 
     /// <summary>Out of bounds: the ground beyond hatched in grey, and its edge as a white-staked line.</summary>

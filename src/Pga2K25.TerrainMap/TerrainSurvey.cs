@@ -91,6 +91,12 @@ public sealed record TerrainMapOptions
     public bool ShowFeatures { get; init; } = true;
 
     /// <summary>
+    /// The course file's out-of-bounds areas, hatched. Left off since 8.1: an old one can stay in the file with no way to
+    /// delete it. On only to read sheets printed before then, which show them (<see cref="HoleSketches"/>).
+    /// </summary>
+    public bool ShowOutOfBounds { get; init; }
+
+    /// <summary>
     /// Sea level (world m). Null uses the placed ocean props' height when there are any, otherwise the game's
     /// sea plane at world 0 m (Berwick Coast has no ocean props, yet its in-game coastline follows 0 m).
     /// Ground below it is drawn as water and not contoured; a window that never dips below it has no sea.

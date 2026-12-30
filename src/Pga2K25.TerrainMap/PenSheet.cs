@@ -57,6 +57,8 @@ public sealed class PenSheet
     /// <summary>Ink at least this dark (255 − paper-normalised brightness) at a stroke's middle is pen.</summary>
     const int PenDark = 200;
     const int Faint = 95, Firm = 165;
+    /// <summary>Ink this much warmer (red over blue) than the paper is a printed contour, wherever it lies, unless it is as dark as pen.</summary>
+    const int ContourWarmth = 18;
     /// <summary>A sheet is a pen sheet when this share of its hand-drawn ink is as dark as pen.</summary>
     const double PenShare = 0.5;
 
@@ -106,6 +108,7 @@ public sealed class PenSheet
         var core = MaxFilter3(dark, w, h);
         var s = flat.GetPixelSpan();
         var ink = new bool[n];
+        double scanWarm = MedianWarmth(s, norm);
         for (int y = 1; y < h - 1; y++)
         for (int x = 1; x < w - 1; x++)
         {
@@ -119,10 +122,11 @@ public sealed class PenSheet
                 r += s[j]; g += s[j + 1]; b += s[j + 2];
             }
             // Neutral: neither contour brown, water blue nor the green site's ring.
-            ink[i] = Math.Abs(r - b) < 38 * 9 && g - Math.Max(r, b) < 14 * 9;
+            ink[i] = Math.Abs(r - b) < 38 * 9 && g - Math.Max(r, b) < 14 * 9
+                // A contour the scanner darkened. Its colour gives it away when the ground, and so the contour, has moved since printing.
+                && (r - b < (scanWarm + ContourWarmth) * 9 || core[i] >= PenDark + 5);
         }
         // A pen that skipped or ran dry: too pale to be called ink, but grey, where the contours are warmer than the paper.
-        double scanWarm = MedianWarmth(s, norm);
         var pale = new bool[n];
         for (int y = 1; y < h - 1; y++)
         for (int x = 1; x < w - 1; x++)
@@ -140,14 +144,16 @@ public sealed class PenSheet
             int firm = blob.Count(i => dark[i] > Firm);
             if (blob.Count < 38 || firm < 0.25 * blob.Count) foreach (int i in blob) ink[i] = false;
         }
+        // On a printed contour only ink as dark as pen was drawn. The rest mustn't vote on pen or pencil either: a sheet with
+        // little drawn on it holds more contour than pen.
+        for (int i = 0; i < n; i++) if (ink[i] && brown[i] && core[i] < PenDark + 5) ink[i] = false;
         int all = 0, pen = 0;
         var middle = (bool[])ink.Clone();
         SketchTracer.Thin(middle, w, h);
         for (int i = 0; i < n; i++) if (middle[i]) { all++; if (core[i] > PenDark) pen++; }
         bool isPen = all > 0 && pen >= PenShare * all;
 
-        // Only pen from here: what lies on a printed contour must be as dark as pen, and so must most of each stroke.
-        for (int i = 0; i < n; i++) if (ink[i] && brown[i] && core[i] < PenDark + 5) ink[i] = false;
+        // Only pen from here: most of each stroke must be as dark as pen.
         var soft = (bool[])ink.Clone();
         SketchTracer.Close(ink, w, h);
         middle = (bool[])ink.Clone();

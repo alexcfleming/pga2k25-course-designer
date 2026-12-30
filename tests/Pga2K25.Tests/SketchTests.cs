@@ -399,6 +399,89 @@ public class SketchTests
         Assert.Equal([SketchWhy.Narrow], Why(Around(0, 360, _ => (22, 7))));
     }
 
+    // ───────────────────────────── pen or pencil ─────────────────────────────
+
+    /// <summary>
+    /// A small drawing on a sheet covered with contours that a phone scanner has darkened, and that aren't where today's
+    /// ground has them (Halvoy's 13th, 8.1). Contours don't vote on whether it is pen, and none is read as drawn.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PenSheet_ContoursDontMakeAPenSheetPencil(bool contoursAsPrinted)
+    {
+        int w = (int)(HoleSheet.MapRectPoints.Width * PenSheet.PixelsPerPoint), h = (int)(HoleSheet.MapRectPoints.Height * PenSheet.PixelsPerPoint);
+        SKBitmap Sheet(SKColor contour, float moved, SKColor? hand)
+        {
+            var bmp = new SKBitmap(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Premul));
+            using var c = new SKCanvas(bmp);
+            c.Clear(new SKColor(252, 252, 252));
+            using var p = new SKPaint { Color = contour, StrokeWidth = 7, IsAntialias = true, Style = SKPaintStyle.Stroke };
+            for (int i = 1; i < 12; i++) c.DrawOval(w * 0.3f + moved, h / 2f, i * 45, i * 95, p);
+            if (hand is { } ink) { p.Color = ink; p.StrokeWidth = 9; c.DrawOval(w * 0.8f, h / 2f, 90, 150, p); }
+            return bmp;
+        }
+        using var print = Sheet(new SKColor(150, 100, 60), 0, null);
+        using var pen = Sheet(new SKColor(74, 50, 42), 14, new SKColor(12, 12, 14));
+        var read = PenSheet.Read(pen, print, contoursAsPrinted);
+        Assert.True(read.IsPen, "the contours outvoted the pen");
+        Assert.True(Enumerable.Range(0, w * h).Count(i => read.Ink[i] && i % w > w * 0.7) > 3000, "the pen is missing");
+        Assert.DoesNotContain(Enumerable.Range(0, w * h), i => read.Ink[i] && i % w < w * 0.6);
+
+        using var pencil = Sheet(new SKColor(74, 50, 42), 14, new SKColor(105, 105, 105));
+        Assert.False(PenSheet.Read(pencil, print, contoursAsPrinted).IsPen);
+    }
+
+    // ───────────────────────────── out of bounds ─────────────────────────────
+
+    /// <summary>The course file's out-of-bounds areas are left off since 8.1; a sheet printed before then has them, and they aren't read as drawn.</summary>
+    [Trait("Area", "Products")]
+    public class OldOutOfBounds
+    {
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Import_ASheetPrintedWithTheOldLine_ReadsOnlyTheDrawing()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "pga2k25-oob-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(dir);
+                string path = Path.Combine(TestPaths.SamplesDir, "cassimbo.course");
+                var course = CourseFile.Load(path).ReadModel();
+                var areas = Pga2K25.Maps.CourseLayers.From(course).OutOfBounds;
+                var before = CodedOptions with { Map = CodedOptions.Map with { ShowOutOfBounds = true } };
+                var (page, sheet) = Printed(course, 11, before);
+                var (now, _) = Printed(course, 11);
+                using (now) Assert.True(now.GetPixelSpan().ToArray().Zip(page.GetPixelSpan().ToArray()).Count(q => q.First != q.Second) > 2000, "the line isn't on this hole's sheet, or is still drawn");
+                var at = (sheet.Routing.Route[0] + sheet.Routing.Route[^1]) * 0.5;
+                float u = (float)(CodedOptions.Dpi / 72);
+                var proj = sheet.Projection(HoleSheet.MapRectPoints);
+                using (var c = new SKCanvas(page))
+                using (var pen = new SKPaint { Color = new SKColor(12, 12, 14), StrokeWidth = 3.6f, IsAntialias = true, Style = SKPaintStyle.Stroke })
+                    foreach (double off in new[] { -30.0, 30 })
+                        c.DrawCircle(proj.Map(at + sheet.Side * off).X * u, proj.Map(at + sheet.Side * off).Y * u, (float)(10 * proj.PointsPerMetre) * u, pen);
+                string file = Path.Combine(dir, "scan.jpg"), folder = Path.Combine(dir, "Sketches");
+                using (page)
+                using (var scan = Scanned(page, 0.6f, false, 92))
+                using (var f = File.Create(file)) scan.Encode(f, SKEncodedImageFormat.Jpeg, 92);
+                Assert.Equal(11, Assert.Single(HoleSketches.Import(path, [file], folder, CodedOptions)).Hole);
+                var lines = HoleSketches.LoadLines(Path.Combine(folder, HoleSketches.Load(folder).Sheets.Single().Lines))!;
+                double Edge(Vec2 p) => areas.Min(o => o.Zip(o.Skip(1).Append(o[0])).Min(e =>
+                {
+                    var d = e.Second - e.First;
+                    double t = Math.Clamp(((p.X - e.First.X) * d.X + (p.Z - e.First.Z) * d.Z) / Math.Max(1e-9, d.X * d.X + d.Z * d.Z), 0, 1);
+                    return Vec2.Distance(p, e.First + d * t);
+                }));
+                var drawn = lines.Lines.Select(l => OutOfBounds.Points(l.Xz)).Where(l => l.Count > 1).ToList();
+                bool OnCircle(Vec2 p) => new[] { -30.0, 30 }.Any(off => Math.Abs(Vec2.Distance(p, at + sheet.Side * off) - 10) < 2);
+                Assert.Contains(drawn, l => l.All(OnCircle));
+                double left = drawn.Where(l => !l.Any(OnCircle) && l.Average(Edge) < 2).Sum(OutOfBounds.Length);
+                Assert.True(left < 15, $"{left:0} m of the old out-of-bounds line read as drawn");
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }
+        }
+    }
+
     // ───────────────────────────── the code on a sheet ─────────────────────────────
 
     /// <summary>The course with other holes, as <see cref="WithStamps"/> does for height stamps.</summary>
@@ -412,11 +495,12 @@ public class SketchTests
     static readonly HoleSheetOptions CodedOptions = new() { Dpi = 200, CellMetres = 1, Pdf = false };
 
     /// <summary>A hole's sheet as printed, at 200 dpi.</summary>
-    static (SKBitmap Page, HoleSheet Sheet) Printed(CourseModel course, int hole)
+    static (SKBitmap Page, HoleSheet Sheet) Printed(CourseModel course, int hole, HoleSheetOptions? options = null)
     {
-        var (datum, sea) = HoleSheetBuilder.PlotDatum(course, CodedOptions);
-        var sheet = HoleSheet.Build(course, Pga2K25.Maps.CourseLayers.From(course), course.Holes.Single(h => h.Number == hole), CodedOptions, datum, sea);
-        using var renderer = new HoleSheetRenderer(CodedOptions);
+        options ??= CodedOptions;
+        var (datum, sea) = HoleSheetBuilder.PlotDatum(course, options);
+        var sheet = HoleSheet.Build(course, Pga2K25.Maps.CourseLayers.From(course), course.Holes.Single(h => h.Number == hole), options, datum, sea);
+        using var renderer = new HoleSheetRenderer(options);
         using var surface = SKSurface.Create(new SKImageInfo(renderer.PixelSize.Width, renderer.PixelSize.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
         renderer.Draw(surface.Canvas, course.Name, sheet);
         using var image = surface.Snapshot();
