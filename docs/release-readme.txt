@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 8.1.0
+COURSE DESIGNER STUDIO - release 8.2.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -252,6 +252,15 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 8.2.0
+- Holland Print, a new scorecard map style: the whole course in cream lines
+  on dark green, with a dotted line of play, the hole numbers in rings, the
+  scorecard and your club logo. Studio picks a wide or an upright page,
+  whichever draws the course larger, and you can choose either yourself.
+  Inspired by a print of Holland Country Club, Michigan.
+Not checked yet: this style has not been tried by hand on Windows, or on a
+real course with ponds or creeks.
 
 NEW IN 8.1.0
 - Sketches drawn in pen come in as pen, even when little is drawn on a
