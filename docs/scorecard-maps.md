@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|holland|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -420,6 +420,20 @@ A flat, quiet wall print (`MapThemeKind.HomeCoursePrints`, `HomeCoursePrintsRend
 - **Lettering:** the course name (Playfair Display), then in Inter the place lines, the designer when there is a credit, and holes, par and yards from the longest tees; north arrow and yard scale. Both faces are in `fonts/homeprint`.
 - **Scorecard:** the yards from the longest and shortest tee sets, and par, with out, in and total summed from the holes: one strip on a wide page, a strip for each nine on an upright one. Tee names come from the Holes card. A course with no holes has no scorecard.
 - **Left off:** waste areas, contours, buildings, rocks, the wind rose and the club logo.
+
+## Holland Print
+
+Line work in one cream ink on flat dark green (`MapThemeKind.HollandPrint`, `HollandPrintRenderer.cs` and `HollandPrintRenderer.Sheet.cs`, CLI `--theme holland`). It follows a print of Holland Country Club, Michigan (1922-2009), whose maker isn't known here, and every page prints "Inspired by a print of Holland Country Club, Michigan". Everything is drawn from the course file and in code; none of the original artwork is used.
+
+- **Page:** 16 × 12 in in a double frame, wide or upright, whichever draws the course larger (`--landscape` and `--portrait` choose). PNG at 300 dpi (4800 × 3600 px) and a vector PDF.
+- **Placing:** the title, scorecard and logo stand in the corners, and the course is turned to draw as large as it goes clear of them. The usual corners (title left, scorecard right, logo at the foot) are kept unless others draw the course about 6% larger, and north stays within 45° of up unless turning further, to any angle, draws it about 7% larger (`--north-up` never turns it). A course of a few holes stops at 1.2 page units to a metre.
+- **Golf:** a fairway is an outline that runs on round its solid green. Bunkers are hairlines that stop at the fairway's line, or whole outlines where they lie in it; pieces join over gaps up to 4 m. Practice greens near a hole are drawn too.
+- **Tees:** a tee inside a drawn fairway or tee outline shows that outline. Any other is a ring of a stand-in size, since the file has tee spots only.
+- **Lines of play:** dots from the back tee through its turns to the green, with the number in a ring near the middle, moved along the line where it would crowd another number, a green, a tee or sand.
+- **Water:** a fine check with a thin edge: ponds, creeks and walled water within 60 m of play, and a band of sea about 100 m wide beside the golf. The rest of the sea is left bare.
+- **Lettering:** the course name, the place and the designer when there is a credit (PT Serif, in `fonts/ptserif`; the hole numbers are Inter Light). The logo is the course's lockup in its light version.
+- **Scorecard:** par and yards from the longest tees, with out, in and total summed from the holes, and one line for the shortest tees. Tee names come from the Holes card. A course with no holes has no scorecard.
+- **Left off:** trees, bushes, paths, waste areas, contours, the wind rose, a north arrow and a scale, as on the original; course rating and slope, which the course file doesn't hold.
 
 ## Illustrated landscape
 

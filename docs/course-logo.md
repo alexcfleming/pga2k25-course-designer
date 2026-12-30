@@ -33,6 +33,7 @@ PNG with a transparent background works best (JPG and WebP also load). A large f
 | Scorecard map: Course Portrait | None | A wall print: title, credit and style credit only |
 | Scorecard map: Cutten Map | Seal, ink | In the title block, under the place lines |
 | Scorecard map: Hanse Design | Seal, colour | In each of the four corner boxes of the border (a flag without a logo) |
+| Scorecard map: Holland Print | Lockup, light | In a bottom corner of the page |
 | Scorecard maps: Travis Sketch, MacKenzie Sketch, RGD Style 2, Thompson | None | Hand-drawn plans: the title, card and signed credit only |
 | Yardage book pages | Mark, colour | The page header becomes one line: the mark, the course name in spaced capitals, a gold divider, then the hole line (shrinking together if the name is long). The north arrow keeps the right end. |
 | Greens book sheet | Seal, colour | Before the title |

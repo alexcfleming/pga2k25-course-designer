@@ -52,6 +52,7 @@ sealed class ScorecardSheet : IDisposable
         MapThemeKind.CooreCrenshaw => CooreCrenshaw(new(course, layers, options), scale),
         MapThemeKind.SanIsidro => SanIsidro(new(course, layers, options), scale),
         MapThemeKind.HomeCoursePrints => HomeCoursePrints(new(course, layers, options), scale),
+        MapThemeKind.HollandPrint => HollandPrint(new(course, layers, options), scale),
         MapThemeKind.OcmStyle => OcmStyle(new(course, layers, options), scale),
         MapThemeKind.HurdzanStyle => HurdzanStyle(new(course, layers, options), scale),
         MapThemeKind.Print1974 => Print1974(new(course, layers, options), scale),
@@ -167,6 +168,14 @@ sealed class ScorecardSheet : IDisposable
         Renderer = r, Page = r.Page, Scale = scale, PdfTitle = "Home Course Prints", PdfRasterDpi = 300,
         Draw = c => r.Draw(c),
         Summary = $"Home Course Prints: {(r.Landscape ? "landscape" : "portrait")}, rotated {r.Projection.RotationDegrees:0}°, {r.TreeCount} trees and {r.BushCount} bushes",
+    };
+
+    /// <summary>16 × 12 in, wide or upright, with a vector PDF.</summary>
+    static ScorecardSheet HollandPrint(HollandPrintRenderer r, float scale) => new()
+    {
+        Renderer = r, Page = r.Page, Scale = scale, PdfTitle = "Holland Print", PdfRasterDpi = 300,
+        Draw = c => r.Draw(c),
+        Summary = $"Holland Print: {(r.Landscape ? "landscape" : "portrait")}, rotated {r.Projection.RotationDegrees:0}°",
     };
 
     /// <summary>17 × 11 in landscape, with a vector PDF.</summary>
