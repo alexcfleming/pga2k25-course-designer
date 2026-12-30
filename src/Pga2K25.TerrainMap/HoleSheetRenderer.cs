@@ -528,7 +528,7 @@ public sealed class HoleSheetRenderer : TerrainInk
         }, "Neighbouring holes");
         // Out of bounds, when any of it shows on this sheet.
         bool seaRow = s.SeaLevelMetres is not null || painted;
-        if (_o.ShowFeatures && s.Layers.OutOfBounds.Any(poly => { using var path = p.Path(poly, true); return path.Bounds.IntersectsWith(map); }))
+        if (_o.ShowFeatures && _o.ShowOutOfBounds && s.Layers.OutOfBounds.Any(poly => { using var path = p.Path(poly, true); return path.Bounds.IntersectsWith(map); }))
             Row(0, seaRow ? 4 : 3, (x, y) => OutOfBoundsSample(canvas, new SKRect(x, y - 3 * u, x + sw, y + 3.5f * u)), "Out of bounds, white-staked edge");
 
         // Scale bar and north arrow.

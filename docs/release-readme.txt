@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 8.0.0
+COURSE DESIGNER STUDIO - release 8.1.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -252,6 +252,19 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 8.1.0
+- Sketches drawn in pen come in as pen, even when little is drawn on a
+  sheet full of contours, or the ground has been reshaped since it was
+  printed. The printed contours could be taken for your drawing. Import
+  the sheet again to use it.
+- Out-of-bounds areas saved in the course file are no longer drawn on any
+  map, sheet or book: the terrain map, hole sheets, picture to share,
+  yardage book, strategy sheet and Club Map. An old one can stay in the
+  file after you stop using it. Sheets you printed with one on still
+  import. Lines you label OB on a sketch still show in red, and
+  Publish readiness still checks the areas in the file.
+Not checked yet: these two changes have not been tried by hand on Windows.
 
 NEW IN 8.0.0
 Bushes look like bushes, and buried trees are buried.

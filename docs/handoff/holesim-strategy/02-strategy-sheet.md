@@ -59,7 +59,7 @@ The yardage book supplies the ground truth (surfaces, relief, arcs, hazard numbe
 
 - Extract the map-drawing part of `YardagePageRenderer` into a layer, for example `YardageMapLayer.Draw(canvas, analysis, targetRect, orientation)`.
   - `orientation` is `PlayUp` (today's page) or `PlayRight` (this sheet).
-  - The layer draws: surfaces, ownership fading, water and walls, out of bounds, vegetation and rock masses, relief, distance arcs, hazard carry numbers, widths, spot heights, aim points and green depth.
+  - The layer draws: surfaces, ownership fading, water and walls, vegetation and rock masses, relief, distance arcs, hazard carry numbers, widths, spot heights, aim points and green depth.
 - The yardage page calls the layer with `PlayUp`, and its output must not change.
 - With `PlayRight`, the projection's rotation turns 90° clockwise:
   - The north arrow takes the real bearing.

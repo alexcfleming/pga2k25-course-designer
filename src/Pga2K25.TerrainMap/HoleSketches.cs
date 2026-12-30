@@ -496,6 +496,17 @@ public static class HoleSketches
         var (fresh, _) = Render(course, layers, hole, asPrinted, code.DatumMetres, code.SeaLevel, size, null);
         var sheet = new Candidate(fresh.Norm, fresh.Thumb, false, HoleSheetLayout.Strip, 0, code.InsetYards, fresh.Bare, fresh.InkThumb, fresh.StripShare);
         double score = Alike(fresh.Thumb, fresh.StripShare);
+        if (HasOutOfBounds(layers, hole, asPrinted))
+        {
+            var marked = WithOutOfBounds(asPrinted, true);
+            var (old, _) = Render(course, layers, hole, marked, code.DatumMetres, code.SeaLevel, size, null);
+            if (ShowsOutOfBounds(norm, old.Norm, fresh.Norm, size))
+            {
+                (asPrinted, fresh) = (marked, old);
+                sheet = sheet with { Norm = old.Norm, Thumb = old.Thumb, Bare = old.Bare, InkThumb = old.InkThumb, OutOfBounds = true };
+                score = Alike(old.Thumb, old.StripShare);
+            }
+        }
         // The build's own picture of the sheet, when its code is the same, shows the ground as it was then.
         string built = printedSheets is null ? "" : Path.Combine(printedSheets, $"Hole_{code.Hole:00}.png");
         if (File.Exists(built) && CodeOfBuilt(built) == code && BuiltSheet(built, size) is { } b && Alike(b.Thumb, fresh.StripShare) is var asBuilt && asBuilt > score)
@@ -564,6 +575,12 @@ public static class HoleSketches
                 candidates[i].Add(new Candidate(b.Norm, b.Thumb, true, kinds[like].Kind, 0, kinds[like].Inset, b.Bare, b.InkThumb, references[like * n + i].StripShare));
             }
         }
+        // Sheets printed before 8.1 show the course's out-of-bounds areas; where there are any, each layout is drawn with them too.
+        var marks = Enumerable.Range(0, n).Where(i => HasOutOfBounds(layers, course.Holes[i], options)).SelectMany(i => kinds.Select(k => (Hole: i, Kind: k))).ToArray();
+        var marked = new Reference[marks.Length];
+        Parallel.For(0, marks.Length, parallel, j => marked[j] = Render(course, layers, course.Holes[marks[j].Hole], WithOutOfBounds(As(marks[j].Kind), true), datum, sea, size));
+        for (int j = 0; j < marks.Length; j++)
+            candidates[marks[j].Hole].Add(new Candidate(marked[j].Norm, marked[j].Thumb, false, marks[j].Kind.Kind, 0, marks[j].Kind.Inset, marked[j].Bare, marked[j].InkThumb, marked[j].StripShare) { OutOfBounds = true });
         var pageNorms = new byte[pages.Count][];
         var pageThumbs = new float[pages.Count][];
         var pageInk = new float[pages.Count][];
@@ -605,6 +622,18 @@ public static class HoleSketches
                 .OrderByDescending(x => x.Score).ToList();
         }
 
+        // The same hole's sheet with or without its out-of-bounds line, whichever the page has: a line that only clips a
+        // corner hardly moves the match, but would be read as drawn.
+        (int Hole, double Score, bool Flip, Candidate Sheet) AsMarked((int Hole, double Score, bool Flip, Candidate Sheet) best, int pi)
+        {
+            var c = best.Sheet;
+            if (c.Built || candidates[best.Hole].FirstOrDefault(o => !o.Built && o.OutOfBounds != c.OutOfBounds && o.Kind == c.Kind && o.InsetYards == c.InsetYards && o.ShiftFeet == c.ShiftFeet) is not { } other) return best;
+            var (with, without) = c.OutOfBounds ? (c, other) : (other, c);
+            using var upright = best.Flip ? Rotate180(pages[pi].Rect) : null;
+            bool shows = ShowsOutOfBounds(upright is null ? pageNorms[pi] : SheetScan.PaperNormalised(upright), with.Norm, without.Norm, size);
+            return shows == c.OutOfBounds ? best : best with { Sheet = other };
+        }
+
         // 2. The heights on a sheet are measured from the plot's lowest point, which moves when the ground there is
         //    reworked (or the terrain model improves), shifting every printed contour off today's. Per scan file, the
         //    best-matched page finds how far its print's heights are off, within one index-contour period, and every
@@ -616,18 +645,18 @@ public static class HoleSketches
                 var (lead, leadBest) = filePages.Select(pi => (pi, Closest(pi).Best)).MaxBy(x => x.Best.Score);
                 using var upright = leadBest.Flip ? Rotate180(pages[lead].Rect) : null;
                 var leadScan = upright ?? pages[lead].Rect;
-                var fit = FitDatum(course, layers, course.Holes[leadBest.Hole], As((leadBest.Sheet.Kind, leadBest.Sheet.InsetYards)), datum, size,
+                var fit = FitDatum(course, layers, course.Holes[leadBest.Hole], WithOutOfBounds(As((leadBest.Sheet.Kind, leadBest.Sheet.InsetYards)), leadBest.Sheet.OutOfBounds), datum, size,
                     leadScan, upright is null ? pageNorms[lead] : SheetScan.PaperNormalised(upright), parallel);
                 if (Math.Abs(fit.Shift) < 0.05 || fit.Score < fit.AtZero + 0.02) continue;
                 if (candidates.Any(cs => cs.Any(c => Math.Abs(c.ShiftFeet - fit.Shift) < 0.05))) continue;   // another file's print
                 log?.Report($"{Path.GetFileName(file)}: the printed heights read {Math.Abs(fit.Shift):0.0} ft {(fit.Shift > 0 ? "lower" : "higher")} than " +
                             $"today's (the plot's lowest point has moved since it was printed); matching the contours as printed.");
-                var used = filePages.Select(pi => (Closest(pi).Best.Sheet.Kind, Closest(pi).Best.Sheet.InsetYards)).Distinct().ToArray();
+                var used = filePages.SelectMany(pi => Closest(pi).Best.Sheet is var c && c.OutOfBounds ? new[] { (c.Kind, c.InsetYards, true), (c.Kind, c.InsetYards, false) } : [(c.Kind, c.InsetYards, false)]).Distinct().ToArray();
                 var shifted = new Reference[n * used.Length];
                 Parallel.For(0, shifted.Length, parallel, j =>
-                    shifted[j] = Render(course, layers, course.Holes[j % n], As(used[j / n]), datum + fit.Shift / TerrainSurvey.FeetPerMetre, sea, size));
+                    shifted[j] = Render(course, layers, course.Holes[j % n], WithOutOfBounds(As((used[j / n].Item1, used[j / n].Item2)), used[j / n].Item3), datum + fit.Shift / TerrainSurvey.FeetPerMetre, sea, size));
                 for (int j = 0; j < shifted.Length; j++)
-                    candidates[j % n].Add(new Candidate(shifted[j].Norm, shifted[j].Thumb, false, used[j / n].Item1, fit.Shift, used[j / n].Item2, shifted[j].Bare, shifted[j].InkThumb, shifted[j].StripShare));
+                    candidates[j % n].Add(new Candidate(shifted[j].Norm, shifted[j].Thumb, false, used[j / n].Item1, fit.Shift, used[j / n].Item2, shifted[j].Bare, shifted[j].InkThumb, shifted[j].StripShare) { OutOfBounds = used[j / n].Item3 });
             }
 
         // 3. Match each page to a hole (either way up). A page that matches nothing well was printed from ground that
@@ -695,7 +724,7 @@ public static class HoleSketches
                 log?.Report($"{Path.GetFileName(p.File)} p{p.Page}: {why}, skipped.");
                 continue;
             }
-            var best = ranked[pi][holeOf[pi]];
+            var best = AsMarked(ranked[pi][holeOf[pi]], pi);
             number = course.Holes[best.Hole].Number;
             double runnerUp = ranked[pi].Where((_, r) => r != holeOf[pi]).Select(x => x.Score).DefaultIfEmpty(0).Max();
             log?.Report($"{Path.GetFileName(p.File)} p{p.Page}: hole {number} ({best.Score:0.00}, next best {runnerUp:0.00}" +
@@ -705,7 +734,7 @@ public static class HoleSketches
                         $"{(byInkPage[pi] ? ", matched on its route and grid: the ground has been reshaped since it was printed" : "")}" +
                         $"{(byOrder[pi] ? "; placed by its position in the scan, so check its fit: the hole's routing may have changed since it was printed" : "")}).");
             matched.Add(new Matched(pi, best.Hole, best.Score, best.Flip, pageNorms[pi], byInkPage[pi], best.Sheet,
-                As((best.Sheet.Kind, best.Sheet.InsetYards)), datum + best.Sheet.ShiftFeet / TerrainSurvey.FeetPerMetre, sea));
+                WithOutOfBounds(As((best.Sheet.Kind, best.Sheet.InsetYards)), best.Sheet.OutOfBounds), datum + best.Sheet.ShiftFeet / TerrainSurvey.FeetPerMetre, sea));
         }
         return matched;
     }
@@ -719,7 +748,45 @@ public static class HoleSketches
     /// <paramref name="InsetYards"/> (0: none, as strip sheets printed before 3.2). <paramref name="StripShare"/>: how much of
     /// the frame's width is map.
     /// </summary>
-    sealed record Candidate(byte[] Norm, float[] Thumb, bool Built, HoleSheetLayout Kind, double ShiftFeet, double InsetYards, byte[] Bare, float[] InkThumb, double StripShare);
+    sealed record Candidate(byte[] Norm, float[] Thumb, bool Built, HoleSheetLayout Kind, double ShiftFeet, double InsetYards, byte[] Bare, float[] InkThumb, double StripShare)
+    {
+        /// <summary>Drawn with the course's out-of-bounds areas, as sheets printed before 8.1 were (<see cref="TerrainMapOptions.ShowOutOfBounds"/>).</summary>
+        public bool OutOfBounds { get; init; }
+    }
+
+    static HoleSheetOptions WithOutOfBounds(HoleSheetOptions options, bool shown) => options with { Map = options.Map with { ShowOutOfBounds = shown } };
+
+    /// <summary>Whether any of the course's out-of-bounds areas may show on a hole's sheet.</summary>
+    static bool HasOutOfBounds(Maps.CourseLayers layers, Hole hole, HoleSheetOptions options)
+    {
+        if (!options.Map.ShowFeatures || layers.OutOfBounds.Count == 0) return false;
+        var c = HoleSheet.LayoutFor(layers, hole, options).FrameCorners();
+        double x0 = c.Min(p => p.X), x1 = c.Max(p => p.X), z0 = c.Min(p => p.Z), z1 = c.Max(p => p.Z);
+        return layers.OutOfBounds.Any(o => o.Count > 2 && o.Min(p => p.X) < x1 && o.Max(p => p.X) > x0 && o.Min(p => p.Z) < z1 && o.Max(p => p.Z) > z0);
+    }
+
+    /// <summary>
+    /// Whether a page (upright, normalised) was printed with the out-of-bounds line: the scan is dark along most of what
+    /// <paramref name="with"/>, the sheet drawn with it, has and <paramref name="without"/> doesn't.
+    /// </summary>
+    static bool ShowsOutOfBounds(byte[] page, byte[] with, byte[] without, SKSizeI size)
+    {
+        int w = size.Width, h = size.Height, line = 0, inked = 0;
+        // A marker sheet: the line alone, moved onto the page with the rest of the print.
+        var there = SheetScan.AlignTo(page, with, w, h);
+        var plain = SheetScan.AlignTo(page, without, w, h);
+        for (int y = 2; y < h - 2; y++)
+        for (int x = 2; x < w - 2; x++)
+        {
+            int i = y * w + x;
+            if (there[i] > 120 || plain[i] < 215) continue;
+            line++;
+            int darkest = 255;
+            for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++) darkest = Math.Min(darkest, page[i + dy * w + dx]);
+            if (darkest < 130) inked++;
+        }
+        return line > 60 && inked > 0.6 * line;
+    }
 
     static Reference Render(CourseModel course, Maps.CourseLayers layers, Hole hole, HoleSheetOptions options, double datum, bool sea, SKSizeI size) =>
         Render(course, layers, hole, options, datum, sea, size, null).Reference;

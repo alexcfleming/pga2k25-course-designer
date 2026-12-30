@@ -225,7 +225,7 @@ A watercolour club map, added in 5.2.0 (`MapThemeKind.ClubMap`, `ClubMapRenderer
   - **Trees:** merged into clumps, dark green with teal and deeper shadow, with a scalloped outline.
   - **Water:** lavender. **Buildings:** grey-violet.
   - **Paths and roads:** bare paper with a line each side.
-  - **Out of bounds:** a pink band just inside each out-of-bounds line, with a faint pink tint over the area, kept to the land and a little past its edge.
+  - **Out of bounds** is not drawn since 8.1.
 - **Routes and numbers:** a thin wobbly line from tee to green, and a hand-drawn circle with the number in Architects Daughter, halfway along, slid off greens and other circles.
 - **Corners:**
   - **Top left, the table:** HOLE, YDS, PAR, HCP, with OUT, IN and the course total. Yardages are the longest tee set's. HCP is each hole's stroke index from the [course difficulty](course-difficulty.md) play-out (odd numbers on the harder nine), run whenever the style is built (about a minute on Nodens); if it can't run, the column shows dashes.

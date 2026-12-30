@@ -40,7 +40,9 @@ For each page:
      - A page still without a hole takes the one its place in the scan gives, when the file's other pages run in hole order and that hole matched within 0.12 of its best. The log says to check its fit.
      - A page that fits no free hole is skipped. Its hole's routing has probably changed since printing, so the sheet's frame is no longer where today's would be.
      - Nodens Estate: 16 of 17 hole pages matched at 0.36–0.67; hole 1, re-routed since, was skipped.
+   - **Old out-of-bounds lines (8.1).** Sheets printed before 8.1 show the course file's out-of-bounds areas. A hole that has any is drawn both ways, and the page is read against the one it has: with the line when the scan is dark along more than 0.6 of it.
 4. **Pen.** When at least half of what is drawn is as dark as pen, the sheet is read by its ink (`PenSheet`), and steps 5 to 7 below are for pencil only.
+   - **Contours have no say in it (8.1).** Ink on a printed contour, or warmer than the paper by 18 (red over blue), is contour unless it is as dark as pen, wherever today's ground has its contours. Before, a sheet with little drawn on it could hold more contour than pen and be read as pencil. Halvoy's six par 3s went from 0.44–0.70 pen to 0.94 or more, on ground reshaped by 6 % as well.
    - **Finer.** The page is straightened again from the scan at 4 px per point, and moved onto the sheet's print tile by tile where the paper wasn't flat.
    - **Ink.** Dark, neutral ink that the sheet doesn't have. Where a line crosses printed ink, the break is joined when both ends point at each other, and over a longer way only where the scan is dark all along it.
    - **Marks.** Letters, dots and crosses are kept as they are, not smoothed into outlines.

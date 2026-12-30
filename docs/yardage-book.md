@@ -51,8 +51,8 @@ With a course logo (`Logos.json`, see [Course logo](course-logo.md)), the header
 
 - **View:** the page is cut along the line of play, from 22 m behind the back tee to 32 m past the green, and rotated so play runs up the page. A north arrow in the header shows the true bearing (north = −Z).
 - **Surfaces:**
-  - Drawing order: rough, paths, water, fairways, bunkers, vegetation and rock masses, in-play hazards, out of bounds, tee pads, greens.
-  - Out of bounds (`outOfBounds2`, since 3.8): the ground beyond lightly hatched, its edge a dark line with white stakes every 12 yds, and an "OB" tag inside the biggest piece on the page.
+  - Drawing order: rough, paths, water, fairways, bunkers, vegetation and rock masses, in-play hazards, tee pads, greens.
+  - Out of bounds (`outOfBounds2`) is not drawn since 8.1 (see [terrain-map.md](terrain-map.md)).
   - Shapes owned by another hole are faded. A hole has one green, the one holding its pin (or within 10 m of it); any other green, such as a practice green by the tee, is not the hole's. A shape this hole's line of play runs through is always the hole's. A shape within 10 m of another green and nearer it than this hole's green goes with that green (a practice green's apron and bunkers). A shape within 15 m of the line is the hole's unless two thirds of its outline is nearest another hole's line. Any other shape goes to the hole whose line most of its outline is nearest.
   - Water includes drawn water shapes and the course's `water[]` entries (painted streams and water planes) and the water tools' streams and ponds, traced once per course by `WaterTracer` (see [terrain-map.md](terrain-map.md)). Islands stay dry.
 - **Vegetation and rocks:**

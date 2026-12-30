@@ -47,7 +47,9 @@ public class SketchFairwayTests
     {
         var o = Ob(72, 100);
         var line = Pts(60, -40, 60, 260);
-        foreach (var letters in new[] { o.Take(1), o.Skip(1) })
+        // Also a B with a sliver closed off beside it by a contour (Ahshum8ut's 13th): three loops, as O and B run together have.
+        var sliver = Pts(82, 105, 80, 104, 80, 102, 82, 101);
+        foreach (var letters in new[] { o.Take(1), o.Skip(1), o.Skip(1).Append(sliver) })
             Assert.DoesNotContain(OutOfBounds.Mark(new Dictionary<int, SketchLines> { [1] = Sheet([line, .. letters]) })[1].Lines, l => l.Boundary);
     }
 

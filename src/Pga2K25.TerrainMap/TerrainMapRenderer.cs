@@ -161,7 +161,7 @@ public sealed class TerrainMapRenderer : TerrainInk
     const float RowH = 12.5f;
 
     float PanelHeight(TerrainSurvey s) => ((s.Holes.Count == 0 ? 520 : 300 + RowH * (s.Holes.Count + 2) + 420) + 80 + (ShowsPlanting(s) ? 280 + (s.Planting.HasCleared && (_o.Planting & PlantingLayers.Cleared) != 0 ? 30 : 0) : 0)
-        + (_o.ShowFeatures && s.Layers.OutOfBounds.Count > 0 ? 15 : 0) + 13
+        + (_o.ShowFeatures && _o.ShowOutOfBounds && s.Layers.OutOfBounds.Count > 0 ? 15 : 0) + 13
         + (_o.Region is not null ? RegionBlock : _o.SiteInset ? SiteBlock : 0) + (_o.Wind is not null ? WindBlock : 0)) * _u;
 
     // Heading, the inset square and its caption, in panel units.
@@ -382,7 +382,7 @@ public sealed class TerrainMapRenderer : TerrainInk
             y += 15 * u;
         }
         if (planting) PlantingLegend(canvas, plants, Row, sx, sw);
-        if (_o.ShowFeatures && s.Layers.OutOfBounds.Count > 0)
+        if (_o.ShowFeatures && _o.ShowOutOfBounds && s.Layers.OutOfBounds.Count > 0)
             Row(cy => OutOfBoundsSample(canvas, new SKRect(sx, cy - 4 * u, sx + sw, cy + 5 * u)), "Out of bounds, white-staked edge");
         Row(cy => { using var p = Stroke(MinorContour, 0.38f * u); canvas.DrawLine(sx, cy, sx + sw, cy, p); },
             $"Contour, every {Interval(s)}" + (_o.MinContourSpacingPixels > 0 ? " (thinned on steep ground)" : ""));
