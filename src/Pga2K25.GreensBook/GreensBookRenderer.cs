@@ -78,7 +78,7 @@ public sealed class GreensBookRenderer : IDisposable
             DrawGreen(canvas, a, flatView, detail: true, scale: 1);
             Green3DRenderer.Draw(canvas, a, solid, new Green3DOptions
             {
-                Exaggeration = _options.Exaggeration, Colour = _options.EffectiveColour, InColour = _options.ColourSlopes,
+                Exaggeration = _options.Exaggeration, Colour = _options.EffectiveColour, SlopeColours = _options.SlopeColours, InColour = _options.ColourSlopes,
                 SteepThresholdDegrees = _options.SteepThresholdDegrees, ArrowSpacingMetres = _options.ArrowSpacingMetres,
             }, _bold);
             // The 3D view stretches whatever the replay made, so a doubtful green says so on the view itself.
@@ -183,7 +183,7 @@ public sealed class GreensBookRenderer : IDisposable
         float cw = (width - 2 * margin) / cols, ch = (bottom - top) / rows;
         var options = new Green3DOptions
         {
-            Exaggeration = _options.Exaggeration, Colour = _options.ColourMode ?? GreenColourMode.Elevation, InColour = _options.ColourSlopes,
+            Exaggeration = _options.Exaggeration, Colour = _options.ColourMode ?? GreenColourMode.Elevation, SlopeColours = _options.SlopeColours, InColour = _options.ColourSlopes,
             SteepThresholdDegrees = _options.SteepThresholdDegrees, ArrowSpacingMetres = _options.ArrowSpacingMetres,
         };
         for (int i = 0; i < greens.Count; i++)
@@ -242,8 +242,45 @@ public sealed class GreensBookRenderer : IDisposable
 
     // ───────────────────────────── green ─────────────────────────────
 
+    /// <summary>
+    /// One green fitted to a small box, for the pocket yardage book: the study page's green with fewer, wider spaced
+    /// arrows, and its pin and contour labels moved clear of the arrows and each other.
+    /// </summary>
+    public void DrawSmallGreen(SKCanvas canvas, GreenAnalysis a, SKRect box)
+    {
+        var view = new GreenView(a, box);
+        double spacing = Math.Max(_options.ArrowSpacingMetres, 30 / view.PointsPerMetre);
+        DrawGreen(canvas, a, view, detail: true, scale: 0.85f, GreenAnalyzer.ArrowsAt(a, spacing, _options), spacing, tidyIn: box);
+    }
+
+    static string PinText(PinSpot pin) => $"P{pin.Number} {GreenAnalyzer.FormatFeetInches(pin.Inches)}";
+
+    /// <summary>
+    /// A place for each pin's label beside its dot: up and to the right as on the study pages, else the corner that
+    /// covers the least of the arrows and keeps off other pins and their labels. Labels stay in <paramref name="box"/>.
+    /// </summary>
+    public static IReadOnlyList<SKRect> PlacePinLabels(IReadOnlyList<(SKPoint At, float Width)> pins, IReadOnlyList<(SKPoint Tail, SKPoint Tip)> arrows, SKRect box)
+    {
+        const float up = 7, gap = 5;
+        var placed = new List<SKRect>();
+        foreach (var (at, w) in pins)
+        {
+            SKRect Place(bool right, float baseline) => SKRect.Create(right ? at.X + gap : at.X - gap - w, at.Y + baseline - up, w, up + 1);
+            double Cost(SKRect r)
+            {
+                var near = SKRect.Inflate(r, 1.5f, 1.5f);
+                double cost = arrows.Sum(q => Enumerable.Range(0, 9).Count(i => near.Contains(q.Tail.X + (q.Tip.X - q.Tail.X) * i / 8, q.Tail.Y + (q.Tip.Y - q.Tail.Y) * i / 8)));
+                cost += 30 * placed.Count(near.IntersectsWith) + 30 * pins.Count(q => q.At != at && near.Contains(q.At));
+                return box.Contains(r) ? cost : cost + 100;
+            }
+            placed.Add(new[] { Place(true, -4), Place(false, -4), Place(true, 10), Place(false, 10), Place(true, 3), Place(false, 3) }.MinBy(Cost));
+        }
+        return placed;
+    }
+
+    /// <param name="tidyIn">The box the labels are tidied in; null keeps every label in its usual place.</param>
     void DrawGreen(SKCanvas canvas, GreenAnalysis a, GreenView view, bool detail, float scale,
-        IReadOnlyList<SlopeArrow>? arrows = null, double? arrowSpacing = null)
+        IReadOnlyList<SlopeArrow>? arrows = null, double? arrowSpacing = null, SKRect? tidyIn = null)
     {
         using var outlinePath = view.Path(a.Outline, close: true);
         float k = view.PointsPerMetre;
@@ -277,13 +314,18 @@ public sealed class GreensBookRenderer : IDisposable
         using var ring = new SKPaint { Color = SKColors.White, IsAntialias = true };
         if (detail)
         {
-            LabelHeavyContours(canvas, a, view);
-            foreach (var pin in a.Pins)
+            var tidy = tidyIn is { } box
+                ? PlacePinLabels(a.Pins.Select(q => (view.Map(q.Position), Measure(PinText(q), 8, _bold))).ToList(),
+                    (arrows ?? a.Arrows).Select(q => ArrowLine(view, q, arrowSpacing ?? _options.ArrowSpacingMetres)).ToList(), box) : null;
+            LabelHeavyContours(canvas, a, view, tidy);
+            for (int i = 0; i < a.Pins.Count; i++)
             {
+                var pin = a.Pins[i];
                 var p = view.Map(pin.Position);
                 canvas.DrawCircle(p, 3.6f, ring);
                 canvas.DrawCircle(p, 2.4f, dot);
-                Text(canvas, $"P{pin.Number} {GreenAnalyzer.FormatFeetInches(pin.Inches)}", p.X + 5, p.Y - 4, 8, _bold, Ink, halo: true);
+                var at = tidy is null ? new SKPoint(p.X + 5, p.Y - 4) : new SKPoint(tidy[i].Left, tidy[i].Bottom - 1);
+                Text(canvas, PinText(pin), at.X, at.Y, 8, _bold, Ink, halo: true);
             }
         }
         else
@@ -301,7 +343,7 @@ public sealed class GreensBookRenderer : IDisposable
     void DrawHeatMap(SKCanvas canvas, GreenAnalysis a, GreenView view)
     {
         if (!_heatMaps.TryGetValue(a, out var image))
-            _heatMaps[a] = image = _options.EffectiveColour == GreenColourMode.Elevation ? BuildElevationMap(a) : BuildHeatMap(a.Field);
+            _heatMaps[a] = image = _options.EffectiveColour == GreenColourMode.Elevation ? BuildElevationMap(a) : BuildHeatMap(a.Field, _options.SlopeColours);
 
         var f = a.Field;
         var p00 = view.Map(f.Origin);
@@ -334,7 +376,7 @@ public sealed class GreensBookRenderer : IDisposable
         return SKImage.FromBitmap(bitmap);
     }
 
-    static SKImage BuildHeatMap(Heightfield f)
+    static SKImage BuildHeatMap(Heightfield f, SlopeColours colours)
     {
         var info = new SKImageInfo(f.Width, f.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var bitmap = new SKBitmap(info);
@@ -345,17 +387,21 @@ public sealed class GreensBookRenderer : IDisposable
                 int z0 = Math.Max(iz - 1, 0), z1 = Math.Min(iz + 1, f.Height - 1);
                 double gx = (f[x1, iz] - f[x0, iz]) / ((x1 - x0) * f.Cell);
                 double gz = (f[ix, z1] - f[ix, z0]) / ((z1 - z0) * f.Cell);
-                bitmap.SetPixel(ix, iz, SlopePalette.Colour(Math.Sqrt(gx * gx + gz * gz) * 100));
+                bitmap.SetPixel(ix, iz, SlopePalette.Colour(Math.Sqrt(gx * gx + gz * gz) * 100, colours));
             }
         return SKImage.FromBitmap(bitmap);
     }
 
+    /// <summary>Length grows with slope (capped) so direction reads at a glance; weight encodes class.</summary>
+    static (SKPoint Tail, SKPoint Tip) ArrowLine(GreenView view, SlopeArrow arrow, double spacing)
+    {
+        double lengthM = spacing * Math.Clamp(0.4 + arrow.SlopePct / 12.0, 0.4, 0.85);
+        return (view.Map(arrow.Position - arrow.Downhill * (lengthM / 2)), view.Map(arrow.Position + arrow.Downhill * (lengthM / 2)));
+    }
+
     void DrawArrow(SKCanvas canvas, GreenView view, SlopeArrow arrow, float scale, bool halo, double spacing)
     {
-        // Length grows with slope (capped) so direction reads at a glance; weight encodes class.
-        double lengthM = spacing * Math.Clamp(0.4 + arrow.SlopePct / 12.0, 0.4, 0.85);
-        var tail = view.Map(arrow.Position - arrow.Downhill * (lengthM / 2));
-        var tip = view.Map(arrow.Position + arrow.Downhill * (lengthM / 2));
+        var (tail, tip) = ArrowLine(view, arrow, spacing);
         float shaft = (arrow.Steep ? 2.3f : 1.3f) * scale;
         float head = (arrow.Steep ? 6.5f : 5f) * scale;
 
@@ -387,13 +433,20 @@ public sealed class GreensBookRenderer : IDisposable
         canvas.DrawPath(headPath, paint);
     }
 
-    void LabelHeavyContours(SKCanvas canvas, GreenAnalysis a, GreenView view)
+    /// <param name="pinLabels">Where the pins' labels are, when a contour's label should keep clear of them (and is left off where it can't).</param>
+    void LabelHeavyContours(SKCanvas canvas, GreenAnalysis a, GreenView view, IReadOnlyList<SKRect>? pinLabels = null)
     {
+        // The pins, their labels, and each contour's label once it is placed.
+        var keepOff = pinLabels?.Concat(a.Pins.Select(q => view.Map(q.Position)).Select(q => new SKRect(q.X - 4, q.Y - 4, q.X + 4, q.Y + 4))).ToList();
         foreach (var group in a.Contours.Where(c => c.Heavy).GroupBy(c => c.LevelInches))
         {
             var line = group.OrderByDescending(c => c.Points.Count).First();
             var inside = line.Points.Where(p => Geometry.Contains(a.Outline, p) && Geometry.DistanceToEdge(a.Outline, p) > 1.2).ToList();
+            float half = Measure(GreenAnalyzer.FormatFeetInches(group.Key), 7) / 2 + 2;
+            SKRect Box(Vec2 q) => view.Map(q) is var m ? new SKRect(m.X - half, m.Y - 6, m.X + half, m.Y + 5) : default;
+            if (keepOff is not null) inside = inside.Where(q => !keepOff.Any(Box(q).IntersectsWith)).ToList();
             if (inside.Count == 0) continue;
+            keepOff?.Add(Box(inside[inside.Count / 2]));
             var at = view.Map(inside[inside.Count / 2]);
             Text(canvas, GreenAnalyzer.FormatFeetInches(group.Key), at.X, at.Y + 2.5f, 7, _regular, Ink, SKTextAlign.Center, halo: true);
         }
@@ -573,8 +626,8 @@ public sealed class GreensBookRenderer : IDisposable
                 float barW = (overview ? 260 : 150) * (overview ? u : 1), barH = (overview ? 10 : 6) * (overview ? u : 1);
                 var bar = new SKRect(x, y - barH - 2 * u, x + barW, y - 2 * u);
                 using (var shader = SKShader.CreateLinearGradient(new SKPoint(bar.Left, 0), new SKPoint(bar.Right, 0),
-                           SlopePalette.Stops.Select(s => s.Colour).ToArray(),
-                           SlopePalette.Stops.Select(s => (float)(s.Pct / SlopePalette.MaxPct)).ToArray(), SKShaderTileMode.Clamp))
+                           SlopePalette.StopsOf(_options.SlopeColours).Select(s => s.Colour).ToArray(),
+                           SlopePalette.StopsOf(_options.SlopeColours).Select(s => (float)(s.Pct / SlopePalette.MaxPct)).ToArray(), SKShaderTileMode.Clamp))
                 using (var fill = new SKPaint { Shader = shader, IsAntialias = true })
                     canvas.DrawRect(bar, fill);
                 float tick = overview ? 9.5f * u : 6.5f;
@@ -653,9 +706,11 @@ public sealed class GreensBookRenderer : IDisposable
         StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round,
     };
 
-    float Measure(string text, float size)
+    float Measure(string text, float size) => Measure(text, size, _regular);
+
+    static float Measure(string text, float size, SKTypeface face)
     {
-        using var font = new SKFont(_regular, size);
+        using var font = new SKFont(face, size);
         return font.MeasureText(text);
     }
 
@@ -698,8 +753,12 @@ public sealed class GreensBookRenderer : IDisposable
     }
 }
 
+/// <summary>The greens' slope colours. Green to red is the default; cream to plum only ever gets darker, so it reads for a
+/// golfer who can't tell red from green, and on a grey printer.</summary>
+public enum SlopeColours { GreenToRed, CreamToPlum }
+
 /// <summary>
-/// Slope colour ramp (0–8 %, dark green → red). Values above the top stop clamp to it.
+/// Slope colour ramps (0–8 %). Values above the top stop clamp to it.
 /// </summary>
 public static class SlopePalette
 {
@@ -713,18 +772,27 @@ public static class SlopePalette
         (7.25, new SKColor(199, 51, 43)), (8.0, new SKColor(161, 35, 43)),
     ];
 
-    public static SKColor Colour(double slopePct)
+    static readonly (double Pct, SKColor Colour)[] CreamToPlum =
+    [
+        (0.0, new SKColor(253, 247, 226)), (2.0, new SKColor(246, 220, 150)), (3.3, new SKColor(240, 186, 92)),
+        (4.5, new SKColor(222, 132, 72)), (6.0, new SKColor(170, 68, 92)), (8.0, new SKColor(74, 22, 84)),
+    ];
+
+    public static (double Pct, SKColor Colour)[] StopsOf(SlopeColours colours) => colours == SlopeColours.CreamToPlum ? CreamToPlum : Stops;
+
+    public static SKColor Colour(double slopePct, SlopeColours colours = SlopeColours.GreenToRed)
     {
-        if (!double.IsFinite(slopePct) || slopePct <= Stops[0].Pct) return Stops[0].Colour;
-        for (int i = 1; i < Stops.Length; i++)
+        var stops = StopsOf(colours);
+        if (!double.IsFinite(slopePct) || slopePct <= stops[0].Pct) return stops[0].Colour;
+        for (int i = 1; i < stops.Length; i++)
         {
-            if (slopePct > Stops[i].Pct) continue;
-            var (p0, c0) = Stops[i - 1];
-            var (p1, c1) = Stops[i];
+            if (slopePct > stops[i].Pct) continue;
+            var (p0, c0) = stops[i - 1];
+            var (p1, c1) = stops[i];
             double t = (slopePct - p0) / (p1 - p0);
             return new SKColor(Lerp(c0.Red, c1.Red, t), Lerp(c0.Green, c1.Green, t), Lerp(c0.Blue, c1.Blue, t));
         }
-        return Stops[^1].Colour;
+        return stops[^1].Colour;
     }
 
     static byte Lerp(byte a, byte b, double t) => (byte)Math.Round(a + (b - a) * t);

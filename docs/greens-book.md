@@ -34,9 +34,17 @@ With a course logo (see [Course logo](course-logo.md)), the colour seal leads th
 dotnet run --project src/Pga2K25.Cli -- greensbook "path/to/course.course" -o out --studies
 ```
 
-Other options: `--pdf`, `--mono`, `--no-sheet`, `--holes 1,18`, `--hardness 0.85`, `--blur 1.0`, `--credit "NAME"`, and the 3D green's `--3d`, `--3d-sheet`, `--html3d`, `--exaggeration`, `--colour` (see **3D Green**).
+Other options: `--pdf`, `--mono`, `--no-sheet`, `--holes 1,18`, `--hardness 0.85`, `--blur 1.0`, `--credit "NAME"`, and the 3D green's `--3d`, `--3d-sheet`, `--html3d`, `--exaggeration`, `--colour` (see **3D Green**), and `--slope-colours` (below).
 
 [Course Designer Studio](studio.md) builds the sheet, a study per green and the PDF, and shows them in its viewer. Its **3D green** tick, magnification slider and colour choice (saved per course) add the 3D green below; the other options are on the command line.
+
+## Slope colours
+
+Slope is shown green to red unless the second set is picked: **cream to plum**, on the Greens book page's **Slope colours** list (saved per course in `CourseExtras.GreenSlopeColours`) or with `--slope-colours cream-plum`. It only ever gets darker as the ground gets steeper, so it reads for a golfer who can't tell red from green, and on a grey printer. The choice covers every page coloured by slope: the sheet, the studies, the 3D slabs and viewer, the greens in the course's 3D view, and the pocket yardage book. Pages coloured by elevation don't change. The arrows, contours and figures are the same in both.
+
+| Slope | 0% | 2% | 3.3% | 4.5% | 6% | 8% and over |
+|---|---|---|---|---|---|---|
+| Cream to plum | `#fdf7e2` | `#f6dc96` | `#f0ba5c` | `#de8448` | `#aa445c` | `#4a1654` |
 
 ## 3D Green
 

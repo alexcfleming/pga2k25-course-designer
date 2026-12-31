@@ -166,11 +166,20 @@ public sealed class CourseExtras
     /// <summary>The yardage book draws distance arcs from the pin, across the hole, in place of full circles from the green centre (5.5).</summary>
     public bool YardagePinArcs { get; set; }
 
+    /// <summary>The yardage book also makes a pocket book: a folded booklet with each hole's map facing its green.</summary>
+    public bool YardagePocket { get; set; }
+
     /// <summary>The 3D green's vertical stretch (1, 3, 5, 8 or 12); null is 5.</summary>
     public double? GreenExaggeration { get; set; }
 
     /// <summary>"Elevation" or "Slope" colouring for the 3D pages; null is elevation.</summary>
     public string? GreenColour { get; set; }
+
+    /// <summary>"CreamToPlum" for the greens' second set of slope colours; null is green to red. The greens book, its 3D pages and the pocket yardage book share it.</summary>
+    public string? GreenSlopeColours { get; set; }
+
+    public Pga2K25.GreensBook.SlopeColours SlopeColours =>
+        Enum.TryParse<Pga2K25.GreensBook.SlopeColours>(GreenSlopeColours, ignoreCase: true, out var set) ? set : Pga2K25.GreensBook.SlopeColours.GreenToRed;
 
     /// <summary>The hole illustration styles "Build" makes for this course, in menu order; empty until one is ticked.</summary>
     public IReadOnlyList<Pga2K25.HoleIllustrations.IllustrationLook> IllustrationLookKinds() =>

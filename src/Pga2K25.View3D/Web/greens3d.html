@@ -52,7 +52,7 @@
 <script>
 const DATA = /*{{DATA}}*/null;
 const ELEV = ['#2b5cb5','#3aa5d3','#56b864','#e3d243','#ec8b35','#cf3a2c'].map(h => new THREE.Color(h));
-const SLOPE = [[0,'#237040'],[1.25,'#308b43'],[2.25,'#4da044'],[3,'#74b142'],[3.3,'#a0bb3f'],[3.5,'#cfc23a'],[4.25,'#ebab32'],[5.25,'#ee7f2d'],[6.25,'#e0512a'],[7.25,'#c7332b'],[8,'#a1232b']].map(([p,h]) => [p, new THREE.Color(h)]);
+const SLOPE = DATA.slopes.map(([p,h]) => [p, new THREE.Color(h)]);
 function ramp(t) { t = Math.min(1, Math.max(0, t)) * (ELEV.length - 1); const i = Math.min(Math.floor(t), ELEV.length - 2); return ELEV[i].clone().lerp(ELEV[i + 1], t - i); }
 function slopeColour(p) { if (p <= 0) return SLOPE[0][1].clone(); for (let i = 1; i < SLOPE.length; i++) if (p <= SLOPE[i][0]) { const [a, ca] = SLOPE[i - 1], [b, cb] = SLOPE[i]; return ca.clone().lerp(cb, (p - a) / (b - a)); } return SLOPE[SLOPE.length - 1][1].clone(); }
 
@@ -144,7 +144,7 @@ function build() {
   document.getElementById('lo').textContent = state.colour === 'slope' ? '0%' : `Low ${g.low}`;
   document.getElementById('hi').textContent = state.colour === 'slope' ? '8%+' : `High ${g.high}`;
   document.getElementById('bar').style.background = state.colour === 'slope'
-    ? 'linear-gradient(90deg,#237040,#4da044,#a0bb3f,#ebab32,#e0512a,#a1232b)'
+    ? `linear-gradient(90deg,${SLOPE.map(([p, c]) => '#' + c.getHexString() + ' ' + p / 8 * 100 + '%').join()})`
     : 'linear-gradient(90deg,#2b5cb5,#3aa5d3,#56b864,#e3d243,#ec8b35,#cf3a2c)';
   document.getElementById('legendNote').textContent = state.colour === 'slope' ? 'slope' : 'height on the green, vs centre';
   document.getElementById('stretchLabel').textContent = state.heat ? 'top-down' : `Vertical ×${DATA.stops[state.stop]}`;

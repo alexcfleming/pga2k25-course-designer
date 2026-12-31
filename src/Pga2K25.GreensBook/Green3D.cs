@@ -114,6 +114,8 @@ public sealed record Green3DOptions
     /// <summary>Heights are multiplied by this (a green falls about 15–18 in. over 30 yds, so true scale reads as flat).</summary>
     public double Exaggeration { get; init; } = 5;
     public GreenColourMode Colour { get; init; } = GreenColourMode.Elevation;
+    /// <summary>The slope colours, when it is coloured by slope.</summary>
+    public SlopeColours SlopeColours { get; init; } = SlopeColours.GreenToRed;
     /// <summary>False draws it in greys with ink contours and arrows (the mono greens book).</summary>
     public bool InColour { get; init; } = true;
     /// <summary>Camera height above the green, degrees.</summary>
@@ -245,7 +247,7 @@ public static class Green3DRenderer
                 SKColor baseColour;
                 if (!o.InColour) baseColour = SKColor.Parse("#d9d6cf");
                 else if (o.Colour == GreenColourMode.Elevation) baseColour = ElevationPalette.Colour((v.Z - lo) / Math.Max(1e-6, hi - lo), o.Palette);
-                else baseColour = SlopePalette.Colour(Math.Sqrt(Sq((zr - zl) / (2 * cell)) + Sq((zu - zd) / (2 * cell))) * 100);
+                else baseColour = SlopePalette.Colour(Math.Sqrt(Sq((zr - zl) / (2 * cell)) + Sq((zu - zd) / (2 * cell))) * 100, o.SlopeColours);
                 col3.Add(new SKColor(Clip(baseColour.Red * shade), Clip(baseColour.Green * shade), Clip(baseColour.Blue * shade)));
                 _ = world;
             }

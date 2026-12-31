@@ -17,6 +17,9 @@ public sealed record ProductDefinition(string Name, string FileSuffix, Func<Buil
     public IReadOnlyList<string> Pages { get; init; } = [];
     public IReadOnlyList<string> Pdfs { get; init; } = [];
 
+    /// <summary>A second PDF with a button of its own in the viewer, laid out to print and fold, and the button's words; null for most.</summary>
+    public (string File, string Label)? PrintPdf { get; init; }
+
     /// <summary>Files it writes besides pages and PDFs, such as the turning 3D page.</summary>
     public IReadOnlyList<string> Others { get; init; } = [];
 
@@ -144,6 +147,7 @@ public static class Products
                 Credit = c.Settings.Credit, Show3D = c.Extras.Green3D,
                 Exaggeration = c.Extras.GreenExaggeration is double e && Green3DOptions.Stops.Contains(e) ? e : 5,
                 ColourMode = string.Equals(c.Extras.GreenColour, "Slope", StringComparison.OrdinalIgnoreCase) ? GreenColourMode.Slope : null,
+                SlopeColours = c.Extras.SlopeColours,
             };
             string? sheet = GreensBookBuilder.Build(c.CoursePath, c.OutputDir, options,
                 new GreensBookOutputs { GreenStudies = true, Pdf = true, Sheet3DPng = c.Extras.Green3D }, log: c.Log).SheetPath;
@@ -160,12 +164,14 @@ public static class Products
             var options = new YardageOptions
             {
                 Credit = c.Settings.Credit, WidthStationsYards = YardageOptions.StationsFor(tee.DesignDriveMinYards, tee.DesignDriveMaxYards),
-                Green3D = c.Extras.YardageGreen3D, PinArcs = c.Extras.YardagePinArcs,
+                Green3D = c.Extras.YardageGreen3D, PinArcs = c.Extras.YardagePinArcs, SlopeColours = c.Extras.SlopeColours,
             };
-            return YardageBookBuilder.Build(c.CoursePath, c.OutputDir, options, new YardageBookOutputs { Pdf = true, Pngs = true }, log: c.Log).PdfPath;
+            return YardageBookBuilder.Build(c.CoursePath, c.OutputDir, options, new YardageBookOutputs { Pdf = true, Pngs = true, Pocket = c.Extras.YardagePocket }, log: c.Log).PdfPath;
         })
         {
-            Pages = ["{0} - Yardage Book/*.png"], Pdfs = ["{0} - Yardage Book.pdf"],
+            Pages = ["{0} - Yardage Book/*.png", "{0} - Pocket Yardage Book/*.png"],
+            Pdfs = ["{0} - Yardage Book.pdf", "{0} - Pocket Yardage Book.pdf", "{0} - Pocket Yardage Book (print).pdf"],
+            PrintPdf = ("{0} - Pocket Yardage Book (print).pdf", "Open pocket book to print"),
         },
         // One watercolour plate per hole, after the hole plates of Jim Ryan (illustrated by Tyler J. Rae); tee and hole names from Holes.json.
         new("Hole illustrations", " - Hole Illustrations.pdf", c =>
@@ -332,7 +338,7 @@ public static class Products
     public static List<string> PdfsOf(ProductDefinition p, ProductPlace place) =>
         p.Pdfs.Select(x => Path.Combine(place.Dir, string.Format(x, place.Stem))).Where(File.Exists).ToList();
 
-    /// <summary>"Hole_07" and "Hole_07 (Charcoal)" read "Hole 7"; other names keep their words.</summary>
+    /// <summary>"Hole_07" and "Hole_07 (Charcoal)" read "Hole 7", and "Pocket_08_Hole_7" reads "Pocket hole 7"; other names keep their words.</summary>
     static string PageTitle(string fileStem)
     {
         if (fileStem.StartsWith("Hole_", StringComparison.OrdinalIgnoreCase))
@@ -340,6 +346,7 @@ public static class Products
             string digits = new(fileStem[5..].TakeWhile(char.IsDigit).ToArray());
             if (int.TryParse(digits, out int n)) return $"Hole {n}";
         }
+        if (fileStem.StartsWith("Pocket_", StringComparison.Ordinal) && fileStem.Length > 10) return "Pocket " + fileStem[10..].Replace('_', ' ').ToLowerInvariant();
         return fileStem.Replace('_', ' ');
     }
 }

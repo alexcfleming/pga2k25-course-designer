@@ -15,9 +15,12 @@ public sealed record YardageBookOutputs
 
     /// <summary>PNG resolution: pixels per page unit (100 units/in, so 3 = 300 dpi → 1275 × 3300 px).</summary>
     public float PngScale { get; init; } = 3;
+
+    /// <summary>The pocket yardage book as well: a PDF to read, one to print and fold, and with <see cref="Pngs"/> a picture of each spread.</summary>
+    public bool Pocket { get; init; }
 }
 
-public sealed record YardageBookResult(string? PdfPath, IReadOnlyList<string> PngPaths, IReadOnlyList<HoleAnalysis> Holes);
+public sealed record YardageBookResult(string? PdfPath, IReadOnlyList<string> PngPaths, IReadOnlyList<HoleAnalysis> Holes, PocketBookResult? Pocket = null);
 
 public static class YardageBookBuilder
 {
@@ -47,11 +50,13 @@ public static class YardageBookBuilder
             log?.Report($"Water: {water.Bodies.Count} bod{(water.Bodies.Count == 1 ? "y" : "ies")} from {course.Water.Count} water entr{(course.Water.Count == 1 ? "y" : "ies")} and {course.WaterPaths.Count} water-tool path{(course.WaterPaths.Count == 1 ? "" : "s")}.");
         var analyses = new List<HoleAnalysis>();
         int atOnce = GreensBook.PagePool.AtOnce(megabytesPerPage: 400);
+        // The greens book's own reading of the green (its finer cell), on the same terrain model as the page.
+        GreensBook.GreenAnalysis ReadGreen(Hole h) =>
+            GreensBook.GreenAnalyzer.Analyze(course, h, new GreensBook.GreensBookOptions { Terrain = options.Terrain with { CellMetres = new GreensBook.TerrainModelOptions().CellMetres } });
         HoleAnalysis Read(Hole h)
         {
             var a = HoleAnalysis.Analyze(course, layers, h, options, aspect, water);
-            // The greens book's own reading of the green (its finer cell), on the same terrain model as the page.
-            if (options.Green3D) a.Green3D = GreensBook.GreenAnalyzer.Analyze(course, h, new GreensBook.GreensBookOptions { Terrain = options.Terrain with { CellMetres = new GreensBook.TerrainModelOptions().CellMetres } });
+            if (options.Green3D) a.Green3D = ReadGreen(h);
             return a;
         }
         foreach (var a in GreensBook.PagePool.InOrder(holes, atOnce, Read))
@@ -118,6 +123,19 @@ public static class YardageBookBuilder
             }));
             log?.Report($"Yardage book PNGs ({pngs.Count}, {info.Width} × {info.Height} px): {dir}");
         }
-        return new YardageBookResult(pdfPath, pngs, analyses);
+        PocketBookResult? pocket = null;
+        if (outputs.Pocket)
+        {
+            // Read again for the pocket page's shape: its map shows a different window of the same ground.
+            var small = GreensBook.PagePool.InOrder(analyses, atOnce, full =>
+            {
+                var a = HoleAnalysis.Analyze(course, layers, full.Hole, PocketBook.MapOptions(options), PocketBook.MapAspect, water);
+                a.Green3D = full.Green3D ?? ReadGreen(full.Hole);
+                return a;
+            }).ToList();
+            pocket = PocketBookWriter.Write(outputDir, baseName, course.Name, small, options, outputs.Pngs ? outputs.PngScale : null);
+            log?.Report($"Pocket yardage book ({PocketBook.Pages(small.Count).Count} pages, {PocketBook.Pages(small.Count).Count / 4} sheets to print): {pocket.PrintPdf}");
+        }
+        return new YardageBookResult(pdfPath, pngs, analyses, pocket);
     }
 }

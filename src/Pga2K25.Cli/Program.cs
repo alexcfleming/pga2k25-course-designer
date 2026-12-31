@@ -16,8 +16,10 @@ const string Usage = """
     pga2k25 greensbook <file.course> [-o <dir>] [--studies] [--pdf] [--no-sheet] [--mono]
                        [--holes 1,2,3] [--hardness 0.85] [--blur 1.0] [--bunker-depths] [--credit "NAME"]
                        [--3d] [--3d-sheet] [--html3d] [--exaggeration 1|3|5|8|12] [--colour elevation|slope]
+                       [--slope-colours green-red|cream-plum]
     pga2k25 yardage <file.course> [-o <dir>] [--holes 1,2] [--png] [--no-pdf]
                     [--verbose] [--credit "NAME"] [--green-3d] [--pin-arcs]
+                    [--pocket] [--slope-colours green-red|cream-plum]
       default output: one PDF workbook, a portrait 4.25 x 11 in page per hole
       --png       also write a 1275 x 3300 px PNG per hole
       --green-3d  a card on each page with the green in 3D (from the approach, heights x5), in the
@@ -1299,6 +1301,7 @@ static int GreensBook(string path, string[] rest)
                     throw new ArgumentException($"--exaggeration is one of {string.Join(", ", Green3DOptions.Stops)}");
                 options = options with { Exaggeration = stretch };
                 break;
+            case "--slope-colours": case "--slope-colors": options = options with { SlopeColours = SlopeColoursNamed(Next()) }; break;
             case "--colour": case "--color":
                 options = options with { ColourMode = Next().ToLowerInvariant() switch { "elevation" => GreenColourMode.Elevation, "slope" => GreenColourMode.Slope, var c => throw new ArgumentException($"unknown colour {c} (elevation or slope)") } };
                 break;
@@ -1311,6 +1314,13 @@ static int GreensBook(string path, string[] rest)
     if (html3d) Pga2K25.View3D.Greens3DViewerBuilder.Build(path, outDir, options, holes, new SyncProgress(Console.WriteLine));
     return 0;
 }
+
+static SlopeColours SlopeColoursNamed(string name) => name.ToLowerInvariant() switch
+{
+    "green-red" => SlopeColours.GreenToRed,
+    "cream-plum" => SlopeColours.CreamToPlum,
+    _ => throw new ArgumentException($"unknown slope colours {name} (green-red or cream-plum)"),
+};
 
 static int Calibrate(string coursePath, string capturesPath, string[] rest)
 {
@@ -1366,10 +1376,12 @@ static int Yardage(string path, string[] rest)
             case "--credit": options = options with { Credit = Next() }; break;
             case "--green-3d": options = options with { Green3D = true }; break;
             case "--pin-arcs": options = options with { PinArcs = true }; break;
+            case "--pocket": outputs = outputs with { Pocket = true }; break;
+            case "--slope-colours": case "--slope-colors": options = options with { SlopeColours = SlopeColoursNamed(Next()) }; break;
             default: throw new ArgumentException($"unknown option {rest[i]}");
         }
     }
-    if (!outputs.Pdf && !outputs.Pngs) throw new ArgumentException("--no-pdf needs --png, or there is nothing to write");
+    if (!outputs.Pdf && !outputs.Pngs && !outputs.Pocket) throw new ArgumentException("--no-pdf needs --png or --pocket, or there is nothing to write");
     YardageBookBuilder.Build(path, outDir, options, outputs, holes, new SyncProgress(Console.WriteLine), verbose);
     return 0;
 }

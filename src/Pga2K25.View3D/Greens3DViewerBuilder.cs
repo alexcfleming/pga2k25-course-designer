@@ -147,6 +147,7 @@ public static class Greens3DViewerBuilder
             };
         });
         string colour = options.ColourMode == GreenColourMode.Slope ? "slope" : "elevation";
-        return JsonSerializer.Serialize(new { course = courseName, credit = options.Credit, steep = options.SteepThresholdDegrees, stops = Green3DOptions.Stops, colour, greens = list });
+        var slopes = SlopePalette.StopsOf(options.SlopeColours).Select(s => new object[] { s.Pct, $"#{s.Colour.Red:x2}{s.Colour.Green:x2}{s.Colour.Blue:x2}" });
+        return JsonSerializer.Serialize(new { course = courseName, credit = options.Credit, steep = options.SteepThresholdDegrees, stops = Green3DOptions.Stops, colour, slopes, greens = list });
     }
 }

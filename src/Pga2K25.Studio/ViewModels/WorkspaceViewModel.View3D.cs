@@ -75,6 +75,7 @@ public partial class WorkspaceViewModel
             Credit = Settings.Credit,
             ColourMode = string.Equals(Settings.ExtrasFor(Entry.Path, Entry.Id).GreenColour, "Slope", StringComparison.OrdinalIgnoreCase)
                 ? Pga2K25.GreensBook.GreenColourMode.Slope : null,
+            SlopeColours = Settings.ExtrasFor(Entry.Path, Entry.Id).SlopeColours,
         };
         View3DPage = null;
         View3DStatus = "Building the 3D model…";
