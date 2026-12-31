@@ -63,7 +63,8 @@ public sealed class NotePlacer
     public void Box(SKRect r, float cost) => Paint((c, p) => c.DrawRect(r, p), cost, 0);
     public void Dot(SKPoint at, float radius, float cost) => Paint((c, p) => c.DrawCircle(at, radius, p), cost, 0);
 
-    double Cover(SKRect r)
+    /// <summary>What covering a box would cost, on average over it.</summary>
+    public double Cover(SKRect r)
     {
         if (_sum is null)
         {
@@ -101,7 +102,7 @@ public sealed class NotePlacer
             {
                 var box = SKRect.Create(x, y, size.Width, size.Height);
                 var room = SKRect.Inflate(box, 12, 8);
-                if (placed.Any(p => p.Box.IntersectsWith(room))) continue;
+                if (placed.Any(p => p.Box.IntersectsWith(room) || Enumerable.Range(0, 21).Any(k => room.Contains(p.Along(k / 20f))))) continue;
                 double cover = Cover(SKRect.Inflate(box, 4, 3));
                 if (cover > MaxCover) continue;
                 float dx = Math.Max(Math.Max(box.Left - to.X, to.X - box.Right), 0), dy = Math.Max(Math.Max(box.Top - to.Y, to.Y - box.Bottom), 0);

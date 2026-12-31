@@ -1321,7 +1321,19 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
   // A host (Studio's web view) hides the page's own course heading and picks holes from outside.
   if (new URLSearchParams(location.search).get('host')) document.body.classList.add('hosted');
   const showHole = (n, view) => { const h = S.holes.find(x => x.n === n); if (h) choose(h, view || 'tee'); else choose(null); };
-  window.view3d = { finish, air, ground, startTour, scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { mode: walk.mode, only: walk.only, s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, greens: () => greenSets.map(m => ({ hole: m.g.hole, shown: m.group.visible, lift: m.lift })), state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, waves: waveClock.value, plants: S.plants.length / 4, plantsDrawn: trees.userData.counts(), grass: grass.userData.count(), tris: renderer.info.render.triangles }) };
+  // One still for a strategy picture set: the plain view, without guides, numbers or greens book greens, from an eye to
+  // a point (each X, height, Z in world metres). Drawn in one go, so it works in a page nobody is looking at.
+  function still(o) {
+    for (const id of ['tRoutes', 'tLabels', 'tGreens', 'tContours']) if ($(id).checked) { $(id).checked = false; $(id).onchange(); }
+    anim = coast = null;
+    P.set(o.eye[0], o.eye[1], -o.eye[2]); L.set(o.look[0], o.look[1], -o.look[2]); TP.copy(P); TL.copy(L);
+    camera.fov = o.fov; camera.updateProjectionMatrix();
+    camera.position.copy(P); camera.lookAt(L); camera.updateMatrixWorld();
+    sky.position.copy(P);
+    greensNear(); dress(P, L); shade(); finish.draw();
+    return canvas.toDataURL('image/jpeg', 0.94);
+  }
+  window.view3d = { finish, air, still, ground, startTour, scene, camera, renderer, choose, showHole, showShots, clearShots, replayShots, shotsShown: () => shots && { n: shots.data.shots.length / 5, clock: shots.clock, end: shots.end }, startWalk, endWalk, pauseWalk, walking: () => walk && { mode: walk.mode, only: walk.only, s: walk.s, paused: walk.paused, lead: walk.lead, hole: walk.hole && walk.hole.n, total: walkRoute().pts.at(-1).s }, holes: S.holes, greens: () => greenSets.map(m => ({ hole: m.g.hole, shown: m.group.visible, lift: m.lift })), state: () => ({ p: P.toArray(), l: L.toArray(), target: { p: TP.toArray(), l: TL.toArray() }, moving: raf !== 0, waves: waveClock.value, plants: S.plants.length / 4, plantsDrawn: trees.userData.counts(), grass: grass.userData.count(), tris: renderer.info.render.triangles }) };
 /*{{PLAYTHROUGH}}*/
 })();
 </script>

@@ -155,6 +155,7 @@ public sealed class StrategyStory
         readonly IReadOnlyList<FramePoint> route; readonly double length;
         readonly List<FramePoint> green;
         readonly FramePoint into, across;   // the last leg's direction and its right
+        readonly FramePoint middle;         // the middle of the green itself: the course's own mark can sit well off it
         readonly double halfDepth, halfWidth;
         readonly double teeFt;
 
@@ -165,8 +166,20 @@ public sealed class StrategyStory
             green = (a.GreenOutline ?? a.Greens.FirstOrDefault() ?? []).Select(m.Frame.ToFrame).ToList();
             var last = route[^1] - route[^2]; into = last * (1 / Math.Max(last.Length, 1e-9)); across = new FramePoint(into.Along, -into.Lat);
             if (green.Count < 3) green = Enumerable.Range(0, 24).Select(i => m.GreenFrame + new FramePoint(Math.Sin(i * Math.PI / 12), Math.Cos(i * Math.PI / 12)) * 12).ToList();
-            halfDepth = green.Max(p => Math.Abs(Dot(p - m.GreenFrame, into))); halfWidth = green.Max(p => Math.Abs(Dot(p - m.GreenFrame, across)));
+            middle = Centroid(green);
+            halfDepth = green.Max(p => Math.Abs(Dot(p - middle, into))); halfWidth = green.Max(p => Math.Abs(Dot(p - middle, across)));
             teeFt = Ft(new FramePoint(0, 0)) ?? 0;
+        }
+
+        static FramePoint Centroid(IReadOnlyList<FramePoint> ring)
+        {
+            double area = 0, x = 0, y = 0; var o = ring[0];
+            for (int i = 0; i < ring.Count; i++)
+            {
+                var (p, q) = (ring[i] - o, ring[(i + 1) % ring.Count] - o); double cross = p.Lat * q.Along - q.Lat * p.Along;
+                area += cross; x += (p.Lat + q.Lat) * cross; y += (p.Along + q.Along) * cross;
+            }
+            return Math.Abs(area) < 1e-6 ? new(ring.Average(p => p.Lat), ring.Average(p => p.Along)) : o + new FramePoint(x / (3 * area), y / (3 * area));
         }
 
         static double Dot(FramePoint p, FramePoint q) => p.Lat * q.Lat + p.Along * q.Along;
@@ -210,7 +223,7 @@ public sealed class StrategyStory
         StoryPlan TeePlan(string letter, SheetPlayer p, string title, LineCandidate c, double cost)
         {
             var end = End(c); var world = p.World(end);
-            double leaves = (world - m.Green).Length / HoleFrame.Yard, sand = c.Share(Ground.Bunker), water = c.Share(Ground.Water), scrub = c.Share(Ground.Scrub);
+            double leaves = (world - W(middle)).Length / HoleFrame.Yard, sand = c.Share(Ground.Bunker), water = c.Share(Ground.Water), scrub = c.Share(Ground.Scrub);
             double fair = c.Share(Ground.Fairway) + c.Share(Ground.Green);
             var frame = m.Frame.ToFrame(world);
             string tail = m.Grid.At(frame) == Ground.Green ? ", on the green" : leaves <= halfDepth + 30 && own.ShortOfGreen(frame) ? ", just short of the green" : Bunkers(end, p, c);
@@ -242,7 +255,7 @@ public sealed class StrategyStory
 
         List<List<FramePoint>>? _bunkers;
         List<List<FramePoint>> OwnBunkers() => _bunkers ??= a.Bunkers.Where(b => !a.Foreign.Contains(b) && b.Count >= 3).Select(b => b.Select(m.Frame.ToFrame).ToList())
-            .Where(b => b.Min(p => m.GreenFrame.DistanceTo(p)) <= Math.Max(halfDepth, halfWidth) + 35 || b.Min(p => Math.Abs(Along(p).Off)) <= 40 && b.Any(p => Along(p).S is > 60 && own.ShortOfGreen(p))).ToList();
+            .Where(b => b.Min(p => middle.DistanceTo(p)) <= Math.Max(halfDepth, halfWidth) + 35 || b.Min(p => Math.Abs(Along(p).Off)) <= 40 && b.Any(p => Along(p).S is > 60 && own.ShortOfGreen(p))).ToList();
 
         public void TeePlans(List<StoryPlan> plans, List<StoryRow> rows, List<string> take)
         {
@@ -257,7 +270,7 @@ public sealed class StrategyStory
                     return g.First(x => ReferenceEquals(x.Candidate, pick));
                 }).OrderBy(x => x.Mean).ToList();
                 StoryRow Row(string letter, LineCandidate c, double mean) => new(p.Id, letter, $"{c.Club}, {ShortAim(c.Offset.Lat)}", SharesOf(c),
-                    (p.World(End(c)) - m.Green).Length / HoleFrame.Yard, Math.Max(0, mean - low));
+                    (p.World(End(c)) - W(middle)).Length / HoleFrame.Yard, Math.Max(0, mean - low));
                 if (p.Id != d.Power.Id)
                 {
                     plans.Add(TeePlan("N", p, "Normal", p.Best, 0));
@@ -269,9 +282,9 @@ public sealed class StrategyStory
                     // It has to offer something: next to no cost, or fewer balls in trouble, or more on the fairway.
                     .Where(x => x.Mean - low <= SmallCost || StrategySheetBuilder.Trouble(p.Best) - StrategySheetBuilder.Trouble(x.Candidate) >= 0.03
                         || x.Candidate.Share(Ground.Fairway) - p.Best.Share(Ground.Fairway) >= 0.05).Select(x => ((LineCandidate Candidate, double Mean)?)x).FirstOrDefault();
-                double leaves = (p.World(bestEnd) - m.Green).Length / HoleFrame.Yard;
+                double leaves = (p.World(bestEnd) - W(middle)).Length / HoleFrame.Yard;
                 bool shorter = next is { } n0 && End(n0.Candidate).Length < bestEnd.Length;
-                string full = d.Par == 4 && (next is null || shorter ? leaves : (p.World(End(next.Value.Candidate)) - m.Green).Length / HoleFrame.Yard) <= halfDepth + 35 ? "Go for it" : "Drive it long";
+                string full = d.Par == 4 && (next is null || shorter ? leaves : (p.World(End(next.Value.Candidate)) - W(middle)).Length / HoleFrame.Yard) <= halfDepth + 35 ? "Go for it" : "Drive it long";
                 plans.Add(TeePlan("A", p, next is null || shorter ? full : "Lay back", p.Best, 0));
                 rows.Add(Row("A", p.Best, best));
                 if (p.Riskier is { } risky)
@@ -378,13 +391,13 @@ public sealed class StrategyStory
             for (int i = 0; i < green.Count; i++)
             {
                 // Where the ray from the middle crosses this side of the outline.
-                var p = green[i] - m.GreenFrame; var q = green[(i + 1) % green.Count] - m.GreenFrame; var e = q - p;
+                var p = green[i] - middle; var q = green[(i + 1) % green.Count] - middle; var e = q - p;
                 double det = u.Lat * e.Along - u.Along * e.Lat;
                 if (Math.Abs(det) < 1e-9) continue;
                 double along = (p.Lat * e.Along - p.Along * e.Lat) / det, share = (p.Lat * u.Along - p.Along * u.Lat) / det;
                 if (along > 0 && share is >= 0 and <= 1) r = Math.Max(r, along);
             }
-            return (m.GreenFrame + u * r, u);
+            return (middle + u * r, u);
         }
 
         // ───────── the second shot ─────────
@@ -395,17 +408,17 @@ public sealed class StrategyStory
             if (seconds.Count == 0) return null;
             double gain = seconds.Average(s => s.GoGain); bool go = gain > 0;
             var mid = seconds[seconds.Count / 2]; var from = d.Power.Landing;
-            double yards = from.DistanceTo(m.GreenFrame);
+            double yards = from.DistanceTo(middle);
             StorySecond result;
             if (go)
             {
                 double hit = seconds.Average(s => s.Go.GreenHit);
-                result = new StorySecond(true, W(from), m.Green, yards, [$"{yards:0} yds to the middle of the green", $"{Pct(hit)} hit the green", $"Beats laying up by {C2(gain)} strokes"]);
+                result = new StorySecond(true, W(from), W(middle), yards, [$"{yards:0} yds to the middle of the green", $"{Pct(hit)} hit the green", $"Beats laying up by {C2(gain)} strokes"]);
             }
             else
             {
                 if (mid.BestLayup is not { } lay) return null;
-                double left = lay.Target.DistanceTo(m.GreenFrame);
+                double left = lay.Target.DistanceTo(middle);
                 result = new StorySecond(false, W(from), W(lay.Target), from.DistanceTo(lay.Target),
                     [$"Lay up to about {Math.Round(left / 5) * 5:0} yds from the middle", seconds.All(s => !s.Go.InReach) ? "The green is out of reach in two" : $"{Pct(seconds.Average(s => s.Go.GreenHit))} would hit the green", $"Going for it costs {C2(-gain)} strokes"]);
             }
@@ -581,8 +594,8 @@ public sealed class StrategyStory
                 var aim = power.Best; double share = d.Par == 3 ? 0 : Hit(aim), risky = power.Riskier is { } r ? Hit(r) : 0;
                 if (toGreen <= 40)
                 {
-                    var mid = new FramePoint(pts.Average(p => p.Lat), pts.Average(p => p.Along)) - m.GreenFrame;
-                    var lat = pts.Select(p => Dot(p - m.GreenFrame, across)).ToList();
+                    var mid = new FramePoint(pts.Average(p => p.Lat), pts.Average(p => p.Along)) - middle;
+                    var lat = pts.Select(p => Dot(p - middle, across)).ToList();
                     bool both = g.Count > 1 && lat.Min() < -halfWidth * 0.7 && lat.Max() > halfWidth * 0.7;
                     string at = both ? (Dot(mid, into) < 0 ? "across the front" : "round the back") : GroundReading.BesideGreen(Dot(mid, into), Dot(mid, across), halfDepth, halfWidth);
                     text = $"{count} {at}"; rank = 45 + Math.Min(10, 3 * g.Count);

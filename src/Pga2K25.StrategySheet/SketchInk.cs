@@ -81,6 +81,22 @@ sealed class SketchInk : IDisposable
         return pts;
     }
 
+    /// <summary>An open line with its corners rounded off, its ends kept.</summary>
+    public static List<SKPoint> Smooth(List<SKPoint> pts, int times = 2)
+    {
+        for (int k = 0; k < times && pts.Count >= 3; k++)
+        {
+            var next = new List<SKPoint>(pts.Count * 2) { pts[0] };
+            for (int i = 0; i + 1 < pts.Count; i++)
+            {
+                var (a, b) = (pts[i], pts[i + 1]);
+                next.Add(new SKPoint(a.X * .75f + b.X * .25f, a.Y * .75f + b.Y * .25f)); next.Add(new SKPoint(a.X * .25f + b.X * .75f, a.Y * .25f + b.Y * .75f));
+            }
+            next.Add(pts[^1]); pts = next;
+        }
+        return pts;
+    }
+
     static void Head(SKCanvas canvas, SKPoint before, SKPoint tip, SKPaint paint, float size)
     {
         double t = Math.Atan2(tip.Y - before.Y, tip.X - before.X);
