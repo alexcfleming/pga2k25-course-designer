@@ -64,10 +64,27 @@ public class StrategySheetTests
 
         // The other holes' fairways play 0.4 easier; the hole's own is all alike.
         Assert.Empty(Zones(Heat(p => Next(p.Lat, p.Along) || Behind(p.Lat, p.Along) ? 2.6 : 3.0)));
+        // Nor is fairway a zone for beating the rough beside it: it is compared with fairway.
+        Assert.Empty(Zones(Heat(p => c.Grid.At(p) == Ground.Fairway ? 2.6 : 3.0)));
         // Its own left edge does play easier: that is a zone, and only that.
         var zone = Assert.Single(Zones(Heat(p => Next(p.Lat, p.Along) || Behind(p.Lat, p.Along) ? 2.6 : Own(p.Lat, p.Along) && p.Lat < -10 ? 2.8 : 3.0)));
         Assert.All(zone.Spots, p => Assert.True(Own(p.Lat, p.Along), $"{p}"));
         Assert.Equal("left side of the fairway", zone.Where);
+    }
+
+    [Fact]
+    public void Two_aims_that_score_the_same_give_the_one_that_finds_less_sand()
+    {
+        static LineCandidate C(string club, double aim, double sand)
+        {
+            var share = new double[Grounds.All.Count]; share[(int)Ground.Bunker] = sand; share[(int)Ground.Fairway] = 1 - sand;
+            return new LineCandidate(club, new(aim, 0), new(aim, 300), 4, 0, share, []);
+        }
+        var right = C("Driver", 5, 0.22); var left = C("Driver", -5, 0.09); var far = C("Driver", -20, 0.02); var wood = C("3-wood", 0, 0);
+        Assert.Same(left, StrategySheetBuilder.Safest(right, [(right, 3.983), (left, 3.984), (far, 4.02), (wood, 3.985)]));
+        // A point or two of sand is not worth moving for, and a real difference in score always wins.
+        Assert.Same(right, StrategySheetBuilder.Safest(right, [(right, 3.983), (C("Driver", -5, 0.19), 3.984)]));
+        Assert.Same(right, StrategySheetBuilder.Safest(right, [(right, 3.983), (left, 4.00)]));
     }
 
     /// <summary>D9: more than four pins stops with a flag rather than shrinking the cards.</summary>
@@ -106,12 +123,12 @@ public class StrategySheetTests
     {
         /// <summary>
         /// §10 fixture: Power carries the diagonal bunker and that carry leads the sheet; Normal reaches the bunker's short
-        /// left end, so it is told it takes the short end rather than that it can't carry; and the side zones don't run
-        /// all four pins together. Built with the four-decision cap lifted, so the short end shows below the top four.
+        /// left end, so it is told it takes the short end rather than that it can't carry; and fairway beside the bunker
+        /// isn't called the place to be for not being sand. Built with the four-decision cap lifted, so the short end shows below the top four.
         /// </summary>
         [Trait("Speed", "Slow")]
         [Fact]
-        public void The_diagonal_bunker_gives_a_carry_a_short_end_and_separate_zones()
+        public void The_diagonal_bunker_gives_a_carry_and_a_short_end_but_no_place_to_be()
         {
             // The fixture's bunker is drawn for a 270-yd carry that runs on 31 yds: long enough for the short end only.
             var c = StrategyFixtures.DiagonalBunker(); var sheet = AssumptionSheet.Load();
@@ -126,7 +143,7 @@ public class StrategySheetTests
             Assert.True(carry is not null && carry.Text.StartsWith("Power carries the bunker") && carry == d.Decisions[0], why);
             Assert.DoesNotContain(d.Decisions, x => x.Text.Contains("can’t carry"));
             Assert.Contains(d.Decisions, x => x.Kind == DecisionKind.CantCarry && x.Text.StartsWith("Normal takes the short end"));
-            Assert.True(d.SideZones.Count >= 2 && d.SideZones.All(z => z.Pins.Count < 4), why);
+            Assert.True(d.SideZones.Count == 0, why);
         }
     }
 

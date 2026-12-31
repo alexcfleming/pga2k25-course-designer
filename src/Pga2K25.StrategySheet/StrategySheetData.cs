@@ -25,6 +25,11 @@ public sealed class SheetPlayer
     public required IReadOnlyList<StrategyCell> Cells { get; init; }
     public required LineCandidate Best { get; init; }
     public required string BestText { get; init; }
+    /// <summary>
+    /// The play with the lowest average outright, when <see cref="Best"/> was chosen over it: same club, the same score to
+    /// within <see cref="StrategySheetBuilder.SameScore"/>, and clearly fewer balls in the sand, water or scrub. Else null.
+    /// </summary>
+    public LineCandidate? Riskier { get; init; }
     /// <summary>The middle of the best line's finishes, in this player's frame (the stick's end and the approach legs' start).</summary>
     public required FramePoint Landing { get; init; }
     public required LandingZoneShape? Zone { get; init; }
@@ -313,10 +318,25 @@ public static class StrategySheetBuilder
         return (all.MinBy(x => x.mean).c, all);
     }
 
+    /// <summary>Two plays closer than this in average score are the same play for scoring; the one that finds less trouble is then the better plan.</summary>
+    public const double SameScore = 0.01;
+
+    /// <summary>The share of a play's shots that finish in sand, water or scrub.</summary>
+    public static double Trouble(LineCandidate c) => c.Share(Ground.Bunker) + c.Share(Ground.Water) + c.Share(Ground.Scrub);
+
+    /// <summary>The best play, unless the same club on another aim scores the same and finds trouble at least 5 shots in 100 less often.</summary>
+    internal static LineCandidate Safest(LineCandidate lowest, IReadOnlyList<(LineCandidate Candidate, double Mean)> all)
+    {
+        double e = all.First(x => ReferenceEquals(x.Candidate, lowest)).Mean;
+        var safest = all.Where(x => x.Candidate.Club == lowest.Club && x.Mean - e <= SameScore).MinBy(x => Trouble(x.Candidate)).Candidate;
+        return Trouble(lowest) - Trouble(safest) >= 0.05 ? safest : lowest;
+    }
+
     static SheetPlayer Player(StrategyCondition cond, StrategyHole hole, IReadOnlyList<StrategyCell> cells, string teeName, SheetSettings s)
     {
-        var (best, all) = BestAveraged(cells);
+        var (lowest, all) = BestAveraged(cells);
         double bestMean = all.Min(x => x.Mean);
+        var best = hole.Model.Par > 3 ? Safest(lowest, all) : lowest;
         var arc = new List<SheetAim>();
         if (hole.Model.Par > 3)
             foreach (var g in all.GroupBy(x => Math.Round(x.Candidate.Offset.Lat, 3)).OrderBy(g => g.Key))
@@ -336,7 +356,7 @@ public static class StrategySheetBuilder
         return new SheetPlayer
         {
             Id = cond.PlayerId, Name = name, TeeIndex = cond.TeeIndex, TeeName = teeName, Hole = hole, Condition = cond, Cells = cells,
-            Best = best, BestText = text, Landing = best.Finishes.Count > 0 ? LandingZone.Centre(best.Finishes) : best.Target,
+            Best = best, Riskier = ReferenceEquals(best, lowest) ? null : lowest, BestText = text, Landing = best.Finishes.Count > 0 ? LandingZone.Centre(best.Finishes) : best.Target,
             Zone = best.Finishes.Count > 0 ? LandingZone.Contour(best.Finishes, s.ZoneMinSamples) : null, Arc = arc, GoMark = go,
         };
     }
@@ -358,6 +378,8 @@ public static class StrategySheetBuilder
     /// <summary>6c: per pin, the fairway spots that beat their own 10-yd band by <c>sheet.sideZoneMin</c>; pins whose spots overlap by <c>sheet.sideZoneMerge</c> share a zone.</summary>
     internal static IReadOnlyList<SideZone> SideZones(IReadOnlyDictionary<int, ApproachHeatMap> heats, SheetSettings s)
     {
+        // Fairway against fairway: with the rough in the averages, a strip of fairway beats its band only for being cut short.
+        heats = heats.ToDictionary(h => h.Key, h => new ApproachHeatMap(h.Value.Pin, h.Value.Spacing, h.Value.Spots.Where(x => x.Lie == Ground.Fairway).ToList(), h.Value.Samples));
         var perPin = new List<(int Pin, HashSet<FramePoint> Spots, double Gain, ApproachHeatMap Heat)>();
         foreach (var (pin, heat) in heats.OrderBy(h => h.Key))
         {
