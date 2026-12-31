@@ -264,7 +264,7 @@ public static class StrategyPictures
 
     /// <summary>
     /// Writes the set into <paramref name="folder"/> as numbered JPEGs, replacing an earlier set there, and returns their
-    /// paths. A hidden Microsoft Edge draws the stills; the folder is only touched once every picture is drawn.
+    /// paths. A browser out of sight draws the stills; the folder is only touched once every picture is drawn.
     /// </summary>
     public static async Task<IReadOnlyList<string>> BuildAsync(CourseModel course, StrategyStory s, HoleAnalysis a, string folder, IProgress<string>? progress = null, CancellationToken cancel = default)
     {

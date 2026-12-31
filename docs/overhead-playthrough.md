@@ -12,7 +12,7 @@ One hole, or a run of holes, played from straight above on a topographic map. Th
 
 1. Pick **From hole** and **To hole** (the same hole for one), the tee, the pin and the player, and press **Build playthrough**. A hole takes about 5 to 15 seconds; all 18 holes of Cassimbo took a little over a minute. The course file is read afresh each time and never written.
 2. The clip plays at once. On the page: **A** and **B** switch between two ways to play the hole, the arrows step between holes, the slider scrubs, Space pauses, and **Relief** and **Sound** turn off. Leaving the section pauses it.
-3. **Save MP4** films it with sound, at 30 frames a second, into the products folder's `Overhead playthroughs` folder: widescreen (1920 × 1080) or phone (1080 × 1920), along the best way (A) or the second (B). A hole with one way plays that one. Saving the same choices again replaces the file. A hidden Microsoft Edge draws the frames, as for the [drone playthrough](hole-simulator.md#drone-playthrough-60).
+3. **Save MP4** films it with sound, at 30 frames a second, into the products folder's `Overhead playthroughs` folder: widescreen (1920 × 1080) or phone (1080 × 1920), along the best way (A) or the second (B). A hole with one way plays that one. Saving the same choices again replaces the file. Studio's built-in browser, out of sight, draws the frames, as for the [drone playthrough](hole-simulator.md#drone-playthrough-60).
 
 ## What is being played
 
