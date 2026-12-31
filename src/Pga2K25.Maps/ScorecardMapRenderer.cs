@@ -54,7 +54,7 @@ public sealed record ScorecardMapOptions
     /// <summary>Course Portrait only: the title under the art (blank = the course name, in capitals).</summary>
     public string Title { get; init; } = "";
 
-    /// <summary>Course Portrait only: the year after the designer credit (null = this year).</summary>
+    /// <summary>Course Portrait and Compass Plaque only: the year after the designer credit (null = this year).</summary>
     public int? Year { get; init; }
 
     /// <summary>Artisan Plan only: the date printed under the plan type (null = today).</summary>

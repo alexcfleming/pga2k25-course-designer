@@ -33,6 +33,7 @@ PNG with a transparent background works best (JPG and WebP also load). A large f
 | Scorecard map: Course Portrait | None | A wall print: title, credit and style credit only |
 | Scorecard map: Cutten Map | Seal, ink | In the title block, under the place lines |
 | Scorecard map: Hanse Design | Seal, colour | In each of the four corner boxes of the border (a flag without a logo) |
+| Scorecard map: Compass Plaque | None | The name, designer, card and credits only |
 | Scorecard map: Aerial | None | The name, card and credits only |
 | Scorecard map: Holland Print | Lockup, light | In a bottom corner of the page |
 | Scorecard maps: Travis Sketch, MacKenzie Sketch, RGD Style 2, Thompson | None | Hand-drawn plans: the title, card and signed credit only |

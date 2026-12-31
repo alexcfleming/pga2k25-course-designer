@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|holland|aerial|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|holland|aerial|plaque|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -452,6 +452,20 @@ The whole course seen from the air at a slant, like a small model in late sun, w
 - **Left off:** buildings, rocks, tee boxes without an outline, the wind rose, a north arrow, a scale and the club logo.
 
 The picture is worked out on the processor, not the graphics card, so it is the same on every PC.
+
+## Compass Plaque
+
+The course as a round bronze plaque set in granite, with the scorecard round its rim (`MapThemeKind.CompassPlaque`, `CompassPlaqueRenderer.cs`, `CompassPlaqueRenderer.Sheet.cs` and `CompassPlaqueRenderer.Bronze.cs`, CLI `--theme plaque`). Every page prints "Inspired by gradegolf". Everything is drawn from the course file; none of the original artwork is used.
+
+- **Page:** 12 × 12 in, always north up. PNG at 300 dpi (3600 × 3600 px, about 16 MB). The PDF carries the picture as a JPEG with vector small print, about 3 MB. `--landscape`, `--portrait`, `--north-up` and `--waste` have no effect.
+- **Compass rose:** one line a hole, through the middle of the plaque, from its number at the tee end to an arrow at the green end. It points from the back tee straight to the green, whatever the hole does between, and is as long as the hole's yardage; the very shortest are drawn a little longer so they show. Numbers move out or aside to keep clear of each other. The rose sits at the middle of the plaque, not at a place on the course.
+- **Course:** fairways, greens, bunkers and a small box for every tee, cut in as thin lines. Practice greens and trees are left off.
+- **Landform:** raised and weathered green, at the course's own scale. With sea on the plaque it is the land above the sea. Without, it is the plot's high ground, split from the low at the height that parts the two best; the build log gives that height. Only the largest piece is raised, and it stops at the ring, or at the edge of the plot. A flat plot has none.
+- **Flag:** on the last hole's green, shorter where the rim is close.
+- **Scorecard:** a cell a hole round the rim, clockwise from north, with par and yards from the longest tees. The totals are under the course's name. A course with no holes has neither.
+- **Lettering:** the course's name as large as it goes without covering anything; the designer credit over the year (this year, or `--year`), only when there is a credit. Lora (`fonts/lora`).
+- **Not from the file:** the metal, its weathering and scratches, and the stone.
+- **Left off:** place lines and coordinates, ponds and creeks, paths, the wind rose, a scale and the club logo.
 
 ## Illustrated landscape
 
