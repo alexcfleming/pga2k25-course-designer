@@ -121,9 +121,7 @@ public partial class HoleSimViewModel
                     report.Report($"Setting up the {m.Tees[tee].Name} tee…");
                     var options = new HoleModelOptions { TeeIndex = tee, Treatments = treatments, Water = water, Yardage = yardage };
                     var m2 = HoleModelBuilder.Build(course, desc, m.Number, options, stamp, layers);
-                    var g2 = GreenSurface.Build(m2, greenTerrain);
-                    var (c2, _) = ApproachSetup.Build(m2, g2, terrain?.Model, sheet, ctx.Baseline, stimp, FitCacheFolder, progress, CancellationToken.None, new ShotWind(WindSetting.Calm, m2.Frame, sheet.WindEffect()));
-                    return holes[tee] = new StrategyHole { Model = m2, Context = c2, Sheet = sheet, Ground = c2.Ground, Terrain = terrain };
+                    return holes[tee] = OtherTee.Build(m, m2, greenTerrain, terrain, sheet, ctx.Baseline, stimp, FitCacheFolder, progress, CancellationToken.None);
                 }
                 var data = StrategySheetBuilder.Build(new StrategySheetInput
                 {
