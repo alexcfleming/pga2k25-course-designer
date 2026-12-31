@@ -686,7 +686,8 @@ static int HoleSimCommand(string path, string[] rest)
             var terr = Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number);
             var surface = Pga2K25.HoleSim.GreenSurface.Build(m, terr);
             var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
-            var (ctx, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
+            var (fitted, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
+            var ctx = fitted.ForPlayer(sheet, player);
             bool teeShot = m.Par == 3 || fromTee;
             var from = teeShot ? new Pga2K25.HoleSim.FramePoint(0, 0) : Pga2K25.HoleSim.ApproachSetup.SpotOnRoute(m, pin, fromYards, fromSide);
             Console.WriteLine();
@@ -707,12 +708,13 @@ static int HoleSimCommand(string path, string[] rest)
         var terr = Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number);
         var surface = Pga2K25.HoleSim.GreenSurface.Build(m, terr);
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
-        var (ctx, fit) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
+        var (fitted, fit) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
+        var ctx = fitted.ForPlayer(sheet, player);
         Console.WriteLine();
         Console.WriteLine($"Golfer fitted to {fit.BaselineId}: RMS {fit.RmsError:0.00} strokes over {fit.Rows.Count} anchors (worst {fit.MaxError:0.00}), {fit.Evaluations} tries");
         foreach (var r in fit.Rows) Console.WriteLine($"  {r.Lie,-9} {r.Yards,4:0} yds  anchor {r.Anchor:0.00}  golfer {r.Model:0.00}  {r.Error,5:+0.00;-0.00;0.00}");
-        var gp = fit.Golfer;
-        Console.WriteLine($"  spread {gp.DistPct:P1} long / {gp.SidePct:P1} side of the shot (+{gp.LongGrowth:0.00} per 100 yds past 150), floor {gp.FloorYds:0.0} yds; rough ×{gp.RoughMult:0.00}, sand ×{gp.SandMult:0.00}, recovery ×{gp.RecoveryMult:0.00}, tee ×{gp.TeeMult:0.00}; reach {gp.MaxCarry:0} yds, recovery {gp.RecoveryCarry:0}");
+        var gp = ctx.Golfer;
+        Console.WriteLine(gp.MissText() is { } own ? "  " + own : $"  spread {gp.DistPct:P1} long / {gp.SidePct:P1} side of the shot (+{gp.LongGrowth:0.00} per 100 yds past 150), floor {gp.FloorYds:0.0} yds; rough ×{gp.RoughMult:0.00}, sand ×{gp.SandMult:0.00}, recovery ×{gp.RecoveryMult:0.00}, tee ×{gp.TeeMult:0.00}; reach {gp.MaxCarry:0} yds, recovery {gp.RecoveryCarry:0}");
         var pinAt = m.Pins[Math.Clamp(pin - 1, 0, m.Pins.Count - 1)].Frame;
         var from = fromTee ? new Pga2K25.HoleSim.FramePoint(0, 0) : Pga2K25.HoleSim.ApproachSetup.SpotOnRoute(m, pin, fromYards, fromSide);
         Pga2K25.HoleSim.FramePoint aimAt;
@@ -755,8 +757,9 @@ static int HoleSimCommand(string path, string[] rest)
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var surface = Pga2K25.HoleSim.GreenSurface.Build(m, Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number));
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
-        var (ctx, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
-        var plan = new Pga2K25.HoleSim.HolePlan { Context = ctx, Player = run.Player, Reach = sheet.Reach(run.Player.Id), DriveAim = m.Par == 3 ? 0 : run.Best.Aim };
+        var (fitted, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
+        var ctx = fitted.ForPlayer(sheet, player);
+        var plan = new Pga2K25.HoleSim.HolePlan { Context = ctx.ForPlayer(sheet, run.Player.Id), Player = run.Player, Reach = sheet.Reach(run.Player.Id), DriveAim = m.Par == 3 ? 0 : run.Best.Aim };
         Console.WriteLine();
         Console.WriteLine($"Whole hole, {run.Player.Name}" + (m.Par == 3 ? "" : $", drive aimed {plan.DriveAim:+0;-0;0} off the aim marker") + ":");
         Console.WriteLine("  pin  score  to par   SG tee  approach  short  putting   fairway  GIR  scrambling  birdie  bogey+");
@@ -996,7 +999,8 @@ static int HoleSimCommand(string path, string[] rest)
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var surface = Pga2K25.HoleSim.GreenSurface.Build(m, Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number));
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
-        var (ctx, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
+        var (fitted, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
+        var ctx = fitted.ForPlayer(sheet, player);
         int pn = Math.Clamp(pin, 1, m.Pins.Count);
         var pinAt2 = m.Pins[pn - 1].Frame;
         Pga2K25.HoleSim.FramePoint from2;
@@ -1029,7 +1033,8 @@ static int HoleSimCommand(string path, string[] rest)
         var terr = Pga2K25.HoleSim.ReplayTerrain.Smoothed(course, m, sheet["terrain.smoothing"].Number);
         var surface = Pga2K25.HoleSim.GreenSurface.Build(m, terr);
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim");
-        var (ctx, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
+        var (fitted, _) = Pga2K25.HoleSim.ApproachSetup.Build(m, surface, null, sheet, baseline, stimp, cache, wind: wind);
+        var ctx = fitted.ForPlayer(sheet, player);
         int pn = Math.Clamp(pin, 1, m.Pins.Count);
         Console.WriteLine();
         if (heat)

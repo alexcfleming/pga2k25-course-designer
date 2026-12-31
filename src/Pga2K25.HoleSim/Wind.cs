@@ -17,6 +17,9 @@ public sealed record WindEffect
     public double CrossPerMph { get; init; } = 0.005;
     public double JudgeSd { get; init; } = 0.25;
 
+    /// <summary>Drift per mph for every club but the driver, whose ball flies higher for its carry; null = the driver's.</summary>
+    public double? ClubCrossPerMph { get; init; }
+
     /// <summary>
     /// How the effect grows with the wind's speed: the per-mph rates hold at <see cref="RefMph"/>, and the effect goes
     /// as speed to this power. 1 is a straight line; above 1 a strong wind does more than its share (the air pushes on
@@ -34,13 +37,13 @@ public sealed record WindEffect
 
     /// <summary>Yards of extra carry (+) or lost carry (−), and yards of drift right (+) or left (−), for a shot of
     /// <paramref name="carry"/> yds heading along <paramref name="dir"/> with the wind <paramref name="w"/> (mph, frame).</summary>
-    public (double Carry, double Side) Push(FramePoint w, FramePoint dir, double carry)
+    public (double Carry, double Side) Push(FramePoint w, FramePoint dir, double carry, bool driver = false)
     {
         double tail = w.Lat * dir.Lat + w.Along * dir.Along;
         double cross = w.Lat * dir.Along - w.Along * dir.Lat;   // right of dir is (dir.Along, −dir.Lat)
         double k = Scale(Math.Sqrt(w.Lat * w.Lat + w.Along * w.Along), carry);
         double c = carry * k * (tail >= 0 ? TailPerMph * tail : HeadPerMph * tail);
-        return (c, carry * k * CrossPerMph * cross);
+        return (c, carry * k * (driver ? CrossPerMph : ClubCrossPerMph ?? CrossPerMph) * cross);
     }
 
     /// <summary>The curve and short-shot factor for a wind of <paramref name="mph"/> on a shot of <paramref name="carry"/> yds (1 for a straight line and a full-height shot).</summary>

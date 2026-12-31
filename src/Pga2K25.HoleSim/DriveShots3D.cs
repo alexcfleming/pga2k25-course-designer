@@ -39,6 +39,7 @@ public static class DriveShots3D
         sb.Append(",\"tee\":[").Append(N(f.Origin.X)).Append(',').Append(N(f.Origin.Z)).Append(']');
         sb.Append(",\"pin\":[").Append(N(pin.X)).Append(',').Append(N(pin.Z)).Append(']');
         sb.Append(",\"kinds\":[").AppendJoin(',', Kinds.Select(k => $"{{\"name\":{S(k.Name)},\"colour\":{S(k.Colour)}}}")).Append(']');
+        sb.Append(",\"flight\":").Append(FlightShape.Json);
         sb.Append(",\"shots\":[");
         bool first = true;
         foreach (var s in aim.Samples)
@@ -69,6 +70,7 @@ public static class DriveShots3D
         sb.Append(",\"tee\":[").Append(N(f.Origin.X)).Append(',').Append(N(f.Origin.Z)).Append(']');
         sb.Append(",\"pin\":[").Append(N(at.X)).Append(',').Append(N(at.Z)).Append(']');
         sb.Append(",\"kinds\":[").AppendJoin(',', lines.Select(l => $"{{\"name\":{S("Line " + l.Letter)},\"colour\":{S(l.Colour)}}}")).Append(']');
+        sb.Append(",\"flight\":").Append(FlightShape.Json);
         sb.Append(",\"shots\":[");
         bool first = true;
         foreach (var (line, i) in lines.Select((l, i) => (l, i)))

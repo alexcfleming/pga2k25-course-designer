@@ -713,8 +713,8 @@
               </StackPanel>
               <TextBlock Grid.Row="5" Text="Spreads" Classes="muted small" VerticalAlignment="Center"/>
               <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                <TextBox Text="{Binding SkillText}" Width="70" MinHeight="30" AutomationProperties.Name="Spreads, times the fitted golfer"/>
-                <TextBlock Text="× the fitted golfer (1 = the anchors' Tour player; 1.5 tries the hole for a weaker one)" VerticalAlignment="Center" Classes="small" TextWrapping="Wrap"/>
+                <TextBox Text="{Binding SkillText}" Width="70" MinHeight="30" AutomationProperties.Name="Spreads, times the player's own"/>
+                <TextBlock Text="× the player's own (1 = Power's Tour-standard irons or Normal's good amateur ones; 1.5 tries the hole for a weaker player)" VerticalAlignment="Center" Classes="small" TextWrapping="Wrap"/>
               </StackPanel>
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="12">
@@ -1410,8 +1410,8 @@
               <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SecondFromText}" Classes="small" TextWrapping="Wrap"/>
               <TextBlock Grid.Row="3" Text="Spreads" Classes="muted small" VerticalAlignment="Center"/>
               <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                <TextBox Text="{Binding SecondSkillText}" Width="70" MinHeight="30" AutomationProperties.Name="Second shot spreads, times the fitted golfer"/>
-                <TextBlock Text="× the fitted golfer (try 1.5 to see when a weaker player should lay up)" VerticalAlignment="Center" Classes="small" TextWrapping="Wrap"/>
+                <TextBox Text="{Binding SecondSkillText}" Width="70" MinHeight="30" AutomationProperties.Name="Second shot spreads, times the player's own"/>
+                <TextBlock Text="× the player's own (try 1.5 to see when a weaker player should lay up)" VerticalAlignment="Center" Classes="small" TextWrapping="Wrap"/>
               </StackPanel>
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="12">

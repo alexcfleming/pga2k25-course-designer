@@ -116,9 +116,9 @@ public class HoleSimPlaythroughTests
         Assert.InRange(FlightShape.HangSeconds(150), 5.5, 6.1);
         Assert.True(FlightShape.HangSeconds(60) < FlightShape.HangSeconds(150));
         Assert.Equal(0, FlightShape.HangSeconds(0));
-        Assert.Equal("Driver", Playthrough.ClubFor(300));
-        Assert.Equal("7-iron", Playthrough.ClubFor(160));
-        Assert.Equal("Lob wedge", Playthrough.ClubFor(30));
+        Assert.Equal("Driver", ClubBag.NameFor(300, "power"));
+        Assert.Equal("9-iron", ClubBag.NameFor(160, "power"));
+        Assert.Equal("Lob wedge", ClubBag.NameFor(30, "power"));
     }
 
     [Theory]

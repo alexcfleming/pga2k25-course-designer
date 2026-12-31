@@ -34,6 +34,20 @@ public sealed record GolferParams
     /// <summary>Multiplies every spread: 1 = the fitted golfer; above 1 tries the hole for a weaker player.</summary>
     public double Skill { get; init; } = 1.0;
 
+    /// <summary>The player's own misses, club by club (the Normal player); null = the fitted golfer's even spreads (Power Drive).</summary>
+    public MissPattern? Misses { get; init; }
+
+    /// <summary>
+    /// The spreads (yds SD) short of the target, past it and to the side for a shot of this plays-like length from this
+    /// lie: the player's own pattern when there is one, otherwise the fitted golfer's, the same short and long.
+    /// </summary>
+    public (double Short, double Long, double Side) SpreadFrom(double playsLike, Ground lie, bool fromTee)
+    {
+        if (Misses is null) { var (d, s) = Spread(playsLike, Mult(lie, fromTee)); return (d, d, s); }
+        double mult = fromTee ? 1 : Mult(lie, false);
+        return Misses.Spread(playsLike, mult * Skill, fromTee, Spread(playsLike, mult));
+    }
+
     /// <summary>Distance and side spread (yds SD) for a shot of this plays-like length with this lie multiplier.</summary>
     public (double Dist, double Side) Spread(double playsLike, double mult)
     {
@@ -41,6 +55,14 @@ public sealed record GolferParams
         double k = mult * Skill;
         return (k * Math.Sqrt(FloorYds * FloorYds + Math.Pow(DistPct * playsLike * grow, 2)),
                 k * Math.Sqrt(0.64 * FloorYds * FloorYds + Math.Pow(SidePct * playsLike * grow, 2)));
+    }
+
+    /// <summary>How this golfer misses, in words: the player's own pattern at a wedge, a 7-iron and the longest club, or null for the fitted golfer.</summary>
+    public string? MissText()
+    {
+        if (Misses is null) return null;
+        var parts = new[] { 100.0, 150, 200 }.Select(y => { var (s, l, side) = SpreadFrom(y, Ground.Fairway, false); return FormattableString.Invariant($"{y:0} yds: {s:0} short, {l:0} long, {side:0} to the side"); });
+        return FormattableString.Invariant($"Normal's own misses, wider than the fitted golfer's and mostly short. Spread (SD, yds) from the fairway at {string.Join("; ", parts)}. Rough ×{RoughMult:0.00}. Longest shot {MaxCarry:0} yds, out of scrub {RecoveryCarry:0}.");
     }
 
     public double Mult(Ground lie, bool fromTee) => fromTee ? TeeMult : lie switch
@@ -122,10 +144,33 @@ public sealed class ShotContext
     /// <summary>The wind every shot flies in (calm unless a wind is chosen). Maps built with this context include it.</summary>
     public ShotWind Wind { get; init; } = ShotWind.Calm;
     // Maps are read from many threads at once and built under a lock, once each (another step may be building too).
-    public System.Collections.Concurrent.ConcurrentDictionary<int, PuttingMap> PuttingMaps { get; } = new();
+    public System.Collections.Concurrent.ConcurrentDictionary<int, PuttingMap> PuttingMaps { get; private init; } = new();
     public System.Collections.Concurrent.ConcurrentDictionary<int, ShortGameMap> ShortMaps { get; } = new();
     public System.Collections.Concurrent.ConcurrentDictionary<int, ApproachHeatMap> HeatMaps { get; } = new();
     readonly object _building = new();
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, ShotContext> _players = new();
+    readonly ShotContext? _fitted;
+
+    /// <summary>The same hole with the golfer fitted to the baseline, who plays Power Drive's shots after the tee.</summary>
+    public ShotContext Fitted => _fitted ?? this;
+
+    /// <summary>
+    /// This hole as a player plays it after the tee shot: Power Drive is the fitted golfer, Normal has its own bag, misses
+    /// and reach (<see cref="AssumptionSheet.GolferFor"/>). Built once per player and set of rows, and kept with the fitted
+    /// context, so its maps are still there when you switch back. Putting maps are shared: both putt alike.
+    /// </summary>
+    public ShotContext ForPlayer(AssumptionSheet sheet, string playerId)
+    {
+        var b = Fitted;
+        return playerId == "power" ? b : b._players.GetOrAdd(sheet.GolferKey(playerId), _ => new ShotContext(b)
+        {
+            Hole = b.Hole, Grid = b.Grid, Ground = b.Ground, Terrain = b.Terrain, Golfer = sheet.GolferFor(playerId, b.Golfer), Rules = b.Rules,
+            Baseline = b.Baseline, Lies = b.Lies, Putting = b.Putting, Green = b.Green, Wind = b.Wind, PuttingMaps = b.PuttingMaps,
+        });
+    }
+
+    public ShotContext() { }
+    ShotContext(ShotContext? fitted) => _fitted = fitted;
 
     /// <summary>
     /// The approach heat map to a pin over the hole's standard spots (every 5 yds out to the golfer's longest shot):
@@ -147,7 +192,7 @@ public sealed class ShotContext
     /// <summary>The same hole with another golfer: putting maps carry over (they don't depend on the golfer), short-game maps don't.</summary>
     public ShotContext WithGolfer(GolferParams golfer)
     {
-        var c = new ShotContext { Hole = Hole, Grid = Grid, Ground = Ground, Terrain = Terrain, Golfer = golfer, Rules = Rules, Baseline = Baseline, Lies = Lies, Putting = Putting, Green = Green, Wind = Wind };
+        var c = new ShotContext(_fitted) { Hole = Hole, Grid = Grid, Ground = Ground, Terrain = Terrain, Golfer = golfer, Rules = Rules, Baseline = Baseline, Lies = Lies, Putting = Putting, Green = Green, Wind = Wind };
         foreach (var (k, v) in PuttingMaps) c.PuttingMaps[k] = v;
         return c;
     }
@@ -155,7 +200,7 @@ public sealed class ShotContext
     /// <summary>The same hole in another wind: putting maps carry over (putts ignore the wind), the shot maps don't.</summary>
     public ShotContext WithWind(ShotWind wind)
     {
-        var c = new ShotContext { Hole = Hole, Grid = Grid, Ground = Ground, Terrain = Terrain, Golfer = Golfer, Rules = Rules, Baseline = Baseline, Lies = Lies, Putting = Putting, Green = Green, Wind = wind };
+        var c = new ShotContext(_fitted?.WithWind(wind)) { Hole = Hole, Grid = Grid, Ground = Ground, Terrain = Terrain, Golfer = Golfer, Rules = Rules, Baseline = Baseline, Lies = Lies, Putting = Putting, Green = Green, Wind = wind };
         foreach (var (k, v) in PuttingMaps) c.PuttingMaps[k] = v;
         return c;
     }
@@ -225,7 +270,7 @@ public static class ShotEngine
         // The spread is the swing's: a shot to a target out of reach is the longest the lie allows, not a longer one.
         // (Spread by the target's distance grew with each shot of a play-out stranded off the heat map until the ball
         // left the course and its value was NaN: Strategy's "Grade every condition" crash in 6.3.2.)
-        var (sdD, sdS) = c.Golfer.Spread(Math.Min(plays, reach), c.Golfer.Mult(lie, fromTee));
+        var (sdShort, sdLong, sdS) = c.Golfer.SpreadFrom(Math.Min(plays, reach), lie, fromTee);
         double slopeCarry = 0, slopeSide = 0;
         if (!fromTee && lie != Ground.Green)
         {
@@ -233,7 +278,7 @@ public static class ShotEngine
             // the golfer allows for the carry change and the pull but misjudges them by a share of their size.
             var s = c.Terrain.Slope(from);
             var (mult, carryShare, pullShare) = c.Rules.SlopeLie(s.Lat * dir.Lat + s.Along * dir.Along, s.Lat * right.Lat + s.Along * right.Along);
-            sdD *= mult; sdS *= mult;
+            sdShort *= mult; sdLong *= mult; sdS *= mult;
             if (carryShare != 0 || pullShare != 0)
             {
                 double miss = ShotDraws.HashNormal(distanceDraw, sideDraw, 2) * c.Rules.SlopeJudgeSd;
@@ -255,7 +300,7 @@ public static class ShotEngine
             windCarry = club + ac * miss - carryGround;   // where it lands against the plan
             windSide = asd * (miss - 1);                  // the drift less the allowance aimed off for it
         }
-        var land = from + dir * (carryGround + windCarry + slopeCarry + distanceDraw * sdD) + right * (windSide + slopeSide + sideDraw * sdS);
+        var land = from + dir * (carryGround + windCarry + slopeCarry + SplitMiss.Of(distanceDraw, sdShort, sdLong)) + right * (windSide + slopeSide + sideDraw * sdS);
         var (stopAt, stop) = Flight.End(c.Hole.Trees, c.Ground.Flight, c.Terrain, from, land, fromTee, distanceDraw, sideDraw);
         land = stopAt;
         double mu = c.Ground.For(Ground.Green).Friction;

@@ -1,6 +1,21 @@
 namespace Pga2K25.HoleSim;
 
-public sealed record PlayerProfile(string Id, string Name, double Carry, double CarrySd, double SideSd);
+/// <summary>A tee club in a player's hands.</summary>
+/// <param name="CarrySd">Carry spread (SD, yds): the average of the spreads short and long.</param>
+public sealed record PlayerProfile(string Id, string Name, double Carry, double CarrySd, double SideSd)
+{
+    /// <summary>How much of the carry spread falls short: 0.5 misses evenly, more misses short more often and further.</summary>
+    public double ShortShare { get; init; } = 0.5;
+
+    /// <summary>How far this club's ball bounces and rolls, as a share of a ball landing at the driver landing speed.</summary>
+    public double RollShare { get; init; } = 1;
+
+    /// <summary>The driver drifts less in a cross wind than the other clubs (<see cref="WindEffect"/>).</summary>
+    public bool Driver { get; init; } = true;
+
+    /// <summary>The carry for a standard normal draw.</summary>
+    public double CarryFor(double draw) => Carry + SplitMiss.Of(draw, 2 * ShortShare * CarrySd, 2 * (1 - ShortShare) * CarrySd);
+}
 
 /// <param name="Friction">Rolling friction coefficient μ.</param>
 /// <param name="HopMetres">How far the first bounce carries the ball forward at full landing speed.</param>
@@ -124,13 +139,13 @@ public static class GeometryRun
     {
         var aimDir = hole.AimFrame.Length > 1e-6 ? hole.AimFrame * (1 / hole.AimFrame.Length) : new FramePoint(0, 1);
         var aimRight = new FramePoint(aimDir.Along, -aimDir.Lat);
-        double carry = player.Carry + carryDraw * player.CarrySd;
+        double carry = player.CarryFor(carryDraw);
         double side = aim + sideDraw * player.SideSd;
         if (wind is { IsCalm: false })
         {
             // A driver can't be clubbed for the wind: the carry takes all of it. The side is allowed for by the aim
             // (the sweep finds the best aim in this wind), so the drift is added in full too.
-            var (dc, ds) = wind.Effect.Push(wind.For(carryDraw, sideDraw), aimDir, carry);
+            var (dc, ds) = wind.Effect.Push(wind.For(carryDraw, sideDraw), aimDir, carry, player.Driver);
             carry += dc; side += ds;
         }
         var landing = aimDir * carry + aimRight * side;
@@ -143,7 +158,7 @@ public static class GeometryRun
         var (stopAt, stop) = Flight.End(hole.Trees, ground.Flight, terrain?.Model, new FramePoint(0, 0), landing, true, carryDraw, sideDraw);
         landing = stopAt;
         if (stop == FlightStop.Tree) return (landing, landing, stop);   // it drops from the tree and stays
-        var finish = Roll(grid, ground, landing, landing * (1 / Math.Max(landing.Length, 1e-6)), ground.LandingSpeed, terrain?.Model);
+        var finish = Roll(grid, ground, landing, landing * (1 / Math.Max(landing.Length, 1e-6)), ground.LandingSpeed, terrain?.Model, player.RollShare);
         return (landing, finish, stop);
     }
 
@@ -223,19 +238,22 @@ public static class GeometryRun
         var e = wind.Effect;
         string what = wind.Setting.Mode == WindMode.Year ? "wind across the year: each shot draws its own wind from the course's wind rose" : $"wind {wind.Setting.Label}";
         string curve = e.Exponent == 1 ? "" : FormattableString.Invariant($" at {e.RefMph:0} mph, growing as speed to the power {e.Exponent:0.##}");
-        return FormattableString.Invariant($"{what} (push per mph: {e.HeadPerMph * 100:0.##}% of carry into it, {e.TailPerMph * 100:0.##}% with it, {e.CrossPerMph * 100:0.##}% drift across{curve})");
+        return FormattableString.Invariant($"{what} (push per mph: {e.HeadPerMph * 100:0.##}% of carry into it, {e.TailPerMph * 100:0.##}% with it, {e.CrossPerMph * 100:0.##}% drift across, {(e.ClubCrossPerMph ?? e.CrossPerMph) * 100:0.##}% for clubs under the driver{curve})");
     }
 
     /// <summary>
     /// The proof of concept's bounce and roll: a forward hop, then rolling friction μ·g against the ball's motion and,
     /// when a terrain model is given, gravity down the slope, until the ball stops (slow and on ground flatter than its
     /// friction) or runs onto sand, scrub or water. Without terrain the ground is flat. Positions in yards, speeds in m/s.
+    /// <paramref name="rollShare"/> is how much of the full bounce and roll a club's landing gets (<see cref="PlayerProfile.RollShare"/>).
     /// </summary>
-    public static FramePoint Roll(SurfaceGrid grid, GroundTable table, FramePoint landing, FramePoint heading, double speed, ITerrainModel? terrain = null)
+    public static FramePoint Roll(SurfaceGrid grid, GroundTable table, FramePoint landing, FramePoint heading, double speed, ITerrainModel? terrain = null, double rollShare = 1)
     {
         var g = grid.At(landing);
         if (Grounds.Stops(g)) return landing;
         var p0 = table.For(g);
+        // A softer landing hops and runs less, both by the same share: running on goes as the speed squared.
+        double full = speed; speed *= Math.Sqrt(rollShare);
         if (p0.KickDegrees > 0 && speed > 4)
         {
             // A full bounce kicks the ball off line a little (a soft landing, such as a chip, doesn't). The kick is
@@ -244,7 +262,7 @@ public static class GeometryRun
             double cos = Math.Cos(a), sin = Math.Sin(a);
             heading = new FramePoint(heading.Lat * cos + heading.Along * sin, heading.Along * cos - heading.Lat * sin);
         }
-        double hop = p0.HopMetres * (speed > 4 ? 1 : 0.4) / HoleFrame.Yard;
+        double hop = p0.HopMetres * rollShare * (full > 4 ? 1 : 0.4) / HoleFrame.Yard;
         var p = landing + heading * hop;
         var v = heading * (speed * p0.Kept);   // m/s, in frame directions
         const double dt = 0.05, gravity = 9.81;

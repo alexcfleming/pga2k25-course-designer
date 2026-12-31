@@ -17,15 +17,16 @@ public sealed record VarietyGolfer(string Name, string Short, IReadOnlyDictionar
     public static readonly IReadOnlyList<string> Clubs = ["Dr", "3W", "5W", "3H", "4i", "5i", "6i", "7i", "8i", "9i", "PW", "GW", "SW", "LW"];
     public const string PartWedge = "½";
 
-    static IReadOnlyDictionary<string, int> BagOf(params int[] yards) => Clubs.Zip(yards).ToDictionary(p => p.First, p => p.Second);
+    /// <summary>The hole simulator's own bag for the player (<see cref="ClubBag"/>), so the card and the simulator agree.</summary>
+    static IReadOnlyDictionary<string, int> BagOf(string player) => ClubBag.For(player).ToDictionary(c => c.Short, c => c.Total);
 
     /// <summary>Power Drive: 320 yd carry (the hole simulator's), 265 yd off the fairway, from the back tee.</summary>
     public static readonly VarietyGolfer Power = new("Power Drive", "Power",
-        BagOf(345, 290, 270, 255, 240, 228, 214, 200, 186, 172, 158, 142, 122, 100), 265, 0, 320);
+        BagOf("power"), 265, 0, 320);
 
-    /// <summary>Normal: 270 yd carry (the hole simulator's), 240 yd off the fairway, one tee forward of the back.</summary>
+    /// <summary>Normal, a good amateur: 260 yd carry (the hole simulator's), 250 yd off the fairway, one tee forward of the back.</summary>
     public static readonly VarietyGolfer Normal = new("Normal", "Normal",
-        BagOf(290, 250, 235, 220, 205, 195, 182, 170, 158, 145, 132, 118, 100, 80), 240, 1, 270);
+        BagOf("normal"), 250, 1, 260);
 
     /// <summary>The club family a club belongs to, for the card's bands and the family check.</summary>
     public static string Family(string club) => club switch

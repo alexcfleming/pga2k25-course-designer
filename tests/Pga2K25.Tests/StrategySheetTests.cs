@@ -87,7 +87,14 @@ public class StrategySheetTests
         [Fact]
         public void The_diagonal_bunker_gives_a_carry_a_short_end_and_separate_zones()
         {
-            var d = StrategySheetBuilder.Build(FixtureInput(StrategyFixtures.DiagonalBunker()) with { MaxDecisions = 20 });
+            // The fixture's bunker is drawn for a 270-yd carry that runs on 31 yds: long enough for the short end only.
+            var c = StrategyFixtures.DiagonalBunker(); var sheet = AssumptionSheet.Load();
+            foreach (var (id, value) in new[] { ("carry", "270"), ("carrySd", "12"), ("sideSd", "18"), ("short", "0.5"), ("roll", "31, 31, 31"), ("3wood", "245, 10, 15"), ("5iron", "200, 9, 11") })
+                Assert.Null(sheet["player.normal." + id].TrySet(value, DateTime.UtcNow));
+            var d = StrategySheetBuilder.Build(FixtureInput(c) with
+            {
+                MaxDecisions = 20, Sheet = sheet, HoleAt = _ => new StrategyHole { Model = c.Hole, Context = c, Sheet = sheet, Ground = c.Ground },
+            });
             var why = string.Join(" | ", d.Decisions.Select(x => $"{x.Kind} {x.Stake:0.00}: {x.Text}"));
             var carry = d.Decisions.FirstOrDefault(x => x.Kind == DecisionKind.Carry);
             Assert.True(carry is not null && carry.Text.StartsWith("Power carries the bunker") && carry == d.Decisions[0], why);

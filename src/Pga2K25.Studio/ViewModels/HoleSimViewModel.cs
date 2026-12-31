@@ -298,6 +298,10 @@ public partial class HoleSimViewModel : ObservableObject
     {
         _player = id;
         PlayerButtons[0].IsSelected = id == "power"; PlayerButtons[1].IsSelected = id != "power";
+        // Approaches, the approach map and second shots are the player's own too.
+        _approachCancel?.Cancel(); ApproachBusy = false; HasApproach = false;
+        _secondCancel?.Cancel(); SecondBusy = false; HasSecond = false;
+        if (_model is not null) RefreshShotSteps();
         ClearResults();
         UpdateContext();
     }

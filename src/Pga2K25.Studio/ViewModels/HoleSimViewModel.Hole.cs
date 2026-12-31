@@ -39,7 +39,7 @@ public partial class HoleSimViewModel
     /// <summary>The plan for a play-out on this hole: the shared shot context (fitted golfer), the bar's player and the drive aim.</summary>
     static HolePlan PlanFor(ShotContext ctx, AssumptionSheet sheet, string playerId, double driveAim, TerrainUse? terrain) => new()
     {
-        Context = ctx, Player = sheet.Profile(playerId), Reach = sheet.Reach(playerId), DriveAim = driveAim, Terrain = terrain,
+        Context = ctx.ForPlayer(sheet, playerId), Player = sheet.Profile(playerId), Reach = sheet.Reach(playerId), DriveAim = driveAim, Terrain = terrain,
     };
 
     /// <summary>The drive aim: the Drive tab's best line when it ran for this player and pin, else a quick sweep.</summary>

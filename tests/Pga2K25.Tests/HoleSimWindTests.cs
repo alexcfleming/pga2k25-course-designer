@@ -176,7 +176,8 @@ public class HoleSimWindTests
         var e = sheet.WindEffect();
         Assert.Equal(0.01, e.HeadPerMph, 9);
         Assert.Equal(0.005, e.TailPerMph, 9);
-        Assert.Equal(0.005, e.CrossPerMph, 9);
+        Assert.Equal(0.0054, e.CrossPerMph, 9);        // the driver
+        Assert.Equal(0.0085, e.ClubCrossPerMph!.Value, 9);
         Assert.Equal(0.25, e.JudgeSd, 9);
         Assert.All(sheet.Rows.Where(r => r.Group == "Wind"), r => Assert.True(r.IsPlaceholder));
         Assert.DoesNotContain(sheet.PlaceholdersFor("power", false), r => r.Group == "Wind");

@@ -45,12 +45,12 @@ The set-up chip returns to the Set up step last used.
   `SG = E(tee, distance to pin) − E(finish lie, distance to pin) − 1 − penalty`
 
   Distance is straight-line to the pin, in yards (feet on the green). Results show the share of finishes by surface, yards left, SG with a 95% band, expected strokes for the hole (E(tee) − SG) and the share of finishes outside the baseline's rows.
-  **See drives in 3D** (new in 4.6) goes to the terrain map with its 3D view on, stands raised behind the tee and replays the best line's kept drives (up to 400): each flight from the tee to its landing, its roll, and a dot where it stops, coloured by the ground it stopped on. The words beside it (the line, fairway share, yards left, strokes gained) are the run's own. **Replay**, **From behind the tee** and **Clear** sit in the 3D view's top-left box; Esc clears too. The flights are drawn as plain arcs from carry alone (no launch, spin or real ball flight), and the drives are the ones the run used, so they carry its placeholder physics. `DriveShots3D` builds the data.
+  **See drives in 3D** (new in 4.6) goes to the terrain map with its 3D view on, stands raised behind the tee and replays the best line's kept drives (up to 400): each flight from the tee to its landing, its roll, and a dot where it stops, coloured by the ground it stopped on. The words beside it (the line, fairway share, yards left, strokes gained) are the run's own. **Replay**, **From behind the tee** and **Clear** sit in the 3D view's top-left box; Esc clears too. The flights are drawn at the height and on the curve the simulator checks against trees (`FlightShape`: every full shot peaks about 92 ft up, 63% of the way there), and the drives are the ones the run used, so they carry its placeholder physics. `DriveShots3D` builds the data.
 - **Second shot** (Stage 4d, par 5s only). On a par 5: go for the green or lay up. From where the best line's drives typically finish (once Drive has run) or from yards and side, for the player in the bar with its longest fairway club, and optionally with wider spreads. It gives the verdict and by how much, going for it (or the longest club at the green when it's out of reach) against the best lay-up, and the best lay-up for each distance left. The map colours every lay-up target against going for it.
 - **Approach: Play a shot** (Stage 4b; on a par 3, **Tee shot**). Shots at the green, 600 of them, from a spot you pick to an aim you pick:
   - **From**: yards to the pin and yards right or left of the line of play; on a par 4 or 5, where the best line's drives typically finish (the median of its fairway finishes, once Drive has run); on a par 3, the tee.
   - **Aim**: the best aim (25 tried on a 3-yd grid round the pin, the same shots for each), the pin, the green's centre, an aim distance straight at the pin, or a point so many yards right or left and beyond or short of the pin.
-  - **Spreads**: 1 is the golfer fitted to the anchors; 1.5 tries the hole for a weaker player.
+  - **Spreads**: 1 is the bar's player as they are ([The two players](#the-two-players)); 1.5 tries the hole for a weaker one.
 
   It shows where the shots finish (on the green or not), the share that hold the green, their average distance from the hole, where the misses go, bunker, water and scrub, the expected strokes to hole out and the strokes gained for the shot against the baseline from that lie and distance, with the best aims when it searched. A card underneath shows the fitted golfer against every anchor.
 - **Approach: Map** (Stage 4c). For the chosen pin, built in the background when the pin is opened (a few seconds) and kept until the green, the terrain or the assumptions change:
@@ -179,6 +179,32 @@ Hole 12's replay green sheds most shots (30% of it is too steep to hold a ball) 
 
 `pga2k25 holesim <file.course> --hole 8 --approach --from 153[,side] --aim best|pin|centre|right,long [--aim-distance 150] [--approach-png file.png]` prints the golfer fit and the run; `--from tee` plays a par 3 tee shot.
 
+### The two players
+
+Power Drive and Normal differ on every shot but the putts, not only off the tee (`ShotContext.ForPlayer`):
+
+- **Power Drive** is the golfer fitted to the anchors above, with its own drive (320 yds carry) and reach.
+- **Normal** is a good amateur who scores 70 to 83. It has its own bag (`ClubBag.Normal`: driver 260 yds carry, 7-iron 172, pitching wedge 135), its own reach (250 yds) and its own misses on every club (`MissPattern`), and putts like the fitted golfer.
+
+Normal's misses are given as outer edges at each carry: how far left and right, short and long almost every swing stays inside. They fall short far more than long, so a shot is drawn from two half bell curves that meet at the target (`SplitMiss`). The edges are 2.5 spreads out up to 135 yds, easing to 1.8 at 260. The rough widens them by 1.2; under 88 yds they blend into the fitted golfer's chips and pitches, 2.3 times as wide.
+
+Those numbers were set against Broadie's 2008 study of real shots. On the calibration hole:
+
+| Golfers who score 70 to 83 | Broadie | Normal |
+| --- | --- | --- |
+| Greens hit, 125 yds, fairway | 63% | 64% |
+| Greens hit, 125 yds, rough | 53% | 53% |
+| Median miss, 125 yds, fairway / rough | 8.7% / 10.4% | 7.5% / 9.8% |
+| Median miss, 40 yds, fairway / rough | 13.8% / 15.4% | 12.8% / 15.4% |
+
+(Broadie's rows cover 100 to 150 and 20 to 60 yds.) Before this, Normal hit the fitted golfer's irons: 88% of greens from 125 yds.
+
+- **Roll by club.** Every tee club used to run 31 yds on a plain fairway, a 5-iron as far as a driver. Now Power Drive's roll 31, 24 and 15 yds (driver, 3-wood, 5-iron) and Normal's 21, 16 and 10. The hop and the run both shrink by the same share.
+- **One bag.** The Shot variety card and the playthrough's club names read the same `ClubBag`. Power Drive's two lay-up clubs off the tee still go further in the simulator (309 and 245 yds in all) than the bag says (290 and 228): neither is measured.
+- **Your own numbers.** A value you typed stays. A default you had only confirmed as it stood gives way to a newer default.
+
+All of it is PLACEHOLDER until measured in the game: the `player.normal.*` and `player.*.roll` rows of the **Player** group.
+
 ## Approach maps (Stage 4c)
 
 - **Every pin side by side.** Shots › Approach › Map opens with a column per pin. At the top of each is the pin's card as the [strategy sheet](strategy-sheet.md) draws it: the green turned so play runs left to right, a spoke for each direction in coloured against the best, and the sentence saying where to come in from and what the wrong side costs (`PinAngles`, shared with the sheet). Below it is the pin's heat map, then its best spot and what that's worth. The heat maps share one frame round every pin's spots (`HoleMapRenderer.CommonHeatFrame`), and the columns one width, so the maps are the same size with their yard lines level and a spot sits at the same height in every column. **Open details** shows that pin's heat map, tables, leave map and ideal angle below, as before. One background job builds every pin, the open pin first, and the columns fill in as each finishes; only the pins opened in detail go into the session record. On a par 3 the columns show the card, drawn from the tee shots, and the best tee aim, with no heat map. The cards use the angles this step plays (every 15° out to 75°), so a pin can read differently from its strategy sheet card, which uses the sheet's own settings.
@@ -210,7 +236,7 @@ Hole 3 is the par 3 test green for now: its cup slopes are all under 1.2%, again
 
   Every option is played with the same shots (150 each, the best go aim and the best five lay-ups again on fresh shots).
 - **Valued by the shot it leaves.** A finish is worth the putting map on the green, the short-game map round it, the approach heat map's value for that spot (its own best third shot) on the fairway, rough and bunkers, and the baseline anywhere else, with water's penalty. So a lay-up wins only if the third shot it leaves, misses included, beats going for it.
-- **The longest club** is a new Player row for each player: Power Drive 265 yds and Normal 240, carry and roll, both PLACEHOLDER until set from the game's club distances. The golfer fitted to the anchors only reaches about 230 yds, which is right for matching the anchors but too short for a par 5 second shot, so the player's own club decides reach here. The spreads stay the fitted golfer's.
+- **The longest club** is a new Player row for each player: Power Drive 265 yds and Normal 250 (a 3-wood; 240 before), carry and roll, both PLACEHOLDER until set from the game's club distances. The golfer fitted to the anchors only reaches about 230 yds, which is right for matching the anchors but too short for a par 5 second shot, so the player's own club decides reach here. The spreads are the player's own ([The two players](#the-two-players)).
 - **Checked on a test hole:** with nothing round the green it goes for it; with water round the sides and back and wider spreads (×1.5) it lays up, because the go shots find the water and the lay-up doesn't.
 
 Figures on Pilolcura (green contours unverified, flat outside the green), from the best drive's typical finish:
@@ -288,7 +314,8 @@ The rose is the Place card's (`Place.json`): the real hourly record for a real p
 |---|---|---|
 | Head wind: carry lost | 1 % per mph | a 10 mph head wind takes 10 % off the carry |
 | Tail wind: carry gained | 0.5 % per mph | a tail wind helps half as much |
-| Cross wind: drift | 0.5 % per mph | a 10 mph cross wind drifts a 280-yd drive about 14 yds |
+| Cross wind: drift, driver | 0.54 % per mph | a 10 mph cross wind drifts a 260-yd drive about 14 yds |
+| Cross wind: drift, every other club | 0.85 % per mph | the same wind drifts a 172-yd 7-iron about 15 yds: more for its length |
 | Golfer misjudges the wind by | 25 % of its effect (SD) | for every shot except the drive |
 | Wind curve: power, rates hold at | 1.3, 10 mph | the rates above hold at 10 mph; the effect grows as the wind's speed to the power 1.3, so 20 mph does more than twice 10 mph (5.1) |
 | Short shots feel less wind | under 100 yds, 60 % at 0 yds | short shots fly lower, where the wind is weaker (5.1) |
@@ -308,7 +335,7 @@ On Cassimbo hole 3 from T4 (Power Drive, flat ground, Sagan-Khushun's rose as a 
 **Shots › Lines** grades the hole's strategy in strokes: how many plays are worth taking from a spot, and whether the hole has a single ideal line.
 
 - **What it tries.**
-  - On a par 4 or 5, **Tee shot** tries the driver (the bar's player), then 3-wood and 5-iron lay-ups across the aim sweep. Lay-ups play like drives: same roll rules, the club's own carry and spreads.
+  - On a par 4 or 5, **Tee shot** tries the driver (the bar's player), then 3-wood and 5-iron lay-ups across the aim sweep. Lay-ups play like drives, with the club's own carry, spreads and roll.
   - **Approach** tries a 9 × 9 grid of aims, 5 yds apart round the pin, from a spot on the line of play the yards you type from the pin.
   - On a par 3 the tee shot is graded as an approach from the tee.
 - **Cost and bands.** Each play's cost is its expected strokes less the best play's. The bands are Best (≤ 0.03), Good (≤ 0.15, a real alternative), Questionable (≤ 0.30), Costly (≤ 0.60) and Big mistake.
@@ -324,7 +351,7 @@ On Cassimbo hole 3 from T4 (Power Drive, flat ground, Sagan-Khushun's rose as a 
 - **Wind sweep** repeats the bar's pin with the game's wind at H blowing toward each of its eight directions.
 - When the best play is at the edge of the aims tried, the note says the true best may lie further out.
 - A single ideal line goes in the session record as a finding to check in playtest.
-- **Assumption rows.** The 3-wood and 5-iron use the **Power Drive / Normal: 3-wood (5-iron) off the tee** Player rows: carry, carry spread and side spread, PLACEHOLDER until measured. The driver keeps the player's own rows. Line grading doesn't change any other step.
+- **Assumption rows.** The 3-wood and 5-iron use the **Power Drive / Normal: 3-wood (5-iron) off the tee** Player rows: carry, carry spread and side spread, PLACEHOLDER until measured. The **roll after a tee shot** row gives the driver, 3-wood and 5-iron each their own roll. The driver keeps the player's own rows. Line grading doesn't change any other step.
 
 On Cassimbo hole 3 from T4 (Power Drive, flat ground, placeholder physics), priced by the drive only as before 5.3:
 - **In calm:** one driver line, aims 40 yds left to 5 right of the marker. The next play costs 0.16, so it isn't flagged.

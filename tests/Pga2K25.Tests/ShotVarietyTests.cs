@@ -42,7 +42,7 @@ public class ShotVarietyTests
         var power = ShotVariety.Play(hole, VarietyGolfer.Power, 0, Flat);
         var normal = ShotVariety.Play(hole, VarietyGolfer.Normal, 0, Flat);
         Assert.Equal(("Dr", 75, VarietyGolfer.PartWedge), (power.Tee, power.Approach, power.Into));   // 420 − 345, under a full lob wedge
-        Assert.Equal(("Dr", 130, "PW"), (normal.Tee, normal.Approach, normal.Into));
+        Assert.Equal(("Dr", 139, "PW"), (normal.Tee, normal.Approach, normal.Into));
         Assert.False(power.ClubbedDown);
     }
 
@@ -65,10 +65,10 @@ public class ShotVarietyTests
         Assert.True(power.ReachedInTwo);
         Assert.Null(power.Layup);
         Assert.Equal((255, "3H"), (power.Approach, power.Into));
-        var normal = ShotVariety.Play(hole, VarietyGolfer.Normal, 0, Flat);  // 310 left: lay up, a full sand wedge in
+        var normal = ShotVariety.Play(hole, VarietyGolfer.Normal, 0, Flat);  // 319 left: lay up, a full sand wedge in
         Assert.False(normal.ReachedInTwo);
-        Assert.Equal((100, "SW"), (normal.Approach, normal.Into));
-        Assert.Equal("3H", normal.Layup);                                     // 210 to leave 100
+        Assert.Equal((106, "SW"), (normal.Approach, normal.Into));
+        Assert.Equal("4i", normal.Layup);                                     // 213 to leave 106
     }
 
     [Fact]

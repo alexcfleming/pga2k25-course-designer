@@ -68,7 +68,7 @@ public partial class HoleSimViewModel
         foreach (var p in _model.Pins) { int n = p.Number; MapPinButtons.Add(new TabViewModel($"Pin {n}  {p.Where}", n == _mapPin, () => SelectMapPin(n))); }
         IsPar3Map = _model.Par == 3;
         MapTitle = (IsPar3Map ? $"Hole {_model.Number} (par 3): tee shots and where to leave them" : $"Hole {_model.Number} (par {_model.Par}): where to approach from") + WindTitle();
-        if (ShotKey() != _pinMapsKey) { _pinMaps.Clear(); _loggedMapPins.Clear(); _pinMapsKey = ShotKey(); }
+        if (MapsKey(ShotKey()) != _pinMapsKey) { _pinMaps.Clear(); _loggedMapPins.Clear(); _pinMapsKey = MapsKey(ShotKey()); }
         RefreshColumns();
         if (_pinMaps.TryGetValue(_mapPin, out var maps)) { ShowPinMaps(maps); LogMapsOnce(_mapPin, maps); }
         if (_model.Pins.Any(p => !_pinMaps.ContainsKey(p.Number))) BuildPinMaps(_mapPin);
@@ -103,7 +103,7 @@ public partial class HoleSimViewModel
         if (MapBusy && _pinMapCancel is { IsCancellationRequested: false }) return;
         if (_greenSurface is null) { MapStatus = "The green is still building; open the step again in a moment."; return; }
         var m = _model; var green = _greenSurface; var fairway = CurrentTerrain()?.Model; var sheet = _sheet; double stimp = StimpNow;
-        string key = ShotKey(); var wind = HoleWindFor(m);
+        string key = ShotKey(), mapsKey = MapsKey(key), playerId = _player; var wind = HoleWindFor(m);
         if (key != _shotKey) { _shotContext = null; _shotKey = key; }
         var baseCtx = _shotContext; var putts = _puttingMaps.ToList();
         var course = _course; var layers = _layers; var water = _water; string outputDir = _outputDir;
@@ -124,9 +124,10 @@ public partial class HoleSimViewModel
                     (ctx, fit) = ApproachSetup.Build(m, green, fairway, sheet, TableBaseline.LoadShipped(sheet.BaselineId), stimp, FitCacheFolder, progress, cancel.Token, wind);
                     foreach (var (k, v) in putts) ctx.PuttingMaps[k] = v;
                 }
+                var mine = ctx.ForPlayer(sheet, playerId);
                 // The columns: one frame round every pin's spots, so the heat maps share a scale, and the hole as the
                 // strategy sheet draws it for the pin cards (play left to right).
-                var frame = m.Par == 3 ? null : HoleMapRenderer.CommonHeatFrame(pins.SelectMany(p => ApproachMaps.Spots(m, p, ctx.Golfer.MaxCarry)), green, ColumnWidth);
+                var frame = m.Par == 3 ? null : HoleMapRenderer.CommonHeatFrame(pins.SelectMany(p => ApproachMaps.Spots(m, p, mine.Golfer.MaxCarry)), green, ColumnWidth);
                 HoleAnalysis? analysis = null;
                 if (course is not null && layers is not null)
                     try { analysis = HoleAnalysis.Analyze(course, layers, course.Holes.First(x => x.Number == m.Number), new YardageOptions { Holes = CourseHolesFile.Load(outputDir) }, StrategySheetRenderer.MapAspect, water); }
@@ -137,12 +138,12 @@ public partial class HoleSimViewModel
                     int want = Volatile.Read(ref _mapWanted);
                     int next = !done.Contains(want) && pins.Contains(want) ? want : pins.FirstOrDefault(p => !done.Contains(p));
                     if (next == 0) break;
-                    var maps = ComputePinMaps(m, ctx, green, next, frame, analysis, report, cancel.Token);
+                    var maps = ComputePinMaps(m, mine, green, next, frame, analysis, report, cancel.Token);
                     done.Add(next);
                     Dispatcher.UIThread.Post(() =>
                     {
                         if (cancel.IsCancellationRequested || !ReferenceEquals(m, _model)) return;
-                        if (key != ShotKey())
+                        if (mapsKey != MapsKey(ShotKey()))
                         {
                             // The setup changed while this built (the terrain switched on, say): build again for the
                             // setup as it is now, rather than dropping the result and leaving the step busy.
@@ -151,7 +152,7 @@ public partial class HoleSimViewModel
                             return;
                         }
                         _shotContext = ctx; _shotKey = key; _golferFit = fit;
-                        _pinMapsKey = key; _pinMaps[next] = maps;
+                        _pinMapsKey = mapsKey; _pinMaps[next] = maps;
                         if (next == _mapPin) { ShowPinMaps(maps); LogMapsOnce(next, maps); }
                         RefreshColumns();
                     });

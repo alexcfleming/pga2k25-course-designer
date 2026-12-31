@@ -164,6 +164,9 @@ public partial class HoleSimViewModel
         ApproachFromText = ApproachFrom().Text;
     }
 
+    /// <summary>The approach maps' key: the shot setup and whose shots they are (the shared context keeps both players').</summary>
+    string MapsKey(string shotKey) => $"{shotKey}|{_player}|{_sheet.GolferKey(_player)}";
+
     string ShotKey() => FormattableString.Invariant(
         $"{_greenSurface?.TerrainId}|{_greenSurface?.SquareYards}|{CurrentTerrain()?.Model.Id}|{StimpNow:F2}|{_sheet.BaselineId}|{_sheet.Putting()}|{_sheet.ShotRules()}|{_sheet.GolferStart()}|{string.Join(",", _sheet.GroundRules(GreenFriction, _model).ByGround.Select(kv => $"{kv.Key}:{kv.Value}"))}|{_sheet.Flight()}|{_sheet.Lies()}|{WindKey()}");
 
@@ -184,6 +187,7 @@ public partial class HoleSimViewModel
         if (from is null) { ApproachStatus = fromText; return; }
         double skill = Num(SkillText) is { } sk && sk > 0.2 && sk < 5 ? sk : 1;
         var m = _model; int pin = _approachPin; var pinAt = m.Pins[pin - 1].Frame;
+        string playerId = _player;
         string aimMode = _aimMode; double aimDist = Num(AimDistanceText) ?? pinAt.DistanceTo(from.Value);
         double aimRight = Num(AimRightText) ?? 0, aimLong = Num(AimLongText) ?? 0;
         var green = _greenSurface; var fairway = CurrentTerrain()?.Model; var sheet = _sheet; double stimp = StimpNow;
@@ -207,7 +211,8 @@ public partial class HoleSimViewModel
                     (ctx, fit) = ApproachSetup.Build(m, green, fairway, sheet, baseline, stimp, FitCacheFolder, progress, cancel.Token, wind);
                     foreach (var (k, v) in maps) ctx.PuttingMaps[k] = v;
                 }
-                var run = Math.Abs(skill - 1) < 1e-9 ? ctx : ctx.WithGolfer(ctx.Golfer with { Skill = skill });
+                var mine = ctx.ForPlayer(sheet, playerId);
+                var run = Math.Abs(skill - 1) < 1e-9 ? mine : mine.WithGolfer(mine.Golfer with { Skill = skill });
                 if (!run.ShortMaps.ContainsKey(pin)) ((IProgress<string>)progress).Report($"Building the short game round pin {pin} (chips from every spot within {ShortGameMap.Reach} yds)…");
                 run.ShortMap(pin);
                 cancel.Token.ThrowIfCancellationRequested();
@@ -310,7 +315,7 @@ public partial class HoleSimViewModel
             foreach (var row in fit.Rows) GolferRows.Add(new CalibrationRowViewModel(row));
             var worst = fit.Rows.OrderByDescending(x => Math.Abs(x.Error)).First();
             GolferTitle = $"Golfer fitted to {fit.BaselineId}: within {fit.RmsError:0.00} strokes of the {fit.Rows.Count} anchors off the green on average (RMS); the worst is {worst.Lie.ToString().ToLowerInvariant()} at {worst.Yards:0} yds, {worst.Error:+0.00;-0.00;0.00}.";
-            GolferDetail = $"Spread {golfer.DistPct:P1} of the shot long and short, {golfer.SidePct:P1} side to side, growing {golfer.LongGrowth:0.00} per 100 yds past 150, plus {golfer.FloorYds:0.0} yds on every shot. "
+            GolferDetail = golfer.MissText() ?? $"Spread {golfer.DistPct:P1} of the shot long and short, {golfer.SidePct:P1} side to side, growing {golfer.LongGrowth:0.00} per 100 yds past 150, plus {golfer.FloorYds:0.0} yds on every shot. "
                 + $"Rough ×{golfer.RoughMult:0.00}, sand ×{golfer.SandMult:0.00}, scrub (recovery) ×{golfer.RecoveryMult:0.00}, tee ×{golfer.TeeMult:0.00}. Longest shot {golfer.MaxCarry:0} yds, out of scrub {golfer.RecoveryCarry:0}.";
         }
         var ph = _sheet.Rows.Where(x => x.IsPlaceholder && x.Group is "Approach" or "Greens" or "Ground" or "Scoring" && !x.Id.StartsWith("ground.landingSpeed")).Select(x => x.Label).ToList();

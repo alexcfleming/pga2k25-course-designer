@@ -140,7 +140,11 @@ public partial class HoleSimViewModel
                     return LineGrading.Approach(wc, s.From, pin, s.Tee, condition, cancel: cancel.Token);
                 }
                 ShotContext? ctx = null; GolferFit? fit = _golferFit;
-                if (shot == "approach" || pricing == LinePricing.ThroughHole) (ctx, fit) = ContextNow(m, green, terrain?.Model, sheet, stimp, baseCtx, putts, progress, cancel.Token, wind);
+                if (shot == "approach" || pricing == LinePricing.ThroughHole)
+                {
+                    (ctx, fit) = ContextNow(m, green, terrain?.Model, sheet, stimp, baseCtx, putts, progress, cancel.Token, wind);
+                    ctx = ctx.ForPlayer(sheet, playerId);
+                }
                 if (!sweep)
                 {
                     var grades = new Dictionary<int, LineGrade>();
@@ -156,7 +160,7 @@ public partial class HoleSimViewModel
                     Dispatcher.UIThread.Post(() =>
                     {
                         if (cancel.IsCancellationRequested || !ReferenceEquals(m, _model)) return;
-                        if (ctx is not null && key == _shotKey) _shotContext = ctx;
+                        if (ctx is not null && key == _shotKey) _shotContext = ctx.Fitted;
                         if (fit is not null) _golferFit = fit;
                         LinesBusy = false; LinesStatus = "";
                         _lineGrades = grades;
@@ -175,7 +179,7 @@ public partial class HoleSimViewModel
                     Dispatcher.UIThread.Post(() =>
                     {
                         if (cancel.IsCancellationRequested || !ReferenceEquals(m, _model)) return;
-                        if (ctx is not null && key == _shotKey) _shotContext = ctx;
+                        if (ctx is not null && key == _shotKey) _shotContext = ctx.Fitted;
                         LinesBusy = false; LinesStatus = "";
                         ShowLineWind(rows, barPin, h, shot == "tee");
                     });

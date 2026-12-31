@@ -11,8 +11,8 @@ One sheet, `<course> - Course Difficulty` (PNG and PDF, 17 × 11.6 in like the c
 Every hole with a tee, a route and a pin, from the back tee, for **Power Drive** and **Normal**, every pin played 600 times (`HolePlay.Play`). Every hole is played the same way, as `holesim --whole` does:
 
 - the green is the replayed ground smoothed outside greens (`ReplayTerrain.Smoothed`, the green step's surface), and outside it the ground is flat;
-- the golfer is fitted to the baseline's anchors (cached in AppData, as in the simulator);
-- par 4s and 5s drive at the best line from a quick sweep (400 drives an aim); par 3s use the simulator's par 3 tee shot, which is the same for both players.
+- Power Drive is the golfer fitted to the baseline's anchors (cached in AppData, as in the simulator); Normal is a good amateur who scores 70 to 83, with its own clubs and misses on every shot ([The two players](hole-simulator.md#the-two-players));
+- par 4s and 5s drive at the best line from a quick sweep (400 drives an aim); par 3s use the simulator's par 3 tee shot, each player with their own misses.
 
 No hole's live checks or terrain gate are used, so every hole stands on the same footing. A green the replay makes too steep (over 25 % of it can't hold a stopped ball) gets a hollow ring: the game levels greens, so the replay is probably wrong there and the hole may read harder than it plays.
 

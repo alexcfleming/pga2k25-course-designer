@@ -58,9 +58,11 @@ public sealed class StrategyHole
 
     readonly ConcurrentDictionary<string, ShotContext> _byWind = new();
 
-    /// <summary>The shot context in a wind, built once per wind (heat maps fill in as pins are graded).</summary>
-    public ShotContext In(StrategyCondition c) => c.Wind.IsCalm && Context.Wind.IsCalm ? Context
-        : _byWind.GetOrAdd(c.WindKey, _ => Context.WithWind(new ShotWind(c.Wind, Model.Frame, Sheet.WindEffect())));
+    /// <summary>The shot context for a condition's player in its wind, built once for each (heat maps fill in as pins are graded).</summary>
+    public ShotContext In(StrategyCondition c) => InWind(c).ForPlayer(Sheet, c.PlayerId);
+
+    ShotContext InWind(StrategyCondition c) => c.Wind.IsCalm && Context.Wind.IsCalm ? Context.Fitted
+        : _byWind.GetOrAdd(c.WindKey, _ => Context.Fitted.WithWind(new ShotWind(c.Wind, Model.Frame, Sheet.WindEffect())));
 }
 
 /// <summary>

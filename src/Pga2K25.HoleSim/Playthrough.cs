@@ -55,6 +55,16 @@ public static class FlightShape
 
     public static double ApexMetres(double carryYards) => Lookup(TableApex, Math.Max(0, carryYards));
 
+    /// <summary>
+    /// The heights and flight curves for the 3D page's drawn shots: peak height (m) against carry (yds), and the pitch
+    /// and full curves with the carries they hold at. The page then draws the same flight the tree check uses.
+    /// </summary>
+    public static string Json { get; } = JsonSerializer.Serialize(new
+    {
+        yards = TableYards, apex = TableApex, pitchYards = PitchYards, fullYards = FullShotYards,
+        pitch = PitchCurve.SelectMany(p => p), full = FullCurve.SelectMany(p => p),
+    });
+
     public static double HangSeconds(double carryYards) => carryYards <= 0 ? 0 : Lookup(TableHang, carryYards);
 
     /// <summary>Height at a share of the carry, as a share of the peak: the same path as <see cref="Curve"/>.</summary>
@@ -140,6 +150,7 @@ public static class Playthrough
             var s = ShotEngine.Shoot(c, from, aim, pin, 0, 0, fromTee, value: false);
             return (s.Landing, s.Finish, s.Stop);
         }
+        string ClubFor(double carry) => ClubBag.NameFor(carry, cell.Condition.PlayerId);
         LineCandidate BestOf(LineGrade g) => g.Lines.Count > 0 ? g.Lines[0].Best : g.Candidates.MinBy(x => x.Expected)!;
         LineGrade ApproachFrom(FramePoint from) => LineGrading.Approach(c, from, pin, fromTee: false, cond, cancel: cancel);
         double GreenHop() => Math.Min(0.6, c.Ground.For(Ground.Green).HopMetres);
@@ -243,13 +254,6 @@ public static class Playthrough
     static string AimText(FramePoint o) =>
         o.Lat == 0 && o.Along == 0 ? "at the pin"
         : string.Join(", ", new[] { o.Lat == 0 ? null : $"{Math.Abs(o.Lat):0} yds {(o.Lat > 0 ? "right" : "left")}", o.Along == 0 ? null : $"{Math.Abs(o.Along):0} yds {(o.Along > 0 ? "long" : "short")}" }.OfType<string>()) + " of the pin";
-
-    /// <summary>A club name for a carry, for the picture's readout only (the approach model has no clubs; PLACEHOLDER gaps).</summary>
-    public static string ClubFor(double carryYards) => carryYards switch
-    {
-        >= 250 => "Driver", >= 225 => "3-wood", >= 205 => "5-wood", >= 190 => "4-iron", >= 178 => "5-iron", >= 166 => "6-iron",
-        >= 154 => "7-iron", >= 142 => "8-iron", >= 130 => "9-iron", >= 115 => "Pitching wedge", >= 95 => "Gap wedge", >= 60 => "Sand wedge", _ => "Lob wedge",
-    };
 
     /// <summary>The plan for the 3D page, in world metres (game X and Z), with the ground names the page shows.</summary>
     public static string Json(PlaythroughPlan p, string course)
