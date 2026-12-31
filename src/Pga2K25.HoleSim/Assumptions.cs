@@ -132,6 +132,9 @@ public sealed class AssumptionSheet
             DateTime? at = DateTime.TryParse((string?)p["confirmedAt"], Inv, DateTimeStyles.RoundtripKind, out var d) ? d : null;
             r.PriorConfirmed = at;
             if (value is null || value == r.DefaultValue || r.Kind == RowKind.Text) continue;
+            // A default confirmed as it stood was never your number: a newer default replaces it. So is a list that no longer fits its row.
+            if ((string?)p["source"] == AssumptionRow.Tag(SourceTag.Placeholder)) continue;
+            if (r.Kind == RowKind.Numbers && value.Count(c => c == ',') != r.DefaultValue.Count(c => c == ',')) continue;
             if (r.Kind == RowKind.Choice && !r.Options.Contains(value)) continue;
             r.Value = value;
             r.Source = SourceTag.Prior;
@@ -210,7 +213,7 @@ public sealed class AssumptionSheet
     /// </summary>
     public IReadOnlyList<AssumptionRow> PlaceholdersFor(string playerId, bool terrain, bool wind = false) => Rows.Where(r =>
         r.IsPlaceholder
-        && (r.Group == "Player" ? r.Id.StartsWith($"player.{playerId}.") && !r.Id.EndsWith("3wood") && !r.Id.EndsWith("5iron") : r.Group is "Ground" or "Scoring" || (wind && r.Group == "Wind" && r.Id != "wind.judge" && r.Id != "wind.readings"))
+        && (r.Group == "Player" ? r.Id.StartsWith($"player.{playerId}.") && !r.Id.EndsWith("3wood") && !r.Id.EndsWith("5iron") && !r.Id.Contains(".bag.") : r.Group is "Ground" or "Scoring" || (wind && r.Group == "Wind" && r.Id != "wind.judge" && r.Id != "wind.readings"))
         && (terrain || !TerrainOnly.Contains(r.Id))).ToList();
 
     // Typed views for the engine.
@@ -237,16 +240,54 @@ public sealed class AssumptionSheet
 
     public PlayerProfile Profile(string id) => id switch
     {
-        "power" => new PlayerProfile("power", "Power Drive", this["player.power.carry"].Number, this["player.power.carrySd"].Number, this["player.power.sideSd"].Number),
-        _ => new PlayerProfile("normal", "Normal", this["player.normal.carry"].Number, this["player.normal.carrySd"].Number, this["player.normal.sideSd"].Number),
+        "power" => new PlayerProfile("power", "Power Drive", this["player.power.carry"].Number, this["player.power.carrySd"].Number, this["player.power.sideSd"].Number)
+            { RollShare = RollShare("power", 0) },
+        _ => new PlayerProfile("normal", "Normal", this["player.normal.carry"].Number, this["player.normal.carrySd"].Number, this["player.normal.sideSd"].Number)
+            { RollShare = RollShare("normal", 0), ShortShare = this["player.normal.short"].Number },
     };
+
+    /// <summary>
+    /// A tee club's roll (the roll rows: driver, 3-wood, 5-iron, in yards on a plain flat fairway) as a share of what the
+    /// shipped ground rows give a ball at the driver landing speed. Editing the ground rows still moves every club.
+    /// </summary>
+    double RollShare(string playerId, int club)
+    {
+        double[] f = this["ground.fairway"].DefaultValue.Split(',').Select(v => double.Parse(v, Inv)).ToArray();
+        double v = double.Parse(this["ground.landingSpeed"].DefaultValue, Inv) * f[2];
+        double plain = Math.Round((f[1] + v * v / (2 * f[0] * GreenPhysics.Gravity)) / HoleFrame.Yard);   // 31 yds
+        return Math.Max(0, this[$"player.{playerId}.roll"].Numbers[club]) / plain;
+    }
+
+    /// <summary>
+    /// The golfer who plays a player's shots after the tee: Power Drive is the golfer fitted to the baseline; Normal keeps
+    /// its putting and recovery play but has its own misses for every club, its own rough and its own reach.
+    /// </summary>
+    public GolferParams GolferFor(string playerId, GolferParams fitted)
+    {
+        if (playerId == "power") return fitted;
+        double[] Row(string id) => this["player.normal.bag." + id].Numbers;
+        var edge = Row("edge"); var chips = Row("chips");
+        return fitted with
+        {
+            MaxCarry = Reach(playerId), RoughMult = this["player.normal.bag.rough"].Number,
+            Misses = new MissPattern(Row("carry"), Row("side"), Row("short"), Row("long"), edge[0], edge[1], edge[2], chips[0], chips[1]),
+        };
+    }
+
+    /// <summary>The rows <see cref="GolferFor"/> reads, as text: contexts built for a player are kept by it.</summary>
+    public string GolferKey(string playerId) => playerId == "power" ? "power"
+        : string.Join("|", Rows.Where(r => r.Id.StartsWith("player.normal.bag.") || r.Id == "player.normal.reach").Select(r => r.Value));
 
     /// <summary>The clubs line grading tries from the tee: the player's driver, then the 3-wood and 5-iron lay-ups (placeholder rows).</summary>
     public IReadOnlyList<(string Club, PlayerProfile Profile)> TeeClubs(string playerId)
     {
         var p = Profile(playerId);
-        PlayerProfile Club(string club) { var v = this[$"player.{p.Id}.{club}"].Numbers; return new PlayerProfile(p.Id, p.Name, v[0], v[1], v[2]); }
-        return [("Driver", p), ("3-wood", Club("3wood")), ("5-iron", Club("5iron"))];
+        PlayerProfile Club(string club, int roll)
+        {
+            var v = this[$"player.{p.Id}.{club}"].Numbers;
+            return p with { Carry = v[0], CarrySd = v[1], SideSd = v[2], RollShare = RollShare(p.Id, roll), Driver = false };
+        }
+        return [("Driver", p), ("3-wood", Club("3wood", 1)), ("5-iron", Club("5iron", 2))];
     }
 
     /// <summary>Ground rules for a run. The green's rolling friction comes from the Stimp reading (<see cref="GreenPhysics"/>).</summary>
@@ -334,7 +375,7 @@ public sealed class AssumptionSheet
         var e = new WindEffect
         {
             HeadPerMph = this["wind.head"].Number / 100, TailPerMph = this["wind.tail"].Number / 100,
-            CrossPerMph = this["wind.cross"].Number / 100, JudgeSd = this["wind.judge"].Number / 100,
+            CrossPerMph = this["wind.cross"].Number / 100, ClubCrossPerMph = this["wind.crossClubs"].Number / 100, JudgeSd = this["wind.judge"].Number / 100,
             Exponent = curve[0], RefMph = curve[1], ShortYards = low[0], ShortShare = low[1],
         };
         return WindFit() is { } fit ? e with { HeadPerMph = fit.HeadPerMph, Exponent = fit.Exponent } : e;

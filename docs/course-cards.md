@@ -62,7 +62,7 @@ On Nodens Estate: 1,170,500 sq ft of fairway (78.3%), 118,400 of green (7.9%) an
 
 Checks that the course asks for different shots into its greens instead of the same club again and again (`ShotVariety`, `CourseCardRenderer.ShotVariety.cs`).
 
-- **Two golfers** (`VarietyGolfer`): Power Drive (320 yd carry, 265 yd longest club off the fairway) from the back tees, and Normal (270 / 240) from one tee forward of the back. The carries and reach are the hole simulator's. Each has a bag of total yards (carry and roll, flat ground) from driver to lob wedge. The bags are **placeholders** for a typical player of each kind: the game's golfers vary too much to model one.
+- **Two golfers** (`VarietyGolfer`): Power Drive (320 yd carry, 265 yd longest club off the fairway) from the back tees, and Normal (260 / 250), a good amateur, from one tee forward of the back. The carries, reach and bags are the hole simulator's (`ClubBag`). Each has a bag of total yards (carry and roll, flat ground) from driver to lob wedge. The bags are **placeholders** for a typical player of each kind: the game's golfers vary too much to model one.
 - **How a hole is played,** from the course file (route, aim points, tee sets, terrain at 2 m):
   - **Par 3:** the tee shot at the hole's yards, played-like for height (1 yd per 3 ft up or down, the simulator's rule).
   - **Par 4 and 5:** driver along the route. Where the route bends 20° or more at the aim point and driver would run more than 20 yds past it, the golfer takes the longest club that stops within 20 yds of it ("off the tee" row).

@@ -11,6 +11,9 @@ namespace Pga2K25.HoleSim;
 /// </summary>
 public static class DriveShots3D
 {
+    /// <summary>How many balls of each following shot are drawn (its pattern and percentages use them all).</summary>
+    public const int NextShown = 160;
+
     /// <summary>Ground colours for the finish dots, by <see cref="Ground"/> value.</summary>
     public static readonly IReadOnlyList<(Ground Ground, string Name, string Colour)> Kinds =
     [
@@ -24,7 +27,8 @@ public static class DriveShots3D
         (Ground.Green, "Green", "#2f9e56"),
     ];
 
-    public static string Json(HoleModel hole, GeometryRunResult run, AimResult? aim = null)
+    /// <param name="next">The shots that follow the drive (<see cref="SpreadShot.AfterDrive"/>), drawn beside it; none = drives only.</param>
+    public static string Json(HoleModel hole, GeometryRunResult run, AimResult? aim = null, IReadOnlyList<SpreadShot>? next = null)
     {
         aim ??= run.Best;
         var f = hole.Frame;
@@ -33,12 +37,24 @@ public static class DriveShots3D
         static string S(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
         var sb = new StringBuilder();
         sb.Append("{\"hole\":").Append(hole.Number);
-        sb.Append(",\"title\":").Append(S($"Hole {hole.Number} · {run.Player.Name} · best line {aim.Aim:+0;-0;0} yds {(aim.Aim >= 0 ? "right" : "left")} of the aim marker"));
-        sb.Append(",\"facts\":").Append(S($"{aim.Share(Ground.Fairway):P0} fairway · {aim.MeanYardsLeft:0} yds left on average · {aim.MeanSg:+0.000;-0.000} strokes gained · {aim.Samples.Count} of {run.Settings.SamplesPerAim:#,0} drives shown"
+        string line = $"best line {aim.Aim:+0;-0;0} yds {(aim.Aim >= 0 ? "right" : "left")} of the aim marker";
+        sb.Append(",\"title\":").Append(S($"Hole {hole.Number} · {run.Player.Name} · {(next is { Count: > 0 } ? "best line and the shot in" : line)}"));
+        sb.Append(",\"facts\":").Append(S((next is { Count: > 0 } ? $"Driver, {(aim.Aim == 0 ? "at" : $"{Math.Abs(aim.Aim):0} yds {(aim.Aim > 0 ? "right" : "left")} of")} the aim marker: " : "") + $"{aim.Share(Ground.Fairway):P0} fairway · {aim.MeanYardsLeft:0} yds left on average · {aim.MeanSg:+0.000;-0.000} strokes gained · {aim.Samples.Count} of {run.Settings.SamplesPerAim:#,0} drives shown"
+            + string.Concat((next ?? []).Select(x => $" · {x.Kind}, {x.Club}: " + (x.Share(Ground.Green) < 0.02 ? $"{x.Share(Ground.Fairway):P0} fairway" : $"{x.Share(Ground.Green):P0} on the green")))
             + (run.Wind.IsCalm ? "" : $" · wind {run.Wind.Label}")));
         sb.Append(",\"tee\":[").Append(N(f.Origin.X)).Append(',').Append(N(f.Origin.Z)).Append(']');
         sb.Append(",\"pin\":[").Append(N(pin.X)).Append(',').Append(N(pin.Z)).Append(']');
         sb.Append(",\"kinds\":[").AppendJoin(',', Kinds.Select(k => $"{{\"name\":{S(k.Name)},\"colour\":{S(k.Colour)}}}")).Append(']');
+        sb.Append(",\"flight\":").Append(FlightShape.Json);
+        // Where each shot lands: half of them, and the outer edge.
+        var zones = new[] { LandingPattern.Of(aim.Samples.Select(s => s.Landing).ToList(), new FramePoint(0, 0)) }.Concat((next ?? []).Select(x => x.Pattern)).OfType<LandingPattern>().Select(z => z.InWorld(f));
+        string Row(IEnumerable<double> v) => "[" + string.Join(',', v.Select(N)) + "]";
+        sb.Append(",\"zones\":[").AppendJoin(',', zones.Select(z => $"{{\"half\":{Row(z.Half)},\"edge\":{Row(z.Edge)}}}")).Append(']');
+        sb.Append(",\"next\":[").AppendJoin(',', (next ?? []).Select(x =>
+        {
+            var at = f.ToWorld(x.From);
+            return $"{{\"from\":{Row([at.X, at.Z])},\"shots\":{Row(x.Balls.Take(NextShown).SelectMany(b => { Vec2 l = f.ToWorld(b.Landing), e = f.ToWorld(b.Finish); return new[] { l.X, l.Z, e.X, e.Z, (double)(int)b.Lie }; }))}}}";
+        })).Append(']');
         sb.Append(",\"shots\":[");
         bool first = true;
         foreach (var s in aim.Samples)
@@ -69,6 +85,7 @@ public static class DriveShots3D
         sb.Append(",\"tee\":[").Append(N(f.Origin.X)).Append(',').Append(N(f.Origin.Z)).Append(']');
         sb.Append(",\"pin\":[").Append(N(at.X)).Append(',').Append(N(at.Z)).Append(']');
         sb.Append(",\"kinds\":[").AppendJoin(',', lines.Select(l => $"{{\"name\":{S("Line " + l.Letter)},\"colour\":{S(l.Colour)}}}")).Append(']');
+        sb.Append(",\"flight\":").Append(FlightShape.Json);
         sb.Append(",\"shots\":[");
         bool first = true;
         foreach (var (line, i) in lines.Select((l, i) => (l, i)))

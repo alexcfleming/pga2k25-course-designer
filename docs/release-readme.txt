@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 8.3.0
+COURSE DESIGNER STUDIO - release 8.4.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -252,6 +252,30 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 8.4.0
+- Hole design simulator: Normal is now a good amateur who scores 70 to 83,
+  with its own clubs, distances and misses, which fall short far more often
+  than long. It used to hit a Tour player's irons, so its scores go up, and
+  hole difficulty and suggested handicaps can change. The greens it hits
+  were set against Mark Broadie's 2008 study of real golfers.
+- Every tee club has its own roll, for both players, and a cross wind moves
+  irons and woods more for their length than a driver. Power Drive's 3-wood
+  off the tee goes 290 yds in all (it was 309).
+- See where shots land. In the drone playthrough, a yellow outline shows
+  where half of such shots land and a white one the outer edge, 49 in 50.
+  "See drives in 3D" shows both too, and now plays the shots that follow
+  the drive. Drives are drawn at the height the simulator uses.
+- Aerial, a new scorecard map style: the whole course from the air at a
+  slant, like a small model in low sun, over a scorecard. Inspired by
+  Dusenberry GC Design.
+- Fairways and rough are drawn closer to the game on every map, hole
+  illustration, yardage page and in 3D. Overlapping shapes no longer leave
+  bare patches, open fairway and rough lines are drawn, and a patch the
+  fairway goes round stays open. Build products again to use it. The
+  fairway total can change.
+Not checked yet: these changes have not been tried by hand on Windows. The
+players' distances and misses are estimates until measured in the game.
 
 NEW IN 8.3.0
 - Pocket yardage book: a 4.25 x 6.87 in booklet to print and fold. Tick

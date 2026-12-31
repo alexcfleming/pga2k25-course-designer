@@ -108,7 +108,7 @@ public static class CourseDifficulty
                 var player = players[i];
                 double aim = m.Par == 3 ? 0
                     : GeometryRun.Run(m, player, 1, ctx.Ground, sheet.Lies(), baseline, new RunSettings { SamplesPerAim = 400 }).Best.Aim;
-                var plan = new HolePlan { Context = ctx, Player = player, Reach = sheet.Reach(player.Id), DriveAim = aim };
+                var plan = new HolePlan { Context = ctx.ForPlayer(sheet, player.Id), Player = player, Reach = sheet.Reach(player.Id), DriveAim = aim };
                 played[i] = m.Pins.Select(p => HolePlay.Play(plan, p.Number, samples, cancel: cancel)).ToList();
             }
             holes.Add(new HoleDifficulty(m.Number, m.Par, m.Tee.Yards, m.Tee.Name, played[0], played[1], steep));

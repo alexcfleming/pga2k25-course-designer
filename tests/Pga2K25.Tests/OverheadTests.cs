@@ -112,7 +112,9 @@ public class OverheadTests
             var file = CourseFile.Load(Features); var course = file.ReadModel();
             var names = new CourseHoles(); names.Entry(2).Name = "Pond </script> & \"Reeds\"";
             var options = new OverheadOptions { Holes = [1, 2], Names = names, Credit = "A. Designer", CellMetres = 2, Settings = new RunSettings { SamplesPerAim = 200 } };
-            var holes = OverheadPlans.Build(course, file.Description, FileStamp.Read(Features), AssumptionSheet.Load(), options, out var skipped);
+            // The par 4 offers two ways with a long 3-wood: that is what this fixture is for, whatever the shipped club goes.
+            var sheet = AssumptionSheet.Load(); Assert.Null(sheet["player.power.3wood"].TrySet("285, 9, 13", DateTime.UtcNow));
+            var holes = OverheadPlans.Build(course, file.Description, FileStamp.Read(Features), sheet, options, out var skipped);
             Assert.Empty(skipped);
             return (course, options, holes, OverheadBuilder.Html(course, "Feature course", holes, options));
         });

@@ -121,6 +121,14 @@
     }
     const rings = shots.map(s => { const r = clamp(s.carry * 0.03, 2, 9); return ring(s.land, r * 0.82, r); });
 
+    // Where each shot would land played many times (the simulator's), shown as the ball comes down to it.
+    // Lifted clear of the native grass, which would swallow the lines; a chip's sits low, as the drone is close.
+    const patterns = shots.map(s => { const g = s.pattern ? landingPattern(s.pattern, s.kind === 'Chip' ? 0.12 : 0.45, len(sub(s.land, cup)) / YD > 40) : null; if (g) { setPatternFade(g, 0); FX.add(g); } return g; });
+    function patternAt(i, t) {   // 0 to 1: fades in over the last second of the flight, out as the drone leaves for the next shot
+      const fl = flightOf(i), mv = CLIP.find(x => x.name === 'move' && x.s === i);
+      return patterns[i] ? clamp((t - fl.t1 + 1) / 0.6, 0, 1) * clamp((mv.t0 + 1 - t) / 0.6, 0, 1) : 0;
+    }
+
     // ---- the drone ----
     function addressCam(s) {
       const back = 6 + 10 * s.k, up = 1.8 + 2.4 * s.k, d = s.dir;
@@ -199,9 +207,10 @@
     #hEnd b { font-size: 30px; color: var(--gold); display: block; } #hEnd span { color: var(--dim); } #hEnd small { display: block; margin-top: 8px; color: var(--dim); font-size: 10px; opacity: 0.8; }
     #hBar { left: 14px; right: 14px; bottom: 14px; padding: 6px 10px; display: flex; gap: 10px; align-items: center; }
     #hBar input[type=range] { flex: 1; accent-color: var(--gold); } #hTime { color: var(--dim); font-variant-numeric: tabular-nums; min-width: 84px; text-align: right; }
+    #hKey { left: 14px; bottom: 66px; padding: 8px 14px; font-size: 12.5px; line-height: 1.75; display: none; }
     #hNote { left: 14px; top: 104px; padding: 5px 10px; color: var(--dim); font-size: 11px; max-width: 340px; }
     .playing #greenKey { bottom: 62px; }
-    @media (max-width: 760px) { #hPlan, #hNote { display: none; } }`;
+    @media (max-width: 760px) { #hPlan, #hNote { display: none; } #hKey { bottom: 132px; } }`;
     document.head.appendChild(css);
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const div = (id, html) => { const d = document.createElement('div'); d.id = id; d.className = 'hud'; d.innerHTML = html; document.body.appendChild(d); return d; };
@@ -209,6 +218,7 @@
     const steps = shots.map(s => [`${s.kind} · ${s.club}`, `${s.note}<br>${Math.round(s.carry)} carry · ${Math.round(s.total)} total · finishes in ${s.finishesOn.toLowerCase()}`]);
     if (putts.length) steps.push([`Putts · ${putts.length}`, putts.map(p => `${p.feet < 3 ? p.feet.toFixed(1) : Math.round(p.feet)} ft`).join(', then ')]);
     const plan = div('hPlan', steps.map((s, i) => `<div class="st"><div class="n">${i + 1}</div><div>${esc(s[0])}</div><div class="w">${s[1]}</div></div>`).join(''));
+    const key = div('hKey', `<b>Where this shot lands</b><br>${PATTERN_KEY}`);
     const read = div('hRead', '');
     const end = div('hEnd', `<b>${esc(D.score)} ${D.strokes}</b><span>The sim expects ${D.expected.toFixed(2)} from this tee · its best plan shown</span>${SOUNDS ? '<small>Cup sound: “Drop ball in cup-1” by AGFX, freesound.org, CC BY 4.0</small>' : ''}`);
     div('hNote', esc(D.placeholders || '') + (D.notes && D.notes.length ? ' ' + esc(D.notes.join(' ')) : ''));
@@ -281,8 +291,11 @@
         const radius = clamp(0.06 + 0.1 * sh.k, 0.06, 0.16);
         tube(tracer[i].core, pts, radius); tube(tracer[i].glow, pts, radius * 3);
         tracer[i].core.material.opacity = t > fl.t1 + 2 ? 0.55 : 1;
-        rings[i].visible = t <= fl.t1 + 0.6 && (i === 0 || t >= CLIP.find(x => x.name === 'move' && x.to === i).t0);
+        rings[i].visible = t <= fl.t1 + 0.6 && (i === 0 || t >= CLIP.find(x => x.name === 'move' && x.to === i).t0) && !(patternAt(i, t) > 0);
+        if (patterns[i]) setPatternFade(patterns[i], patternAt(i, t));
       });
+      const keyed = Math.max(0, ...shots.map((_, i) => patternAt(i, t)));
+      key.style.display = keyed > 0.01 ? 'block' : 'none'; key.style.opacity = keyed;
       putts.forEach((p, i) => {
         const seg2 = puttOf(i);
         if (t <= seg2.t0) return tube(puttLines[i], [], 0.01);
@@ -349,7 +362,7 @@
       const bytesOf = chunk => { const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); return b; };
       // The panels (title, plan, readout, note, end card) are page elements, not part of the 3D picture: paint each
       // box's background and border, then its text line by line where the page laid it out.
-      const PANELS = ['hHead', 'hPlan', 'hRead', 'hNote', 'hEnd'];
+      const PANELS = ['hHead', 'hPlan', 'hRead', 'hKey', 'hNote', 'hEnd'];
       function paintBox(el, alpha, k) {
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden') return;

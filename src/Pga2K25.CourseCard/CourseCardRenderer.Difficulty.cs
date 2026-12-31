@@ -50,7 +50,7 @@ public sealed partial class CourseCardRenderer
 
         Text(canvas, "The simulated golfer is fitted to the baseline's anchors on a flat round green and reads harder than the Tour, so compare holes and treat the totals as an " +
                      "estimate. Greens are the replayed ground, smoothed; outside them the ground is flat.", 0.030f * w, h - 34, 7.6f, _italic, Faint);
-        Text(canvas, "Par 3s play the same for both players (one tee shot model). Hollow ring: the replay makes over a quarter of that green too steep to hold a ball, " +
+        Text(canvas, "Power is a Tour-standard golfer; Normal is a good amateur who scores 70 to 83. Hollow ring: the replay makes over a quarter of that green too steep to hold a ball, " +
                      "so check the hole in game.", 0.030f * w, h - 23, 7.6f, _italic, Faint);
     }
 

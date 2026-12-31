@@ -115,7 +115,7 @@ public partial class HoleSimViewModel
         if (key != _shotKey) { _shotContext = null; _shotKey = key; }
         var baseCtx = _shotContext; var putts = _puttingMaps.ToList();
         // Step 9's heat map for this pin is the third-shot value field when it was built for the fitted golfer.
-        var cachedHeat = Math.Abs(skill - 1) < 1e-9 && _pinMapsKey == key && _pinMaps.TryGetValue(pin, out var pm) ? pm.Heat : null;
+        var cachedHeat = Math.Abs(skill - 1) < 1e-9 && _pinMapsKey == MapsKey(key) && _pinMaps.TryGetValue(pin, out var pm) ? pm.Heat : null;
         _sheet.SavePriors(_priorsPath);
         _secondCancel?.Cancel();
         var cancel = new CancellationTokenSource(); _secondCancel = cancel;
@@ -132,7 +132,8 @@ public partial class HoleSimViewModel
                     (ctx, fit) = ApproachSetup.Build(m, green, fairway, sheet, TableBaseline.LoadShipped(sheet.BaselineId), stimp, FitCacheFolder, progress, cancel.Token, wind);
                     foreach (var (k, v) in putts) ctx.PuttingMaps[k] = v;
                 }
-                var run = Math.Abs(skill - 1) < 1e-9 ? ctx : ctx.WithGolfer(ctx.Golfer with { Skill = skill });
+                var mine = ctx.ForPlayer(sheet, playerId);
+                var run = Math.Abs(skill - 1) < 1e-9 ? mine : mine.WithGolfer(mine.Golfer with { Skill = skill });
                 report.Report($"Building the short game round pin {pin}…");
                 run.ShortMap(pin);
                 var heat = cachedHeat;
