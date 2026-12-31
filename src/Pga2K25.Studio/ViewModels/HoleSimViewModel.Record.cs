@@ -191,7 +191,7 @@ public partial class HoleSimViewModel
         if (worst.V <= -0.15)
             findings.Add(($"summary.phase.{playerId}", $"For {PlayerName(playerId)}, most strokes go {worst.Name} ({worst.V:+0.00;-0.00} against the baseline, averaged over the pins).",
                 worst.Name == "putting" ? "Read the green in the game (Set up › Live checks, readings round the pins) and putt a few from 15–30 ft." : $"Watch the {worst.Name} shots when you play the hole."));
-        RecordResult("Summary", $"{PlayerName(playerId)}, every pin", [SummaryHeadline, SummaryPhases, SummaryPlan, .. list.Select(s => $"Pin {s.Pin}: {s.Expected:0.00} ({s.ToPar:+0.00;-0.00;0.00}), GIR {s.GreenInRegulation:P0}")], HoleBadge, [.. findings]);
+        RecordResult("Scoring", $"{PlayerName(playerId)}, every pin", [SummaryHeadline, SummaryPhases, SummaryPlan, .. list.Select(s => $"Pin {s.Pin}: {s.Expected:0.00} ({s.ToPar:+0.00;-0.00;0.00}), GIR {s.GreenInRegulation:P0}")], HoleBadge, [.. findings]);
     }
 
     void LogExperiments(IReadOnlyList<ExperimentResult> results, string playerId)
@@ -202,7 +202,7 @@ public partial class HoleSimViewModel
                 r.Name.StartsWith("Your last save") ? "Play the hole a few times on this save; the scores should move the same way."
                     : "Make the change in the designer, save, and run the experiments again: it shows up as your last save. Then play it."))
             .ToArray();
-        RecordResult("Experiments", $"{PlayerName(playerId)}, {results.Count} changes", [ExperimentsHeadline, .. results.Select(r => $"{r.Name}: {r.Delta:+0.000;-0.000;0.000} ± {r.Ci95:0.000}")], HoleBadge, findings);
+        RecordResult("Design changes", $"{PlayerName(playerId)}, {results.Count} changes", [ExperimentsHeadline, .. results.Select(r => $"{r.Name}: {r.Delta:+0.000;-0.000;0.000} ± {r.Ci95:0.000}")], HoleBadge, findings);
     }
 }
 

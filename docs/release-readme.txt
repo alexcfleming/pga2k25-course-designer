@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 8.6.0
+COURSE DESIGNER STUDIO - release 8.7.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -253,6 +253,29 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 8.7.0
+- The hole design simulator has a shorter menu, with nothing taken out.
+  Under Hole there are now four pages, and the first three have tabs that
+  reopen where you left them:
+    Strategy         Chosen pin, Every pin and wind, Approach
+    Scoring          Every pin (was Summary), Design changes (was
+                     Experiments)
+    Sheets and film  Strategy sheet and pictures, Drone playthrough
+    Record           as before
+  The Lines page is now part of Strategy: its aim chart, its map of where
+  the shots finish, and each line's best aim, fairway and trouble shares.
+- One button, "Grade every pin and wind", replaces "Grade every pin",
+  "Wind sweep" and "Grade every condition" for the tee shot. Each cell now
+  shows the best line and its expected score. The Approach tab keeps its
+  own two buttons.
+- A line keeps one colour in every chart and map, and the wide tables no
+  longer run off the page.
+- Fixed: when a hole was graded for a player on a different tee from the
+  one you had chosen, the green's slopes were read in the wrong place, so
+  that player's scores were wrong. This also reached strategy sheets, so
+  build yours again.
+Not checked yet: these changes have not been tried by hand on Windows.
 
 NEW IN 8.6.0
 - See the 3D pictures inside Studio (Hole > Strategy). After a build with

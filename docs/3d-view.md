@@ -39,7 +39,7 @@ Writes `<course> - 3D View.html` (about 9.9 MB for Sagan-Khushun with its 18 gre
 
 ## Drone playthrough (6.0)
 
-The hole simulator's **Hole › Drone playthrough** tab uses this page for one hole: the area around the hole's tees, pins and shots plus 110 m, built finer than the whole-course view (0.35 m ground, about 12 pixels a metre), with only that hole's greens book green and the plan's shots inside. A drone camera chases each shot's tracer, then the clip shows two putts. See [Hole simulator › Drone playthrough](hole-simulator.md#drone-playthrough-60). From the command line:
+The hole simulator's **Hole › Sheets and film › Drone playthrough** tab uses this page for one hole: the area around the hole's tees, pins and shots plus 110 m, built finer than the whole-course view (0.35 m ground, about 12 pixels a metre), with only that hole's greens book green and the plan's shots inside. A drone camera chases each shot's tracer, then the clip shows two putts. See [Hole simulator › Drone playthrough](hole-simulator.md#drone-playthrough-60). From the command line:
 
 ```
 pga2k25 holesim <file.course> --hole 3 --playthrough "Hole 3 playthrough.html" [--playthrough-json plan.json] [--playthrough-mp4 "Hole 3 playthrough.mp4"]
