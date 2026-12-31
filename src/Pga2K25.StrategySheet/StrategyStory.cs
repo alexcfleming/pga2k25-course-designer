@@ -32,7 +32,10 @@ public sealed record StoryPin(int Number, Vec2 At, IReadOnlyList<double> Costs, 
 public sealed record StoryZone(string Label, Vec2 At, IReadOnlyList<IReadOnlyList<Vec2>> Squares);
 
 /// <summary>The second shot of a par 5 after plan A: go for the green, or lay up.</summary>
-public sealed record StorySecond(bool Go, Vec2 From, Vec2 To, double Yards, string Text);
+public sealed record StorySecond(bool Go, Vec2 From, Vec2 To, double Yards, IReadOnlyList<string> Lines)
+{
+    public string Title => Go ? "Then go for the green" : "Then lay up";
+}
 
 /// <summary>
 /// What a hole asks, worked out once and drawn three ways: the Fried Egg sheet, the strategy card and the 3D picture set.
@@ -43,6 +46,8 @@ public sealed class StrategyStory
 {
     /// <summary>The kinds of ground in <see cref="StoryRow.Shares"/>, in order.</summary>
     public static readonly string[] Lies = ["Fairway", "Rough", "Native", "Scrub", "Water", "Sand"];
+    /// <summary>The same places on a par 3, where the green is what a tee shot is hit at.</summary>
+    public static readonly string[] ParThreeLies = ["Green", "Off the green", "Native", "Scrub", "Water", "Sand"];
 
     public required string Course { get; init; }
     public required int Hole { get; init; }
@@ -54,7 +59,9 @@ public sealed class StrategyStory
     public required string PowerTee { get; init; }
     public required string NormalTee { get; init; }
     public required int NormalYards { get; init; }
+    /// <summary>Whether some of the settings behind the numbers are still estimates, and whether shots were played on flat ground outside the green.</summary>
     public required bool Estimates { get; init; }
+    public required bool FlatGround { get; init; }
     public required IReadOnlyList<StoryZone> Zones { get; init; }
     public required IReadOnlyList<StoryPlan> Plans { get; init; }
     public required IReadOnlyList<StoryRow> Rows { get; init; }
@@ -71,8 +78,17 @@ public sealed class StrategyStory
     public (Vec2 From, Vec2 To)? WayIn { get; init; }
     public string WayInPins { get; init; } = "";
     public StorySecond? Second { get; init; }
-    /// <summary>Ground heights in feet from the back tee at even distances along the line of play.</summary>
+    /// <summary>Ground heights in feet from the back tee where the line of play crosses each distance straight out from it (as a yard grid measures).</summary>
     public required IReadOnlyList<(int Yards, double Ft)> Heights { get; init; }
+
+    /// <summary>The run-off arrows round the green, less any the way-in arrow would run through.</summary>
+    public IEnumerable<StoryArrow> GreenFalls => Arrows.Where(x => x.Kind == "green" && (WayIn is not { } w || Math.Min(Off(x.From, w), Off(x.To, w)) > 4 * HoleAnalysis.Yard));
+
+    static double Off(Vec2 p, (Vec2 From, Vec2 To) line)
+    {
+        var v = line.To - line.From; double l = v.Length;
+        return l < 1e-6 ? (p - line.From).Length : (p - (line.From + v * Math.Clamp(((p.X - line.From.X) * v.X + (p.Z - line.From.Z) * v.Z) / (l * l), 0, 1))).Length;
+    }
 
     public StoryPlan? Plan(string letter) => Plans.FirstOrDefault(p => p.Letter == letter);
 
@@ -119,10 +135,13 @@ public sealed class StrategyStory
         var (notes, arrows) = hole.Land(plans);
         take.InsertRange(0, d.Decisions.Where(x => x.Kind != DecisionKind.SideZone).Where(x => d.Par > 3 || x.Kind == DecisionKind.GreenGuard).Take(2).Select(x => x.Text));
         if (d.WindShift is { } shift) take.Add(shift);
+        // The course's own names for its tees, where it has them.
+        string TeeName(SheetPlayer p) { var at = p.World(new FramePoint(0, 0)); return a.TeeSets.Where(t => (t.Tee - at).Length < 3).Select(t => t.Name).FirstOrDefault() ?? p.TeeName; }
+
         return new StrategyStory
         {
-            Course = d.CourseName, Hole = d.Hole, Yards = d.Yards, Calm = d.Calm, Wind = d.WindLabel, PowerTee = d.Power.TeeName, NormalTee = d.Normal.TeeName,
-            NormalYards = d.Normal.Model.Tee.Yards, Estimates = d.Warnings.Count > 0, Zones = hole.Zones(),
+            Course = d.CourseName, Hole = d.Hole, Yards = d.Yards, Calm = d.Calm, Wind = d.WindLabel, PowerTee = TeeName(d.Power), NormalTee = TeeName(d.Normal),
+            NormalYards = d.Normal.Model.Tee.Yards, Estimates = d.Warnings.Count > 0, FlatGround = d.Warnings.Any(w => w.Contains("flat ground", StringComparison.OrdinalIgnoreCase)), Zones = hole.Zones(),
             Par = d.Par, Plans = plans, Rows = rows, Notes = notes, Arrows = arrows, Pins = pins, Takeaways = take, PinAdvice = advice, WayIn = wayIn, WayInPins = wayPins,
             Second = second, Heights = hole.Heights(50),
             GreenSize = $"{a.GreenDepthYards} deep, {a.GreenFrontYards} to {a.GreenBackYards}",
@@ -173,7 +192,14 @@ public sealed class StrategyStory
         public IReadOnlyList<(int, double)> Heights(int step)
         {
             var list = new List<(int, double)>();
-            for (int s = step; s <= length + 1; s += step) if (Ft(On(s).At) is { } ft) list.Add((s, ft - teeFt));
+            for (int y = step; y <= m.GreenFrame.Along + 1; y += step)
+                for (int i = 1; i < route.Count; i++)
+                {
+                    var (p, q) = (route[i - 1], route[i]);
+                    if (y < p.Along || y > q.Along || q.Along - p.Along < 1e-6) continue;
+                    if (Ft(p + (q - p) * ((y - p.Along) / (q.Along - p.Along))) is { } ft) list.Add((y, ft - teeFt));
+                    break;
+                }
             return list;
         }
 
@@ -252,7 +278,7 @@ public sealed class StrategyStory
                 {
                     rows.Add(Row("", risky, low));
                     string what = Worst(risky);
-                    take.Add($"{plans[0].Title}: aiming {ShortAim(p.Best.Offset.Lat)} scores the same as {ShortAim(risky.Offset.Lat)}, and cuts the chance of {what} from {Pct(StrategySheetBuilder.Trouble(risky))} to {Pct(StrategySheetBuilder.Trouble(p.Best))}.");
+                    take.Add($"{plans[0].Title}: {ShortAim(p.Best.Offset.Lat)} scores the same as {ShortAim(risky.Offset.Lat)}, and cuts {what} from {Pct(StrategySheetBuilder.Trouble(risky))} to {Pct(StrategySheetBuilder.Trouble(p.Best))}.");
                 }
                 if (next is { } n)
                 {
@@ -310,7 +336,7 @@ public sealed class StrategyStory
         static string OffPin(FramePoint o)
         {
             string s = Math.Abs(o.Lat) < 0.5 ? "" : $"{Math.Abs(o.Lat):0} {(o.Lat < 0 ? "left" : "right")}", l = Math.Abs(o.Along) < 0.5 ? "" : $"{Math.Abs(o.Along):0} {(o.Along < 0 ? "short" : "long")}";
-            return s == "" && l == "" ? "at it" : s == "" ? l : l == "" ? s : $"{s}, {l}";
+            return s == "" && l == "" ? "at the pin" : s == "" ? l : l == "" ? s : $"{s}, {l}";
         }
 
         /// <summary>Of eight directions round the green, 8 yds off its edge, where getting down takes fewest strokes and where most, averaged over the pins. Null when they are all alike.</summary>
@@ -374,14 +400,14 @@ public sealed class StrategyStory
             if (go)
             {
                 double hit = seconds.Average(s => s.Go.GreenHit);
-                result = new StorySecond(true, W(from), m.Green, yards, $"Go in two: {yards:0} yds to the middle.\n{Pct(hit)} hit the green. Beats laying\nup by {C2(gain)} strokes.");
+                result = new StorySecond(true, W(from), m.Green, yards, [$"{yards:0} yds to the middle of the green", $"{Pct(hit)} hit the green", $"Beats laying up by {C2(gain)} strokes"]);
             }
             else
             {
                 if (mid.BestLayup is not { } lay) return null;
                 double left = lay.Target.DistanceTo(m.GreenFrame);
                 result = new StorySecond(false, W(from), W(lay.Target), from.DistanceTo(lay.Target),
-                    $"Lay up to about {Math.Round(left / 5) * 5:0} yds.\nGoing for it costs {C2(-gain)} strokes" + (seconds.All(s => !s.Go.InReach) ? ":\nthe green is out of reach." : "."));
+                    [$"Lay up to about {Math.Round(left / 5) * 5:0} yds from the middle", seconds.All(s => !s.Go.InReach) ? "The green is out of reach in two" : $"{Pct(seconds.Average(s => s.Go.GreenHit))} would hit the green", $"Going for it costs {C2(-gain)} strokes"]);
             }
             if (plans.FindIndex(p => p.Letter == "A") is >= 0 and var i)
                 plans[i] = plans[i] with { Lines = [.. plans[i].Lines.Take(3), $"Leaves about {yards:0} yds: {(go ? $"go, it gains {C2(gain)}" : "lay up")}"] };
@@ -409,10 +435,11 @@ public sealed class StrategyStory
             if (d.Par == 3)
             {
                 // One tee, so no side to come in from: where to aim instead, against each pin.
+                text.Add("Where to aim:");
                 foreach (var c in d.Power.Cells)
                 {
                     var o = c.Tee.Candidates.MinBy(x => x.Expected)!.Offset;
-                    text.Add($"Pin {c.Pin}: " + (o.Length < 0.5 ? "aim at it" : $"aim {OffPin(o)}"));
+                    text.Add($"Pin {c.Pin}: " + OffPin(o));
                 }
                 return (text, null, "");
             }
@@ -474,35 +501,50 @@ public sealed class StrategyStory
 
         void Fairway(Action<string, string, FramePoint, double> note, List<StoryArrow> arrows)
         {
-            var cells = own.Cells().Where(own.ShortOfGreen).Select(c => (At: c, Line: Along(c))).ToList();
+            var cells = own.Cells().Where(own.ShortOfGreen).Select(c => (At: c, Line: Along(c), Piece: own.Piece(c))).ToList();
             if (cells.Count < 50) return;
-            var stations = cells.GroupBy(c => Math.Round(c.Line.S / 5) * 5).Where(g => g.Count() >= 15).OrderBy(g => g.Key)
+            static List<FairwayStation> Stations(IEnumerable<(FramePoint At, (double S, double Off) Line, int Piece)> of) => of.GroupBy(c => Math.Round(c.Line.S / 5) * 5).Where(g => g.Count() >= 15).OrderBy(g => g.Key)
                 .Select(g => new FairwayStation(g.Key, g.Min(c => c.Line.Off), g.Max(c => c.Line.Off))).ToList();
-            if (stations.Count == 0) return;
+            // Each separate piece of fairway has its own edges: the gap between two of them is not a bite out of one.
+            var pieces = cells.GroupBy(c => c.Piece).Where(g => g.Count() >= 200).OrderByDescending(g => g.Count()).Select(g => Stations(g)).Where(x => x.Count > 0).ToList();
+            var stations = Stations(cells);
+            // The piece plan A plays to (or the largest, when A stops off it). Beside a bend in the line of play a second
+            // fairway's distances bunch up, so only this piece's own width is told.
+            int main = own.Piece(m.Frame.ToFrame(d.Power.World(d.Power.Landing)));
+            if (main < 0 || cells.Count(c => c.Piece == main) < 1500) main = cells.GroupBy(c => c.Piece).MaxBy(g => g.Count())!.Key;
+            var played = Stations(cells.Where(c => c.Piece == main));
+            if (stations.Count == 0 || pieces.Count == 0) return;
             if (stations[0].Along >= 150) note("start", $"Fairway starts\n{stations[0].Along:0} yds out", On(stations[0].Along, (stations[0].Left + stations[0].Right) / 2).At, 10);
 
-            if (GroundReading.Cut(stations) is { } cut)
+            // Two fairways side by side.
+            var beside = pieces.Count < 2 ? [] : pieces[0].Join(pieces[1], x => x.Along, y => y.Along, (x, y) => (x.Along, Gap: Math.Max(x.Left, y.Left) - Math.Min(x.Right, y.Right), Mid: (Math.Max(x.Left, y.Left) + Math.Min(x.Right, y.Right)) / 2))
+                .Where(x => x.Gap >= 8).OrderBy(x => x.Along).ToList();
+            if (beside.Count >= 10) { var mid = beside[beside.Count / 2]; note("split", $"Two fairways,\n{GroundTo(beside[0].Along)} to {GroundTo(beside[^1].Along)} yds", On(mid.Along, mid.Mid).At, 82); }
+
+            var cut = GroundReading.Cut(played);
+            if (cut is { } both && beside.Count >= 10 && both.At >= beside[0].Along && both.At <= beside[^1].Along) cut = null; // the ground between two fairways is told once
+            if (cut is { } bite)
             {
                 // What bites in: the ground just off the edge at the deepest point.
-                var at = On(cut.At, cut.Edge + (cut.FromLeft ? -4 : 4)).At;
+                var at = On(bite.At, bite.Edge + (bite.FromLeft ? -4 : 4)).At;
                 string what = m.Grid.At(at) switch { Ground.Bunker => "Sand", Ground.Water => "Water", Ground.Scrub => "Scrub", Ground.Rough or Ground.HeavyRough => "Rough", _ => "Rough ground" };
-                note("cut", $"{what} cuts in from\nthe {(cut.FromLeft ? "left" : "right")}, {GroundTo(cut.From - 5)} to {GroundTo(cut.To + 5)} yds", at, 70 + Math.Min(15, cut.Depth / 2));
+                note("cut", $"{what} cuts in from\nthe {(bite.FromLeft ? "left" : "right")}, {GroundTo(bite.From - 5)} to {GroundTo(bite.To + 5)} yds", at, 70 + Math.Min(15, bite.Depth / 2));
             }
             var ends = d.Players.Select(p => Along(m.Frame.ToFrame(p.World(p.Landing))).S).ToList();
-            var tight = stations.Where(s => s.Along <= length - halfDepth - 40).Where(s => ends.Any(e => Math.Abs(e - s.Along) <= 30)).Select(s => ((FairwayStation S, double)?)(s, s.Width)).MinBy(s => s!.Value.Item2);
-            if (tight is { } t && t.S.Width <= 26 && !notesAt("cut")) note("tight", $"Fairway narrows to\n{t.S.Width:0} yds at {t.S.Along:0}", On(t.S.Along, (t.S.Left + t.S.Right) / 2).At, 65);
-            bool notesAt(string _) => GroundReading.Cut(stations) is { } c && c.From - 10 <= tight!.Value.S.Along && c.To + 10 >= tight.Value.S.Along;
+            var tight = played.Where(s => s.Along <= length - halfDepth - 40).Where(s => ends.Any(e => Math.Abs(e - s.Along) <= 30)).Select(s => ((FairwayStation S, double)?)(s, s.Width)).MinBy(s => s!.Value.Item2);
+            if (tight is { } t && t.S.Width <= 26 && !(cut is { } c0 && c0.From - 10 <= t.S.Along && c0.To + 10 >= t.S.Along)) note("tight", $"Fairway narrows to\n{t.S.Width:0} yds at {t.S.Along:0}", On(t.S.Along, (t.S.Left + t.S.Right) / 2).At, 65);
 
             if (a.Field is null) return;
             var slabs = new List<(double, double)>();
-            foreach (var g in cells.Where(c => c.Line.S >= 80).GroupBy(c => Math.Floor(c.Line.S / 25) * 25).Where(g => g.Count() >= 200).OrderBy(g => g.Key))
+            // The lean is told of the fairway plan A plays to; every piece gets its small arrows.
+            foreach (var g in cells.Where(c => c.Line.S >= 80).GroupBy(c => (c.Piece, Slab: Math.Floor(c.Line.S / 25) * 25)).Where(g => g.Count() >= 200).OrderBy(g => g.Key.Slab))
             {
                 double mid = g.Average(c => c.Line.S); var dir = On(mid).Dir; var right = new FramePoint(dir.Along, -dir.Lat);
                 double gx = 0, gz = 0; int n = 0;
                 foreach (var c in g.Where((_, i) => i % 7 == 0)) { var grad = a.Field.Gradient(W(c.At)); gx += grad.X; gz += grad.Z; n++; }
                 // The gradient points uphill; the fall is the other way.
                 var fall = new FramePoint(-(gx * m.Frame.Right.X + gz * m.Frame.Right.Z) / n, -(gx * m.Frame.Forward.X + gz * m.Frame.Forward.Z) / n);
-                slabs.Add((mid, Dot(fall, right) * 100));
+                if (g.Key.Piece == main) slabs.Add((mid, Dot(fall, right) * 100));
                 double steep = fall.Length;
                 if (steep < 0.025) continue;
                 var centre = On(mid, g.Average(c => c.Line.Off)).At; var u = fall * (1 / steep);
@@ -510,7 +552,7 @@ public sealed class StrategyStory
             }
             if (GroundReading.Lean(slabs) is { } lean)
             {
-                var s = stations.MinBy(x => Math.Abs(x.Along - lean.At));
+                var s = Stations(cells.Where(c => c.Piece == main)).MinBy(x => Math.Abs(x.Along - lean.At));
                 note("lean", lean.Text, On(lean.At, s.Left * 0.3 + s.Right * 0.7).At, 75);
             }
         }
@@ -535,7 +577,7 @@ public sealed class StrategyStory
                 double toGreen = pts.Min(p => green.Min(q => q.DistanceTo(p)));
                 var where = pts.Select(Along).ToList(); double from = where.Min(w => w.S), to = where.Max(w => w.S);
                 string count = GroundReading.Count(g.Count, "bunker"), text; double rank;
-                double Hit(LineCandidate c) => c.Finishes.Count == 0 ? 0 : c.Finishes.Count(f => g.Any(b => Inside(b, m.Frame.ToFrame(power.World(f))))) / (double)c.Finishes.Count;
+                double Hit(LineCandidate c) => groups.Count == 1 ? c.Share(Ground.Bunker) : c.Finishes.Count == 0 ? 0 : c.Finishes.Count(f => g.Any(b => Inside(b, m.Frame.ToFrame(power.World(f))))) / (double)c.Finishes.Count;
                 var aim = power.Best; double share = d.Par == 3 ? 0 : Hit(aim), risky = power.Riskier is { } r ? Hit(r) : 0;
                 if (toGreen <= 40)
                 {
