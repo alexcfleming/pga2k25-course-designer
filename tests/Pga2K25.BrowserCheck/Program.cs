@@ -9,6 +9,7 @@ using Pga2K25.View3D;
 // window, so GitHub's Windows computers can make the strategy pictures and the MP4s the way Studio does.
 //   BrowserCheck <the command line tool's own arguments>
 //   BrowserCheck --page                 opens a small page and asks it for a few things
+//   BrowserCheck --video <page.html> <out.mp4> <width> <height>   makes a drone playthrough's MP4 at that size
 //   BrowserCheck --edge-is-blocked      passes only when a hidden Edge can't be controlled, as on some company computers
 static class BrowserCheck
 {
@@ -29,6 +30,13 @@ static class BrowserCheck
         try { await using var edge = await PageBrowser.Hidden(new(400, 300, 1, "Check", "this is a check"), CancellationToken.None); }
         catch (TimeoutException ex) { Console.WriteLine("Edge is blocked, as wanted: " + ex.Message); return 0; }
         Console.Error.WriteLine("Edge could be controlled, so this computer doesn't check the block."); return 1;
+    }
+
+    static async Task<int> Video(string page, string mp4, int width, int height)
+    {
+        var v = await PlaythroughVideo.ExportAsync(page, mp4, width, height);
+        Console.WriteLine($"Wrote {v.Path}: {v.Width} x {v.Height}, {v.Frames} frames, {(v.HasSound ? "with sound" : "no sound")}, in {v.Took.TotalSeconds:0} s");
+        return v.Width == width && v.Height == height ? 0 : 1;
     }
 
     static async Task<int> SmallPage()
@@ -55,7 +63,8 @@ static class BrowserCheck
             desktop.MainWindow = new Window { Width = 300, Height = 200, Title = "Browser check" };
             desktop.MainWindow.Opened += (_, _) => Task.Run(() =>
             {
-                try { _exit = desktop.Args is ["--page"] ? SmallPage().GetAwaiter().GetResult() : Assembly.Load("Pga2K25.Cli").EntryPoint!.Invoke(null, [desktop.Args]) is int code ? code : 0; }
+                try { _exit = desktop.Args is ["--page"] ? SmallPage().GetAwaiter().GetResult()
+                    : desktop.Args is ["--video", var page, var mp4, var w, var h] ? Video(page, mp4, int.Parse(w), int.Parse(h)).GetAwaiter().GetResult() : Assembly.Load("Pga2K25.Cli").EntryPoint!.Invoke(null, [desktop.Args]) is int code ? code : 0; }
                 catch (Exception ex) { Console.Error.WriteLine(ex); }
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => desktop.Shutdown());
             });

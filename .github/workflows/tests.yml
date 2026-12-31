@@ -76,7 +76,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force made | Out-Null
           foreach ($shape in "wide", "phone") {
-            $more = if ($shape -eq "phone") { @("--phone") } else { @() }
+            $more = @(if ($shape -eq "phone") { "--phone" })
             ./check/Pga2K25.BrowserCheck.exe overhead samples/courses/cassimbo.course --holes 3 --samples 200 --mp4 made/overhead-$shape.mp4 @more | Tee-Object made/overhead-$shape.txt
             if ($LASTEXITCODE -or -not (Select-String "with sound" made/overhead-$shape.txt)) { exit 1 }
           }
@@ -84,7 +84,9 @@ jobs:
         if: ${{ !cancelled() && steps.pictures.conclusion != 'skipped' }}
         run: |
           New-Item -ItemType Directory -Force made | Out-Null
-          ./check/Pga2K25.BrowserCheck.exe holesim samples/fixtures/par3-pair.course --hole 1 --playthrough-mp4 made/drone.mp4 | Tee-Object made/drone.txt
+          # Small, because this computer has no graphics card and draws about a frame every two seconds at full size.
+          ./check/Pga2K25.BrowserCheck.exe holesim samples/fixtures/par3-pair.course --hole 1 --playthrough made/drone.html
+          ./check/Pga2K25.BrowserCheck.exe --video made/drone.html made/drone.mp4 480 270 | Tee-Object made/drone.txt
           if ($LASTEXITCODE -or -not (Select-String "with sound" made/drone.txt)) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
