@@ -33,7 +33,10 @@ public class FeatureCourseTests
         Assert.Equal([4, 3, 5], c.Holes.Select(h => h.Par));
         var layers = CourseLayers.From(c);
         Assert.Equal(3, layers.Greens.Count);
-        Assert.Equal(2, layers.Fairways.Count);                   // no fairway on the par 3
+        var turf = TurfLines.For(c);
+        Assert.Empty(turf.Fairway);
+        Assert.All(turf.Slits, r => Assert.True(Geometry.Area(r) < 5));    // crumbs where a fairway meets its green or bends sharply
+        Assert.Equal(2, layers.Fairways.Count - turf.Slits.Count);         // no fairway on the par 3
         Assert.Equal(4, layers.BunkerAreas.Count);
         Assert.Single(layers.PathAreas);                           // the mulch bed
         Assert.Contains(c.SurfaceSplines, s => s.Surface == Surfaces.Path3 && s.Outline);
