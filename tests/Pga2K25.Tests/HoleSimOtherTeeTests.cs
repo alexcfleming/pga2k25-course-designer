@@ -1,6 +1,5 @@
 using Pga2K25.CourseFormat;
 using Pga2K25.HoleSim;
-using Pga2K25.Studio.ViewModels;
 
 namespace Pga2K25.Tests;
 

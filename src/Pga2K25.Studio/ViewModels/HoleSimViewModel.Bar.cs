@@ -52,7 +52,7 @@ public partial class HoleSimViewModel
     [RelayCommand] private void GoSetup() => GoSection(SetupSection);
     [RelayCommand] private void ToggleBarDetails() => ShowBarDetails = !ShowBarDetails;
 
-    /// <summary>Every step of every section, the current one marked; Approach (or Tee shot) carries its Play a shot and Map views.</summary>
+    /// <summary>Every step of every section, the current one marked; Approach (or Tee shot) carries its Play a shot and Map views; a page with tabs is one line.</summary>
     void BuildRail(int done)
     {
         RailItems.Clear();
@@ -65,6 +65,11 @@ public partial class HoleSimViewModel
                 if (step == RecordStep)
                 {
                     RailItems.Add(new RailItemViewModel("Record", 0, Step == RecordStep, false, OpenFindings > 0 ? OpenFindings.ToString() : "", () => Step = st));
+                    continue;
+                }
+                if (PageOf(step) is { } page)
+                {
+                    RailItems.Add(new RailItemViewModel(label, 0, PageOf(Step) == page, false, "", () => { if (PageOf(Step) != page) OpenPage(page); }));
                     continue;
                 }
                 bool group = step == ApproachStep;

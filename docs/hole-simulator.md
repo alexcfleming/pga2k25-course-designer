@@ -23,8 +23,14 @@ The section has a bar along the top and a steps rail down the left (since 5.4; f
 - **The bar:** one line of chips for the hole, tee, pin, player and wind. Each chip shows the current choice and opens the choices when clicked; picking one closes the list. Every view uses them: change the pin there and the green read, approach, map and second shot follow. Changing the hole or tee clears the read-back confirmation and results; changing the pin or player clears results. Beside the chips are the terrain and the save time. **Details** opens the rest: the wind source, the file, save watching, the terrain status and the seed. While setup is unfinished, a chip on the right ("Set up 1 of 4, results are estimates") goes to Set up.
 - **The rail** lists every step, grouped:
   - **Set up**, done once per hole: Hole, Assumptions, Live checks, Terrain. The heading counts how many are done ("2 of 4") and each finished step gets a tick. Shots and Hole stay open while setup is unfinished; the set-up chip and every result carry its warnings, and Set up itself says what's left.
-  - **Shots**, by what the hole's par has: Drive, Second shot (par 5s), Approach (called Tee shot on a par 3), Green, Lines (since 4.6, see [Lines](#lines-46)) and Sightlines (since 4.7, see [Sightlines](#sightlines-47)). Approach's two views, **Play a shot** and **Map**, sit indented under it.
-  - **Hole:** Summary, Experiments, Strategy and the session Record, whose badge counts the findings to check.
+  - **Shots**, by what the hole's par has: Drive, Second shot (par 5s), Approach (called Tee shot on a par 3), Green and Sightlines (since 4.7, see [Sightlines](#sightlines-47)). Approach's two views, **Play a shot** and **Map**, sit indented under it.
+  - **Hole:** Strategy, Scoring, Sheets and film, and the session Record, whose badge counts the findings to check. The first three have tabs across the top of the page, and each reopens on the tab you left:
+
+    | Page | Tabs | Before the menu was tidied |
+    |---|---|---|
+    | Strategy | Chosen pin, Every pin and wind, Approach (no Approach tab on a par 3: its tee shot is the approach) | Strategy, and Lines under Shots |
+    | Scoring | Every pin, Design changes | Summary, Experiments |
+    | Sheets and film | Strategy sheet and pictures, Drone playthrough | part of Strategy, Drone playthrough |
 - **Quieter pages:** each page's method paragraph folds under **How to read**, and the extras (See in 3D, Save picture, Send findings to Record) sit in a **⋯** menu beside the page's main button, on Drive, Strategy and Sightlines.
 
 The set-up chip returns to the Set up step last used.
@@ -71,8 +77,8 @@ The set-up chip returns to the Set up step last used.
 
 ### Hole
 
-- **Summary** (Stage 4e). Every pin played 600 times tee to cup for the player in the bar. The drive goes on its best line: the Drive tab's, when it ran for this pin and player, otherwise a quick 400-drive sweep. The par 5 second shot follows the go-or-lay-up plan, approaches use each spot's best aim from the heat map, chips aim at the pin, and putts come from the putting map. Per pin it shows the score (with expected putts, so not a whole number), the score against par, strokes gained off the tee, on approach, around the green and putting (they add up to the hole), fairways, greens in regulation, scrambling (par or better after missing the green in regulation), and birdie and bogey-or-worse shares. Over the pins it shows the average, the hardest and easiest pin, and where most strokes go.
-- **Experiments** (Stage 4e). Design changes played against the hole as it is, every pin, with the same draws: the landing zone 5 yds wider and 5 yds narrower each side (par 4s and 5s; the zone is where the player's drives land, from the 10th to the 90th percentile, plus 10 yds), and each hazard near play taken out (the six nearest the landing zone or the green). After you reload a new save while the section is open, your last save against the one before is added at the top, both on the replay's green contours and flat ground outside the green, so only your edit differs. Each shows the change in strokes averaged over the pins, with its paired 95% range and the change per pin, marked easier, harder or no clear effect.
+- **Scoring › Every pin** (Stage 4e; called Summary before). Every pin played 600 times tee to cup for the player in the bar. The drive goes on its best line: the Drive tab's, when it ran for this pin and player, otherwise a quick 400-drive sweep. The par 5 second shot follows the go-or-lay-up plan, approaches use each spot's best aim from the heat map, chips aim at the pin, and putts come from the putting map. Per pin it shows the score (with expected putts, so not a whole number), the score against par, strokes gained off the tee, on approach, around the green and putting (they add up to the hole), fairways, greens in regulation, scrambling (par or better after missing the green in regulation), and birdie and bogey-or-worse shares. Over the pins it shows the average, the hardest and easiest pin, and where most strokes go.
+- **Scoring › Design changes** (Stage 4e; called Experiments before). Design changes played against the hole as it is, every pin, with the same draws: the landing zone 5 yds wider and 5 yds narrower each side (par 4s and 5s; the zone is where the player's drives land, from the 10th to the 90th percentile, plus 10 yds), and each hazard near play taken out (the six nearest the landing zone or the green). After you reload a new save while the section is open, your last save against the one before is added at the top, both on the replay's green contours and flat ground outside the green, so only your edit differs. Each shows the change in strokes averaged over the pins, with its paired 95% range and the change per pin, marked easier, harder or no clear effect.
 - **Strategy** (5.3). The lines from tee to cup, both pricings, the shot types and whether they hold across pins and conditions: see [Strategy](#strategy-53).
 - **Record** (Stage 4e). The session record for this hole and today. Every result is logged as it finishes. The ones worth checking in the game become findings, each with a way to check it:
   - the best drive line
@@ -334,10 +340,10 @@ On Cassimbo hole 3 from T4 (Power Drive, flat ground, Sagan-Khushun's rose as a 
 
 ## Lines (4.6)
 
-**Shots › Lines** grades the hole's strategy in strokes: how many plays are worth taking from a spot, and whether the hole has a single ideal line.
+Line grading asks, in strokes, how many plays are worth taking from a spot, and whether the hole has a single ideal line. It had its own Lines page under Shots; it is now part of **Hole › Strategy**. The tee shot's lines are on **Chosen pin** and **Every pin and wind**, and the approach's on **Approach**.
 
 - **What it tries.**
-  - On a par 4 or 5, **Tee shot** tries the driver (the bar's player), then 3-wood and 5-iron lay-ups across the aim sweep. Lay-ups play like drives, with the club's own carry, spreads and roll.
+  - On a par 4 or 5, the tee shot tries the driver (the bar's player), then 3-wood and 5-iron lay-ups across the aim sweep. Lay-ups play like drives, with the club's own carry, spreads and roll.
   - **Approach** tries a 9 × 9 grid of aims, 5 yds apart round the pin, from a spot on the line of play the yards you type from the pin.
   - On a par 3 the tee shot is graded as an approach from the tee.
 - **Cost and bands.** Each play's cost is its expected strokes less the best play's. The bands are Best (≤ 0.03), Good (≤ 0.15, a real alternative), Questionable (≤ 0.30), Costly (≤ 0.60) and Big mistake.
@@ -349,8 +355,8 @@ On Cassimbo hole 3 from T4 (Power Drive, flat ground, Sagan-Khushun's rose as a 
   - On approaches, a line is a group of touching viable aims (side by side or one behind the other).
   - Lines are lettered A, B, C… from the cheapest.
 - **The flag.** A **single ideal line** means one line, with every other play at least 0.30 behind. It is judged per condition, that is per pin and wind. One line with the next play closer than 0.30 isn't flagged. A spot where every aim tried is viable reads **Forgiving**.
-- **Grade every pin** grades each pin in the bar's wind. The table under the chart shows each pin's lines and flag; the chart and map show the bar's pin.
-- **Wind sweep** repeats the bar's pin with the game's wind at H blowing toward each of its eight directions.
+- On the Approach tab, **Grade the approach** grades each pin in the bar's wind. The table under the chart shows each pin's lines and flag; the chart and map show the bar's pin.
+- **Grade 8 winds** repeats the bar's pin with the game's wind at H blowing toward each of its eight directions.
 - When the best play is at the edge of the aims tried, the note says the true best may lie further out.
 - A single ideal line goes in the session record as a finding to check in playtest.
 - **Assumption rows.** The 3-wood and 5-iron use the **Power Drive / Normal: 3-wood (5-iron) off the tee** Player rows: carry, carry spread and side spread, PLACEHOLDER until measured. The **roll after a tee shot** row gives the driver, 3-wood and 5-iron each their own roll. The driver keeps the player's own rows. Line grading doesn't change any other step.
@@ -417,12 +423,13 @@ On the sample courses little changes, because few trees stand in play: on Murray
   - **Through the hole** values it by what the rest of the hole costs from there, the approach heat map's spots and the green's putting map included, so a better angle into the pin counts.
   - A finish none of the maps value (scrub, native ground, heavy rough, or beyond the heat map) is played on from by the same golfer as the line play-outs, so the aim sweep and a line's full play-out price a drive into the same place alike (6.3). Each 5-yd patch is played 120 times the first time a drive finishes there. Water keeps its penalty plus the baseline's rough value at the spot.
   - Since 7.7 every finish off the green and out of the water is played on from, the ones the maps cover too. The maps look one shot ahead and take the baseline's score after it, which made every line 0.10 to 0.21 cheaper than its play-out. The maps themselves, and the grades of approaches played from the fairway, are as they were. How far a line counts as mapped still goes by the maps.
-  - **Pricing** switches the tab between them. Lines has the same switch on its tee shot, and both now default to **Through the hole**.
+  - **Pricing** switches both tee-shot tabs between them, and starts on **Through the hole**.
 - **Line play-outs.** The next shot (the approach on a par 4, the second shot on a par 5) is graded from the middle of the best line's finishes, where its stick ends on the map. Each line's best club and aim is played through the whole hole 600 times, with the same draws for every line (seed 61). The ledger shows:
   - its expected score both ways, and the angle credit (through-the-hole less drive-only, against the best line)
   - its 95% range
   - **Double+** (the share of play-outs at double bogey or worse, the headline risk) and **Bogey+**
   - its cost against the best line and its band, under the chosen pricing
+  - its best aim, and the shares of that aim's shots finishing on the fairway (the green on a par 3) and in trouble (sand, water or scrub)
   - When a line's aim-sweep price and its full play-out disagree by more than their combined 95% range, the verdict card says so.
 - **Shot types.** The rules test the simulator's own numbers. The evidence card shows which rule passed (✓), the nearest miss (✗) and any exception (!), and names the threshold rows. The rules:
   - **Open:** little trouble on any viable play.
@@ -434,13 +441,14 @@ On the sample courses little changes, because few trees stand in play: on Murray
 - **Flags.** **Choice · N lines**, **Single ideal line** (one line, every other play 0.30 or more behind), **One line, not single** (one line, but the next play is closer than 0.30), or **Forgiving** (every play tried is viable).
 - **Map.** The yardage book's map turned so play runs left to right, with each line's tee-to-landing stick, landing zone, approach leg to the pin and letter chip. The best line is drawn heavier.
   - A zone is the smallest area holding 80% of the line's finishes. With fewer than 150 finishes it falls back to an ellipse, dashed.
-  - Line colours: A blue, B orange, C grey dashed.
-- **Does the strategy hold?** Every pin in the default conditions, when you press **Grade every condition**. Opening the page grades only the bar's pin (8.6.0; before, every pin followed by itself). Changing the bar's pin, player or wind with the page open grades the new choice. The conditions are Power Drive calm, in the prevailing wind and across the year from the bar's tee, and Normal calm one tee forward. Without a wind rose only the calm columns show.
-  - Each cell shows the tee shot's type and flag, coloured green (choice), orange (single line), sand (one line) or grey (forgiving). The bar's pin is outlined.
-  - **Grade every condition** also adds the game's H wind blowing toward each of its eight directions for the bar's pin.
+  - Line colours: A blue, B orange, C grey dashed. The aim chart and the finish map under the ledger use the same colours; a club with no line worth taking is grey on the chart.
+- **Every pin and wind.** One button, **Grade every pin and wind**, grades every pin in the default conditions and the bar's pin in eight winds. Opening the page grades only the bar's pin (8.6.0; before, every pin followed by itself). Changing the bar's pin, player or wind with the page open grades the new choice. The conditions are Power Drive calm, in the prevailing wind and across the year from the bar's tee, and Normal calm one tee forward. Without a wind rose only the calm columns show. When the bar's own player and wind aren't one of these, they get a column first.
+  - Each cell shows the tee shot's type, flag, best line and expected strokes, coloured green (choice), orange (single line), sand (one line) or grey (forgiving). The bar's pin is outlined.
+  - Under the pins, the game's H wind blows toward each of its eight directions for the bar's pin and player.
+  - The Normal player's hole is built from its own tee, with the ground read from there too. (In 8.6.0 its green slopes were read as if from the bar's tee, so its scores were wrong wherever the two tees differ.)
 - **Caching.** Results are kept by save, hole, tee, pin, player, wind and assumptions, so going back to a pin or condition is instant. A new save clears them, and a waiting save blocks a run.
 - **Actions.** **Send findings to Record** (below). **See lines in 3D** shows each line's finishes in its colour. **Save picture** writes `Hole Sim/HNN strategy P{pin}.png`.
-- **Strategy sheet.** **Build strategy sheet** writes a one-page PDF for the hole, Power Drive from the back tee and Normal one tee forward, every pin; **Build wind version** does the same in a wind. Tick boxes add the Fried Egg sheet and a set of 3D pictures. **Built sheets** lists what each hole has, with a button to open it. See [Strategy sheet](strategy-sheet.md).
+- **Strategy sheet.** On **Hole › Sheets and film**, **Build strategy sheet** writes a one-page PDF for the hole, Power Drive from the back tee and Normal one tee forward, every pin; **Build wind version** does the same in a wind. Tick boxes add the Fried Egg sheet and a set of 3D pictures. **Built sheets** lists what each hole has, with a button to open it. See [Strategy sheet](strategy-sheet.md).
 
 The findings sent to Record:
 - `strategy.tee-type.{pin}` for every classified tee shot
@@ -464,7 +472,7 @@ On Cassimbo hole 1 in Studio, the grid (4 pins × 2 calm columns) took about 3 m
 
 The same plays are also drawn from straight above, for one hole or a run of holes, by the [overhead playthrough](overhead-playthrough.md).
 
-**Hole › Drone playthrough** films the Strategy tab's best plan for the bar's hole, tee, pin, player and wind in 3D, as a clip of about half a minute that starts as soon as it's built (about 10 seconds on Nodens Estate hole 3).
+**Hole › Sheets and film › Drone playthrough** films the Strategy page's best plan for the bar's hole, tee, pin, player and wind in 3D, as a clip of about half a minute that starts as soon as it's built (about 10 seconds on Nodens Estate hole 3).
 
 - **The plan, played once with no spread.**
   - The best tee line's middle drive: the club's own carry along that line, then its bounce and roll on the ground (the same drive Lines and Strategy draw around).

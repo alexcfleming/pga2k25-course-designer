@@ -12,8 +12,15 @@ public static class LineChartRenderer
         CostlyInk = SKColor.Parse("#E08A3C"), BigInk = SKColor.Parse("#B5473A");
     static readonly SKColor Ink = SKColor.Parse("#18211C"), Muted = SKColor.Parse("#6B7068"), Rule = SKColor.Parse("#E1E4DC");
 
-    /// <summary>A colour per club, in the order clubs are tried.</summary>
-    public static readonly SKColor[] ClubInks = [SKColor.Parse("#1F4D30"), SKColor.Parse("#3A6EA5"), SKColor.Parse("#8A4FA3")];
+    static SKColor LineInk(int line) => StrategyMapRenderer.LineColours[line % StrategyMapRenderer.LineColours.Length];
+
+    /// <summary>A club's curve takes the colour of the best line played with it, as every other picture draws that line; a club with no line is a grey.</summary>
+    static SKColor ClubInk(LineGrade g, IReadOnlyList<string> clubs, string club)
+    {
+        for (int i = 0; i < g.Lines.Count; i++) if (g.Lines[i].Club == club) return LineInk(i);
+        int spare = clubs.Where(c => g.Lines.All(l => l.Club != c)).ToList().IndexOf(club);
+        return SKColor.Parse(spare % 2 == 0 ? "#6B7068" : "#9A9F96");
+    }
 
     public static SKColor BandInk(LineBand b) => b switch
     {
@@ -54,7 +61,7 @@ public static class LineChartRenderer
         var clubs = g.Candidates.Select(c => c.Club).Distinct().ToList();
         for (int k = 0; k < clubs.Count; k++)
         {
-            var ink = ClubInks[k % ClubInks.Length];
+            var ink = ClubInk(g, clubs, clubs[k]);
             var pts = g.Candidates.Where(c => c.Club == clubs[k]).OrderBy(c => c.Offset.Lat).ToList();
             using var path = new SKPath();
             for (int i = 0; i < pts.Count; i++) { var p = new SKPoint(X(pts[i].Offset.Lat), Y(g.Cost(pts[i]))); if (i == 0) path.MoveTo(p); else path.LineTo(p); }
@@ -63,10 +70,10 @@ public static class LineChartRenderer
             using (var f = Fill(ink)) canvas.DrawCircle(X(best.Offset.Lat), Y(g.Cost(best)), 4, f);
             Text(canvas, clubs[k], X(best.Offset.Lat) + 7, Y(g.Cost(best)) - 7, 11.5f, ink, SKTextAlign.Left, bold: true);
         }
-        // Each line as a bar above the chart, one row per line, in its club's colour, lettered at its left end.
+        // Each line as a bar above the chart, one row per line, in its own colour, lettered at its left end.
         foreach (var (line, row) in g.Lines.Select((l, i) => (l, i)))
         {
-            var ink = ClubInks[Math.Max(0, clubs.IndexOf(line.Club)) % ClubInks.Length];
+            var ink = LineInk(row);
             float x0 = X(line.Members.Min(m => m.Offset.Lat)), x1 = X(line.Members.Max(m => m.Offset.Lat));
             float y = 10 + row * 12;
             using (var f = Fill(ink)) canvas.DrawRoundRect(new SKRect(x0 - 2, y, Math.Max(x1 + 2, x0 + 4), y + 6), 3, 3, f);

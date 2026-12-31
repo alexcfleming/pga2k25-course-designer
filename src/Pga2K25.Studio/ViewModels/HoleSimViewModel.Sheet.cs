@@ -17,17 +17,21 @@ namespace Pga2K25.Studio.ViewModels;
 /// </summary>
 public partial class HoleSimViewModel
 {
+    public const string SheetStep = "Strategy sheet";
+    public bool IsSheet => Step == SheetStep;
+    void RefreshSheet() { OnPropertyChanged(nameof(SheetWindText)); OnPropertyChanged(nameof(CanBuildSheetWind)); }
+
     [ObservableProperty] private bool _sheetBusy;
     [ObservableProperty] private string _sheetStatus = "";
     /// <summary>6.4.0: also write the Fried Egg strategy sheet beside the strategy sheet.</summary>
     [ObservableProperty] private bool _sheetFriedEgg = true;
     /// <summary>Also make the 3D picture set. Off until asked for: it takes longer than the PDFs.</summary>
     [ObservableProperty] private bool _sheetPictures;
-    /// <summary>The set shown on the Strategy page: the one just built, or one picked from the built sheets.</summary>
+    /// <summary>The set shown on the page: the one just built, or one picked from the built sheets.</summary>
     public PictureSetViewModel Pictures { get; } = new();
-    public bool IsStrategyPage => IsStrategy && !Pictures.IsLarge;
-    public bool IsPictureLarge => IsStrategy && Pictures.IsLarge;
-    void RaisePicturePages() { OnPropertyChanged(nameof(IsStrategyPage)); OnPropertyChanged(nameof(IsPictureLarge)); }
+    public bool IsSheetPage => IsSheet && !Pictures.IsLarge;
+    public bool IsPictureLarge => IsSheet && Pictures.IsLarge;
+    void RaisePicturePages() { OnPropertyChanged(nameof(IsSheetPage)); OnPropertyChanged(nameof(IsPictureLarge)); }
 
     /// <summary>The designer credit for the Fried Egg sheet's header (the workspace's credit).</summary>
     public string Credit { get; set; } = "";

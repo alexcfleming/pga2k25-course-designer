@@ -125,14 +125,14 @@ public partial class HoleSimViewModel
         RunApproach();
     }
 
-    /// <summary>Opens Lines with the approach graded from the picked spot.</summary>
+    /// <summary>Opens Strategy's Approach tab with the approach graded from the picked spot.</summary>
     [RelayCommand] private void GradeLinesFromPick()
     {
         if (PickFor(_model, _mapPin) is not { } spot) return;
-        _linesShot = "approach";
+        if (_model!.Par == 3) { Step = StrategyStep; return; }   // the tee shot is the approach: Chosen pin grades it
         _linesPick = (spot.Where, _mapPin);
         ClearLines();
-        Step = LinesStep;
+        Step = StrategyApproachStep;
         GradeLines();
     }
 }

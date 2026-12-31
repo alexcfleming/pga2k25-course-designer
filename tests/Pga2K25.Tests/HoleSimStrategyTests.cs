@@ -314,6 +314,19 @@ public class HoleSimStrategyTests
         Assert.Equal(8, StrategyAnalysis.WindConditions(AssumptionSheet.Load(), 3).Count);
     }
 
+    /// <summary>One button grades every pin and wind, so the bar's own player and wind must be among the columns, once.</summary>
+    [Fact]
+    public void TheBarsOwnConditionIsAColumnOnce()
+    {
+        string[] tees = ["T1", "T2", "T3", "T4"];
+        var same = StrategyAnalysis.DefaultConditions(tees, 3, null, new("bar", "Power", "power", 3, WindSetting.Calm));
+        Assert.Equal(2, same.Count);
+        var normal = StrategyAnalysis.DefaultConditions(tees, 3, null, new("bar", "Normal · T4 · calm", "normal", 3, WindSetting.Calm));
+        Assert.Equal(3, normal.Count);
+        Assert.Equal("Normal · T4 · calm", normal[0].Label);
+        Assert.All(StrategyAnalysis.WindConditions(AssumptionSheet.Load(), 3, "normal"), c => { Assert.Equal("normal", c.PlayerId); Assert.StartsWith("Normal", c.Label); });
+    }
+
     /// <summary>E5: the sweep is cached by save, pin, condition and assumptions; a changed row or a new save makes new keys.</summary>
     [Trait("Speed", "Slow")]
     [Fact]

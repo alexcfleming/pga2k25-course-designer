@@ -77,14 +77,15 @@ public partial class HoleSimViewModel : ObservableObject
         OnPropertyChanged(nameof(IsReadBack)); OnPropertyChanged(nameof(IsAssumptions));
         OnPropertyChanged(nameof(IsLiveChecks)); OnPropertyChanged(nameof(IsGate)); OnPropertyChanged(nameof(IsRun));
         OnPropertyChanged(nameof(IsGreen)); OnPropertyChanged(nameof(IsApproach)); OnPropertyChanged(nameof(IsApproachMap)); OnPropertyChanged(nameof(IsSecondShot));
-        OnPropertyChanged(nameof(IsApproachGroup)); OnPropertyChanged(nameof(IsSummary)); OnPropertyChanged(nameof(IsExperiments)); OnPropertyChanged(nameof(IsRecord)); OnPropertyChanged(nameof(IsLines)); OnPropertyChanged(nameof(IsSightlines)); OnPropertyChanged(nameof(IsStrategy)); OnPropertyChanged(nameof(IsDrone)); RaisePicturePages();
+        OnPropertyChanged(nameof(IsApproachGroup)); OnPropertyChanged(nameof(IsSummary)); OnPropertyChanged(nameof(IsExperiments)); OnPropertyChanged(nameof(IsRecord)); OnPropertyChanged(nameof(IsStrategyGrid)); OnPropertyChanged(nameof(IsStrategyApproach)); OnPropertyChanged(nameof(IsSightlines)); OnPropertyChanged(nameof(IsStrategy)); OnPropertyChanged(nameof(IsDrone)); RaisePicturePages();
         if (value == GreenStep) RefreshGreenRead();
         if (value == ApproachStep) RefreshApproach();
         if (value == ApproachMapStep) RefreshApproachMap();
         if (value == SecondShotStep) RefreshSecondShot();
-        if (value == LinesStep) RefreshLines();
+        if (value == StrategyApproachStep) RefreshLines();
         if (value == SightlinesStep) RefreshSightlines();
         if (value == StrategyStep) RefreshStrategy();
+        if (value == SheetStep) RefreshSheet();
         if (value == DroneStep) RefreshDrone();
     }
     [RelayCommand] private void GoReadBack() => Step = ReadBackStep;

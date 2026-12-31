@@ -73,8 +73,8 @@ public sealed class StrategyHole
 /// </summary>
 public static class StrategyAnalysis
 {
-    /// <summary>The default columns. Without a wind rose only the calm columns are offered.</summary>
-    public static IReadOnlyList<StrategyCondition> DefaultConditions(IReadOnlyList<string> teeNames, int barTee, WindRose? rose)
+    /// <summary>The default columns. Without a wind rose only the calm columns are offered. <paramref name="bar"/>, the player and wind chosen in the bar, comes first when none of them is it.</summary>
+    public static IReadOnlyList<StrategyCondition> DefaultConditions(IReadOnlyList<string> teeNames, int barTee, WindRose? rose, StrategyCondition? bar = null)
     {
         int n = Math.Max(1, teeNames.Count);
         string T(int i) => i < teeNames.Count ? teeNames[i] : "Tee";
@@ -87,12 +87,13 @@ public static class StrategyAnalysis
         }
         int normal = StrategyTees.TeeIndex(n, "normal");
         list.Add(new("normal-calm", n == 1 ? $"Normal · {T(0)} (only tee) · calm" : $"Normal · {T(normal)} · calm", "normal", normal, WindSetting.Calm));
+        if (bar is not null && !list.Any(c => c.PlayerId == bar.PlayerId && c.TeeIndex == bar.TeeIndex && c.WindKey == bar.WindKey)) list.Insert(0, bar);
         return list;
     }
 
-    /// <summary>The wind sweep's columns: the game's H wind toward each of its eight directions, Power Drive from the bar's tee.</summary>
-    public static IReadOnlyList<StrategyCondition> WindConditions(AssumptionSheet sheet, int barTee) =>
-        LineGrading.GameWindSweep(sheet.GameWindMph("H"), "H").Select(w => new StrategyCondition($"power-{w.Label}", $"Power · {w.Label}", "power", barTee, w)).ToList();
+    /// <summary>The wind sweep's columns: the game's H wind toward each of its eight directions, one player from the bar's tee.</summary>
+    public static IReadOnlyList<StrategyCondition> WindConditions(AssumptionSheet sheet, int barTee, string playerId = "power") =>
+        LineGrading.GameWindSweep(sheet.GameWindMph("H"), "H").Select(w => new StrategyCondition($"{playerId}-{w.Label}", $"{(playerId == "power" ? "Power" : "Normal")} · {w.Label}", playerId, barTee, w)).ToList();
 
     /// <summary>Grades one pin in one condition.</summary>
     public static StrategyCell Grade(StrategyHole h, int pin, StrategyCondition cond, RunSettings settings, CancellationToken cancel = default)

@@ -69,6 +69,7 @@ public partial class HoleSimViewModel
         ClearResults();
         UpdateContext();
         RegradeStrategy();
+        if (IsSheet) RefreshSheet();
     }
 
     string WindNoteText()

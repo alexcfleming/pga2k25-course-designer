@@ -13,15 +13,18 @@ using SkiaSharp;
 namespace Pga2K25.Studio.ViewModels;
 
 /// <summary>
-/// Hole › Strategy (5.3): the bar's pin and condition graded both ways (drive only and through the hole), its lines
-/// played through the hole and the shot types the rules find, built when the tab opens. Grade every condition adds
-/// whether the strategy holds: every pin in the default conditions, and the game's wind each way. Cached by save,
+/// Hole › Strategy (5.3). Chosen pin: the bar's pin and condition graded both ways (drive only and through the hole),
+/// its lines played through the hole, what every aim costs, where the shots finish and the shot types the rules find,
+/// built when the tab opens. Every pin and wind, when asked for, says whether the strategy holds: every pin in the
+/// default conditions and the bar's own, and the bar's pin and player in the game's wind each way. Cached by save,
 /// hole, tee, pin, player, wind and assumptions, and cleared when a new save is loaded.
 /// </summary>
 public partial class HoleSimViewModel
 {
     public const string StrategyStep = "Strategy";
     public bool IsStrategy => Step == StrategyStep;
+    public const string StrategyGridStep = "Every pin and wind";
+    public bool IsStrategyGrid => Step == StrategyGridStep;
 
     readonly StrategyCache _strategyCache = new();
     readonly Dictionary<string, IReadOnlyList<LinePlayout>> _strategyPlayouts = [];
@@ -61,10 +64,19 @@ public partial class HoleSimViewModel
     [ObservableProperty] private string _strategyThresholds = "";
     [ObservableProperty] private string _strategyGridSummary = "";
     [ObservableProperty] private string _strategyWindTitle = "";
-    [ObservableProperty] private string _strategyIntro = "";
+    /// <summary>How many lines, how far behind the next play is, and whether the best aim is at the edge of those tried.</summary>
+    [ObservableProperty] private string _strategyLinesNote = "";
+    [ObservableProperty] private string _strategyDepends = "";
+    [ObservableProperty] private Bitmap? _strategyAimChart;
+    [ObservableProperty] private Bitmap? _strategyFinishMap;
     [ObservableProperty] private string _strategySaved = "";
     [ObservableProperty] private string _strategySendText = "Send findings to Record";
     [ObservableProperty] private bool _canSendStrategy;
+    [ObservableProperty] private string _strategyFairwayHead = "Fairway";
+    [ObservableProperty] private bool _strategyHasClubs = true;
+    public bool ShowGridHint => !HasStrategyGrid && !StrategyBusy;
+    partial void OnHasStrategyGridChanged(bool value) => OnPropertyChanged(nameof(ShowGridHint));
+    partial void OnStrategyBusyChanged(bool value) => OnPropertyChanged(nameof(ShowGridHint));
     IReadOnlyList<StrategyFinding> _strategyFindings = [];
     [ObservableProperty] private Bitmap? _strategyMap;
     [ObservableProperty] private Bitmap? _strategyChart;
@@ -73,8 +85,6 @@ public partial class HoleSimViewModel
     void RefreshStrategy()
     {
         BuildStrategyPricingButtons();
-        OnPropertyChanged(nameof(SheetWindText)); OnPropertyChanged(nameof(CanBuildSheetWind));
-        StrategyIntro = "Opening this page grades the bar's pin only. Grade every condition does the rest when you want it: every pin with Power Drive calm, in the prevailing wind and across the year from the bar's tee, and Normal calm one tee forward, then the game's H wind blowing toward each of its eight directions for the bar's pin.";
         if (_model is null || StrategyBusy) return;
         if (_strategyCellKey != StrategyBarKey()) StartStrategy(everything: false);
     }
@@ -92,7 +102,7 @@ public partial class HoleSimViewModel
     {
         StrategyPricingButtons.Clear();
         StrategyPricingButtons.Add(new TabViewModel("Through the hole", _strategyPricing == LinePricing.ThroughHole, () => SelectStrategyPricing(LinePricing.ThroughHole)));
-        StrategyPricingButtons.Add(new TabViewModel("Drive only (Lines today)", _strategyPricing == LinePricing.DriveOnly, () => SelectStrategyPricing(LinePricing.DriveOnly)));
+        StrategyPricingButtons.Add(new TabViewModel("Drive only", _strategyPricing == LinePricing.DriveOnly, () => SelectStrategyPricing(LinePricing.DriveOnly)));
     }
 
     void SelectStrategyPricing(LinePricing p)
@@ -100,6 +110,8 @@ public partial class HoleSimViewModel
         if (_strategyPricing == p) return;
         _strategyPricing = p;
         BuildStrategyPricingButtons();
+        if (_strategyGrid.Count > 0) ShowStrategyGrid();
+        if (_strategyWindGrid.Count > 0) ShowStrategyWind();
         if (_strategyCell is null) return;
         if (_strategyPlayouts.ContainsKey(PlayoutKey(_strategyCellKey!, p))) ShowStrategy();
         else StartStrategy(everything: false);   // the other pricing's lines still need playing through
@@ -116,7 +128,7 @@ public partial class HoleSimViewModel
         _strategyGrid = []; _strategyWindGrid = [];
         HasStrategy = false; HasStrategyGrid = false; HasStrategyWind = false; StrategyBusy = false; StrategyStatus = "";
         StrategyLedger.Clear(); StrategyEvidence.Clear(); StrategyGridRows.Clear(); StrategyGridHeader.Clear(); StrategyWindCells.Clear();
-        StrategyMap = null; StrategyChart = null; StrategySaved = "";
+        StrategyMap = null; StrategyChart = null; StrategyAimChart = null; StrategyFinishMap = null; StrategySaved = "";
     }
 
     [RelayCommand] private void GradeStrategyEverything() => StartStrategy(everything: true);
@@ -197,7 +209,7 @@ public partial class HoleSimViewModel
 
                 // The robustness grid: every pin in the default conditions (cached cells come straight back).
                 var pins = m.Pins.Select(p => p.Number).ToList();
-                var conditions = StrategyAnalysis.DefaultConditions(m.Tees.Select(t => t.Name).ToList(), m.TeeIndex, rose);
+                var conditions = StrategyAnalysis.DefaultConditions(m.Tees.Select(t => t.Name).ToList(), m.TeeIndex, rose, bar);
                 var grid = StrategyAnalysis.Sweep(m.Number, sheet, HoleAt, pins, conditions, settings, cache, stamp.With(course.NotWater).Sha256, progress, cancel.Token).ToList();
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -205,13 +217,13 @@ public partial class HoleSimViewModel
                     _strategyGrid = grid; _strategyConditions = conditions; _strategyGridKey = gridKey;
                     ShowStrategyGrid();
                 });
-                var windGrid = StrategyAnalysis.Sweep(m.Number, sheet, HoleAt, [barPin], StrategyAnalysis.WindConditions(sheet, m.TeeIndex), settings, cache, stamp.With(course.NotWater).Sha256, progress, cancel.Token).ToList();
+                var windGrid = StrategyAnalysis.Sweep(m.Number, sheet, HoleAt, [barPin], StrategyAnalysis.WindConditions(sheet, m.TeeIndex, playerId), settings, cache, stamp.With(course.NotWater).Sha256, progress, cancel.Token).ToList();
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (cancel.IsCancellationRequested || !ReferenceEquals(m, _model)) return;
                     StrategyBusy = false; StrategyStatus = "";
                     _strategyWindGrid = windGrid;
-                    ShowStrategyWind(barPin, sheet.GameWindMph("H"));
+                    ShowStrategyWind();
                 });
             }
             catch (OperationCanceledException) { Dispatcher.UIThread.Post(() => { if (_strategyCancel == cancel) StrategyBusy = false; }); }
@@ -266,6 +278,12 @@ public partial class HoleSimViewModel
             + ". Rules are Richardson's five shot types, tested on the simulator's own numbers.";
         StrategyLegend.Clear();
         foreach (var (line, i) in grade.Lines.Select((l, i) => (l, i))) StrategyLegend.Add($"{line.Letter}  {LineGrading.Describe(line, tee)}");
+        StrategyFairwayHead = tee ? "Fairway" : "Green"; StrategyHasClubs = tee;
+        StrategyAimChart = new Bitmap(new MemoryStream(LineChartRenderer.RenderPng(grade)));
+        StrategyFinishMap = new Bitmap(new MemoryStream(RenderLinesMap(m, grade, cell.Pin, tee)));
+        StrategyLinesNote = NoteOnLines(grade);
+        var estimated = _sheet.Rows.Where(r => r.IsPlaceholder && (r.Id.StartsWith($"player.{cell.Condition.PlayerId}.", StringComparison.Ordinal) || r.Group is "Ground" or "Scoring" or "Approach" or "Greens")).Select(r => r.Label).ToList();
+        StrategyDepends = estimated.Count == 0 ? "" : $"Depends on {estimated.Count} estimated values: {string.Join("; ", estimated)}.";
         _strategyFindings = StrategyFindings.For(cell, _sheet.Strategy(), tee);
         StrategySendText = _strategyFindings.Count == 0 ? "No findings to send" : $"Send {_strategyFindings.Count} finding{(_strategyFindings.Count == 1 ? "" : "s")} to Record";
         CanSendStrategy = _strategyFindings.Count > 0;
@@ -310,11 +328,14 @@ public partial class HoleSimViewModel
         HasStrategyGrid = true;
     }
 
-    void ShowStrategyWind(int pin, double mph)
+    void ShowStrategyWind()
     {
-        StrategyWindTitle = $"Pin {pin} · Power Drive · the game's wind at H ({mph:0} mph{(_sheet["wind.game"].IsPlaceholder ? ", estimated" : "")}) blowing toward each direction";
+        if (_strategyWindGrid.Count == 0) return;
+        var first = _strategyWindGrid[0]; double mph = first.Condition.Wind.Mph;
+        string player = first.Condition.PlayerId == "power" ? "Power Drive" : "Normal";
+        StrategyWindTitle = $"Pin {first.Pin} · {player} · the game's wind at H ({mph:0} mph{(_sheet["wind.game"].IsPlaceholder ? ", estimated" : "")}) blowing toward each direction";
         StrategyWindCells.Clear();
-        foreach (var c in _strategyWindGrid) StrategyWindCells.Add(new StrategyGridCellViewModel(c, _strategyPricing, c.Condition.Label.Replace("Power · ", "")));
+        foreach (var c in _strategyWindGrid) StrategyWindCells.Add(new StrategyGridCellViewModel(c, _strategyPricing, c.Condition.Label[(c.Condition.Label.IndexOf(" · ", StringComparison.Ordinal) + 3)..]));
         HasStrategyWind = true;
     }
 
@@ -371,6 +392,10 @@ public sealed class StrategyLedgerRowViewModel(GradedLine l, string what, LinePl
     public string Letter { get; } = l.Letter;
     public IBrush LetterInk { get; } = new SolidColorBrush(Color.FromRgb(ink.Red, ink.Green, ink.Blue));
     public string What { get; } = what;
+    public string BestAim { get; } = LineRowViewModel.BestAim(l, tee);
+    /// <summary>The best play's share finishing on the fairway, or on the green when the tee shot is played at it (par 3).</summary>
+    public string Fairway { get; } = l.Best.Share(tee ? Ground.Fairway : Ground.Green).ToString("P0");
+    public string Trouble { get; } = LineRowViewModel.TroubleShare(l);
     public string DriveOnly { get; } = !tee ? "—" : l.Best.Pricing == LinePricing.DriveOnly ? F(l.Best.Expected) : l.Best.DriveOnlyExpected is { } d ? F(d) : "—";
     public string ThroughHole { get; } = po is null ? "—" : F(po.Expected);
     public FontWeight DriveOnlyWeight { get; } = pricing == LinePricing.DriveOnly ? FontWeight.Bold : FontWeight.Normal;
@@ -400,13 +425,15 @@ public sealed class StrategyGridRowViewModel(string name, bool bar, IReadOnlyLis
     public FontWeight Weight { get; } = bar ? FontWeight.SemiBold : FontWeight.Normal;
 }
 
-/// <summary>One pin × condition: its tee-shot type and flag, coloured by flag (choice green, single line orange, one line sand, forgiving grey).</summary>
+/// <summary>One pin × condition: its tee-shot type, flag, best line and score, coloured by flag (choice green, single line orange, one line sand, forgiving grey).</summary>
 public sealed class StrategyGridCellViewModel(StrategyCell? c, LinePricing pricing, string? heading = null)
 {
     public string Heading { get; } = heading ?? "";
     public bool HasHeading => Heading.Length > 0;
     public string Type { get; } = c is null ? "—" : c.TeeType.Text;
     public string Flag { get; } = c is null ? "" : StrategyCell.FlagText(c.TeeGrade(pricing));
+    public string Line { get; } = c is null || c.TeeGrade(pricing).Lines.Count == 0 ? "" : LineGrading.Describe(c.TeeGrade(pricing).Lines[0], tee: c.Par != 3);
+    public string Score { get; } = c is null ? "" : c.TeeGrade(pricing).BestExpected.ToString("0.00", CultureInfo.InvariantCulture) + " strokes";
     public IBrush Back { get; } = c is null ? Brushes.Transparent : c.Flag(pricing) switch
     {
         StrategyFlag.Choice => Brush.Parse("#E4EFE6"),
