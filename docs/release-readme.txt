@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 8.2.0
+COURSE DESIGNER STUDIO - release 8.3.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -252,6 +252,22 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 8.3.0
+- Pocket yardage book: a 4.25 x 6.87 in booklet to print and fold. Tick
+  "Pocket book to print and fold" on the Yardage book page. Each hole has
+  its map on the left; on the right are the green, plays-like yards, the
+  profile, and boxes for your score. "Open pocket book to print" opens a
+  PDF for Letter paper: print it at 100%, on both sides, flipped on the
+  long edge. 18 holes take 10 sheets.
+- Slope colours: the Greens book page can show slope as cream to plum
+  instead of green to red. It only gets darker as the ground gets steeper,
+  so it reads if you can't tell red from green, or print in grey. The
+  pocket book and the 3D greens follow your choice.
+- Yardage book: a long green is no longer cut off at the top of its page.
+  Build the book again to use it.
+Not checked yet: these changes have not been tried by hand on Windows, and
+the pocket book has not been printed and folded.
 
 NEW IN 8.2.0
 - Holland Print, a new scorecard map style: the whole course in cream lines
