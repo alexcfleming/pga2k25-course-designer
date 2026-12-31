@@ -1758,6 +1758,7 @@ static int Scorecard(string path, string[] rest)
                     "homecourseprints" or "home-course-prints" => [MapThemeKind.HomeCoursePrints],
                     "holland" or "holland-print" => [MapThemeKind.HollandPrint],
                     "aerial" => [MapThemeKind.Aerial],
+                    "compassplaque" or "compass-plaque" or "plaque" => [MapThemeKind.CompassPlaque],
                     "strantz" or "strantzstyle" or "strantz-style" => [MapThemeKind.StrantzStyle],
                     "illustrated" => [MapThemeKind.Illustrated],
                     "plansheet" or "plan-sheet" or "plan" or "rgd1" or "rgd-style-1" => [MapThemeKind.PlanSheet],

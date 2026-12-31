@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood, SitePlan, CooreCrenshaw, SanIsidro, HomeCoursePrints, HollandPrint, Aerial }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood, SitePlan, CooreCrenshaw, SanIsidro, HomeCoursePrints, HollandPrint, Aerial, CompassPlaque }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -215,6 +215,12 @@ public sealed record MapTheme
     /// </summary>
     public static MapTheme Aerial { get; } = Vintage with { Kind = MapThemeKind.Aerial, Name = "Aerial" };
 
+    /// <summary>
+    /// Compass Plaque: a round bronze plaque with a compass rose of the holes over the course and its landform, and the scorecard
+    /// round the rim, inspired by gradegolf, drawn by its own <see cref="CompassPlaqueRenderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme CompassPlaque { get; } = Vintage with { Kind = MapThemeKind.CompassPlaque, Name = "Compass Plaque" };
+
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
     public static MapTheme Illustrated { get; } = Vintage with { Kind = MapThemeKind.Illustrated, Name = "Illustrated", Landscape = true };
 
@@ -366,6 +372,7 @@ public sealed record MapTheme
         MapThemeKind.HomeCoursePrints => HomeCoursePrints,
         MapThemeKind.HollandPrint => HollandPrint,
         MapThemeKind.Aerial => Aerial,
+        MapThemeKind.CompassPlaque => CompassPlaque,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,
