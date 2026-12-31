@@ -41,7 +41,7 @@ public sealed class StudioBrowser : IPageBrowser
         {
             try { await started.Task.WaitAsync(TimeSpan.FromSeconds(30), cancel); }
             catch (TimeoutException) { throw new TimeoutException("Microsoft Edge WebView2 did not start"); }
-            await browser.NavigateAsync("about:blank", cancel);
+            await browser.LoadedAsync("document.readyState", TimeSpan.FromSeconds(30), cancel);   // the empty page it starts with
             await browser.FitAsync(request, cancel);
             return browser;
         }
@@ -78,15 +78,21 @@ public sealed class StudioBrowser : IPageBrowser
         // A mark left on the page being left tells it from the one that is wanted.
         try { await RunAsync("window.__studioLeaving = 'yes'").WaitAsync(cancel); } catch (Exception ex) when (ex is not OperationCanceledException) { }
         await Dispatcher.UIThread.InvokeAsync(() => _web.Source = new Uri(url));
-        var wait = Stopwatch.StartNew(); Exception? last = null;
+        await LoadedAsync("window.__studioLeaving ? 'leaving' : document.readyState", TimeSpan.FromMinutes(2), cancel);
+    }
+
+    async Task LoadedAsync(string state, TimeSpan limit, CancellationToken cancel)
+    {
+        var wait = Stopwatch.StartNew(); string last = "no answer";
         while (true)
         {
             try
             {
-                if (ScriptCalls.Text(await RunAsync("window.__studioLeaving ? 'leaving' : document.readyState").WaitAsync(TimeSpan.FromMinutes(2), cancel)) == "complete") return;
+                last = ScriptCalls.Text(await RunAsync(state).WaitAsync(limit, cancel));
+                if (last == "complete") return;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException) { last = ex; }   // between two pages
-            if (wait.Elapsed > TimeSpan.FromMinutes(2)) throw new TimeoutException("Studio's built-in browser didn't open the page.", last);
+            catch (Exception ex) when (ex is not OperationCanceledException) { last = ex.Message; }   // between two pages
+            if (wait.Elapsed > limit) throw new TimeoutException($"Studio's built-in browser didn't open its page ({last})");
             await Task.Delay(100, cancel);
         }
     }

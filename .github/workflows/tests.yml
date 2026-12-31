@@ -62,19 +62,28 @@ jobs:
           Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name RemoteDebuggingAllowed -Type DWord -Value 0
           ./check/Pga2K25.BrowserCheck.exe --edge-is-blocked
           if ($LASTEXITCODE) { exit 1 }
+      - name: Open a small page
+        run: |
+          ./check/Pga2K25.BrowserCheck.exe --page
+          if ($LASTEXITCODE) { exit 1 }
       - name: Strategy pictures
+        id: pictures
         run: |
           ./check/Pga2K25.BrowserCheck.exe holesim samples/courses/cassimbo.course --hole 3 --strategy-pictures made/pictures
           if ($LASTEXITCODE -or (Get-ChildItem made/pictures/*.jpg).Count -lt 2) { exit 1 }
       - name: Overhead playthrough MP4s, wide and phone
+        if: ${{ !cancelled() && steps.pictures.conclusion != 'skipped' }}
         run: |
+          New-Item -ItemType Directory -Force made | Out-Null
           foreach ($shape in "wide", "phone") {
             $more = if ($shape -eq "phone") { @("--phone") } else { @() }
             ./check/Pga2K25.BrowserCheck.exe overhead samples/courses/cassimbo.course --holes 3 --samples 200 --mp4 made/overhead-$shape.mp4 @more | Tee-Object made/overhead-$shape.txt
             if ($LASTEXITCODE -or -not (Select-String "with sound" made/overhead-$shape.txt)) { exit 1 }
           }
       - name: Drone playthrough MP4
+        if: ${{ !cancelled() && steps.pictures.conclusion != 'skipped' }}
         run: |
+          New-Item -ItemType Directory -Force made | Out-Null
           ./check/Pga2K25.BrowserCheck.exe holesim samples/fixtures/par3-pair.course --hole 1 --playthrough-mp4 made/drone.mp4 | Tee-Object made/drone.txt
           if ($LASTEXITCODE -or -not (Select-String "with sound" made/drone.txt)) { exit 1 }
       - uses: actions/upload-artifact@v4

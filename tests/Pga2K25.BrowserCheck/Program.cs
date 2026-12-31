@@ -8,6 +8,7 @@ using Pga2K25.View3D;
 // Runs a command of the command line tool with Studio's built-in browser instead of a hidden Microsoft Edge, in a real
 // window, so GitHub's Windows computers can make the strategy pictures and the MP4s the way Studio does.
 //   BrowserCheck <the command line tool's own arguments>
+//   BrowserCheck --page                 opens a small page and asks it for a few things
 //   BrowserCheck --edge-is-blocked      passes only when a hidden Edge can't be controlled, as on some company computers
 static class BrowserCheck
 {
@@ -30,6 +31,22 @@ static class BrowserCheck
         Console.Error.WriteLine("Edge could be controlled, so this computer doesn't check the block."); return 1;
     }
 
+    static async Task<int> SmallPage()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"small page {Guid.NewGuid():N}.html");
+        await File.WriteAllTextAsync(path, "<!doctype html><title>Small page</title><canvas id=c></canvas><script>window.ready = true</script>");
+        try
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            await using var browser = await PageBrowser.Opener(new(1280, 720, 1.5, "Check", "this is a check"), limit.Token);
+            await browser.NavigateAsync(new Uri(path).AbsoluteUri + "?t=0", limit.Token);
+            var said = await browser.EvaluateAsync("(async () => { await new Promise(r => setTimeout(r, 300)); return { ready: window.ready, title: document.title, query: location.search, width: innerWidth, height: innerHeight, scale: devicePixelRatio, long: 'x'.repeat(3e6).length, agent: navigator.userAgent, video: (await VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: 1920, height: 1080 })).supported, webgl: !!document.getElementById('c').getContext('webgl2') }; })()", limit.Token);
+            Console.WriteLine(said);
+            return (bool)said!["ready"]! && Math.Abs((int)said["width"]! - 1280) <= 1 && Math.Abs((int)said["height"]! - 720) <= 1 ? 0 : 1;
+        }
+        finally { File.Delete(path); }
+    }
+
     sealed class CheckApp : Application
     {
         public override void OnFrameworkInitializationCompleted()
@@ -38,7 +55,7 @@ static class BrowserCheck
             desktop.MainWindow = new Window { Width = 300, Height = 200, Title = "Browser check" };
             desktop.MainWindow.Opened += (_, _) => Task.Run(() =>
             {
-                try { _exit = Assembly.Load("Pga2K25.Cli").EntryPoint!.Invoke(null, [desktop.Args]) is int code ? code : 0; }
+                try { _exit = desktop.Args is ["--page"] ? SmallPage().GetAwaiter().GetResult() : Assembly.Load("Pga2K25.Cli").EntryPoint!.Invoke(null, [desktop.Args]) is int code ? code : 0; }
                 catch (Exception ex) { Console.Error.WriteLine(ex); }
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => desktop.Shutdown());
             });
