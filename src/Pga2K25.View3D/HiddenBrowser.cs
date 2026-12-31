@@ -175,7 +175,7 @@ public sealed class HiddenBrowser : IAsyncDisposable
         {
             var r = await SendAsync("Runtime.evaluate", new JsonObject { ["expression"] = expression, ["awaitPromise"] = true, ["returnByValue"] = true }, cancel);
             if (r["exceptionDetails"] is { } ex)
-                throw new InvalidOperationException("The video page failed: " + (ex["exception"]?["description"]?.GetValue<string>() ?? ex["text"]?.GetValue<string>()));
+                throw new InvalidOperationException("The page in the hidden browser failed: " + (ex["exception"]?["description"]?.GetValue<string>() ?? ex["text"]?.GetValue<string>()));
             return r["result"]?["value"]?.DeepClone();
         }
 

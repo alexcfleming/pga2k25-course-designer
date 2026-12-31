@@ -238,7 +238,7 @@ public static class StrategyPictures
         }
 
         // What the sand catches is told of plan A's tee shot, so only its picture says it.
-        var told = s.Notes.Where(n => kinds.Contains(n.Kind)).Select(n => n.Kind == "bunkers" && pic.Plan?.Letter != "A" ? n with { Text = n.Text.Split('\n')[0].TrimEnd('.') } : n).ToList();
+        var told = s.Notes.Where(n => kinds.Contains(n.Kind)).Select(n => n.Kind == "bunkers" && pic.Plan?.Letter != "A" ? n with { Text = PlaceOnly(n.Text) } : n).ToList();
         if (pic.Kind == PictureKind.Above && s.WayIn is { } wayIn) told.Insert(0, new StoryNote("way in", $"{s.WayInPins}:\ncome in from here", wayIn.From + (wayIn.To - wayIn.From) * 0.15, 100));
         foreach (var n in room.Place(told, n => P(n.At), t => SketchInk.Measure(t, 37, ink.Hand), 35, pic.Kind == PictureKind.ShotIn ? 2 : 4))
         {
@@ -248,6 +248,9 @@ public static class StrategyPictures
         Text($"Inspired by Meh Shots  ·  {Attribution.Text}", Width - 50, Height - 24, ink.Serif, 17, SKTextAlign.Right, halo: 4);
         return new SheetLayout(boxes);
     }
+
+    /// <summary>A bunker note without what plan A does about it: "Bunker left,\n260 to 400 yds".</summary>
+    internal static string PlaceOnly(string text) => string.Join('\n', text.Split('\n').TakeWhile((l, i) => i == 0 || !l.StartsWith("A ") && !l.StartsWith("Aim "))).TrimEnd('.', ',');
 
     // ───────────────────────── making the set ─────────────────────────
 
@@ -282,7 +285,7 @@ public static class StrategyPictures
                 progress?.Report("Opening the 3D view…");
                 await browser.SendAsync("Page.navigate", new JsonObject { ["url"] = new Uri(pagePath).AbsoluteUri }, cancel);
                 var wait = Stopwatch.StartNew();
-                while (!((await browser.EvaluateAsync("!!window.view3d && !document.getElementById('wait')", cancel))?.GetValue<bool>() ?? false))
+                while (!((await browser.EvaluateAsync("!!window.view3d && !document.getElementById('wait')", cancel).WaitAsync(TimeSpan.FromMinutes(2), cancel))?.GetValue<bool>() ?? false))
                 {
                     if (wait.Elapsed > TimeSpan.FromMinutes(2)) throw new TimeoutException("The 3D view didn't finish loading in the picture browser.");
                     await Task.Delay(250, cancel);
@@ -291,7 +294,8 @@ public static class StrategyPictures
                 {
                     progress?.Report($"3D picture {i + 1} of {pictures.Count}: {pic.Title}…");
                     var v = pic.View; static string N(Spot p) => FormattableString.Invariant($"[{p.X:R},{p.Y:R},{p.Z:R}]");
-                    string data = (await browser.EvaluateAsync(FormattableString.Invariant($"view3d.still({{ eye: {N(v.Eye)}, look: {N(v.Look)}, fov: {v.Fov:R} }})"), cancel))!.GetValue<string>();
+                    // A stuck graphics driver must not leave Studio waiting for ever.
+                    string data = (await browser.EvaluateAsync(FormattableString.Invariant($"view3d.still({{ eye: {N(v.Eye)}, look: {N(v.Look)}, fov: {v.Fov:R} }})"), cancel).WaitAsync(TimeSpan.FromMinutes(2), cancel))!.GetValue<string>();
                     using var still = SKImage.FromEncodedData(Convert.FromBase64String(data[(data.IndexOf(',') + 1)..])) ?? throw new InvalidOperationException("The 3D view gave no picture.");
                     using var surface = SKSurface.Create(new SKImageInfo(Width, Height));
                     Draw(surface.Canvas, pic, s, a, ground, still);

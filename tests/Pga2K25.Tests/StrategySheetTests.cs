@@ -185,25 +185,93 @@ public class StrategySheetTests
         return (data, analysis);
     });
 
+    static readonly Lazy<StrategyStory> Story3 = new(() => StrategyStory.Build(Cassimbo3.Value.Data, Cassimbo3.Value.Analysis));
+
+    /// <summary>Boxes that share a page: words may sit on the drawing they speak of, never on each other or outside it.</summary>
+    static void NoOverlaps(IReadOnlyList<(string Kind, SKRect Box)> boxes, SKRect page, string drawing)
+    {
+        static bool Words(string kind) => kind.StartsWith("note ") || kind.StartsWith("plan ");
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            var (ki, bi) = boxes[i];
+            Assert.True(page.Contains(bi), $"{ki} leaves the page: {bi}");
+            for (int j = i + 1; j < boxes.Count; j++)
+            {
+                var (kj, bj) = boxes[j];
+                if (ki == drawing && Words(kj) || kj == drawing && Words(ki)) continue;
+                Assert.False(bi.IntersectsWith(bj), $"{ki} {bi} overlaps {kj} {bj}");
+            }
+        }
+    }
+
     [Trait("Speed", "Slow")]
     [Fact]
     public void Nothing_on_the_page_overlaps()
     {
-        var (d, a) = Cassimbo3.Value;
+        var a = Cassimbo3.Value.Analysis; var s = Story3.Value;
         using var surface = SKSurface.Create(new SKImageInfo(1100, 850));
-        var layout = StrategySheetRenderer.Draw(surface.Canvas, d, a, new YardageOptions());
-        var boxes = layout.Boxes;
-        foreach (var (kind, box) in boxes.Where(b => b.Kind == "decision"))
-            Assert.True(StrategySheetRenderer.MapRect.Contains(box), $"a callout leaves the map: {box}");
-        for (int i = 0; i < boxes.Count; i++)
-            for (int j = i + 1; j < boxes.Count; j++)
+        var boxes = StrategySheetRenderer.Draw(surface.Canvas, s, a, new YardageOptions()).Boxes;
+        NoOverlaps(boxes, new SKRect(0, 0, 1100, 850), "map");
+        foreach (var (kind, box) in boxes.Where(b => b.Kind.StartsWith("note ")))
+            Assert.True(StrategySheetRenderer.MapRect.Contains(box), $"{kind} leaves the map: {box}");
+        Assert.Contains(boxes, b => b.Kind == "plan A");
+        Assert.Contains(boxes, b => b.Kind == "shots"); Assert.Contains(boxes, b => b.Kind == "green");
+    }
+
+    /// <summary>The story's numbers are the sheet data's own, and the plans run best first.</summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void The_plans_come_from_the_sheet_data_best_first()
+    {
+        var s = Story3.Value; var d = Cassimbo3.Value.Data;
+        Assert.Equal(d.Pins.Count, s.Pins.Count);
+        var a = s.Plan("A")!; Assert.Equal(0, a.Cost, 6);
+        Assert.All(s.Plans.Where(p => p.Letter == "B"), b => Assert.InRange(b.Cost, 0, StrategyStory.SecondPlanMax));
+        Assert.All(s.Rows, r => { Assert.InRange(r.Shares.Sum(), 0.97, 1.0001); Assert.True(r.Cost >= -1e-9, r.Label); });
+        Assert.Contains(s.Rows, r => r.Player == "power" && r.Letter == "A" || r.Letter == "A");
+        Assert.True(s.FlatGround);
+    }
+
+    /// <summary>The 3D set without a browser: which pictures a hole gets, and that no words overlap or run off them.</summary>
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void The_picture_set_ends_from_above_and_keeps_its_words_apart()
+    {
+        var a = Cassimbo3.Value.Analysis; var s = Story3.Value;
+        var pictures = StrategyPictures.Choose(s, a, _ => 10);
+        Assert.InRange(pictures.Count, 2, 5);
+        Assert.Equal("From above", pictures[^1].Title);
+        Assert.Equal(pictures.Count, pictures.Select(p => p.Title).Distinct().Count());
+        var page = new SKRect(0, 0, StrategyPictures.Width, StrategyPictures.Height);
+        using var surface = SKSurface.Create(new SKImageInfo(StrategyPictures.Width, StrategyPictures.Height));
+        foreach (var pic in pictures)
+        {
+            var boxes = StrategyPictures.Draw(surface.Canvas, pic, s, a, _ => 10, null).Boxes;
+            for (int i = 0; i < boxes.Count; i++)
             {
-                var (ki, bi) = boxes[i]; var (kj, bj) = boxes[j];
-                if (ki == "map" && kj == "decision" || ki == "decision" && kj == "map") continue;   // callouts sit on the map
-                Assert.False(bi.IntersectsWith(bj), $"{ki} {bi} overlaps {kj} {bj}");
+                Assert.True(page.Contains(boxes[i].Box), $"{pic.Title}: {boxes[i].Kind} runs off");
+                for (int j = i + 1; j < boxes.Count; j++) Assert.False(boxes[i].Box.IntersectsWith(boxes[j].Box), $"{pic.Title}: {boxes[i].Kind} over {boxes[j].Kind}");
             }
-        Assert.Equal(d.Pins.Count, boxes.Count(b => b.Kind == "card"));
-        Assert.Equal(d.Decisions.Count + (d.NoDecision is null ? 0 : 1), boxes.Count(b => b.Kind == "decision"));
+        }
+        // The plan picture shows where the ball finishes.
+        var plan = pictures.First(p => p.Plan is not null);
+        Assert.True(page.Contains(plan.View.Project(Spot.At(plan.Plan!.End, 10))!.Value));
+    }
+
+    [Trait("Speed", "Slow")]
+    [Fact]
+    public void The_Fried_Egg_sheet_keeps_its_words_apart()
+    {
+        var course = Samples.Cassimbo; var s = Story3.Value;
+        var o = new Pga2K25.HoleIllustrations.IllustrationOptions { Look = Pga2K25.HoleIllustrations.IllustrationLook.FriedEgg };
+        var a = FriedEggSheetRenderer.Analyze(course, course.Holes.First(x => x.Number == 3), o);
+        using var renderer = new Pga2K25.HoleIllustrations.FriedEggPlateRenderer(o); using var plate = renderer.Render(a, null);
+        using var surface = SKSurface.Create(new SKImageInfo(1650, 1275));
+        var boxes = FriedEggSheetRenderer.Draw(surface.Canvas, s, a, o, course.Name, plate).Boxes;
+        var words = boxes.Where(b => b.Kind.StartsWith("note ")).ToList();
+        for (int i = 0; i < words.Count; i++)
+            for (int j = i + 1; j < words.Count; j++) Assert.False(words[i].Box.IntersectsWith(words[j].Box), $"{words[i].Kind} over {words[j].Kind}");
+        Assert.InRange(words.Count, 0, 6);
     }
 
     /// <summary>Every number on the cards is formatted from the data field it came from, and the JSON dump carries the same values.</summary>
@@ -242,7 +310,7 @@ public class StrategySheetTests
         [Fact]
         public void The_same_sheet_writes_the_same_bytes()
         {
-            var (d, a) = Cassimbo3.Value;
+            var a = Cassimbo3.Value.Analysis; var d = Story3.Value;
             string dir = Path.Combine(Path.GetTempPath(), "strategy-sheet-" + Guid.NewGuid().ToString("N"));
             try
             {

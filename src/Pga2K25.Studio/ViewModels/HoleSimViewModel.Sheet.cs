@@ -19,8 +19,10 @@ public partial class HoleSimViewModel
 {
     [ObservableProperty] private bool _sheetBusy;
     [ObservableProperty] private string _sheetStatus = "";
-    /// <summary>6.4.0: also write the Fried Egg strategy sheet (scratch only, numbered notes) beside the strategy sheet.</summary>
+    /// <summary>6.4.0: also write the Fried Egg strategy sheet beside the strategy sheet.</summary>
     [ObservableProperty] private bool _sheetFriedEgg = true;
+    /// <summary>Also make the 3D picture set. Off until asked for: it opens a hidden Microsoft Edge and takes longer than the PDFs.</summary>
+    [ObservableProperty] private bool _sheetPictures;
     /// <summary>The designer credit for the Fried Egg sheet's header (the workspace's credit).</summary>
     public string Credit { get; set; } = "";
 
@@ -32,7 +34,7 @@ public partial class HoleSimViewModel
 
     partial void OnSheetBusyChanged(bool value) => OnPropertyChanged(nameof(CanBuildSheetWind));
 
-    // ── Built sheets: which holes have a sheet in Hole Sim, each with Open PDF ──
+    // ── Built sheets: which holes have a sheet in Hole Sim, each with Open PDF (or Open pictures) ──
     [ObservableProperty] private bool _showBuiltSheets;
     public ObservableCollection<BuiltSheetRow> BuiltSheets { get; } = [];
     [ObservableProperty] private string _builtSheetsSummary = "";
@@ -81,7 +83,7 @@ public partial class HoleSimViewModel
         var settings = RunSettingsNow with { SamplesPerAim = Math.Min(RunSettingsNow.SamplesPerAim, 1500) };
         var yardage = new YardageOptions { Holes = CourseHolesFile.Load(_outputDir) };
         var cache = _strategyCache;
-        bool friedEgg = SheetFriedEgg; string credit = Credit;
+        bool friedEgg = SheetFriedEgg, pictures = SheetPictures; string credit = Credit;
 
         // The sheet's warnings: the tab's badges, and which of its two tees' setup isn't confirmed.
         var warnings = StrategyBadgeTexts().Where(b => !b.StartsWith("Shot-type", StringComparison.Ordinal) && !b.StartsWith("600 play-outs", StringComparison.Ordinal)).ToList();
@@ -95,7 +97,7 @@ public partial class HoleSimViewModel
         SheetBusy = true; SheetStatus = "Getting ready…";
         var progress = new Progress<string>(s => SheetStatus = s);
         IProgress<string> report = progress;
-        Task.Run(() =>
+        Task.Run(async () =>
         {
             try
             {
@@ -120,7 +122,8 @@ public partial class HoleSimViewModel
                 report.Report("Drawing the sheet…");
                 var analysis = HoleAnalysis.Analyze(course, layers, course.Holes.First(x => x.Number == m.Number), yardage, StrategySheetRenderer.MapAspect, water);
                 string path = StrategySheetFiles.PathFor(outputDir, m.Number, sheetWind);
-                StrategySheetRenderer.WritePdf(path, data, analysis, yardage, DateTime.Now);
+                var story = StrategyStory.Build(data, analysis);
+                StrategySheetRenderer.WritePdf(path, story, analysis, yardage, DateTime.Now);
                 string? fePath = null;
                 if (friedEgg)
                 {
@@ -133,16 +136,28 @@ public partial class HoleSimViewModel
                         PlaceLines = CoursePlaces.Load(outputDir).PlaceLines, Logos = logos,
                     };
                     var feA = FriedEggSheetRenderer.Analyze(course, course.Holes.First(x => x.Number == m.Number), feOptions);
-                    FriedEggSheetRenderer.WritePdf(fePath, data, feA, feOptions, course.Name);
+                    FriedEggSheetRenderer.WritePdf(fePath, story, feA, feOptions, course.Name);
                 }
                 // The calm sheet's cells are the Shot variety card's two golfers: they analyse the hole for it (D6).
                 if (sheetWind.IsCalm)
                     StrategyTypesFile.Write(StrategyTypesFile.PathIn(outputDir), m.Number, m.Par, stamp.With(course.NotWater).Sha256, DateTime.Now, data.Power.Cells.Concat(data.Normal.Cells));
+                // Last, so the PDFs are safe on disk if the pictures can't be made (no Microsoft Edge, say).
+                string pictureText = "";
+                if (pictures)
+                {
+                    try
+                    {
+                        string folder = StrategySheetFiles.PicturesPathFor(outputDir, m.Number, sheetWind);
+                        var made = await StrategyPictures.BuildAsync(course, story, analysis, folder, progress);
+                        pictureText = $" · {made.Count} 3D pictures in {Path.GetFileName(folder)}";
+                    }
+                    catch (Exception ex) { pictureText = $" · the 3D pictures couldn't be made: {ex.Message}"; }
+                }
                 Dispatcher.UIThread.Post(() =>
                 {
                     SheetBusy = false;
                     if (ShowBuiltSheets) RefreshBuiltSheets();
-                    SheetStatus = $"Saved {path}" + (fePath is null ? "" : $" and {Path.GetFileName(fePath)}") + (data.Decisions.Count > 0 ? $" · {data.Decisions.Count} decision{(data.Decisions.Count == 1 ? "" : "s")}" : " · no decision worth more than " + data.Settings.DecisionMin.ToString("0.00"));
+                    SheetStatus = $"Saved {path}" + (fePath is null ? "" : $" and {Path.GetFileName(fePath)}") + pictureText + (data.Decisions.Count > 0 ? $" · {data.Decisions.Count} decision{(data.Decisions.Count == 1 ? "" : "s")}" : " · no decision worth more than " + data.Settings.DecisionMin.ToString("0.00"));
                 });
             }
             catch (Exception ex) { Dispatcher.UIThread.Post(() => { SheetBusy = false; SheetStatus = $"The sheet failed: {ex.Message}"; }); }
@@ -150,7 +165,7 @@ public partial class HoleSimViewModel
     }
 }
 
-/// <summary>A row of the built-sheets list: "Hole 3 · calm · built 9 Dec, 14:02", with Open PDF. A Fried Egg sheet has its own row under the sheet it was built with.</summary>
+/// <summary>A row of the built-sheets list: "Hole 3 · calm · built 9 Dec, 14:02", with Open PDF. A Fried Egg sheet and a 3D picture set have their own rows under the sheet they were built with.</summary>
 public sealed class BuiltSheetRow
 {
     readonly BuiltSheet sheet; readonly bool isCurrentHole, beforeLastSave;
@@ -163,7 +178,8 @@ public sealed class BuiltSheetRow
 
     public int Hole => sheet.Hole;
     public string Path => sheet.Path;
-    public string Title => $"Hole {sheet.Hole}" + (sheet.IsFriedEgg ? " · Fried Egg sheet" : "") + (isCurrentHole ? " (this hole)" : "");
+    public string Title => $"Hole {sheet.Hole}" + (sheet.IsPictures ? " · 3D pictures" : sheet.IsFriedEgg ? " · Fried Egg sheet" : "") + (isCurrentHole ? " (this hole)" : "");
+    public string OpenText => sheet.IsPictures ? "Open pictures" : "Open PDF";
     public string Detail => (sheet.IsCalm ? "calm" : $"wind: {sheet.Wind}") + $" · built {sheet.BuiltUtc.ToLocalTime():d MMM, HH:mm}";
     public bool BeforeLastSave => beforeLastSave;
     public string BeforeLastSaveText => "built before the course's last save";

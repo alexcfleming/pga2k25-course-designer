@@ -128,6 +128,7 @@ const string Usage = """
                     [--sightlines] [--sightlines-png file.png]
                     [--strategy] [--strategy-sweep] [--strategy-png prefix] [--strategy-json file.json]
                     [--strategy-sheet file.pdf] [--sheet-png] [--sheet-json file.json] [--fe-sheet file.pdf] [--credit "NAME"]
+                    [--strategy-pictures <folder>]
                     [--playthrough file.html] [--playthrough-json file.json] [--playthrough-mp4 file.mp4]
       hole design simulator, one hole: the read-back (par, yards, aim marker, widths, green,
       pins, hazards near the line, unknown surfaces) and a geometry-only tee-shot sweep over
@@ -500,7 +501,7 @@ static int HoleSimCommand(string path, string[] rest)
     string windArg = "calm"; string? placeDir = null; bool lines = false, linesWind = false; string? linesPng = null;
     bool strategy = false, strategySweep = false; string? strategyPng = null, strategyJson = null, playHtml = null, playJson = null, playMp4 = null;
     string? sheetPdf = null, sheetJson = null; bool sheetPng = false;
-    string? feSheet = null, feCredit = null;
+    string? feSheet = null, feCredit = null, sheetPictures = null;
     var settings = new Pga2K25.HoleSim.RunSettings();
     var treat = new Dictionary<int, Pga2K25.HoleSim.Ground?>();
     for (int i = 0; i < rest.Length; i++)
@@ -552,6 +553,7 @@ static int HoleSimCommand(string path, string[] rest)
             case "--strategy-sheet": sheetPdf = Next(); break;
             case "--sheet-png": sheetPng = true; break;
             case "--fe-sheet": feSheet = Next(); break;
+            case "--strategy-pictures": sheetPictures = Next(); break;
             case "--credit": feCredit = Next(); break;
             case "--sheet-json": sheetJson = Next(); break;
             case "--strategy-json": strategy = true; strategyJson = Next(); break;
@@ -926,7 +928,7 @@ static int HoleSimCommand(string path, string[] rest)
         }
         Console.WriteLine($"  ({sw.Elapsed.TotalSeconds:0.0} s)");
     }
-    if (sheetPdf is not null || feSheet is not null)
+    if (sheetPdf is not null || feSheet is not null || sheetPictures is not null)
     {
         // The strategy sheet (5.3, stage 2): Power from the back tee, Normal one forward, every pin, calm or --wind.
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -988,9 +990,12 @@ static int HoleSimCommand(string path, string[] rest)
             File.WriteAllBytes(pngPath, Pga2K25.StrategySheet.StrategySheetRenderer.RenderPng(story, analysis, sheetOptions));
             Console.WriteLine($"Wrote {pngPath}");
         }
+        if (sheetPictures is not null)
+            foreach (var picture in Pga2K25.StrategySheet.StrategyPictures.BuildAsync(course, story, analysis, sheetPictures, new Progress<string>(msg => Console.Error.WriteLine(msg))).GetAwaiter().GetResult())
+                Console.WriteLine($"Wrote {picture}");
         if (sheetJson is not null) { File.WriteAllText(sheetJson, data.ToJson().ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true })); Console.WriteLine($"Wrote {sheetJson}"); }
         foreach (var plan in story.Plans) Console.WriteLine($"  {plan.Letter} · {plan.Title}: {string.Join(" · ", plan.Lines)}");
-        foreach (var n in story.Notes) Console.WriteLine($"  [{n.Kind}] {n.Text.Replace('\n', ' ')}");
+        foreach (var note in story.Notes) Console.WriteLine($"  [{note.Kind}] {note.Text.Replace('\n', ' ')}");
         foreach (var (dec, i) in data.Decisions.Select((x, i) => (x, i))) Console.WriteLine($"  {i + 1}. ({dec.Stake:0.00}) {dec.Text}");
         if (data.NoDecision is { } nd) Console.WriteLine($"  {nd}");
         foreach (var pz in data.Pins) Console.WriteLine($"  Pin {pz.Number} · {pz.Name}: {pz.Types}{(pz.NormalTypes is { } ntx ? $" | Normal: {ntx}" : "")} | {pz.Direction} {pz.WrongSide} | {pz.Players}");
