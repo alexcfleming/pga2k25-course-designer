@@ -17,6 +17,8 @@ Or with `dotnet test` directly: `--filter "Speed!=Slow"`, `--filter "Area=Produc
 
 Every pull request and every merge to main builds the solution and runs the whole suite on Windows (`.github/workflows/tests.yml`), split into four parts that run at the same time. A red cross on a pull request means a test failed there. Tests that need the private courses skip themselves, because those files aren't in the repository; the full run on a computer that has them still matters before a release.
 
+A fifth part makes the strategy pictures and three short MP4s in Studio's built-in browser, in a real window, on a computer set not to let Microsoft Edge be controlled (as many company computers are). It runs the command line tool's own commands through `tests/Pga2K25.BrowserCheck`, which works on Windows only, and keeps what it made for a look.
+
 ### The 3D view page
 
 The 3D view's page is checked separately, in a headless browser, because its camera, walk and drives replay run in the page's script and the .NET tests never run it:

@@ -42,3 +42,44 @@ jobs:
         run: dotnet build Pga2K25.sln -c Release -nologo -v quiet -clp:ErrorsOnly
       - name: Test
         run: dotnet test tests/Pga2K25.Tests -c Release --no-build -nologo --filter "${{ matrix.filter }}"
+
+  # The strategy pictures and the MP4s, made in Studio's built-in browser in a real window, on a computer where Microsoft
+  # Edge may not be controlled by another program (a common company setting, put on this throwaway computer only).
+  built-in-browser:
+    name: Pictures and videos in the built-in browser
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: dotnet build tests/Pga2K25.BrowserCheck -c Release -o check -nologo -v quiet -clp:ErrorsOnly
+      - name: Block control of Edge
+        run: |
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
+          Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name RemoteDebuggingAllowed -Type DWord -Value 0
+          ./check/Pga2K25.BrowserCheck.exe --edge-is-blocked
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Strategy pictures
+        run: |
+          ./check/Pga2K25.BrowserCheck.exe holesim samples/courses/cassimbo.course --hole 3 --strategy-pictures made/pictures
+          if ($LASTEXITCODE -or (Get-ChildItem made/pictures/*.jpg).Count -lt 2) { exit 1 }
+      - name: Overhead playthrough MP4s, wide and phone
+        run: |
+          foreach ($shape in "wide", "phone") {
+            $more = if ($shape -eq "phone") { @("--phone") } else { @() }
+            ./check/Pga2K25.BrowserCheck.exe overhead samples/courses/cassimbo.course --holes 3 --samples 200 --mp4 made/overhead-$shape.mp4 @more | Tee-Object made/overhead-$shape.txt
+            if ($LASTEXITCODE -or -not (Select-String "with sound" made/overhead-$shape.txt)) { exit 1 }
+          }
+      - name: Drone playthrough MP4
+        run: |
+          ./check/Pga2K25.BrowserCheck.exe holesim samples/fixtures/par3-pair.course --hole 1 --playthrough-mp4 made/drone.mp4 | Tee-Object made/drone.txt
+          if ($LASTEXITCODE -or -not (Select-String "with sound" made/drone.txt)) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: made in the built-in browser
+          path: made
+          if-no-files-found: ignore

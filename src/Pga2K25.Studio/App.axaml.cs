@@ -24,6 +24,7 @@ public partial class App : Application
         };
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            Pga2K25.View3D.PageBrowser.Opener = StudioBrowser.OpenAsync;   // the strategy pictures and the MP4s
             var main = shown = new MainViewModel();
             // A course path on the command line opens straight into that course.
             if (desktop.Args?.FirstOrDefault(a => a.EndsWith(".course", StringComparison.OrdinalIgnoreCase) && File.Exists(a)) is { } path)

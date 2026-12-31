@@ -1322,8 +1322,10 @@ float wDepth, wFoam = 0.0; vec3 wNormal;
   if (new URLSearchParams(location.search).get('host')) document.body.classList.add('hosted');
   const showHole = (n, view) => { const h = S.holes.find(x => x.n === n); if (h) choose(h, view || 'tee'); else choose(null); };
   // One still for a strategy picture set: the plain view, without guides, numbers or greens book greens, from an eye to
-  // a point (each X, height, Z in world metres). Drawn in one go, so it works in a page nobody is looking at.
+  // a point (each X, height, Z in world metres). Drawn in one go, so it works in a page nobody is looking at, and at the
+  // size asked for whatever the window's own size and the screen's scaling.
   function still(o) {
+    if (o.size) { renderer.setPixelRatio(1); renderer.setSize(o.size[0], o.size[1], false); camera.aspect = o.size[0] / o.size[1]; }
     for (const id of ['tRoutes', 'tLabels', 'tGreens', 'tContours']) if ($(id).checked) { $(id).checked = false; $(id).onchange(); }
     anim = coast = null;
     P.set(o.eye[0], o.eye[1], -o.eye[2]); L.set(o.look[0], o.look[1], -o.look[2]); TP.copy(P); TL.copy(L);

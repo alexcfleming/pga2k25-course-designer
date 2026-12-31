@@ -408,7 +408,9 @@
       return {
         async start(opts) {
           fps = opts?.fps || 30; next = 0; vout.length = 0; aout.length = 0; err = null; vcfg = null; acfg = null;
-          const src = renderer.domElement, W = src.width & ~1, H = src.height & ~1;
+          // The video's own size, whatever the screen's scaling.
+          if (opts?.width) { renderer.setPixelRatio(opts.width / innerWidth); renderer.setSize(innerWidth, innerHeight, false); }
+          const src = renderer.domElement, W = (opts?.width || src.width) & ~1, H = (opts?.height || src.height) & ~1;
           frames = Math.ceil(TOTAL * fps) + Math.round(fps * 1.5);   // a moment on the end card
           comp = document.createElement('canvas'); comp.width = W; comp.height = H; g = comp.getContext('2d');
           venc = new VideoEncoder({ output: (c, meta) => { if (meta?.decoderConfig?.description && !vcfg) vcfg = new Uint8Array(meta.decoderConfig.description); vout.push([c.type === 'key', c.timestamp, bytesOf(c)]); }, error: e => { err = 'video: ' + e.message; } });

@@ -280,10 +280,10 @@ public static class StrategyPictures
             string pagePath = Path.Combine(scratch, "hole.html");
             await File.WriteAllTextAsync(pagePath, View3DBuilder.Html(scene, s.Course, options), new UTF8Encoding(false), cancel);
             var made = new List<(string Name, byte[] Jpeg)>();
-            await using (var browser = await HiddenBrowser.OpenAsync(Width, Height, 1, "Strategy pictures", "the 3D pictures are made with it", cancel))
+            await using (var browser = await PageBrowser.Opener(new(Width, Height, 1, "Strategy pictures", "the 3D pictures are made with it"), cancel))
             {
                 progress?.Report("Opening the 3D view…");
-                await browser.SendAsync("Page.navigate", new JsonObject { ["url"] = new Uri(pagePath).AbsoluteUri }, cancel);
+                await browser.NavigateAsync(new Uri(pagePath).AbsoluteUri, cancel);
                 var wait = Stopwatch.StartNew();
                 while (!((await browser.EvaluateAsync("!!window.view3d && !document.getElementById('wait')", cancel).WaitAsync(TimeSpan.FromMinutes(2), cancel))?.GetValue<bool>() ?? false))
                 {
@@ -295,7 +295,7 @@ public static class StrategyPictures
                     progress?.Report($"3D picture {i + 1} of {pictures.Count}: {pic.Title}…");
                     var v = pic.View; static string N(Spot p) => FormattableString.Invariant($"[{p.X:R},{p.Y:R},{p.Z:R}]");
                     // A stuck graphics driver must not leave Studio waiting for ever.
-                    string data = (await browser.EvaluateAsync(FormattableString.Invariant($"view3d.still({{ eye: {N(v.Eye)}, look: {N(v.Look)}, fov: {v.Fov:R} }})"), cancel).WaitAsync(TimeSpan.FromMinutes(2), cancel))!.GetValue<string>();
+                    string data = (await browser.EvaluateAsync(FormattableString.Invariant($"view3d.still({{ eye: {N(v.Eye)}, look: {N(v.Look)}, fov: {v.Fov:R}, size: [{Width}, {Height}] }})"), cancel).WaitAsync(TimeSpan.FromMinutes(2), cancel))!.GetValue<string>();
                     using var still = SKImage.FromEncodedData(Convert.FromBase64String(data[(data.IndexOf(',') + 1)..])) ?? throw new InvalidOperationException("The 3D view gave no picture.");
                     using var surface = SKSurface.Create(new SKImageInfo(Width, Height));
                     Draw(surface.Canvas, pic, s, a, ground, still);
