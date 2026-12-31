@@ -264,7 +264,7 @@ public static class StrategySheetBuilder
 
         progress?.Report("Approach maps and angles for every pin…");
         var ctx = powerHole.In(conds[0]);
-        var heats = pins.ToDictionary(p => p, p => ctx.HeatMap(p, cancel));
+        var heats = pins.ToDictionary(p => p, p => OnThisHole(ctx.HeatMap(p, cancel), m));
         var zones = SideZones(heats, settings);
         double maxAngle = i.MaxAngle ?? (pins.Count <= 2 ? 75 : 45);
         var pinData = pins.Select(p => Pin(p, ctx, heats[p], power, normal, maxAngle, cancel)).ToList();
@@ -343,6 +343,17 @@ public static class StrategySheetBuilder
 
     /// <summary>Side zones are for full shots: 60 yds and out, as the heat map's best angle counts them.</summary>
     public const double FullShotYards = 60;
+
+    /// <summary>
+    /// A heat map with only the spots a player could be told to aim for: short of the green, and on fairway that is this
+    /// hole's own. Another hole's fairway beside the line, or behind the green, would otherwise be called "the place to be"
+    /// and drag the averages its neighbours are compared with (Blackwolf 10, 8.4.0).
+    /// </summary>
+    internal static ApproachHeatMap OnThisHole(ApproachHeatMap heat, HoleModel m)
+    {
+        var own = OwnFairway.Of(m);
+        return new ApproachHeatMap(heat.Pin, heat.Spacing, heat.Spots.Where(s => own.ShortOfGreen(s.Where) && (s.Lie != Ground.Fairway || own.Contains(s.Where))).ToList(), heat.Samples);
+    }
 
     /// <summary>6c: per pin, the fairway spots that beat their own 10-yd band by <c>sheet.sideZoneMin</c>; pins whose spots overlap by <c>sheet.sideZoneMerge</c> share a zone.</summary>
     internal static IReadOnlyList<SideZone> SideZones(IReadOnlyDictionary<int, ApproachHeatMap> heats, SheetSettings s)

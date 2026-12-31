@@ -44,6 +44,32 @@ public class StrategySheetTests
         Assert.Equal("Left", StrategySheetBuilder.PinName(P(0, -7)));
     }
 
+    /// <summary>
+    /// Blackwolf 10 (8.4.0): a strip of another hole's fairway behind the green played easiest of all, so the sheet called
+    /// it "the place to be" and put its disc in the bunkers. Only the hole's own fairway, short of its green, counts.
+    /// </summary>
+    [Fact]
+    public void Fairway_behind_the_green_or_on_the_next_hole_is_never_the_place_to_be()
+    {
+        // The hole's own fairway up the middle, the next hole's 40 yds to its right, and a third behind the green.
+        static bool Own(double lat, double along) => Math.Abs(lat) <= 20 && along is >= 180 and <= 324;
+        static bool Next(double lat, double along) => lat is >= 32 and <= 60 && along is >= 100 and <= 340;
+        static bool Behind(double lat, double along) => lat >= 25 && along >= 360;
+        var c = StrategyFixtures.Hole((lat, along) => lat * lat + (along - 340) * (along - 340) <= 361 ? Ground.Green
+            : Own(lat, along) || Next(lat, along) || Behind(lat, along) ? Ground.Fairway : null, new FramePoint(0, 340), pins: [new(-17, 333)]);
+        var from = ApproachMaps.Spots(c.Hole, 1, 260);
+        Assert.Contains(from, p => Next(p.Lat, p.Along)); Assert.Contains(from, p => Behind(p.Lat, p.Along) && p.DistanceTo(new(-17, 333)) >= 60);
+        ApproachHeatMap Heat(Func<FramePoint, double> e) => new(1, 5, from.Select(p => new HeatSpot(p, c.Grid.At(p), p.DistanceTo(new(-17, 333)), e(p), null, new(0, 0), 1)).ToList(), 0);
+        IReadOnlyList<SideZone> Zones(ApproachHeatMap h) => StrategySheetBuilder.SideZones(new Dictionary<int, ApproachHeatMap> { [1] = StrategySheetBuilder.OnThisHole(h, c.Hole) }, new SheetSettings());
+
+        // The other holes' fairways play 0.4 easier; the hole's own is all alike.
+        Assert.Empty(Zones(Heat(p => Next(p.Lat, p.Along) || Behind(p.Lat, p.Along) ? 2.6 : 3.0)));
+        // Its own left edge does play easier: that is a zone, and only that.
+        var zone = Assert.Single(Zones(Heat(p => Next(p.Lat, p.Along) || Behind(p.Lat, p.Along) ? 2.6 : Own(p.Lat, p.Along) && p.Lat < -10 ? 2.8 : 3.0)));
+        Assert.All(zone.Spots, p => Assert.True(Own(p.Lat, p.Along), $"{p}"));
+        Assert.Equal("left side of the fairway", zone.Where);
+    }
+
     /// <summary>D9: more than four pins stops with a flag rather than shrinking the cards.</summary>
     [Fact]
     public void More_than_four_pins_stops()
