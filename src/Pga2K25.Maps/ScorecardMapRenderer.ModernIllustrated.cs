@@ -173,9 +173,9 @@ public sealed partial class ScorecardMapRenderer
     /// <summary>Bunkers as one fillable path: the merged outlines, or (with merging off) the raw areas, dabs and ribbons.</summary>
     SKPath BunkerPath(CourseLayers l, MapProjection p)
     {
-        using var b = new SKPathBuilder { FillType = _o.MergeBunkers ? SKPathFillType.EvenOdd : SKPathFillType.Winding };
         if (_o.MergeBunkers)
         {
+            using var b = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
             foreach (var loop in l.MergedBunkers(_o.BunkerMergeMetres))
             {
                 b.MoveTo(p.Map(loop[0]));
@@ -184,18 +184,24 @@ public sealed partial class ScorecardMapRenderer
             }
             return b.Detach();
         }
+        // Areas, dabs and ribbon outlines don't all run the same way round, so they are joined rather than put in one path.
         float k = p.PointsPerMetre;
-        foreach (var a in l.BunkerAreas) p.AddPolyline(b, a, true);
-        foreach (var d in l.BunkerBrushes) { var c = p.Map(d.Centre); b.AddCircle(c.X, c.Y, Math.Max(0.6f, (float)(d.Radius * k * 1.25))); }
+        var pieces = l.BunkerAreas.Select(a => p.Path(a, true)).ToList();
+        foreach (var d in l.BunkerBrushes)
+        {
+            var c = p.Map(d.Centre); using var dab = new SKPathBuilder();
+            dab.AddCircle(c.X, c.Y, Math.Max(0.6f, (float)(d.Radius * k * 1.25))); pieces.Add(dab.Detach());
+        }
         using var stroke = Stroke(_t.BunkerFill, 1);
         foreach (var r in l.BunkerRibbons)
         {
             stroke.StrokeWidth = Math.Max(0.8f, (float)(r.Width * k));
             using var line = p.Path(r.Points, false);
-            using var outline = stroke.GetFillPath(line);
-            if (outline is not null) b.AddPath(outline);
+            if (stroke.GetFillPath(line) is { } outline) pieces.Add(outline);
         }
-        return b.Detach();
+        var joined = PathUnion.OfMany(pieces);
+        foreach (var piece in pieces) piece.Dispose();
+        return joined;
     }
 
     /// <summary>

@@ -201,6 +201,18 @@ public static class Geometry
         return best;
     }
 
+    /// <summary>
+    /// The outline running the one way round every outline is read. Designers draw them either way, and where two that
+    /// run opposite ways overlap, a drawing that fills them as one shape leaves the overlap empty.
+    /// </summary>
+    public static List<Vec2> OneWayRound(List<Vec2> outline)
+    {
+        if (SignedArea(outline) >= 0) return outline;
+        var turned = new List<Vec2>(outline);
+        turned.Reverse();
+        return turned;
+    }
+
     static double SignedArea(IReadOnlyList<Vec2> poly)
     {
         double s = 0;

@@ -241,6 +241,7 @@ public static class HoleModelBuilder
         foreach (var v in a.Vegetation.Concat(a.Outcrops)) if (AnyIn(v)) shapes.Add(new PaintPolygon(Ground.Scrub, v));
         foreach (var w in a.Water) if (AnyIn(w)) shapes.Add(new PaintPolygon(Ground.Water, w));
         foreach (var body in a.WaterBodies.SelectMany(b => b)) if (AnyIn(body)) shapes.Add(new PaintPolygon(Ground.Water, body));
+        foreach (var pocket in FairwayPockets.For(course)) if (AnyIn(pocket)) shapes.Add(new PaintPolygon(Ground.Fairway, pocket));
         Splines(Surfaces.Fairway, Ground.Fairway); Brushes(Surfaces.Fairway, Ground.Fairway);
         foreach (var b in a.Bunkers) if (AnyIn(b)) shapes.Add(new PaintPolygon(Ground.Bunker, b));
         Splines(Surfaces.Green, Ground.Green); Brushes(Surfaces.Green, Ground.Green);

@@ -201,10 +201,10 @@ public sealed class HoleAnalysis
         // Surfaces from the course file.
         List<List<Vec2>> Closed(params int[] surfaces) => course.SurfaceSplines
             .Where(s => s.Closed && s.Points.Count >= 3 && surfaces.Contains(s.Surface))
-            .Select(s => Geometry.SampleSpline(s, 12)).Where(AnyInView).ToList();
+            .Select(s => Geometry.OneWayRound(Geometry.SampleSpline(s, 12))).Where(AnyInView).ToList();
         // Fairways keep their spline index for the shared width measure (FairwayArea).
         var fairwaySplines = FairwayArea.Splines(course, 12, Surfaces.Fairway).Where(x => AnyInView(x.Outline)).ToList();
-        var fairways = fairwaySplines.Select(x => x.Outline).ToList();
+        var fairways = fairwaySplines.Select(x => Geometry.OneWayRound(x.Outline)).Concat(FairwayPockets.For(course).Where(AnyInView)).ToList();
         var rough = Closed(Surfaces.Rough, Surfaces.HeavyRough);
         var greens = Closed(Surfaces.Green);
         // Bunker outlines holding water are water (a carry, a penalty), drawn with their wall.
