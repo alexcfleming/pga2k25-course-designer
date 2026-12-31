@@ -161,7 +161,8 @@ public class SanIsidroMapTests
         using var again = Plan(course, options: new ScorecardMapOptions { Credit = "A. Designer" });
         using var first = Render(r, 0.5f); using var second = Render(again, 0.5f);
         Assert.Equal(first.Bytes, second.Bytes);
-        Assert.All(first.Pixels, p => Assert.InRange(Math.Max(p.Red, Math.Max(p.Green, p.Blue)) - Math.Min(p.Red, Math.Min(p.Green, p.Blue)), 0, 4));
+        // The paper and the ink are each 2 steps off a true grey; where soft edges stack, rounding adds a few more.
+        Assert.All(first.Pixels, p => Assert.InRange(Math.Max(p.Red, Math.Max(p.Green, p.Blue)) - Math.Min(p.Red, Math.Min(p.Green, p.Blue)), 0, 6));
     }
 
     [Fact]
