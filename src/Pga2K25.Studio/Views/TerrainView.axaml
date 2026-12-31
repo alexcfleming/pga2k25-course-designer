@@ -150,22 +150,22 @@
         <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="12,8" IsVisible="{Binding RoutingTestOn}">
           <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
             <TextBlock Text="Quick routing" Classes="muted small" VerticalAlignment="Center"/>
-            <ToggleButton Classes="pill" IsChecked="{Binding PlacingPar3}" VerticalAlignment="Center" AutomationProperties.Name="Place par 3 arrows"
-                          ToolTip.Tip="Press where the tee goes and drag toward the green">
+            <ToggleButton Classes="pill" IsChecked="{Binding PlacingPar3}" VerticalAlignment="Center" AutomationProperties.Name="Place a par 3 arrow"
+                          ToolTip.Tip="Press where the tee goes and drag toward the green. Pick a par again for the next arrow">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Path Data="M0,4 H11 V1 L18,5 L11,9 V6 H0 Z" Fill="#2B6CA3" VerticalAlignment="Center"/>
                 <TextBlock Text="Par 3 · 185" VerticalAlignment="Center"/>
               </StackPanel>
             </ToggleButton>
-            <ToggleButton Classes="pill" IsChecked="{Binding PlacingPar4}" VerticalAlignment="Center" AutomationProperties.Name="Place par 4 arrows"
-                          ToolTip.Tip="Press where the tee goes and drag toward the green">
+            <ToggleButton Classes="pill" IsChecked="{Binding PlacingPar4}" VerticalAlignment="Center" AutomationProperties.Name="Place a par 4 arrow"
+                          ToolTip.Tip="Press where the tee goes and drag toward the green. Pick a par again for the next arrow">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Path Data="M0,9 H10 L17,2" Stroke="#C2641C" StrokeThickness="2.2" StrokeJoin="Round" VerticalAlignment="Center"/>
                 <TextBlock Text="Par 4 · 420" VerticalAlignment="Center"/>
               </StackPanel>
             </ToggleButton>
-            <ToggleButton Classes="pill" IsChecked="{Binding PlacingPar5}" VerticalAlignment="Center" AutomationProperties.Name="Place par 5 arrows"
-                          ToolTip.Tip="Press where the tee goes and drag toward the green">
+            <ToggleButton Classes="pill" IsChecked="{Binding PlacingPar5}" VerticalAlignment="Center" AutomationProperties.Name="Place a par 5 arrow"
+                          ToolTip.Tip="Press where the tee goes and drag toward the green. Pick a par again for the next arrow">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Path Data="M0,10 H7 L13,3 H19" Stroke="#6A3D8F" StrokeThickness="2.2" StrokeJoin="Round" VerticalAlignment="Center"/>
                 <TextBlock Text="Par 5 · 545" VerticalAlignment="Center"/>

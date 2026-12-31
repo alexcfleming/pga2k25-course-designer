@@ -68,6 +68,7 @@ public partial class HoleSimViewModel
         HasApproach = false; HasSecond = false;
         ClearResults();
         UpdateContext();
+        RegradeStrategy();
     }
 
     string WindNoteText()

@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Media;
 using Pga2K25.CourseFormat;
+using Pga2K25.Maps;
+using Pga2K25.Studio.ViewModels;
 using Pga2K25.Studio.Views;
 using Pga2K25.TerrainMap;
 
@@ -9,6 +11,35 @@ namespace Pga2K25.Tests;
 [Trait("Area", "Products")]
 public class RoutingTestTests
 {
+    /// <summary>One arrow a pick: a second click on the map used to add another hole of the same par.</summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void APar_ClearsAfterOneArrow(int par)
+    {
+        // The page without a course behind it: only its lists and the map's scale.
+        const System.Reflection.BindingFlags own = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var page = (WorkspaceViewModel)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(WorkspaceViewModel));
+        foreach (var f in typeof(WorkspaceViewModel).GetFields(own))
+            if (f.FieldType.IsGenericType && f.FieldType.GetConstructor([]) is { } empty) f.SetValue(page, empty.Invoke(null));
+        typeof(WorkspaceViewModel).GetField("_projection", own)!.SetValue(page, MapProjection.Place(MapProjection.NorthUpRotation, new Vec2(0, 0), 1, new SkiaSharp.SKPoint(500, 500)));
+
+        void Pick(bool on) { if (par == 3) page.PlacingPar3 = on; else if (par == 4) page.PlacingPar4 = on; else page.PlacingPar5 = on; }
+        Pick(true);
+        Assert.NotNull(page.CurrentArrowTemplate());
+        page.ArrowPlaced(new Point(400, 400), new Vector(0, -1));
+        Assert.False(page.PlacingPar3 || page.PlacingPar4 || page.PlacingPar5);
+        Assert.Null(page.CurrentArrowTemplate());
+        page.ArrowPlaced(new Point(600, 600), null);
+        Assert.Single(page.RoutingRows);
+        Assert.NotNull(page.SelectedArrowId);   // still selected, so it can be aimed or bent straight away
+
+        Pick(true);
+        page.ArrowPlaced(new Point(600, 600), null);
+        Assert.Equal(2, page.RoutingRows.Count);
+    }
+
     [Theory]
     [InlineData(0, 0, -1)]   // north is −Z
     [InlineData(90, -1, 0)]  // east is −X

@@ -14,9 +14,9 @@ namespace Pga2K25.Studio.ViewModels;
 
 /// <summary>
 /// Hole › Strategy (5.3): the bar's pin and condition graded both ways (drive only and through the hole), its lines
-/// played through the hole, the shot types the rules find, and whether the strategy holds across every pin in the
-/// default conditions. Built in the background when the tab opens; cached by save, hole, tee, pin, player, wind and
-/// assumptions, and cleared when a new save is loaded.
+/// played through the hole and the shot types the rules find, built when the tab opens. Grade every condition adds
+/// whether the strategy holds: every pin in the default conditions, and the game's wind each way. Cached by save,
+/// hole, tee, pin, player, wind and assumptions, and cleared when a new save is loaded.
 /// </summary>
 public partial class HoleSimViewModel
 {
@@ -74,10 +74,13 @@ public partial class HoleSimViewModel
     {
         BuildStrategyPricingButtons();
         OnPropertyChanged(nameof(SheetWindText)); OnPropertyChanged(nameof(CanBuildSheetWind));
-        StrategyIntro = "Every pin is graded in the default conditions in the background: Power Drive calm, in the prevailing wind and across the year from the bar's tee, and Normal calm one tee forward. Grade every condition adds the game's H wind blowing toward each of its eight directions for the bar's pin.";
+        StrategyIntro = "Opening this page grades the bar's pin only. Grade every condition does the rest when you want it: every pin with Power Drive calm, in the prevailing wind and across the year from the bar's tee, and Normal calm one tee forward, then the game's H wind blowing toward each of its eight directions for the bar's pin.";
         if (_model is null || StrategyBusy) return;
-        if (_strategyCellKey != StrategyBarKey()) StartStrategy(windSweep: false);
+        if (_strategyCellKey != StrategyBarKey()) StartStrategy(everything: false);
     }
+
+    /// <summary>The bar's pin, player or wind changed with Strategy open: its result was cleared, so the new choice is graded in its place.</summary>
+    void RegradeStrategy() { if (IsStrategy) RefreshStrategy(); }
 
     /// <summary>The save the hole was read from, with its "not water in game" marks.</summary>
     string SaveKey => _stamp?.With(_course?.NotWater ?? []).Sha256 ?? "";
@@ -99,7 +102,7 @@ public partial class HoleSimViewModel
         BuildStrategyPricingButtons();
         if (_strategyCell is null) return;
         if (_strategyPlayouts.ContainsKey(PlayoutKey(_strategyCellKey!, p))) ShowStrategy();
-        else StartStrategy(windSweep: false);   // the other pricing's lines still need playing through
+        else StartStrategy(everything: false);   // the other pricing's lines still need playing through
     }
 
     static string PlayoutKey(string cellKey, LinePricing p) => $"{cellKey}|{p}";
@@ -116,9 +119,14 @@ public partial class HoleSimViewModel
         StrategyMap = null; StrategyChart = null; StrategySaved = "";
     }
 
-    [RelayCommand] private void GradeStrategyEverything() => StartStrategy(windSweep: true);
+    [RelayCommand] private void GradeStrategyEverything() => StartStrategy(everything: true);
 
-    void StartStrategy(bool windSweep)
+    /// <summary>What the every-pin table rests on besides the pin and the bar's player: another tee, or changed assumptions, and it no longer holds.</summary>
+    string StrategyGridKey() => _model is null || _stamp is null ? "" : $"{SaveKey}|{_model.Number}|{_model.TeeIndex}|{_greenSurface?.TerrainId}|{CurrentTerrain()?.Model.Id}|{StimpNow:F2}|{StrategyCache.AssumptionsHash(_sheet)}";
+    string? _strategyGridKey;
+
+    /// <param name="everything">Also every pin in the default conditions and the bar's pin in the game's wind each way: only when asked for, as it keeps the computer busy for a while.</param>
+    void StartStrategy(bool everything)
     {
         if (_model is null || _course is null || _desc is null || _layers is null || _stamp is null) return;
         if (HasNewSave) { StrategyStatus = "A newer save is waiting: reload it (or choose Not now) before grading."; return; }
@@ -135,6 +143,8 @@ public partial class HoleSimViewModel
         _sheet.SavePriors(_priorsPath);
         _strategyCancel?.Cancel();
         var cancel = new CancellationTokenSource(); _strategyCancel = cancel;
+        string gridKey = StrategyGridKey();
+        if (_strategyGridKey != gridKey) { _strategyGrid = []; _strategyWindGrid = []; _strategyGridKey = null; HasStrategyGrid = false; HasStrategyWind = false; }
         StrategyBusy = true; StrategyStatus = "Getting ready…";
         var progress = new Progress<string>(s => { if (!cancel.IsCancellationRequested) StrategyStatus = s; });
         IProgress<string> report = progress;
@@ -183,7 +193,9 @@ public partial class HoleSimViewModel
                     StrategyMap = new Bitmap(new MemoryStream(map));
                     ShowStrategy();
                     LogStrategy(cell, played);
+                    if (!everything) { StrategyBusy = false; StrategyStatus = ""; }
                 });
+                if (!everything) return;
 
                 // The robustness grid: every pin in the default conditions (cached cells come straight back).
                 var pins = m.Pins.Select(p => p.Number).ToList();
@@ -192,11 +204,9 @@ public partial class HoleSimViewModel
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (cancel.IsCancellationRequested || !ReferenceEquals(m, _model)) return;
-                    _strategyGrid = grid; _strategyConditions = conditions;
+                    _strategyGrid = grid; _strategyConditions = conditions; _strategyGridKey = gridKey;
                     ShowStrategyGrid();
-                    if (!windSweep) { StrategyBusy = false; StrategyStatus = ""; }
                 });
-                if (!windSweep) return;
                 var windGrid = StrategyAnalysis.Sweep(m.Number, sheet, HoleAt, [barPin], StrategyAnalysis.WindConditions(sheet, m.TeeIndex), settings, cache, stamp.With(course.NotWater).Sha256, progress, cancel.Token).ToList();
                 Dispatcher.UIThread.Post(() =>
                 {
