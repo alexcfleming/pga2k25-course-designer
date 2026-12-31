@@ -54,6 +54,7 @@ sealed class ScorecardSheet : IDisposable
         MapThemeKind.HomeCoursePrints => HomeCoursePrints(new(course, layers, options), scale),
         MapThemeKind.HollandPrint => HollandPrint(new(course, layers, options), scale),
         MapThemeKind.Aerial => Aerial(new(course, layers, options), scale),
+        MapThemeKind.CompassPlaque => CompassPlaque(new(course, layers, options), scale),
         MapThemeKind.OcmStyle => OcmStyle(new(course, layers, options), scale),
         MapThemeKind.HurdzanStyle => HurdzanStyle(new(course, layers, options), scale),
         MapThemeKind.Print1974 => Print1974(new(course, layers, options), scale),
@@ -186,6 +187,15 @@ sealed class ScorecardSheet : IDisposable
         DrawPdf = c => r.Draw(c, scale, jpegArt: true),
         Draw = c => r.Draw(c, scale),
         Summary = $"Aerial: looking {r.Bearing:0}°, {(r.HasSea ? "with the sea, " : "")}{r.TreeCount} trees and {r.BushCount} bushes",
+    };
+
+    /// <summary>12 × 12 in, north up: a picture of the plaque with vector small print; the PDF carries the picture as a JPEG.</summary>
+    static ScorecardSheet CompassPlaque(CompassPlaqueRenderer r, float scale) => new()
+    {
+        Renderer = r, Page = r.Page, Scale = scale, PdfTitle = "Compass Plaque", PdfRasterDpi = 300,
+        DrawPdf = c => r.Draw(c, scale, jpegArt: true),
+        Draw = c => r.Draw(c, scale),
+        Summary = $"Compass Plaque: north up, {r.LandformNote()}",
     };
 
     /// <summary>17 × 11 in landscape, with a vector PDF.</summary>
