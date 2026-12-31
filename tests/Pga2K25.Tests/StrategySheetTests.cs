@@ -302,6 +302,42 @@ public class StrategySheetTests
         Assert.True(d.Decisions.Count <= 4);
     }
 
+    /// <summary>Runs only where the hidden browser can: a computer with Microsoft Edge, as GitHub's Windows ones have, or one named by PGA2K25_BROWSER.</summary>
+    sealed class BrowserFactAttribute : FactAttribute
+    {
+        public BrowserFactAttribute() { if (Pga2K25.View3D.HiddenBrowser.Find() is null) Skip = "Needs Microsoft Edge"; }
+    }
+
+    /// <summary>The whole way through: the 3D view opened in the hidden browser, its stills drawn on, and the set written over an earlier one.</summary>
+    [Trait("Area", "HoleSim")]
+    public class RealPictures
+    {
+        [Trait("Speed", "Slow")]
+        [BrowserFact]
+        public async Task The_picture_set_is_made_in_the_hidden_browser()
+        {
+            var a = Cassimbo3.Value.Analysis; var s = Story3.Value;
+            string dir = Path.Combine(Path.GetTempPath(), "strategy-pictures-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, "9 An older picture.jpg"), "old"); File.WriteAllText(Path.Combine(dir, "my own.jpg"), "mine");
+                var paths = await StrategyPictures.BuildAsync(Samples.Cassimbo, s, a, dir);
+                Assert.InRange(paths.Count, 2, 5);
+                Assert.Equal(paths.Select(Path.GetFileName).Append("my own.jpg").Order(), Directory.GetFiles(dir).Select(Path.GetFileName).Order());
+                foreach (var path in paths)
+                {
+                    using var bitmap = SKBitmap.Decode(path);
+                    Assert.Equal((StrategyPictures.Width, StrategyPictures.Height), (bitmap.Width, bitmap.Height));
+                    // Ground, not an empty page: many different colours down the middle.
+                    var colours = Enumerable.Range(0, bitmap.Height / 5).Select(y => bitmap.GetPixel(200, y * 5)).Distinct().Count();
+                    Assert.True(colours > 60, $"{Path.GetFileName(path)}: {colours} colours");
+                }
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
+    }
+
     /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
     [Trait("Area", "HoleSim")]
     public class SameBytes
