@@ -56,6 +56,11 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build
         run: dotnet build tests/Pga2K25.BrowserCheck -c Release -o check -nologo -v quiet -clp:ErrorsOnly
+      # The same pictures the old way, to compare with.
+      - name: Strategy pictures made by Edge
+        run: |
+          ./check/Pga2K25.Cli.exe holesim samples/courses/cassimbo.course --hole 3 --strategy-pictures made/pictures-edge
+          if ($LASTEXITCODE) { exit 1 }
       - name: Block control of Edge
         run: |
           New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
@@ -70,7 +75,9 @@ jobs:
         id: pictures
         run: |
           ./check/Pga2K25.BrowserCheck.exe holesim samples/courses/cassimbo.course --hole 3 --strategy-pictures made/pictures
-          if ($LASTEXITCODE -or (Get-ChildItem made/pictures/*.jpg).Count -lt 2) { exit 1 }
+          if ($LASTEXITCODE) { exit 1 }
+          ./check/Pga2K25.BrowserCheck.exe --alike made/pictures-edge made/pictures
+          if ($LASTEXITCODE) { exit 1 }
       - name: Overhead playthrough MP4s, wide and phone
         if: ${{ !cancelled() && steps.pictures.conclusion != 'skipped' }}
         run: |
@@ -88,6 +95,11 @@ jobs:
           ./check/Pga2K25.BrowserCheck.exe holesim samples/fixtures/par3-pair.course --hole 1 --playthrough made/drone.html
           ./check/Pga2K25.BrowserCheck.exe --video made/drone.html made/drone.mp4 480 270 | Tee-Object made/drone.txt
           if ($LASTEXITCODE -or -not (Select-String "with sound" made/drone.txt)) { exit 1 }
+      - name: The MP4s play
+        if: ${{ !cancelled() && steps.pictures.conclusion != 'skipped' }}
+        run: |
+          ./check/Pga2K25.BrowserCheck.exe --plays made/overhead-wide.mp4 made/overhead-phone.mp4 made/drone.mp4
+          if ($LASTEXITCODE) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
