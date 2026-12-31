@@ -53,6 +53,7 @@ sealed class ScorecardSheet : IDisposable
         MapThemeKind.SanIsidro => SanIsidro(new(course, layers, options), scale),
         MapThemeKind.HomeCoursePrints => HomeCoursePrints(new(course, layers, options), scale),
         MapThemeKind.HollandPrint => HollandPrint(new(course, layers, options), scale),
+        MapThemeKind.Aerial => Aerial(new(course, layers, options), scale),
         MapThemeKind.OcmStyle => OcmStyle(new(course, layers, options), scale),
         MapThemeKind.HurdzanStyle => HurdzanStyle(new(course, layers, options), scale),
         MapThemeKind.Print1974 => Print1974(new(course, layers, options), scale),
@@ -176,6 +177,15 @@ sealed class ScorecardSheet : IDisposable
         Renderer = r, Page = r.Page, Scale = scale, PdfTitle = "Holland Print", PdfRasterDpi = 300,
         Draw = c => r.Draw(c),
         Summary = $"Holland Print: {(r.Landscape ? "landscape" : "portrait")}, rotated {r.Projection.RotationDegrees:0}°",
+    };
+
+    /// <summary>17 × 11 in landscape: a picture of the course with vector numbers and card; the PDF carries the picture as a JPEG.</summary>
+    static ScorecardSheet Aerial(AerialRenderer r, float scale) => new()
+    {
+        Renderer = r, Page = r.Page, Scale = scale, PdfTitle = "Aerial", PdfRasterDpi = 300,
+        DrawPdf = c => r.Draw(c, scale, jpegArt: true),
+        Draw = c => r.Draw(c, scale),
+        Summary = $"Aerial: looking {r.Bearing:0}°, {(r.HasSea ? "with the sea, " : "")}{r.TreeCount} trees and {r.BushCount} bushes",
     };
 
     /// <summary>17 × 11 in landscape, with a vector PDF.</summary>

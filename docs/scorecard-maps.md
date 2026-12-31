@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|holland|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|holland|aerial|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -434,6 +434,24 @@ Line work in one cream ink on flat dark green (`MapThemeKind.HollandPrint`, `Hol
 - **Lettering:** the course name, the place and the designer when there is a credit (PT Serif, in `fonts/ptserif`; the hole numbers are Inter Light). The logo is the course's lockup in its light version.
 - **Scorecard:** par and yards from the longest tees, with out, in and total summed from the holes, and one line for the shortest tees. Tee names come from the Holes card. A course with no holes has no scorecard.
 - **Left off:** trees, bushes, paths, waste areas, contours, the wind rose, a north arrow and a scale, as on the original; course rating and slope, which the course file doesn't hold.
+
+## Aerial
+
+The whole course seen from the air at a slant, like a small model in late sun, with a scorecard under it (`MapThemeKind.Aerial`, `AerialRenderer.cs`, `AerialRenderer.Scene.cs` and `AerialRenderer.Sheet.cs`, CLI `--theme aerial`). Every page prints "Inspired by Dusenberry GC Design". It is a still picture, drawn from the course file in code; none of the original artwork is used.
+
+- **Page:** 17 × 11 in landscape. PNG at 300 dpi (5100 × 3300 px, about 16 MB). The PDF carries the picture as a JPEG with vector numbers and card, about 2 MB. `--portrait` and `--waste` have no effect.
+- **The view:** it stands where the sun lights the land from the side, and moves round to face the shore on a coast. `--north-up` looks due north. The course fills the picture, clear of its edges.
+- **Ground:** the shaped terrain on a 2,000 m square, with heights drawn 1.5 times so the shapes read. The land to about 40 m past the golf is sharp and clear, then blurs and pales. Inland, land past the edge of the plot is eased away and isn't from the file.
+- **Light:** the course's own sun direction, never lower than 17°, with cast shadows and a little cloud shade that isn't from the file.
+- **Colours:** drier and more golden with few trees, greener with many. Fairways, greens, rough outlines, sand, paths and water come from the course's shapes; the grasses are not the game's own colours.
+- **Planting:** every placed tree and bush, trees drawn 1.15 times and bushes 1.5 times their size so they show. Scatter groups and planted areas store no positions, so their plants are spread at random inside them.
+- **Water:** sea where the ground is below the sea level, and ponds, creeks and walled water laid flat.
+- **Numbers and flags:** a number just behind each back tee, moved apart where two would touch, and a flag on each green, drawn larger than life.
+- **Scorecard:** par and yards from the longest tees, with out, in and total summed from the holes. A course with no holes has no scorecard.
+- **Lettering:** National Park (`fonts/aerial`).
+- **Left off:** buildings, rocks, tee boxes without an outline, the wind rose, a north arrow, a scale and the club logo.
+
+The picture is worked out on the processor, not the graphics card, so it is the same on every PC.
 
 ## Illustrated landscape
 
