@@ -1174,16 +1174,18 @@
             <TextBlock Text="{Binding StrategyStatus}" TextWrapping="Wrap" IsVisible="{Binding StrategyStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Text="{Binding StrategySaved}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding StrategySaved, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <Border Height="1" Background="{StaticResource Hairline}" Margin="0,4"/>
-            <TextBlock Text="Strategy sheet: one Letter page for this hole, Power Drive from the back tee and Normal one tee forward, every pin, whatever the bar shows. It reuses the grades above when they match, so it's quicker after Grade every condition."
+            <TextBlock Text="Strategy sheet: one Letter page for this hole with the best plan (A) and the next best (B), Power Drive from the back tee and Normal one tee forward, every pin, whatever the bar shows. It reuses the grades above when they match, so it's quicker after Grade every condition."
                        Classes="muted small" TextWrapping="Wrap"/>
-            <StackPanel Orientation="Horizontal" Spacing="12">
+            <WrapPanel Orientation="Horizontal" ItemSpacing="12" LineSpacing="8">
               <Button Content="Build strategy sheet" Command="{Binding BuildStrategySheetCommand}" IsEnabled="{Binding !SheetBusy}"/>
               <Button Content="{Binding SheetWindText}" Command="{Binding BuildStrategySheetWindCommand}" IsEnabled="{Binding CanBuildSheetWind}"/>
               <Button Content="{Binding BuiltSheetsButtonText}" Command="{Binding ToggleBuiltSheetsCommand}"/>
               <CheckBox Content="Also the Fried Egg sheet" IsChecked="{Binding SheetFriedEgg}" VerticalAlignment="Center"
-                        ToolTip.Tip="A quieter one-page version: the Fried Egg plate on a yard grid, the scratch player's line, numbered notes and a Notes area. Saved beside the strategy sheet."/>
+                        ToolTip.Tip="A quieter one-page version: the Fried Egg plate on a yard grid, plans A and B, handwritten notes beside what they speak of, and lines for your own notes. Saved beside the strategy sheet."/>
+              <CheckBox Content="Also the 3D pictures" IsChecked="{Binding SheetPictures}" VerticalAlignment="Center"
+                        ToolTip.Tip="Three or four tall pictures of this hole from the 3D view, one for each plan, the shot in and the green from above, with the lines and notes drawn on. Made with Microsoft Edge, out of sight. Saved in their own folder beside the strategy sheet."/>
               <ProgressBar IsIndeterminate="True" Width="160" IsVisible="{Binding SheetBusy}" VerticalAlignment="Center"/>
-            </StackPanel>
+            </WrapPanel>
             <TextBlock Text="{Binding SheetStatus}" Classes="small" TextWrapping="Wrap" IsVisible="{Binding SheetStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <Border IsVisible="{Binding ShowBuiltSheets}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="4" Padding="10,8">
               <StackPanel Spacing="6">
@@ -1195,7 +1197,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:BuiltSheetRow">
                       <DockPanel Margin="0,2">
-                        <Button DockPanel.Dock="Right" Content="Open PDF" Command="{Binding OpenCommand}" VerticalAlignment="Center"/>
+                        <Button DockPanel.Dock="Right" Content="{Binding OpenText}" Command="{Binding OpenCommand}" VerticalAlignment="Center"/>
                         <StackPanel Spacing="1" VerticalAlignment="Center">
                           <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
                           <TextBlock Text="{Binding Detail}" Classes="muted small"/>

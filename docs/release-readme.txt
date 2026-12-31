@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 8.4.0
+COURSE DESIGNER STUDIO - release 8.5.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -29,7 +29,8 @@ Reads your .course files and makes printable products from them:
     compares with your others (PNG and PDF)
 And a Hole design simulator that plays one hole thousands of times, tee
 to cup, and values every shot in strokes gained, to test design
-changes and read each hole's strategy (with a strategy sheet per hole),
+changes and read each hole's strategy (with a strategy sheet per hole, a
+Fried Egg sheet and a set of 3D pictures),
 an Overhead playthrough that plays holes from straight above on a
 topographic map (and saves an MP4), and a Routing Lab for trying the
 holes in a different playing order (with checks for low sun, wind,
@@ -252,6 +253,33 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 8.5.0
+- Strategy sheet, redrawn (Hole > Strategy > Build strategy sheet). It now
+  shows the best plan for the hole (A) and the next best (B) on one map,
+  with the Normal player's best beside them. Short notes point at the
+  ground they speak of: bunkers, slopes, where the fairway narrows, which
+  side of the green falls away. Below are every tee shot as a bar of where
+  the balls finish, the green with the best way in, and what coming in from
+  each side costs each pin. Inspired by Meh Shots.
+- Fried Egg sheet, redrawn: the same two plans, with handwritten notes on
+  the drawing instead of a numbered list, ground heights from the tee, and
+  lines for your own notes. Numbers on it are always pins. Inspired by
+  Fried Egg Golf and Meh Shots.
+- 3D pictures, new: tick "Also the 3D pictures" and Studio makes three or
+  four tall pictures of the hole from the 3D view, one for each plan, the
+  shot in and the green from above, with the lines and notes drawn on.
+  They have their own row under Built sheets, with "Open pictures". This
+  needs Microsoft Edge, which comes with Windows.
+- Fixed: a strategy sheet could call another hole's fairway "the place to
+  be". Only the hole's own fairway counts now. Build your sheets again.
+- When two aims score the same, the sheet shows the one that finds less
+  sand, water or scrub.
+- Compass Plaque, a new scorecard map style: your course as a round bronze
+  plaque, with a compass rose that has a line for every hole, the course
+  outlines over the raised landform, and the scorecard round the rim.
+  12 x 12 in. Inspired by gradegolf.
+Not checked yet: these changes have not been tried by hand on Windows.
 
 NEW IN 8.4.0
 - Hole design simulator: Normal is now a good amateur who scores 70 to 83,

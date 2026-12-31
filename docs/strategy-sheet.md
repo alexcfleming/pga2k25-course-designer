@@ -1,38 +1,62 @@
 # Strategy sheet (5.3)
 
-One Letter-landscape page per hole that says how to play it. Two players are shown: **Power Drive** from the back tee and **Normal** one tee forward, at every pin. The map is the yardage book's, turned so play runs left to right, with each player's landing zone and aim costs, up to four numbered decisions, and a card for each pin's best angle in. The sheet is built from the [hole simulator's Strategy](hole-simulator.md#strategy-53) results, so its numbers are the simulator's.
+What a hole asks off the tee and into the green, drawn three ways from one set of results:
 
-Every number on the sheet is a difference in **expected strokes to hole out**, the same scale as strokes gained. Numbers are shown as costs: `+0.12` means 0.12 strokes worse on average than the best choice it's compared with.
+- **Strategy sheet:** one Letter-landscape page with the hole's map, every tee shot compared as bars, the green, and what each direction in costs each pin.
+- **Fried Egg sheet:** a quieter page on a yard grid, with handwritten notes beside what they speak of and lines for your own notes. Inspired by Fried Egg Golf and Meh Shots.
+- **3D pictures:** three or four tall pictures from the 3D view, with the lines and notes drawn on. Inspired by Meh Shots.
+
+All three show the same two plans. **A** is the best play for **Power Drive** from the back tee, and **B** is the next best play that is really different. **N** is the **Normal** player's best, one tee forward. Letters are plans; numbers are always pins. The results are the [hole simulator's Strategy](hole-simulator.md#strategy-53) results, so the numbers are the simulator's.
+
+Costs are differences in **expected strokes to hole out**, the same scale as strokes gained: `+0.12` means 0.12 strokes worse on average than the best choice it's compared with.
 
 ## Building it
 
-- **Studio:** Hole › Strategy › **Build strategy sheet** writes `<products>/Hole Sim/HNN strategy sheet.pdf`. **Build wind version** writes `HNN strategy sheet (<wind>).pdf` in the bar's wind or, with a calm bar, the course's prevailing wind. The sheet ignores the bar's tee and player. It reuses the Strategy tab's grades when they match the save and assumptions, so it's quicker after **Grade every condition**. A calm sheet also writes the hole's tee-shot types to `Hole Sim/strategy types.json`, which the [Shot variety card](course-cards.md#shot-variety-card) reads.
-- **Pin cards in the simulator:** the Approach map step draws the same cards above each pin's heat map (see [Approach maps](hole-simulator.md#approach-maps-stage-4c)).
-- **Built sheets:** the **Built sheets** button beside them lists every hole with a sheet in `Hole Sim` ("4 of 18 holes have a sheet"), calm and wind versions, each with when it was built and an **Open PDF** button. A Fried Egg sheet has its own row under the sheet it was built with, also with when it was built and an **Open PDF** button. A sheet written before the course's last save is marked, since that hole may have changed. **Open folder** opens `Hole Sim`. The list is read again each time it opens and after each build.
-- **CLI:** `pga2k25 holesim <file.course> --hole N --strategy-sheet sheet.pdf [--sheet-png] [--sheet-json sheet.json] [--wind …] [--place <products folder>]`. `--sheet-png` writes a picture next to the PDF, and `--sheet-json` writes every printed number with the field it came from. With `--place`, the calm sheet gets the prevailing-wind note. The CLI runs on flat ground outside the green.
-- A sheet takes about two minutes for a four-pin hole from cold. More than four pins stops with a message, rather than shrinking the cards.
+- **Studio:** Hole › Strategy › **Build strategy sheet** writes `<products>/Hole Sim/HNN strategy sheet.pdf`. **Build wind version** writes `HNN strategy sheet (<wind>).pdf` in the bar's wind or, with a calm bar, the course's prevailing wind. The sheet ignores the bar's tee and player. **Also the Fried Egg sheet** (ticked to start with) and **Also the 3D pictures** (not ticked) write the other two beside it: `HNN strategy sheet - Fried Egg.pdf` and the folder `HNN strategy pictures`. The pictures are drawn last, by Microsoft Edge out of sight, so if they can't be made the PDFs are already saved and the status line says why. It reuses the Strategy tab's grades when they match the save and assumptions, so it's quicker after **Grade every condition**. A calm sheet also writes the hole's tee-shot types to `Hole Sim/strategy types.json`, which the [Shot variety card](course-cards.md#shot-variety-card) reads.
+- **Pin cards in the simulator:** the Approach map step draws a card for each pin above its heat map (see [Approach maps](hole-simulator.md#approach-maps-stage-4c)).
+- **Built sheets:** the **Built sheets** button beside them lists every hole with a sheet in `Hole Sim` ("4 of 18 holes have a sheet"), calm and wind versions, each with when it was built and an **Open PDF** button. A Fried Egg sheet has its own row under the sheet it was built with, also with when it was built and an **Open PDF** button. A 3D picture set has a row too, with **Open pictures**, which opens its folder. A sheet written before the course's last save is marked, since that hole may have changed. **Open folder** opens `Hole Sim`. The list is read again each time it opens and after each build.
+- **CLI:** `pga2k25 holesim <file.course> --hole N --strategy-sheet sheet.pdf [--sheet-png] [--sheet-json sheet.json] [--fe-sheet fe.pdf] [--strategy-pictures <folder>] [--wind …] [--place <products folder>]`. `--sheet-png` writes a picture next to the PDF, and `--sheet-json` writes every printed number with the field it came from. With `--place`, the calm sheet gets the prevailing-wind note. The CLI runs on flat ground outside the green. The pictures need Microsoft Edge; on a machine without it, set `PGA2K25_BROWSER` to another Chromium browser's program (and `PGA2K25_BROWSER_ARGS` for its options).
+- A sheet takes about two minutes for a four-pin hole from cold. More than four pins stops with a message, rather than shrinking the page.
 
-## Reading the page
+## The plans
 
-- **Header:** course, hole, par and length, the two players and tees, and the wind. Badges list what the results rest on: unconfirmed assumptions, PLACEHOLDER rows, terrain, and any tee whose read-back isn't confirmed.
-- **Map:**
-  - **Sticks:** each player's stick runs from its tee to the middle of its landing zone (the median across and along). Power is solid and Normal dashed.
-  - **Landing zones:** the smallest area holding 80% of the drives. With fewer than `sheet.zoneMinSamples` drives it falls back to an ellipse, dashed.
-  - **Aim arc:** every aim tried, coloured by its cost against the best aim averaged over the pins (Best, Good, Questionable, Costly, Big mistake), using the cheapest club for each aim.
-  - **Side zones:** tinted fairway where the approach to one or more pins plays better than the rest of the fairway at the same distance, labelled with the pins.
-  - **Go marks:** on a par 5, where each player should go for the green in two.
-  - **Decisions:** numbered discs on the map, each with a callout box. A carry's disc shows the far-edge yardage.
-- **Pin cards:** one per pin.
-  - The pin's name: front or back, and left, right or centre.
-  - The shot types a rule classified. A shot with no type is left off, and Normal's types are shown only when they differ from Power's.
-  - The green with spokes for each approach angle, coloured by cost against the best angle. When the spread across angles is 0.06 or less, the card says the angle hardly matters.
-  - The worst cost from the wrong side.
-  - Power's line and Normal's position penalty. This is Normal's landing spot against Power's on the same pin's approach map, with distance taken out, so it measures position only.
-- **Footer:** par, the player key with each player's best club and aim, the band key, how to read the sheet, the wind-shift note and the seed.
+- **Plan A** is the club and aim with the lowest expected score, averaged over the pins. When two aims score within 0.01 strokes, the one that finds at least 5 in 100 fewer balls into sand, water or scrub is taken, and the other's share is told: "9% find sand (5 right: 22%, same score)".
+- **Plan B** is the cheapest play that finishes at least 20 yds shorter or longer than A, no more than 0.50 strokes behind, and that offers something for it: next to no cost, or fewer balls in trouble, or more on the fairway. When nothing is, there is no B.
+- The names say what the plan does: **Go for it**, **Drive it long** or **Lay back**. A par 5 adds the second shot after A: go for the green, or lay up.
+- On a **par 3**, A is the green and B is the side to miss on: the easiest place to get down from.
+
+## The notes
+
+Short notes point at the ground they speak of. Each comes from a measurement and appears only when its rule is met; the most useful are kept, at most six on a page and four on a picture.
+
+| Note | Shown when |
+|---|---|
+| Ground up or down to the green | The green is 10 ft or more above or below the tee, or the ground dips or rises 10 ft or more on the way |
+| Fairway falls left or right | It leans 2.5% or more the same way over a stretch. "Shape it right to left to hold it" is a rule of thumb from the slope, not a simulated shot |
+| Ground cuts in, fairway narrows, two fairways | One edge steps in 10 yds or more, or the fairway plan A plays to is pinched, or it splits |
+| Bunkers, scrub, water, trees | They're beside the line of play or the green. A bunker note adds how often plan A finds it, or what a small change of aim would cost |
+| Long, right or short falls away | The ground just off the green drops 3 ft or more in 10 yds round at least half of that side |
+| High bank | The ground just off the green rises 3 ft or more in 15 yds round at least half of that side |
+| Best fairway for pins … | A side zone: see below |
+
+Small arrows on the fairway and round the green point downhill.
+
+## Reading the strategy sheet
+
+- **Header:** course, hole, name, par, length and wind. "Some settings are estimates" shows while any assumption behind the numbers isn't confirmed.
+- **Map:** the yardage book's map turned so play runs left to right. Each line runs from its tee to the middle of its landing zone. The dashed shape holds 80% of the shots; with fewer than `sheet.zoneMinSamples` shots it falls back to an ellipse.
+- **Tee shots compared:** each club's best aim for each player as a bar of where the balls finish, the yards it leaves, and its cost against that player's best. On a par 3 there's a bar for each pin.
+- **The green:** seen from the way in, with its pins, its run-off arrows and, when the pins that care agree on a side, an arrow for the best way in.
+- **Coming in:** a row for each pin, from 45° left to 45° right at 150 yds, coloured by what each direction costs, and what it comes to in words.
+- **Along the bottom:** what the comparison comes down to, and the dearest decisions (below). A calm sheet adds the prevailing-wind note.
+
+## The 3D pictures
+
+A par 4 has a picture for each plan, the shot in and the green from above. A par 3 has the tee, the green and above; a par 5 has the second shot. Each is a 1080 × 1350 JPEG. The lines follow the shot's height as the 3D view draws it, and the dashed shape and arrows lie on the ground. Building the set again replaces its own pictures and leaves anything else in the folder alone.
 
 ## Decisions
 
-Each kind of decision is priced in strokes. The sheet keeps those worth at least `sheet.decisionMin`, dearest first, at most four. With none, it prints "No decision worth more than 0.10 off the tee".
+Each kind of decision is priced in strokes. The sheet keeps those worth at least `sheet.decisionMin`, dearest first, at most four, and prints the two dearest that the plans and notes don't already tell. `--sheet-json` has them all.
 
 | Kind | Example | What it's worth |
 |---|---|---|
@@ -43,6 +67,7 @@ Each kind of decision is priced in strokes. The sheet keeps those worth at least
 | Green guard | "Pin 1 sits behind the bunker. From the right, you carry the sand to reach it." | The wrong side's cost, when it's at least 0.10 and a hazard sits on that line 3–40 yds out from the pin |
 
 **Side zones in detail.**
+- Only the hole's own fairway counts, short of its green, and a spot is compared only with other fairway. Until 8.4.0 another hole's fairway behind or beside the green could be called the place to be.
 - A fairway spot 60 yds or more from a pin joins that pin's zone when it beats its own 10-yd distance band by `sheet.sideZoneMin`.
 - Pins share a zone only when each pin's zone overlaps every other pin's already in it by `sheet.sideZoneMerge` of the smaller zone, so one broad zone can't chain the rest together.
 - The side word compares the zone's average position with the band averages, within 5 yds counting as the middle.
@@ -63,26 +88,19 @@ The **Sheet** group on the assumption sheet. All five are PLACEHOLDER until conf
 
 CLI runs, calm, flat ground outside the green, the shipped assumptions (most of them PLACEHOLDER), seed 7.
 
-**Cassimbo hole 3** (par 5, 537 yds; Power from T4, Normal from T3), 2 min 16 s:
-- Decisions:
-  1. The middle of the fairway, 61–91 yds out, is the place to be for pins 2·3·4 (0.26).
-  2. The same for pin 1, 71–143 yds out (0.20).
-  3. Normal carries the scrub’s far edge (260) aiming 60 left (0.14).
-- Power's best is the driver 25 left. Normal's best is the driver 60 left, at the edge of the aim sweep.
-- Normal's position penalty is 0.01 or less at every pin.
+**Blackwolf Lenz Heights hole 10** (par 4, 350 yds):
+- **A, Go for it:** driver 5 left of the aim marker, stopping near 324, just short of the green. 9% find sand; 5 right scores the same but finds it 22% of the time.
+- **B, Lay back:** 3-wood 25 right, stopping near 285, short of every bunker, leaving about 72 yds. It costs 0.06.
+- Notes: five bunkers short right, the run-off long, right and short, rough ground cutting in from the left, and the whole fairway falling left to right.
 
-**Nodens Estate hole 3** (par 5, 570 yds; Power from T3, Normal from T2), 2 min 1 s:
-- Decisions:
-  1. Pin 1 sits behind the bunker; from the right you carry the sand (0.41).
-  2. The middle of the fairway, 62–101 yds out, for pin 4 (0.25).
-  3. The middle of the fairway, 62–209 yds out, for pins 1·2·3 (0.23).
-  4. Pin 2 sits behind the bunker; from the left you carry it (0.19).
-- Pin 3's card says the angle hardly matters.
-- In the prevailing wind (from SW 11 mph), Power’s best aim moves to 10 right and Normal’s to 5 right.
+**Nodens Estate hole 1** (par 4, 467 yds):
+- **A, Drive it long:** driver 5 left, stopping near 353, 16% in sand, leaving about 106 yds.
+- **B, Lay back:** 3-wood 10 left, stopping near 291, 5% in sand, leaving about 164 yds. It costs 0.29.
+- Pin 1 sits behind the scrub from the left (0.15).
 
 ## Limits
 
-- **Side zones read "middle".** Most zones so far say "the middle of the fairway", because each spot is compared with every fairway spot at its distance, including those along the rough edge.
-- **Par 3 maps** show the landing zones but no aim arc.
+- **Notes are measured, not judged.** They don't know what you meant by a feature, only where it is and what it does to the shots tried.
+- **Two builds of the 3D pictures** can differ by a shade between computers, since each one's graphics card draws them.
 - **The wind version** runs in a single wind. The tab's eight-direction sweep isn't on the sheet.
 - **Same bytes:** two builds with the same date give the same PDF bytes. A Studio build stamps the time it was made.

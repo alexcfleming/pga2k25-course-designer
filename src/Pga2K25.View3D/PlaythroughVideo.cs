@@ -1,7 +1,4 @@
 using System.Diagnostics;
-using System.Net.WebSockets;
-using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Pga2K25.View3D;
@@ -31,27 +28,12 @@ public static class PlaythroughVideo
     {
         int pageWidth = (int)Math.Round(width / scale), pageHeight = (int)Math.Round(height / scale);
         var clock = Stopwatch.StartNew();
-        string edgeExe = FindEdge() ?? throw new InvalidOperationException("Microsoft Edge wasn't found on this computer; the MP4 is made with it.");
-        string profile = Path.Combine(Path.GetTempPath(), "CourseDesignerStudio", "Video export", $"edge-{Environment.ProcessId}-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(profile);
         string partial = mp4Path + ".partial";
-        Process? edge = null;
-        DevTools? cdp = null;
+        HiddenBrowser? cdp = null;
         try
         {
             progress?.Report(new(0, 0, "Starting the video browser…"));
-            edge = Process.Start(new ProcessStartInfo(edgeExe)
-            {
-                UseShellExecute = false, CreateNoWindow = true,
-                ArgumentList =
-                {
-                    "--headless=new", "--remote-debugging-port=0", $"--user-data-dir={profile}", $"--window-size={pageWidth},{pageHeight}",
-                    "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-extensions",
-                    "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--ignore-gpu-blocklist", "about:blank",
-                },
-            }) ?? throw new InvalidOperationException("Microsoft Edge didn't start.");
-            cdp = await DevTools.ConnectAsync(profile, cancel);
-            await cdp.SendAsync("Emulation.setDeviceMetricsOverride", new JsonObject { ["width"] = pageWidth, ["height"] = pageHeight, ["deviceScaleFactor"] = scale, ["mobile"] = false }, cancel);
+            cdp = await HiddenBrowser.OpenAsync(pageWidth, pageHeight, scale, "Video export", "the MP4 is made with it", cancel);
             await cdp.SendAsync("Page.navigate", new JsonObject { ["url"] = new Uri(Path.GetFullPath(pagePath)).AbsoluteUri + "?t=0" + (query.Length > 0 ? "&" + query : "") }, cancel);
             progress?.Report(new(0, 0, "Loading the hole…"));
             var ready = Stopwatch.StartNew();
@@ -112,136 +94,11 @@ public static class PlaythroughVideo
         }
         finally
         {
-            // The program started is only Edge's launcher, which hands over to the browser and exits, so the browser is
-            // asked to close itself (all its processes go with it); killing the launcher's tree is the fallback.
-            if (cdp is not null)
-            {
-                try { using var quick = new CancellationTokenSource(TimeSpan.FromSeconds(3)); await cdp.SendAsync("Browser.close", null, quick.Token); } catch { }
-                await cdp.DisposeAsync();
-            }
-            try { if (edge is { HasExited: false }) edge.Kill(entireProcessTree: true); } catch { }
-            try { edge?.WaitForExit(5000); } catch { }
-            edge?.Dispose();
+            if (cdp is not null) await cdp.DisposeAsync();
             try { if (File.Exists(partial)) File.Delete(partial); } catch { }
-            for (int i = 0; i < 10 && Directory.Exists(profile); i++)
-            {
-                try { Directory.Delete(profile, recursive: true); } catch { await Task.Delay(300, CancellationToken.None); }
-            }
         }
     }
 
     /// <summary>Microsoft Edge's program, from the usual places or the App Paths registration.</summary>
-    public static string? FindEdge()
-    {
-        foreach (var root in new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.LocalApplicationData })
-        {
-            string p = Path.Combine(Environment.GetFolderPath(root), "Microsoft", "Edge", "Application", "msedge.exe");
-            if (File.Exists(p)) return p;
-        }
-        if (OperatingSystem.IsWindows())
-            foreach (var hive in new[] { Microsoft.Win32.Registry.LocalMachine, Microsoft.Win32.Registry.CurrentUser })
-                if (hive.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe")?.GetValue(null) is string reg && File.Exists(reg)) return reg;
-        return null;
-    }
-
-    /// <summary>A minimal DevTools protocol client: one page, commands by id, results returned by value.</summary>
-    sealed class DevTools : IAsyncDisposable
-    {
-        readonly ClientWebSocket _ws = new();
-        readonly Dictionary<int, TaskCompletionSource<JsonObject>> _waiting = [];
-        readonly CancellationTokenSource _stop = new();
-        Task? _reader;
-        int _id;
-
-        public static async Task<DevTools> ConnectAsync(string profile, CancellationToken cancel)
-        {
-            string portFile = Path.Combine(profile, "DevToolsActivePort");
-            var wait = Stopwatch.StartNew();
-            int port = 0;
-            while (port == 0)
-            {
-                cancel.ThrowIfCancellationRequested();
-                try { if (File.Exists(portFile) && int.TryParse(File.ReadLines(portFile).FirstOrDefault(), out var p)) port = p; } catch (IOException) { }
-                if (port == 0) { if (wait.Elapsed > TimeSpan.FromSeconds(30)) throw new TimeoutException("Microsoft Edge didn't open its control port."); await Task.Delay(100, cancel); }
-            }
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            string? url = null;
-            while (url is null)
-            {
-                try
-                {
-                    var list = JsonNode.Parse(await http.GetStringAsync($"http://127.0.0.1:{port}/json/list", cancel))!.AsArray();
-                    url = list.Select(x => x!.AsObject()).FirstOrDefault(x => (string?)x["type"] == "page")?["webSocketDebuggerUrl"]?.GetValue<string>();
-                }
-                catch (HttpRequestException) { }
-                if (url is null) { if (wait.Elapsed > TimeSpan.FromSeconds(30)) throw new TimeoutException("Microsoft Edge opened no page."); await Task.Delay(150, cancel); }
-            }
-            var d = new DevTools();
-            d._ws.Options.KeepAliveInterval = TimeSpan.Zero;
-            await d._ws.ConnectAsync(new Uri(url), cancel);
-            d._reader = Task.Run(d.ReadLoop, CancellationToken.None);   // it ends with the socket, not the token
-            return d;
-        }
-
-        async Task ReadLoop()
-        {
-            var buf = new byte[1 << 20]; var msg = new MemoryStream();
-            try
-            {
-                while (_ws.State == WebSocketState.Open)
-                {
-                    var r = await _ws.ReceiveAsync(buf, _stop.Token);
-                    if (r.MessageType == WebSocketMessageType.Close) break;
-                    msg.Write(buf, 0, r.Count);
-                    if (!r.EndOfMessage) continue;
-                    var node = JsonNode.Parse(msg.GetBuffer().AsSpan(0, (int)msg.Length))!.AsObject();
-                    msg.SetLength(0);
-                    if (node["id"] is { } idNode)
-                    {
-                        TaskCompletionSource<JsonObject>? tcs;
-                        lock (_waiting) { _waiting.Remove(idNode.GetValue<int>(), out tcs); }
-                        tcs?.TrySetResult(node);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                lock (_waiting) { foreach (var t in _waiting.Values) t.TrySetException(ex); _waiting.Clear(); }
-                return;
-            }
-            lock (_waiting) { foreach (var t in _waiting.Values) t.TrySetException(new IOException("Microsoft Edge closed.")); _waiting.Clear(); }
-        }
-
-        public async Task<JsonObject> SendAsync(string method, JsonObject? args, CancellationToken cancel)
-        {
-            var tcs = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
-            int id;
-            lock (_waiting) { id = ++_id; _waiting[id] = tcs; }
-            var body = new JsonObject { ["id"] = id, ["method"] = method, ["params"] = args ?? new JsonObject() };
-            await _ws.SendAsync(Encoding.UTF8.GetBytes(body.ToJsonString()), WebSocketMessageType.Text, true, cancel);
-            using (cancel.Register(() => tcs.TrySetCanceled(cancel)))
-            {
-                var res = await tcs.Task;
-                if (res["error"] is { } err) throw new InvalidOperationException($"{method}: {err["message"]}");
-                return res["result"]!.AsObject();
-            }
-        }
-
-        /// <summary>Runs an expression in the page (awaiting a promise) and returns its JSON value.</summary>
-        public async Task<JsonNode?> EvaluateAsync(string expression, CancellationToken cancel)
-        {
-            var r = await SendAsync("Runtime.evaluate", new JsonObject { ["expression"] = expression, ["awaitPromise"] = true, ["returnByValue"] = true }, cancel);
-            if (r["exceptionDetails"] is { } ex)
-                throw new InvalidOperationException("The video page failed: " + (ex["exception"]?["description"]?.GetValue<string>() ?? ex["text"]?.GetValue<string>()));
-            return r["result"]?["value"]?.DeepClone();
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            _stop.Cancel();
-            try { if (_ws.State == WebSocketState.Open) await _ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None); } catch { }
-            if (_reader is not null) try { await _reader; } catch { }
-            _ws.Dispose();
-        }
-    }
+    public static string? FindEdge() => HiddenBrowser.Find();
 }

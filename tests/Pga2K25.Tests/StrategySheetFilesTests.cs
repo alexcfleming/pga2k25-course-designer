@@ -77,6 +77,33 @@ public class StrategySheetFilesTests
     }
 
     [Fact]
+    public void A_3D_picture_set_is_listed_after_the_sheets_it_was_built_with_and_opens_its_folder()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "sheetfiles-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var gust = WindSetting.Toward(45, 12, "M");
+            string set = StrategySheetFiles.PicturesPathFor(root, 4, WindSetting.Calm), windSet = StrategySheetFiles.PicturesPathFor(root, 4, gust), empty = StrategySheetFiles.PicturesPathFor(root, 5, WindSetting.Calm);
+            foreach (var d in new[] { set, windSet, empty }) Directory.CreateDirectory(d);
+            File.WriteAllText(Path.Combine(set, "1 Laying back.jpg"), "x"); File.WriteAllText(Path.Combine(windSet, "1 Going for it.jpg"), "x");
+            File.WriteAllText(Path.Combine(empty, "my own.jpg"), "x");   // not one of the set's: no row
+            File.WriteAllText(StrategySheetFiles.PathFor(root, 4, WindSetting.Calm), "pdf"); File.WriteAllText(StrategySheetFiles.FriedEggPathFor(root, 4, WindSetting.Calm), "pdf");
+
+            var list = StrategySheetFiles.List(root);
+
+            Assert.Equal([(null, false, false), (null, true, false), (null, false, true), (gust.Label, false, true)], list.Select(s => (s.Wind, s.IsFriedEgg, s.IsPictures)).ToList());
+            Assert.Equal(set, list[2].Path);
+            Assert.Equal("1 of 18 holes has a sheet (2 PDFs, counting Fried Egg sheets), and 2 3D picture sets", StrategySheetFiles.CountText(list, 18));
+            string? opened = null;
+            var row = new BuiltSheetRow(list[2], false, false, r => opened = r.Path);
+            Assert.Equal("Hole 4 · 3D pictures", row.Title); Assert.Equal("Open pictures", row.OpenText);
+            row.OpenCommand.Execute(null); Assert.Equal(set, opened);
+            Assert.Equal("Open PDF", new BuiltSheetRow(list[0], false, false, _ => { }).OpenText);
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void The_built_sheets_count_names_only_the_extra_kinds_that_are_there()
     {
         static BuiltSheet S(int hole, string? wind = null, bool fe = false) => new(hole, wind, "x.pdf", DateTime.UtcNow, fe);

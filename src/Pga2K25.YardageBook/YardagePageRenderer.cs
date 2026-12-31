@@ -178,7 +178,7 @@ public sealed class YardagePageRenderer : IDisposable
             DrawBunkerLabels(canvas, proj, a);
         }
         DrawGreenDepth(canvas, proj, a);
-        DrawTeeLabels(canvas, proj, a);
+        if (_layer.TeeNames) DrawTeeLabels(canvas, proj, a);
         if (!options.Compact) DrawAimPoints(canvas, proj, a);
         if (options.NorthArrow) DrawNorth(canvas, proj, new SKPoint(rect.Left + 18, rect.Top + 18));
         canvas.Restore();
@@ -934,6 +934,8 @@ public sealed record MapLayerOptions
 {
     public bool SpotHeights { get; init; } = true;
     public bool TeeArcs { get; init; } = true;
+    /// <summary>Each tee's name and height beside its pad; off where a sheet writes its own.</summary>
+    public bool TeeNames { get; init; } = true;
     /// <summary>A north arrow in the map's top-left corner (the yardage page has its own in the header).</summary>
     public bool NorthArrow { get; init; }
     public double Padding { get; init; } = 1.0;
