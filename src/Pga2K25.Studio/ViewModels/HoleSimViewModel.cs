@@ -512,7 +512,8 @@ public partial class HoleSimViewModel : ObservableObject
 
     void ClearResults()
     {
-        _lastRun = null;
+        _lastRun = null; _afterDrive = null;
+        if (_shotsCancel is { IsCancellationRequested: false }) { _shotsCancel.Cancel(); Show(""); }
         ClearLines();
         ClearSightlines();
         ClearStrategy();
@@ -599,12 +600,61 @@ public partial class HoleSimViewModel : ObservableObject
     /// <summary>Set by the workspace: shows drives (the 3D page's shot data) in the terrain map's 3D view.</summary>
     public Action<string>? ShowIn3D { get; set; }
 
-    /// <summary>The last run's best line, drawn in the 3D view: every kept drive's flight, roll and finish.</summary>
+    CancellationTokenSource? _shotsCancel;
+    (GeometryRunResult Run, IReadOnlyList<SpreadShot> Shots)? _afterDrive;
+
+    /// <summary>
+    /// The last run's best line, drawn in the 3D view: every kept drive's flight, roll and finish, where half of them and
+    /// nearly all of them land, and the same for the shots that follow from where the typical drive stops. When those
+    /// can't be worked out (the green is still building, or something fails) the drives show on their own.
+    /// </summary>
     [RelayCommand]
     private void ShowDrivesIn3D()
     {
         if (_lastRun is not { } run || _model is not { } m || ShowIn3D is null) return;
-        ShowIn3D(DriveShots3D.Json(m, run));
+        if (_afterDrive is { } kept && ReferenceEquals(kept.Run, run)) { ShowIn3D(DriveShots3D.Json(m, run, next: kept.Shots)); return; }
+        if (_greenSurface is null || HasNewSave) { ShowIn3D(DriveShots3D.Json(m, run)); return; }
+        var green = _greenSurface; var sheet = _sheet; double stimp = StimpNow; string playerId = run.Player.Id;
+        var wind = HoleWindFor(m); string key = ShotKey();
+        if (key != _shotKey) { _shotContext = null; _shotKey = key; }
+        var baseCtx = _shotContext; var putts = _puttingMaps.ToList();
+        _shotsCancel?.Cancel();
+        var cancel = new CancellationTokenSource(); _shotsCancel = cancel;
+        Show("Playing the shot in for the 3D view…");
+        var progress = new Progress<string>(s => { if (!cancel.IsCancellationRequested) Show(s); });
+        bool Current() => !cancel.IsCancellationRequested && ReferenceEquals(m, _model) && ReferenceEquals(run, _lastRun);
+        Task.Run(() =>
+        {
+            try
+            {
+                var (ctx, fit) = ContextNow(m, green, run.Terrain?.Model, sheet, stimp, baseCtx, putts, progress, cancel.Token, wind);
+                var c = ctx.ForPlayer(sheet, playerId);
+                var (_, drive, _) = GeometryRun.Fly(m, c.Grid, c.Ground, run.Player, run.Best.Aim, 0, 0, run.Terrain, wind.IsCalm ? null : wind);
+                var next = SpreadShot.AfterDrive(c, playerId, sheet.Reach(playerId), drive, run.Pin, cancel.Token);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!Current()) return;
+                    cancel.Cancel();   // a progress line still on its way must not overwrite the cleared message
+                    if (key == _shotKey) _shotContext = ctx.Fitted;
+                    if (fit is not null) _golferFit = fit;
+                    _afterDrive = (run, next);
+                    Show("");
+                    ShowIn3D?.Invoke(DriveShots3D.Json(m, run, next: next));
+                });
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                Program.LogCrash(ex);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!Current()) return;
+                    cancel.Cancel();
+                    Show($"The shot in couldn't be played, so the 3D view shows the drives only: {ex.Message}", error: true);
+                    ShowIn3D?.Invoke(DriveShots3D.Json(m, run));
+                });
+            }
+        });
     }
 }
 

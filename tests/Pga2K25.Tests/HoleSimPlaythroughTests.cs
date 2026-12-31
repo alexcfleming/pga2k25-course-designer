@@ -62,6 +62,7 @@ public class HoleSimPlaythroughTests
         Assert.Equal(plan.Shots.Count, shots.GetArrayLength());
         foreach (var name in new[] { "from", "land", "finish" }) Assert.Equal(2, shots[0].GetProperty(name).GetArrayLength());
         Assert.Equal("Fairway", shots[0].GetProperty("landsOn").GetString());
+        foreach (var s in shots.EnumerateArray()) Assert.Equal(LandingPattern.Points * 2, s.GetProperty("pattern").GetProperty("half").GetArrayLength());
         var putts = root.GetProperty("putts");
         Assert.Equal(plan.Putts[0].Path.Count * 2, putts[0].GetProperty("path").GetArrayLength());
         Assert.Contains("PLACEHOLDER", root.GetProperty("placeholders").GetString());
