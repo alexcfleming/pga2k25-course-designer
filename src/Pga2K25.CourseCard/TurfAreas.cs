@@ -57,7 +57,7 @@ public sealed record TurfAreas(double FairwaySquareMetres, double GreenSquareMet
         var sand = new List<IReadOnlyList<Vec2>>(drawnSand);
         foreach (var d in layers.BunkerBrushes) sand.Add(Circle(d.Centre, d.Radius));   // painted dabs and pot bunkers
         double bunker = Measure(sand, layers.WaterWalls), drawn = Measure(drawnSand, layers.WaterWalls);
-        return new(Measure(FairwayArea.From(course).Outlines, cuts), Measure(greens, []), greens.Count, course.Holes.Count,
+        return new(Measure(FairwayArea.From(course).Outlines.Concat(FairwayPockets.For(course)), cuts), Measure(greens, []), greens.Count, course.Holes.Count,
             bunker, ObjectInventory.PotBunkers(course).Count(), bunker - drawn);
     }
 

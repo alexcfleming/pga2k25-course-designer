@@ -50,28 +50,8 @@ public static class InkLines
         return union;
     }
 
-    /// <summary>
-    /// <see cref="Union"/> for hundreds or thousands of small pieces, such as the crowns round a big wood. Joined one at a time,
-    /// each step works through the whole outline so far and a wood of 6,000 crowns takes many minutes; joined in pairs, then
-    /// pairs of pairs, it takes seconds.
-    /// </summary>
-    public static SKPath UnionOfMany(IReadOnlyList<SKPath> paths)
-    {
-        return paths.Count == 0 ? new SKPath() : Join(0, paths.Count);
-
-        SKPath Join(int from, int to)
-        {
-            if (to - from == 1) return new SKPath(paths[from]);
-            int middle = (from + to) / 2;
-            var first = Join(from, middle);
-            using var second = Join(middle, to);
-            if (first.Op(second, SKPathOp.Union) is { } both) { first.Dispose(); return both; }
-            // The two halves would not join (rare): add the second half piece by piece and leave out only what still won't.
-            for (int i = middle; i < to; i++)
-                if (first.Op(paths[i], SKPathOp.Union) is { } next) { first.Dispose(); first = next; }
-            return first;
-        }
-    }
+    /// <summary><see cref="Union"/> for hundreds or thousands of small pieces (<see cref="Maps.PathUnion.OfMany"/>).</summary>
+    public static SKPath UnionOfMany(IReadOnlyList<SKPath> paths) => Maps.PathUnion.OfMany(paths);
 
     public static SKPaint Stroke(SKColor colour, float width) =>
         new() { IsAntialias = true, Style = SKPaintStyle.Stroke, Color = colour, StrokeWidth = width, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };

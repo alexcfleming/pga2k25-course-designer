@@ -16,7 +16,10 @@ public sealed record HoleLayout(Hole Hole, IReadOnlyList<Vec2> Route, Vec2 BackT
 public sealed class CourseLayers
 {
     public required List<List<Vec2>> Grass { get; init; }      // fairway, rough & heavy-rough areas
-    /// <summary>The fairway (surface 2) areas among <see cref="Grass"/>, for themes that mow them lighter than the rough.</summary>
+    /// <summary>
+    /// The fairway (surface 2) areas among <see cref="Grass"/>, for themes that mow them lighter than the rough, then any
+    /// <see cref="FairwayPockets"/>. Every closed outline here runs the same way round (<see cref="Geometry.OneWayRound"/>).
+    /// </summary>
     public List<List<Vec2>> Fairways { get; } = [];
     /// <summary>The heavy rough (surface 4) areas among <see cref="Grass"/>, for views that show it as long grass.</summary>
     public List<List<Vec2>> HeavyRough { get; } = [];
@@ -112,7 +115,7 @@ public sealed class CourseLayers
             layers.WaterWalls.Add(w.Outline);
             layers.WaterWallOver.Add(course.SurfaceSplines
                 .Where(s => s.Closed && s.Index > w.SplineIndex && s.Points.Count >= 3 && OverWater.Contains(s.Surface))
-                .Select(s => Geometry.SampleSpline(s, 12))
+                .Select(s => Geometry.OneWayRound(Geometry.SampleSpline(s, 12)))
                 .Where(o => o.Count >= 3 && (o.Any(q => Geometry.Contains(w.Outline, q)) || w.Outline.Any(q => Geometry.Contains(o, q))))
                 .ToList());
         }
@@ -123,6 +126,7 @@ public sealed class CourseLayers
             var pts = Geometry.SampleSpline(s, 12);
             if (s.Closed && pts.Count >= 3)
             {
+                pts = Geometry.OneWayRound(pts);
                 if (GrassSurfaces.Contains(s.Surface)) layers.Grass.Add(pts);
                 if (s.Surface == Surfaces.Fairway) layers.Fairways.Add(pts);
                 else if (s.Surface == Surfaces.HeavyRough) layers.HeavyRough.Add(pts);
@@ -144,6 +148,9 @@ public sealed class CourseLayers
                 }
             }
         }
+
+        // Bare patches shut in by fairway are fairway in the game.
+        foreach (var pocket in FairwayPockets.For(course)) { layers.Grass.Add(pocket); layers.Fairways.Add(pocket); }
 
         foreach (var b in course.SurfaceBrushes)
         {
