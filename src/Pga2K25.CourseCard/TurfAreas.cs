@@ -5,9 +5,9 @@ namespace Pga2K25.CourseCard;
 
 /// <summary>
 /// The course's fairway and putting-green totals, for the Course Details Card. Fairway is the ground that shows as
-/// fairway: every closed fairway spline, grown to the game's edge as the width figures are
+/// fairway: every fairway spline, filled or an open line, grown to the game's edge as the width figures are
 /// (<see cref="FairwayArea.GameEdgeMetres"/>), overlaps counted once, less the greens, bunkers, waste and walled water
-/// lying on it. Painted (brushed) fairway and open fairway lines aren't counted, as no width or map measures them. Greens are the outlines the Green Size Card measures, a green shared by two holes counted once.
+/// lying on it. Painted (brushed) fairway isn't counted, as no width or map measures it. Greens are the outlines the Green Size Card measures, a green shared by two holes counted once.
 /// </summary>
 /// <param name="FairwaySquareMetres">Fairway that shows.</param>
 /// <param name="GreenSquareMetres">Drawn greens.</param>
@@ -57,7 +57,9 @@ public sealed record TurfAreas(double FairwaySquareMetres, double GreenSquareMet
         var sand = new List<IReadOnlyList<Vec2>>(drawnSand);
         foreach (var d in layers.BunkerBrushes) sand.Add(Circle(d.Centre, d.Radius));   // painted dabs and pot bunkers
         double bunker = Measure(sand, layers.WaterWalls), drawn = Measure(drawnSand, layers.WaterWalls);
-        return new(Measure(FairwayArea.From(course).Outlines.Concat(FairwayPockets.For(course)), cuts), Measure(greens, []), greens.Count, course.Holes.Count,
+        var lines = course.SurfaceSplines.Where(s => !s.Closed && s.Surface == Surfaces.Fairway && s.Points.Count >= 2)
+            .SelectMany(s => Pieces(Geometry.SampleSpline(s, 12), Math.Max(s.Width, 0.5) / 2 + FairwayArea.GameEdgeMetres));
+        return new(Measure(FairwayArea.From(course).Outlines.Concat(lines).Concat(TurfLines.For(course).Slits), cuts), Measure(greens, []), greens.Count, course.Holes.Count,
             bunker, ObjectInventory.PotBunkers(course).Count(), bunker - drawn);
     }
 

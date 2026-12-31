@@ -231,8 +231,10 @@ public static class HoleModelBuilder
             foreach (var b in course.SurfaceBrushes.Where(b => b.Category == surface && b.Scale > 0 && b.Value >= options.BrushStrength && InGrid(b.Position, 30)))
                 shapes.Add(new PaintDisc(g, b.Position, b.Scale / 2));
         }
-        Splines(Surfaces.HeavyRough, Ground.HeavyRough); Brushes(Surfaces.HeavyRough, Ground.HeavyRough);
-        Splines(Surfaces.Rough, Ground.Rough); Brushes(Surfaces.Rough, Ground.Rough);
+        var lines = TurfLines.For(course);
+        void Lines(IEnumerable<List<Vec2>> outlines, Ground g) { foreach (var o in outlines) if (AnyIn(o)) shapes.Add(new PaintPolygon(g, o)); }
+        Lines(lines.HeavyRough, Ground.HeavyRough); Splines(Surfaces.HeavyRough, Ground.HeavyRough); Brushes(Surfaces.HeavyRough, Ground.HeavyRough);
+        Lines(lines.Rough, Ground.Rough); Splines(Surfaces.Rough, Ground.Rough); Brushes(Surfaces.Rough, Ground.Rough);
         foreach (var (id, g) in options.Treatments)
         {
             if (g is not { } ground || KnownSurfaces.Contains(id)) continue;
@@ -241,7 +243,7 @@ public static class HoleModelBuilder
         foreach (var v in a.Vegetation.Concat(a.Outcrops)) if (AnyIn(v)) shapes.Add(new PaintPolygon(Ground.Scrub, v));
         foreach (var w in a.Water) if (AnyIn(w)) shapes.Add(new PaintPolygon(Ground.Water, w));
         foreach (var body in a.WaterBodies.SelectMany(b => b)) if (AnyIn(body)) shapes.Add(new PaintPolygon(Ground.Water, body));
-        foreach (var pocket in FairwayPockets.For(course)) if (AnyIn(pocket)) shapes.Add(new PaintPolygon(Ground.Fairway, pocket));
+        Lines(lines.Fairway, Ground.Fairway); Lines(lines.Slits, Ground.Fairway);
         Splines(Surfaces.Fairway, Ground.Fairway); Brushes(Surfaces.Fairway, Ground.Fairway);
         foreach (var b in a.Bunkers) if (AnyIn(b)) shapes.Add(new PaintPolygon(Ground.Bunker, b));
         Splines(Surfaces.Green, Ground.Green); Brushes(Surfaces.Green, Ground.Green);
