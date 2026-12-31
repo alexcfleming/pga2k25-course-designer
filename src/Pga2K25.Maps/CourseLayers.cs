@@ -17,8 +17,8 @@ public sealed class CourseLayers
 {
     public required List<List<Vec2>> Grass { get; init; }      // fairway, rough & heavy-rough areas
     /// <summary>
-    /// The fairway (surface 2) areas among <see cref="Grass"/>, for themes that mow them lighter than the rough, then any
-    /// <see cref="FairwayPockets"/>. Every closed outline here runs the same way round (<see cref="Geometry.OneWayRound"/>).
+    /// The fairway (surface 2) areas among <see cref="Grass"/>, for themes that mow them lighter than the rough, then the
+    /// open fairway lines and closed slits (<see cref="TurfLines"/>). Every closed outline here runs the same way round (<see cref="Geometry.OneWayRound"/>).
     /// </summary>
     public List<List<Vec2>> Fairways { get; } = [];
     /// <summary>The heavy rough (surface 4) areas among <see cref="Grass"/>, for views that show it as long grass.</summary>
@@ -149,8 +149,10 @@ public sealed class CourseLayers
             }
         }
 
-        // Bare patches shut in by fairway are fairway in the game.
-        foreach (var pocket in FairwayPockets.For(course)) { layers.Grass.Add(pocket); layers.Fairways.Add(pocket); }
+        // Turf drawn as open lines, and the slits between fairways. Rough goes first: the game shows fairway over it.
+        var lines = TurfLines.For(course);
+        layers.Grass.InsertRange(0, [.. lines.HeavyRough, .. lines.Rough]); layers.HeavyRough.AddRange(lines.HeavyRough);
+        foreach (var f in lines.Fairway.Concat(lines.Slits)) { layers.Grass.Add(f); layers.Fairways.Add(f); }
 
         foreach (var b in course.SurfaceBrushes)
         {

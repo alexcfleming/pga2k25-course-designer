@@ -280,7 +280,7 @@ public class ScorecardMapTests
         Assert.NotEmpty(layers.Fairways);
         Assert.True(layers.Fairways.Count < layers.Grass.Count);
         Assert.All(layers.Fairways, f => Assert.Contains(f, layers.Grass));
-        Assert.Equal(course.SurfaceSplines.Count(s => s.Closed && s.Surface == Surfaces.Fairway && s.Points.Count >= 2) + FairwayPockets.For(course).Count, layers.Fairways.Count);
+        Assert.Equal(course.SurfaceSplines.Count(s => s.Closed && s.Surface == Surfaces.Fairway && s.Points.Count >= 2) + TurfLines.For(course).Fairway.Count + TurfLines.For(course).Slits.Count, layers.Fairways.Count);
     }
 
     [Fact]

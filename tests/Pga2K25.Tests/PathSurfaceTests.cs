@@ -64,12 +64,16 @@ public class PathSurfaceTests
         Assert.False(course.HasWater);
     }
 
+    /// <summary>An unfilled fairway loop is a line of fairway at its own width, like an unfilled path loop: its middle is never filled.</summary>
     [Fact]
-    public void UnfilledFairwayOutline_IsNotGrass()
+    public void UnfilledFairwayOutline_IsALineWithItsMiddleOpen()
     {
         var layers = CourseLayers.From(Synthetic((Surfaces.Fairway, 1, Square(0, 40))));
-        Assert.Empty(layers.Fairways);
-        Assert.Empty(layers.Grass);
+        Assert.NotEmpty(layers.Fairways);
+        double area = 0;                                           // the ring comes in pieces that hardly overlap, all the same way round
+        foreach (var r in layers.Fairways)
+            for (int i = 0; i < r.Count; i++) { var (a, b) = (r[i], r[(i + 1) % r.Count]); area += (a.X * b.Z - b.X * a.Z) / 2; }
+        Assert.InRange(Math.Abs(area), 200, 400);                  // about 160 m round and 2 m wide; the filled square would be 1,600
     }
 
     /// <summary>

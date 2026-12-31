@@ -49,14 +49,14 @@ Options: `--formats png,pdf,svg`, `--dpi 300`, `--wind 225`, `--ocean WEST|none`
 
 Across the foot of the Course Details Card (`TurfAreas`): the course's total fairway, total green and total bunker in square feet, square yards and acres, each one's percentage of the three together, one bar split the same way so all three sit on the same scale, and the green and the sand for every 100 sq ft of fairway. Square feet are rounded to 100 and square yards to 10.
 
-- **Fairway** is the ground that shows as fairway: every closed fairway spline, 1 m past the drawn line each side as the width figures have it (`FairwayArea.GameEdgeMetres`), overlaps counted once, less the greens, bunkers, waste and walled water lying on it.
-- **Not counted as fairway:** painted (brushed) fairway and open fairway lines, which no width or map measures either. On Nodens Estate the painted dabs come to about 47,800 sq ft beside 1,170,500 of fairway. Rough drawn over a fairway, water planes and paths aren't taken off.
+- **Fairway** is the ground that shows as fairway: every fairway spline, filled or an open line at its saved width, 1 m past the drawn line each side as the width figures have it (`FairwayArea.GameEdgeMetres`), overlaps counted once, less the greens, bunkers, waste and walled water lying on it.
+- **Not counted as fairway:** painted (brushed) fairway, which no width or map measures either. On Nodens Estate the painted dabs come to about 47,800 sq ft beside 1,170,500 of fairway. Rough drawn over a fairway, water planes and paths aren't taken off.
 - **Greens** are the Green Size Card's outlines; a green two holes share counts once. Greens not drawn yet are left out, and the line under the bar says how many are drawn.
 - **Bunkers** are all the sand: closed bunker outlines, open bunker lines at their saved width, painted bunker dabs and pot bunkers placed as objects, overlaps counted once. Open lines and painted bunker both play as sand (Alex, 20 Dec 2026). A bunker outline filled with water planes is a walled stream or pond, so it counts as water, not sand. Waste areas aren't counted. Pot bunker size is an estimate (`ObjectInventory.PotBunkerRadiusMetres`), so a course with any carries "PLACEHOLDER pot bunker size" under the figure.
 - Sand inside a fairway is taken off the fairway, so the three don't count the same ground twice.
 - With only one of the three drawn there are no percentages and no bar; with none, the strip is left off.
 
-On Nodens Estate: 1,170,500 sq ft of fairway (78.3%), 118,400 of green (7.9%) and 206,200 of bunker (13.8%). About 115,700 sq ft of that sand is open bunker lines 1.7 to 2.5 m wide; hole 3 has 17 bunker outlines (about 7,800 sq ft) and 38 open lines.
+On Nodens Estate: 1,170,500 sq ft of fairway (78.3%), 118,400 of green (7.9%) and 206,200 of bunker (13.8%). About 115,700 sq ft of that sand is open bunker lines 1.7 to 2.5 m wide; hole 3 has 17 bunker outlines (about 7,800 sq ft) and 38 open lines. (Measured before open fairway lines counted as fairway; on another save of the course they add about 0.5% to the fairway.)
 
 ## Shot variety card
 
