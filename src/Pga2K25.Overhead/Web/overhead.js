@@ -279,9 +279,9 @@
   }
 
   // ---- playing it ----
-  let last = 0, loop = 0, scrubbing = false;
+  let last = 0, loop = 0, scrubbing = false, filmScale = 0;   // filmScale: video pixels per page pixel while an MP4 is made
   function size() {
-    const r = $('map').getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(devicePixelRatio || 1, 2);
+    const r = $('map').getBoundingClientRect(); W = r.width; H = r.height; dpr = filmScale || Math.min(devicePixelRatio || 1, 2);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); const part = total ? T / total : 0; cacheKey = ''; plan(); T = part * total; draw(T);
   }
   function tick(now) {
@@ -351,8 +351,8 @@
     }
     function begin(o) {
       setPlaying(false); fps = o?.fps || 30; next = 0; pictures.length = sounds.length = 0; failed = videoConfig = audioConfig = null; stillKey = '';
-      document.body.classList.add('film'); size();
-      film = document.createElement('canvas'); film.width = Math.round(innerWidth * devicePixelRatio) & ~1; film.height = Math.round(innerHeight * devicePixelRatio) & ~1; q = film.getContext('2d');
+      document.body.classList.add('film'); if (o?.width) filmScale = o.width / innerWidth; size();
+      film = document.createElement('canvas'); film.width = (o?.width || Math.round(innerWidth * devicePixelRatio)) & ~1; film.height = (o?.height || Math.round(innerHeight * devicePixelRatio)) & ~1; q = film.getContext('2d');
       still = document.createElement('canvas'); still.width = film.width; still.height = film.height;
       frames = Math.ceil(total * fps) + Math.round(fps * 0.8);   // a moment on the last score
       return { width: film.width, height: film.height, fps, frames, audio: false };

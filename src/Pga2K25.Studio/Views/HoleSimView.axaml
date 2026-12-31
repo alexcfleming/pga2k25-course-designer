@@ -82,6 +82,9 @@
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="Padding" Value="12,8"/>
     </Style>
+    <!-- The small pictures beside a large one: the one shown has a green edge. -->
+    <Style Selector="Border.pictureThumb"><Setter Property="BorderThickness" Value="3"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="CornerRadius" Value="4"/><Setter Property="ClipToBounds" Value="True"/></Style>
+    <Style Selector="Border.pictureThumb.chosen"><Setter Property="BorderBrush" Value="{StaticResource Accent}"/></Style>
   </UserControl.Styles>
 
 
@@ -1151,7 +1154,43 @@
         </Border>
       </StackPanel>
 
-      <StackPanel Spacing="14" IsVisible="{Binding IsStrategy}">
+      <Panel IsVisible="{Binding IsPictureLarge}">
+        <Border Name="LargePicture" Classes="card" Padding="16" Focusable="True" DataContext="{Binding Pictures}">
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+              <Button DockPanel.Dock="Left" Content="‹ Back to strategy" Command="{Binding BackCommand}"/>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Button Content="Copy picture" Click="CopyPicture_Click"/>
+                <Button Content="Show file" Command="{Binding ShowFileCommand}"/>
+              </StackPanel>
+              <StackPanel VerticalAlignment="Center" Margin="16,0">
+                <TextBlock Text="{Binding LargeTitle}" FontSize="17" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding LargeDetail}" Classes="muted small" TextWrapping="Wrap"/>
+              </StackPanel>
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Message}" Classes="small" TextWrapping="Wrap" Margin="0,0,0,10" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Items}" Margin="0,0,16,0">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="10"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PictureItem">
+                  <Button Padding="0" Background="Transparent" BorderThickness="0" Cursor="Hand" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Title}">
+                    <Border Classes="pictureThumb" Classes.chosen="{Binding IsChosen}"><Image Source="{Binding Small}" Width="110" Height="137" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/></Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Background="{StaticResource Tint}" CornerRadius="4" ClipToBounds="True">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Button Content="‹" FontSize="24" HorizontalContentAlignment="Center" VerticalAlignment="Center" Margin="12" MinWidth="44" Command="{Binding PreviousCommand}" AutomationProperties.Name="Previous picture"/>
+                <Image Grid.Column="1" Source="{Binding Big}" MaxHeight="690" VerticalAlignment="Top" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="{Binding LargeTitle}"/>
+                <Button Grid.Column="2" Content="›" FontSize="24" HorizontalContentAlignment="Center" VerticalAlignment="Center" Margin="12" MinWidth="44" Command="{Binding NextCommand}" AutomationProperties.Name="Next picture"/>
+              </Grid>
+            </Border>
+          </DockPanel>
+        </Border>
+      </Panel>
+
+      <StackPanel Spacing="14" IsVisible="{Binding IsStrategyPage}">
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="10">
             <TextBlock Text="Strategy: the lines, tee to cup" FontSize="17" FontWeight="SemiBold"/>
@@ -1183,10 +1222,32 @@
               <CheckBox Content="Also the Fried Egg sheet" IsChecked="{Binding SheetFriedEgg}" VerticalAlignment="Center"
                         ToolTip.Tip="A quieter one-page version: the Fried Egg plate on a yard grid, plans A and B, handwritten notes beside what they speak of, and lines for your own notes. Saved beside the strategy sheet."/>
               <CheckBox Content="Also the 3D pictures" IsChecked="{Binding SheetPictures}" VerticalAlignment="Center"
-                        ToolTip.Tip="Three or four tall pictures of this hole from the 3D view, one for each plan, the shot in and the green from above, with the lines and notes drawn on. Made with Microsoft Edge, out of sight. Saved in their own folder beside the strategy sheet."/>
+                        ToolTip.Tip="Three or four tall pictures of this hole from the 3D view, one for each plan, the shot in and the green from above, with the lines and notes drawn on. They show here when they're done, and are saved in their own folder beside the strategy sheet."/>
               <ProgressBar IsIndeterminate="True" Width="160" IsVisible="{Binding SheetBusy}" VerticalAlignment="Center"/>
             </WrapPanel>
             <TextBlock Text="{Binding SheetStatus}" Classes="small" TextWrapping="Wrap" IsVisible="{Binding SheetStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <StackPanel Spacing="8" IsVisible="{Binding Pictures.HasPictures}" Margin="0,4,0,0">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Open folder" Command="{Binding Pictures.OpenFolderCommand}"/>
+                <StackPanel Spacing="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Pictures.Heading}" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding Pictures.Detail}" Classes="muted small" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding Pictures.Items}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="14" LineSpacing="12"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PictureItem">
+                    <Button Padding="0" Background="Transparent" BorderThickness="0" Cursor="Hand" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Title}">
+                      <StackPanel Spacing="5">
+                        <Border CornerRadius="4" ClipToBounds="True"><Image Source="{Binding Small}" Width="212" Height="265" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/></Border>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13"/>
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
             <Border IsVisible="{Binding ShowBuiltSheets}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="4" Padding="10,8">
               <StackPanel Spacing="6">
                 <DockPanel>

@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 8.5.0
+COURSE DESIGNER STUDIO - release 8.6.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -253,6 +253,19 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 8.6.0
+- See the 3D pictures inside Studio (Hole > Strategy). After a build with
+  "Also the 3D pictures" ticked they appear in a row under the buttons.
+  Click one to see it large, go round the set with the arrow keys, copy it
+  or show its file. In Built sheets, "Show pictures" opens a set the same
+  way.
+- Fixed: on some computers the 3D pictures and both Save MP4 buttons (the
+  drone and overhead playthroughs) stopped with "Microsoft Edge didn't
+  open its control port". Studio now makes them in its own built-in
+  browser, the one that shows the 3D view, and no longer has to control
+  Edge.
+Not checked yet: these changes have not been tried by hand on Windows.
 
 NEW IN 8.5.0
 - Strategy sheet, redrawn (Hole > Strategy > Build strategy sheet). It now

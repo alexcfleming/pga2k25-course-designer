@@ -54,7 +54,7 @@ The clip's four sounds are recordings from Freesound, cut to one hit each (32 kH
 | Putt | "putt.wav" by 170129 (freesound.org/s/408260), one take | CC0 |
 | Cup | "Drop ball in cup-1.wav" by AGFX (freesound.org/s/20428) | CC BY 4.0, credited on the clip's end card |
 
-`--playthrough-mp4` also saves the clip as an MP4 (the page beside it when `--playthrough` isn't given); the video is made by a hidden Microsoft Edge drawing each frame (`dronePlaythrough.exporter`), and `Mp4Writer` writes the file. `?t=12.5` on the page's address freezes the clip at 12.5 seconds (for stills); `window.dronePlaythrough` has `play`, `pause`, `restart`, `draw(t)` and `total`.
+`--playthrough-mp4` also saves the clip as an MP4 (the page beside it when `--playthrough` isn't given); the video is made by a hidden Microsoft Edge (in Studio, its built-in browser) drawing each frame (`dronePlaythrough.exporter`), and `Mp4Writer` writes the file. `?t=12.5` on the page's address freezes the clip at 12.5 seconds (for stills); `window.dronePlaythrough` has `play`, `pause`, `restart`, `draw(t)` and `total`.
 
 ## What it shows, and what it doesn't
 

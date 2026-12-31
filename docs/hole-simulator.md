@@ -486,7 +486,7 @@ The same plays are also drawn from straight above, for one hole or a run of hole
   - The club names for the second shot, approach and chips come from the carry (the approach model has no clubs).
 - **Kept per bar state** for the session: changing the hole, tee, pin, player or wind builds a new clip, and changing back shows the old one at once. The strategy cell comes from the Strategy tab when it has graded the same bar state. Pages are written to `%TEMP%\CourseDesignerStudio\3D view`. **Open in browser** plays the clip full-window, and **Play again** restarts it.
 - **Save MP4** saves the shown clip as a 1920 × 1080 video at 30 frames a second with its sound (H.264 and AAC, about 40 MB and 40 seconds for a par 5), in the products folder's `Drone playthroughs` folder, named for the hole, tee, pin, player and wind (saving the same again replaces it). One hole at a time:
-  - A hidden Microsoft Edge (on every Windows 10 and 11 computer) opens the hole's page and draws each frame at its own moment of the clip, so the video is smooth however busy the computer is. The panels (title, plan, readout, note, end card) are painted over each frame.
+  - Studio's built-in browser, out of sight, opens the hole's page and draws each frame at its own moment of the clip, so the video is smooth however busy the computer is. The panels (title, plan, readout, note, end card) are painted over each frame.
   - Studio writes the video into the file as the frames arrive, so little is held in memory, and the hidden browser is closed (and its scratch folder deleted) when the hole is done or **Cancel** is pressed. The file appears only once it's complete.
   - If the computer can't encode the sound, the video is saved without it and the status says so.
 

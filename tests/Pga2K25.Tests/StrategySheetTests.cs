@@ -303,7 +303,7 @@ public class StrategySheetTests
     }
 
     /// <summary>Runs only where the hidden browser can: a computer with Microsoft Edge, as GitHub's Windows ones have, or one named by PGA2K25_BROWSER.</summary>
-    sealed class BrowserFactAttribute : FactAttribute
+    public sealed class BrowserFactAttribute : FactAttribute
     {
         public BrowserFactAttribute() { if (Pga2K25.View3D.HiddenBrowser.Find() is null) Skip = "Needs Microsoft Edge"; }
     }

@@ -11,7 +11,7 @@ namespace Pga2K25.View3D;
 /// a browser can do: encoding a playthrough's MP4 and drawing stills of the 3D view. It uses a scratch profile, and
 /// disposing it closes the browser and deletes the profile, so nothing stays behind.
 /// </summary>
-public sealed class HiddenBrowser : IAsyncDisposable
+public sealed class HiddenBrowser : IPageBrowser
 {
     readonly string _profile; Process? _edge; DevTools? _page;
 
@@ -49,6 +49,8 @@ public sealed class HiddenBrowser : IAsyncDisposable
     }
 
     public Task<JsonObject> SendAsync(string method, JsonObject? args, CancellationToken cancel) => _page!.SendAsync(method, args, cancel);
+
+    public Task NavigateAsync(string url, CancellationToken cancel) => SendAsync("Page.navigate", new JsonObject { ["url"] = url }, cancel);
 
     /// <summary>Runs an expression in the page (awaiting a promise) and returns its JSON value.</summary>
     public Task<JsonNode?> EvaluateAsync(string expression, CancellationToken cancel) => _page!.EvaluateAsync(expression, cancel);
@@ -105,7 +107,7 @@ public sealed class HiddenBrowser : IAsyncDisposable
             {
                 cancel.ThrowIfCancellationRequested();
                 try { if (File.Exists(portFile) && int.TryParse(File.ReadLines(portFile).FirstOrDefault(), out var p)) port = p; } catch (IOException) { }
-                if (port == 0) { if (wait.Elapsed > TimeSpan.FromSeconds(30)) throw new TimeoutException("Microsoft Edge didn't open its control port."); await Task.Delay(100, cancel); }
+                if (port == 0) { if (wait.Elapsed > TimeSpan.FromSeconds(30)) throw new TimeoutException("Microsoft Edge wouldn't let Studio control it. A company computer may not allow it (the Edge setting RemoteDebuggingAllowed)."); await Task.Delay(100, cancel); }
             }
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
             string? url = null;

@@ -36,6 +36,14 @@ public partial class HoleSimView : UserControl
         DataContextChanged += (_, _) => Hook();
         DetachedFromVisualTree += (_, _) => { if (_web is not null) _web.IsVisible = false; };
         AttachedToVisualTree += (_, _) => UpdateDrone();
+        // One 3D picture large: the arrow keys go round the set, Escape goes back. Ahead of the page's own keys (tunnel).
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (Vm is not { IsPictureLarge: true } vm || e.Source is TextBox) return;
+            var command = e.Key switch { Key.Left => vm.Pictures.PreviousCommand, Key.Right => vm.Pictures.NextCommand, Key.Escape => vm.Pictures.BackCommand, _ => null };
+            if (command is null) return;
+            command.Execute(null); e.Handled = true;
+        }, RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && Vm is { IsApproachMap: true, HasPick: true } vm) { vm.ClearPickCommand.Execute(null); e.Handled = true; }
@@ -62,6 +70,9 @@ public partial class HoleSimView : UserControl
     void OnVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(HoleSimViewModel.DronePage) or nameof(HoleSimViewModel.IsDrone)) UpdateDrone();
+        // The button that opened the picture has gone with its page, so the picture takes the keys.
+        if (e.PropertyName == nameof(HoleSimViewModel.IsPictureLarge) && Vm is { IsPictureLarge: true })
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (this.FindControl<Border>("LargePicture") is { } large) { large.BringIntoView(); large.Focus(); } });
     }
 
     /// <summary>
@@ -107,6 +118,13 @@ public partial class HoleSimView : UserControl
             var uri = new UriBuilder(new Uri(page)) { Query = "host=studio" }.Uri;
             if (uri != _webPage) _web.Source = _webPage = uri;
         }
+    }
+
+    async void CopyPicture_Click(object? sender, RoutedEventArgs e)
+    {
+        if (Vm?.Pictures is not { ChosenPath: { } path } pictures || TopLevel.GetTopLevel(this) is not { } top) return;
+        try { if (await PictureClipboard.CopyAsync(top, path)) pictures.Message = "Copied. Paste it into a message or a document."; }
+        catch (Exception ex) { Program.LogCrash(ex); pictures.Message = $"The picture could not be copied: {ex.Message}"; }
     }
 
     async void Replay()

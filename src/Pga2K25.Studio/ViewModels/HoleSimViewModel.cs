@@ -47,6 +47,7 @@ public partial class HoleSimViewModel : ObservableObject
 
     public HoleSimViewModel(string coursePath, string courseName, string outputDir)
     {
+        Pictures.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PictureSetViewModel.IsLarge)) RaisePicturePages(); };
         _coursePath = coursePath; _outputDir = outputDir;
         CourseName = courseName;
         _priorsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CourseDesignerStudio", "holesim", "assumptions-confirmed.json");
@@ -76,7 +77,7 @@ public partial class HoleSimViewModel : ObservableObject
         OnPropertyChanged(nameof(IsReadBack)); OnPropertyChanged(nameof(IsAssumptions));
         OnPropertyChanged(nameof(IsLiveChecks)); OnPropertyChanged(nameof(IsGate)); OnPropertyChanged(nameof(IsRun));
         OnPropertyChanged(nameof(IsGreen)); OnPropertyChanged(nameof(IsApproach)); OnPropertyChanged(nameof(IsApproachMap)); OnPropertyChanged(nameof(IsSecondShot));
-        OnPropertyChanged(nameof(IsApproachGroup)); OnPropertyChanged(nameof(IsSummary)); OnPropertyChanged(nameof(IsExperiments)); OnPropertyChanged(nameof(IsRecord)); OnPropertyChanged(nameof(IsLines)); OnPropertyChanged(nameof(IsSightlines)); OnPropertyChanged(nameof(IsStrategy)); OnPropertyChanged(nameof(IsDrone));
+        OnPropertyChanged(nameof(IsApproachGroup)); OnPropertyChanged(nameof(IsSummary)); OnPropertyChanged(nameof(IsExperiments)); OnPropertyChanged(nameof(IsRecord)); OnPropertyChanged(nameof(IsLines)); OnPropertyChanged(nameof(IsSightlines)); OnPropertyChanged(nameof(IsStrategy)); OnPropertyChanged(nameof(IsDrone)); RaisePicturePages();
         if (value == GreenStep) RefreshGreenRead();
         if (value == ApproachStep) RefreshApproach();
         if (value == ApproachMapStep) RefreshApproachMap();
@@ -272,7 +273,7 @@ public partial class HoleSimViewModel : ObservableObject
 
     void SelectHole(int hole)
     {
-        if (hole != _hole) { _tee = null; _pin = 1; ReadBackAccepted = false; }
+        if (hole != _hole) { Pictures.Clear(); _tee = null; _pin = 1; ReadBackAccepted = false; }
         _hole = hole;
         foreach (var b in HoleButtons) b.IsSelected = b.Label == hole.ToString();
         Rebuild(resetReadBack: true);
