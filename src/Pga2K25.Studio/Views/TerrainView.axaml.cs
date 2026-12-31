@@ -226,16 +226,10 @@ public partial class TerrainView : UserControl
     /// <summary>Puts the picture on the clipboard as a file and as an image, so it pastes into a chat, an email or a document.</summary>
     async void CopySharePicture_Click(object? sender, RoutedEventArgs e)
     {
-        if (_vm is not { SharePicturePath: { } path } vm || TopLevel.GetTopLevel(this) is not { Clipboard: { } clipboard } top) return;
+        if (_vm is not { SharePicturePath: { } path } vm || TopLevel.GetTopLevel(this) is not { } top) return;
         try
         {
-            var item = new DataTransferItem();
-            if (await top.StorageProvider.TryGetFileFromPathAsync(path) is { } file) item.SetFile(file);
-            item.SetBitmap(new Bitmap(new MemoryStream(await File.ReadAllBytesAsync(path))));
-            var data = new DataTransfer();
-            data.Add(item);
-            await clipboard.SetDataAsync(data);
-            vm.SharePictureCopied();
+            if (await PictureClipboard.CopyAsync(top, path)) vm.SharePictureCopied();
         }
         catch (Exception ex)
         {

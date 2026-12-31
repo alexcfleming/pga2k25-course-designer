@@ -96,7 +96,7 @@ public class StrategySheetFilesTests
             Assert.Equal("1 of 18 holes has a sheet (2 PDFs, counting Fried Egg sheets), and 2 3D picture sets", StrategySheetFiles.CountText(list, 18));
             string? opened = null;
             var row = new BuiltSheetRow(list[2], false, false, r => opened = r.Path);
-            Assert.Equal("Hole 4 · 3D pictures", row.Title); Assert.Equal("Open pictures", row.OpenText);
+            Assert.Equal("Hole 4 · 3D pictures", row.Title); Assert.Equal("Show pictures", row.OpenText);
             row.OpenCommand.Execute(null); Assert.Equal(set, opened);
             Assert.Equal("Open PDF", new BuiltSheetRow(list[0], false, false, _ => { }).OpenText);
         }
