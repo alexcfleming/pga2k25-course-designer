@@ -30,6 +30,9 @@ public sealed record GreensBookOptions
     /// <summary>Colour the putting surface by slope (reference-app style heat map).</summary>
     public bool ColourSlopes { get; init; } = true;
 
+    /// <summary>The colours slope is shown in: green to red, or cream to plum, which reads without telling red from green.</summary>
+    public SlopeColours SlopeColours { get; init; } = SlopeColours.GreenToRed;
+
     /// <summary>Study pages show the green twice, side by side: the top-down map and a 3D view of the slab.</summary>
     public bool Show3D { get; init; }
 

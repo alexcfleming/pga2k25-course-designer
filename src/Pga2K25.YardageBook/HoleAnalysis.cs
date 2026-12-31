@@ -18,6 +18,13 @@ public sealed record YardageOptions
     public CourseLogoArt? Logos { get; init; }
     public double MetresBehindTee { get; init; } = 22;
     public double MetresBeyondGreen { get; init; } = 32;
+
+    /// <summary>The colours slope is shown in on the pocket book's greens (the greens book's choice).</summary>
+    public GreensBook.SlopeColours SlopeColours { get; init; } = GreensBook.SlopeColours.GreenToRed;
+
+    /// <summary>Stretch the window when the green runs further than <see cref="MetresBeyondGreen"/>, to <see cref="PastGreenMetres"/> past its back edge.</summary>
+    public bool WholeGreen { get; init; } = true;
+    public const double PastGreenMetres = 6;
     /// <summary>
     /// Fairway widths are measured at these distances from the back tee (yards): the lay-up, then the design tee shot's
     /// short, middle and long distances (Principles §12, 300–350 yds). Studio takes them from the course's readiness limits.
@@ -174,6 +181,10 @@ public sealed class HoleAnalysis
 
         // View window: along the tee→green axis, widened to the page aspect; centred on the route's lateral spread.
         double along0 = -o.MetresBehindTee, along1 = Vec2.Distance(back, green) + o.MetresBeyondGreen;
+        // A green drawn well past its pin would be cut off at the top of the map: the window reaches past its back edge.
+        if (o.WholeGreen && course.SurfaceSplines.Where(s => s.Closed && s.Points.Count >= 3 && s.Surface == Surfaces.Green)
+                .Select(s => Geometry.SampleSpline(s, 12)).Where(g => Geometry.Contains(g, green)).MinBy(Geometry.Area) is { } own)
+            along1 = Math.Max(along1, own.Max(p => Dot(p - back, fwd)) + YardageOptions.PastGreenMetres);
         double halfWidth = (along1 - along0) * pageAspect / 2;
         double lateral = route.Average(p => Dot(p - back, side));
         var origin = back + side * lateral;

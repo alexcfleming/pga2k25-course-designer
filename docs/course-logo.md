@@ -36,6 +36,7 @@ PNG with a transparent background works best (JPG and WebP also load). A large f
 | Scorecard map: Holland Print | Lockup, light | In a bottom corner of the page |
 | Scorecard maps: Travis Sketch, MacKenzie Sketch, RGD Style 2, Thompson | None | Hand-drawn plans: the title, card and signed credit only |
 | Yardage book pages | Mark, colour | The page header becomes one line: the mark, the course name in spaced capitals, a gold divider, then the hole line (shrinking together if the name is long). The north arrow keeps the right end. |
+| Pocket yardage book cover | Seal, colour (else lockup, else mark) | Large, in the middle of the cover; a mark has the course name under it |
 | Greens book sheet | Seal, colour | Before the title |
 | Green study pages | Mark, colour | Before the hole title |
 | Course cards: course data, hole data, green size, Wind | Seal, colour | Before the title. A `logoPath` in the card settings file still wins. |

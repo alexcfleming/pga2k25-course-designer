@@ -64,7 +64,7 @@ public static class HoleIllustrationBuilder
             (behind, beyond) = (75, 90);
             aspect = Math.Max(300, spread + 220) / (length + beyond + behind);
         }
-        yardage = yardage with { MetresBeyondGreen = beyond, MetresBehindTee = behind };
+        yardage = yardage with { MetresBeyondGreen = beyond, MetresBehindTee = behind, WholeGreen = false };
         if (o.Look != IllustrationLook.Shackelford) return HoleAnalysis.Analyze(course, layers, hole, yardage, aspect, water);
         // The Shackelford sheet draws the green's own contours, from the greens book's outline and heights.
         var a = HoleAnalysis.Analyze(course, layers, hole, yardage, aspect, water);

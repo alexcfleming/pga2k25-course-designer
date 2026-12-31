@@ -63,6 +63,11 @@ public partial class ProductViewerViewModel : ObservableObject
     public bool HasPdf => IsGrouped ? OpenGroup?.Style.Pdf is not null : _pdfs.Count > 0;
     public string OpenPdfLabel => OpenGroup is { } g ? $"Open {g.Name} PDF" : Product.DocumentLabel is { } d ? $"Open {d}" : "Open PDF";
 
+    /// <summary>The product's PDF laid out to print and fold, once built.</summary>
+    string? PrintPdfPath => Product.PrintPdf is { } p && Path.Combine(_place.Dir, string.Format(p.File, _place.Stem)) is var path && File.Exists(path) ? path : null;
+    public bool HasPrintPdf => PrintPdfPath is not null;
+    public string PrintPdfLabel => Product.PrintPdf?.Label ?? "";
+
     public bool HasPrevGroup => OpenGroup is { } g && Groups.IndexOf(g) > 0;
     public bool HasNextGroup => OpenGroup is { } g && Groups.IndexOf(g) < Groups.Count - 1;
     public string PrevGroupLabel => HasPrevGroup ? $"‹ {Groups[Groups.IndexOf(OpenGroup!) - 1].Name}" : "";
@@ -312,6 +317,11 @@ public partial class ProductViewerViewModel : ObservableObject
     {
         string? pdf = IsGrouped ? OpenGroup?.Style.Pdf : _pdfs.FirstOrDefault();
         if (pdf is not null) Message = ShellOpen.Open(pdf) ?? "";
+    }
+
+    [RelayCommand] private void OpenPrintPdf()
+    {
+        if (PrintPdfPath is { } pdf) Message = ShellOpen.Open(pdf) ?? "";
     }
 
     [RelayCommand] private void OpenImage()

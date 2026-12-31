@@ -137,7 +137,7 @@ public partial class WorkspaceViewModel
 
     const string ScorecardProduct = "Scorecard map", IllustrationsProduct = "Hole illustrations", GreensBookProduct = "Greens book", YardageProduct = "Yardage book";
 
-    /// <summary>The yardage book's choices: a 3D green card on each page, and distance arcs from the pin (both off to start with).</summary>
+    /// <summary>The yardage book's choices: a 3D green card on each page, distance arcs from the pin, and a pocket book (all off to start with).</summary>
     List<StyleChoiceViewModel> YardageChoices()
     {
         var extras = Settings.ExtrasFor(Entry.Path, Entry.Id);
@@ -145,6 +145,7 @@ public partial class WorkspaceViewModel
         [
             new StyleChoiceViewModel("3D green card", extras.YardageGreen3D, on => { extras.YardageGreen3D = on; Settings.Save(); return true; }),
             new StyleChoiceViewModel("Distance arcs from the pin", extras.YardagePinArcs, on => { extras.YardagePinArcs = on; Settings.Save(); return true; }),
+            new StyleChoiceViewModel("Pocket book to print and fold", extras.YardagePocket, on => { extras.YardagePocket = on; Settings.Save(); return true; }),
         ];
     }
 

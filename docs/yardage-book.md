@@ -23,6 +23,7 @@ Since 1.8 the page has its own look. Earlier versions followed a familiar commer
 |---|---|---|
 | `<Course> - Yardage Book.pdf` | on | The workbook: one **portrait 4.25 × 11 in** page per hole (306 × 792 pt), in hole order. Pages are drawn as vectors, so they print sharply at any size. Metadata: title, credit, par. |
 | `<Course> - Yardage Book/Hole_NN.png` | off | One PNG per hole, 1275 × 3300 px (300 dpi). |
+| `<Course> - Pocket Yardage Book.pdf` and `(print).pdf` | off | The [pocket book](#pocket-book): one PDF in reading order, one laid out to print and fold. With `--png`, a picture of each spread in `<Course> - Pocket Yardage Book/`. |
 
 ```bash
 dotnet run --project src/Pga2K25.Cli -- yardage samples/courses/cassimbo.course -o out
@@ -39,6 +40,7 @@ CLI options:
 - `--verbose`: explains why each hazard was or wasn't labelled.
 - `--credit "NAME"`.
 - `--green-3d`: the 3D green card on each page (see below).
+- `--pocket`: the pocket book as well (see below). `--slope-colours green-red|cream-plum` picks its greens' colours.
 
 Tee set names and hole names come from `Holes.json` in the output folder (`-o`), which the Studio's Holes card writes: the tee names label the tee table (T1…Tn without them) and a hole's name goes in its page header after the number. Yardages always come from the course file. (Earlier releases took tee names from a `--data` workbook; it is retired.)
 
@@ -49,7 +51,7 @@ Tee set names and hole names come from `Holes.json` in the output folder (`-o`),
 With a course logo (`Logos.json`, see [Course logo](course-logo.md)), the header is one line: the colour mark, the course name in spaced capitals, a gold divider and the hole line. Without one, the name sits above the hole line.
 
 
-- **View:** the page is cut along the line of play, from 22 m behind the back tee to 32 m past the green, and rotated so play runs up the page. A north arrow in the header shows the true bearing (north = −Z).
+- **View:** the page is cut along the line of play, from 22 m behind the back tee to 32 m past the green (further where the green itself runs on: at least 6 m past its back edge, so no green is cut off at the top of the map), and rotated so play runs up the page. A north arrow in the header shows the true bearing (north = −Z).
 - **Surfaces:**
   - Drawing order: rough, paths, water, fairways, bunkers, vegetation and rock masses, in-play hazards, tee pads, greens.
   - Out of bounds (`outOfBounds2`) is not drawn since 8.1 (see [terrain-map.md](terrain-map.md)).
@@ -101,6 +103,21 @@ With **Distance arcs from the pin** ticked on the Yardage book page (Studio: the
 
 ```bash
 dotnet run --project src/Pga2K25.Cli -- yardage samples/courses/cassimbo.course -o out --pin-arcs
+```
+
+## Pocket book
+
+With **Pocket book to print and fold** ticked on the Yardage book page (Studio: the **Add:** row, saved per course in `CourseExtras.YardagePocket`, off to start with; CLI `--pocket`), a folded 4.25 × 6.87 in booklet is made beside the tall pages, which don't change. Studio shows its spreads after the hole pages, and **Open pocket book to print** opens the print PDF.
+
+- **Pages** (`PocketBook.Pages`): a cover (the course's seal or lockup, or its name), two facing pages per hole, a scorecard, a key, and a back cover. Notes pages are added before the back cover until the count divides by four. 18 holes make 40 pages.
+- **Left page:** the hole's map, with 48 m shown past the green. Its numbers follow their own rules, because the same map at two thirds the size is crowded (`YardagePageRenderer.LayCompactLabels`): each is given a place clear of those before it, in the order aim points, hazards, width tags, spot heights. A hazard's numbers move out from it with a thread back; a width tag slides along its line; a width or height with nowhere clear is left off.
+- **Right page:** the greens book's green with fewer arrows, and its pin labels moved off them; plays-like yards; the hole's profile; boxes for score, putts, fairway (not on a par 3), green hit and penalty; two lines for notes. The greens book's cautions ("estimated outline", "implausibly steep") are in the page's top corner.
+- **Plays-like yards:** 1 yd for every 3 ft of climb or fall, the course cards' rule. A par 3 reads from each tee; a longer hole from 200, 150 and 100 yds out along its line of play. Wind, roll and lie aren't in it.
+- **Slope colours** are the greens book's choice (see [Slope colours](greens-book.md#slope-colours)).
+- **Printing:** the print PDF is Letter, two pages across the top of each side, 10 sheets for 18 holes. Print at 100%, on both sides, flipped on the long edge; cut along the dashed line, stack the sheets in order, fold and staple.
+
+```bash
+dotnet run --project src/Pga2K25.Cli -- yardage samples/courses/cassimbo.course -o out --pocket --png
 ```
 
 ## Rock footprints

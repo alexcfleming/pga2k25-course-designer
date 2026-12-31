@@ -58,14 +58,20 @@ public sealed class YardagePageRenderer : IDisposable
     public YardagePageRenderer(YardageOptions options)
     {
         _o = options;
+        (_regular, _bold, _heavy) = Faces();
+    }
+
+    /// <summary>The yardage book's three weights. Each caller owns, and disposes, its own.</summary>
+    internal static (SKTypeface Regular, SKTypeface Bold, SKTypeface Heavy) Faces()
+    {
         // Archivo, bundled next to the app (fonts/archivo) when present, else installed; Segoe UI or Arial otherwise.
         string fonts = Path.Combine(AppContext.BaseDirectory, "fonts", "archivo");
         SKTypeface? Bundled(string file) => File.Exists(Path.Combine(fonts, file)) ? SKTypeface.FromFile(Path.Combine(fonts, file)) : null;
         string family = new[] { "Archivo", "Segoe UI", "Arial" }
             .FirstOrDefault(f => string.Equals(SKTypeface.FromFamilyName(f)?.FamilyName, f, StringComparison.OrdinalIgnoreCase)) ?? SKTypeface.Default.FamilyName;
-        _regular = Bundled("Archivo-Regular.ttf") ?? SKTypeface.FromFamilyName(family, SKFontStyle.Normal);
-        _bold = Bundled("Archivo-Bold.ttf") ?? SKTypeface.FromFamilyName(family, SKFontStyle.Bold);
-        _heavy = Bundled("Archivo-ExtraBold.ttf") ?? SKTypeface.FromFamilyName(family, new SKFontStyle(SKFontStyleWeight.ExtraBold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright));
+        return (Bundled("Archivo-Regular.ttf") ?? SKTypeface.FromFamilyName(family, SKFontStyle.Normal),
+            Bundled("Archivo-Bold.ttf") ?? SKTypeface.FromFamilyName(family, SKFontStyle.Bold),
+            Bundled("Archivo-ExtraBold.ttf") ?? SKTypeface.FromFamilyName(family, new SKFontStyle(SKFontStyleWeight.ExtraBold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)));
     }
 
     public void Dispose() { _regular.Dispose(); _bold.Dispose(); _heavy.Dispose(); }
@@ -164,12 +170,16 @@ public sealed class YardagePageRenderer : IDisposable
         DrawLineOfPlay(canvas, proj, a);
 
         DrawArcs(canvas, proj, a);
-        DrawWidths(canvas, proj, a);
-        if (options.SpotHeights) DrawSpots(canvas, proj, a);
-        DrawBunkerLabels(canvas, proj, a);
+        if (options.Compact) DrawCompactLabels(canvas, proj, a, LayCompactLabels(proj, a, rect));
+        else
+        {
+            DrawWidths(canvas, proj, a);
+            if (options.SpotHeights) DrawSpots(canvas, proj, a);
+            DrawBunkerLabels(canvas, proj, a);
+        }
         DrawGreenDepth(canvas, proj, a);
         DrawTeeLabels(canvas, proj, a);
-        DrawAimPoints(canvas, proj, a);
+        if (!options.Compact) DrawAimPoints(canvas, proj, a);
         if (options.NorthArrow) DrawNorth(canvas, proj, new SKPoint(rect.Left + 18, rect.Top + 18));
         canvas.Restore();
         _rect = MapRect; _orientation = MapOrientation.PlayUp; _layer = new();
@@ -251,25 +261,27 @@ public sealed class YardagePageRenderer : IDisposable
 
     void DrawAimPoints(SKCanvas canvas, MapProjection p, HoleAnalysis a)
     {
-        foreach (var aim in a.AimPoints)
-        {
-            var c = p.Map(aim.Point);
-            using (var f = Fill(SKColors.White)) canvas.DrawCircle(c, 4.2f, f);
-            using (var s = Stroke(Ink, 1.1f)) canvas.DrawCircle(c, 4.2f, s);
-            using (var d = Fill(Ink)) canvas.DrawCircle(c, 1.4f, d);
-            var (x, align, _) = AimLabel(aim, c);
-            Label(canvas, aim.FromTeeYards.ToString(), x, c.Y - 1, 10.5f, _bold, Ink, align, halo: true);
-            Label(canvas, aim.ToGreenYards.ToString(), x, c.Y + 10, 9.5f, _bold, Gold, align, halo: true);
-        }
+        foreach (var aim in a.AimPoints) DrawAimPoint(canvas, p, aim);
+    }
+
+    void DrawAimPoint(SKCanvas canvas, MapProjection p, AimPoint aim, bool? onRight = null)
+    {
+        var c = p.Map(aim.Point);
+        using (var f = Fill(SKColors.White)) canvas.DrawCircle(c, 4.2f, f);
+        using (var s = Stroke(Ink, 1.1f)) canvas.DrawCircle(c, 4.2f, s);
+        using (var d = Fill(Ink)) canvas.DrawCircle(c, 1.4f, d);
+        var (x, align, _) = AimLabel(aim, c, onRight);
+        Label(canvas, aim.FromTeeYards.ToString(), x, c.Y - 1, 10.5f, _bold, Ink, align, halo: true);
+        Label(canvas, aim.ToGreenYards.ToString(), x, c.Y + 10, 9.5f, _bold, Gold, align, halo: true);
     }
 
     /// <summary>
     /// Where an aim point's two numbers go: on the side with more room. Returns the text anchor, its alignment,
     /// and the box the marker and both numbers cover, which width tags keep clear of.
     /// </summary>
-    (float X, SKTextAlign Align, SKRect Box) AimLabel(AimPoint aim, SKPoint c)
+    (float X, SKTextAlign Align, SKRect Box) AimLabel(AimPoint aim, SKPoint c, bool? onRight = null)
     {
-        bool right = c.X < _rect.MidX;
+        bool right = onRight ?? c.X < _rect.MidX;
         float x = c.X + (right ? 8 : -8);
         float w = Math.Max(Measure(aim.FromTeeYards.ToString(), 10.5f, _bold), Measure(aim.ToGreenYards.ToString(), 9.5f, _bold));
         var box = right ? new SKRect(c.X - 6, c.Y - 10, x + w + 2, c.Y + 13) : new SKRect(x - w - 2, c.Y - 10, c.X + 6, c.Y + 13);
@@ -402,16 +414,9 @@ public sealed class YardagePageRenderer : IDisposable
         foreach (var w in a.Widths)
         {
             SKPoint l = p.Map(w.Left), r = p.Map(w.Right);
-            using (var line = Stroke(Ink.WithAlpha(200), 0.7f)) canvas.DrawLine(l, r, line);
-            // End ticks across the line.
+            DrawWidthLine(canvas, l, r);
             var u = new SKPoint(r.X - l.X, r.Y - l.Y);
             float len = MathF.Max(u.Length, 1e-3f);
-            var n = new SKPoint(-u.Y / len * 3, u.X / len * 3);
-            using (var tick = Stroke(Ink.WithAlpha(200), 0.7f))
-            {
-                canvas.DrawLine(l.X - n.X, l.Y - n.Y, l.X + n.X, l.Y + n.Y, tick);
-                canvas.DrawLine(r.X - n.X, r.Y - n.Y, r.X + n.X, r.Y + n.Y, tick);
-            }
             // The tag sits mid-fairway unless an aim point's marker or numbers are there: then it slides along its
             // line to the nearest clear spot (Sagan-Khushun hole 12's dogleg aim sits on the 300 yd width).
             var c = p.Map(w.Centre);
@@ -431,6 +436,18 @@ public sealed class YardagePageRenderer : IDisposable
         }
     }
 
+    /// <summary>A width's line across the fairway, with a tick across each end.</summary>
+    static void DrawWidthLine(SKCanvas canvas, SKPoint l, SKPoint r)
+    {
+        using var line = Stroke(Ink.WithAlpha(200), 0.7f);
+        canvas.DrawLine(l, r, line);
+        var u = new SKPoint(r.X - l.X, r.Y - l.Y);
+        float len = MathF.Max(u.Length, 1e-3f);
+        var n = new SKPoint(-u.Y / len * 3, u.X / len * 3);
+        canvas.DrawLine(l.X - n.X, l.Y - n.Y, l.X + n.X, l.Y + n.Y, line);
+        canvas.DrawLine(r.X - n.X, r.Y - n.Y, r.X + n.X, r.Y + n.Y, line);
+    }
+
     void DrawSpots(SKCanvas canvas, MapProjection p, HoleAnalysis a)
     {
         // Labels that take priority over a spot height sitting in the same place.
@@ -443,7 +460,7 @@ public sealed class YardagePageRenderer : IDisposable
             var c = p.Map(s.Point);
             if (busy.Any(q => Math.Abs(q.X - (c.X - 16)) < 30 && Math.Abs(q.Y - c.Y) < 20)) continue;
             if (tees.Any(q => SKPoint.Distance(q, c) < 28)) continue;
-            string text = ft == 0 ? "-0-" : ft > 0 ? $"+{ft}" : ft.ToString();
+            string text = SpotText(s);
             var colour = ft == 0 ? Muted : ft > 0 ? Uphill : Downhill;
             Label(canvas, text, c.X - 16, c.Y + 3, 9, _bold, colour, SKTextAlign.Center, halo: true);
         }
@@ -472,6 +489,114 @@ public sealed class YardagePageRenderer : IDisposable
         }
     }
 
+    // ───────────────────────────── labels on a small map ─────────────────────────────
+
+    /// <summary>An aim point this close to the green is the green, as far as a small map goes.</summary>
+    const int CompactAimYards = 20;
+
+    /// <summary>
+    /// The small map's numbers, each given a place clear of those before it: aim points where they stand, then hazard
+    /// numbers (beside their hazard, then pushed out, up or down from it with a thread back), then width tags sliding along their
+    /// line, then spot heights. A width or spot height with nowhere clear is left off; so is a hazard only when another
+    /// hazard's numbers are in its way.
+    /// </summary>
+    public IReadOnlyList<CompactLabel> LayCompactLabels(MapProjection p, HoleAnalysis a, SKRect rect)
+    {
+        _rect = rect;
+        var laid = new List<CompactLabel>();
+        // The green's depth and the tee labels keep their places, and nothing is laid over them.
+        var green = p.Map(a.Green);
+        var taken = new List<SKRect> { new(green.X - 11, green.Y - 10, green.X + 11, green.Y + 10) };
+        foreach (var (tee, at) in TeeLabelPlaces(p, a.TeeSets, rect.Bottom - 4)) taken.Add(new SKRect(at.X - 2, at.Y - 8, at.X + Measure(tee.Name, 8.5f, _bold) + 24, at.Y + 3));
+        bool Clear(SKRect r) => !taken.Any(b => b.IntersectsWith(r)) && !laid.Any(l => l.Box.IntersectsWith(r));
+
+        var hazards = a.BunkerLabels.Select(b => p.Map(b.Point)).ToList();
+        for (int i = 0; i < a.AimPoints.Count; i++)
+        {
+            if (a.AimPoints[i].ToGreenYards < CompactAimYards) continue;
+            var c = p.Map(a.AimPoints[i].Point);
+            // The side with more room, unless a hazard's own dot is under the numbers there.
+            bool roomy = c.X < rect.MidX;
+            var sides = new[] { roomy, !roomy }.Select(right => new CompactLabel(CompactLabelKind.Aim, i, c, AimLabel(a.AimPoints[i], c, right).Box, right)).Where(l => Clear(l.Box)).ToList();
+            if ((sides.FirstOrDefault(l => !hazards.Any(l.Box.Contains)) ?? sides.FirstOrDefault()) is { } side) laid.Add(side);
+        }
+
+        float axis = (p.Map(a.BackTee).X + green.X) / 2;
+        foreach (var (b, i) in a.BunkerLabels.Select((b, i) => (b, i)).OrderBy(x => x.b.FromTeeYards))
+        {
+            var c = p.Map(b.Point);
+            float w = Math.Max(Measure(b.FromTeeYards.ToString(), 10.5f, _bold), Measure(b.ToGreenYards.ToString(), 9.5f, _bold));
+            CompactLabel At(bool right, float push, float down)
+            {
+                float x = c.X + (right ? 5 + push : -5 - push), y = Math.Clamp(c.Y + down, rect.Top + 12, rect.Bottom - 12);
+                return new(CompactLabelKind.Hazard, i, new SKPoint(x, y), new SKRect(right ? x - 1 : x - w - 4, y - 10, right ? x + w + 4 : x + 1, y + 11), right);
+            }
+            bool outer = c.X >= axis;
+            // Nearest its hazard first, the outer side before the inner.
+            var places = (from push in new[] { 0f, 8, 16, 24, 32 } from down in new[] { 0f, -10, 10, -20, 20 } from right in new[] { outer, !outer }
+                          orderby push + Math.Abs(down) * 1.2 select At(right, push, down))
+                .Where(l => l.Box.Left > rect.Left + 3 && l.Box.Right < rect.Right - 3).ToList();
+            if (places.FirstOrDefault(l => Clear(l.Box)) is { } place) laid.Add(place);
+            else if (places.FirstOrDefault(l => !laid.Any(q => q.Kind == CompactLabelKind.Hazard && q.Box.IntersectsWith(l.Box))) is { } crowded) laid.Add(crowded);
+        }
+
+        for (int i = 0; i < a.Widths.Count; i++)
+        {
+            SKPoint l = p.Map(a.Widths[i].Left), r = p.Map(a.Widths[i].Right), c = p.Map(a.Widths[i].Centre);
+            float len = Math.Max(SKPoint.Distance(l, r), 1e-3f), half = TagWidth(a.Widths[i].Yards.ToString()) / 2 + 1;
+            var dir = new SKPoint((r.X - l.X) / len, (r.Y - l.Y) / len);
+            for (float step = 0; step < len / 2 + 2 * half; step += 3)
+            {
+                var at = new[] { step, -step }.Select(s => new SKPoint(c.X + dir.X * s, c.Y + dir.Y * s))
+                    .Select(q => new CompactLabel(CompactLabelKind.Width, i, q, new SKRect(q.X - half, q.Y - 8, q.X + half, q.Y + 8))).FirstOrDefault(q => Clear(q.Box));
+                if (at is null) continue;
+                laid.Add(at);
+                break;
+            }
+        }
+
+        for (int i = 0; i < a.Spots.Count; i++)
+        {
+            var c = p.Map(a.Spots[i].Point);
+            float half = Measure(SpotText(a.Spots[i]), 9, _bold) / 2 + 1;
+            var box = new SKRect(c.X - 16 - half, c.Y - 5, c.X - 16 + half, c.Y + 5);
+            if (Clear(box)) laid.Add(new(CompactLabelKind.Spot, i, new SKPoint(c.X - 16, c.Y), box));
+        }
+        return laid;
+    }
+
+    static string SpotText(SpotElevation s) => (int)Math.Round(s.Feet) switch { 0 => "-0-", > 0 and var up => $"+{up}", var down => down.ToString() };
+
+    void DrawCompactLabels(SKCanvas canvas, MapProjection p, HoleAnalysis a, IReadOnlyList<CompactLabel> labels)
+    {
+        foreach (var l in labels.Where(l => l.Kind == CompactLabelKind.Width))
+        {
+            var w = a.Widths[l.Index];
+            DrawWidthLine(canvas, p.Map(w.Left), p.Map(w.Right));
+            Tag(canvas, w.Yards.ToString(), l.At);
+        }
+        foreach (var l in labels)
+        {
+            switch (l.Kind)
+            {
+                case CompactLabelKind.Aim: DrawAimPoint(canvas, p, a.AimPoints[l.Index], l.Right); break;
+                case CompactLabelKind.Hazard:
+                    var (b, dot) = (a.BunkerLabels[l.Index], p.Map(a.BunkerLabels[l.Index].Point));
+                    // Numbers pushed well away from their hazard keep a thread back to it.
+                    if (Math.Abs(l.At.X - dot.X) > 9 || Math.Abs(l.At.Y - dot.Y) > 12) { using var thread = Stroke(Ink.WithAlpha(150), 0.6f); canvas.DrawLine(dot, l.At, thread); }
+                    using (var f = Fill(Ink)) canvas.DrawCircle(dot, 1.8f, f);
+                    var align = l.Right ? SKTextAlign.Left : SKTextAlign.Right;
+                    Label(canvas, b.FromTeeYards.ToString(), l.At.X, l.At.Y - 1, 10.5f, _bold, Ink, align, halo: true);
+                    Label(canvas, b.ToGreenYards.ToString(), l.At.X, l.At.Y + 10, 9.5f, _bold, Gold, align, halo: true);
+                    break;
+                case CompactLabelKind.Spot:
+                    int ft = (int)Math.Round(a.Spots[l.Index].Feet);
+                    Label(canvas, SpotText(a.Spots[l.Index]), l.At.X, l.At.Y + 3, 9, _bold, ft == 0 ? Muted : ft > 0 ? Uphill : Downhill, SKTextAlign.Center, halo: true);
+                    break;
+            }
+        }
+    }
+
     void DrawGreenDepth(SKCanvas canvas, MapProjection p, HoleAnalysis a)
     {
         if (a.GreenDepthYards <= 0) return;
@@ -484,15 +609,25 @@ public sealed class YardagePageRenderer : IDisposable
         Label(canvas, a.GreenDepthYards.ToString(), c.X, c.Y + 3.2f, 8.5f, _bold, Ink, SKTextAlign.Center);
     }
 
-    void DrawTeeLabels(SKCanvas canvas, MapProjection p, HoleAnalysis a)
+    /// <summary>Each tee's label beside it, stacked downward where tees stand close; the stack moves up to end by <paramref name="floor"/>.</summary>
+    public static IReadOnlyList<(TeeSet Tee, SKPoint At)> TeeLabelPlaces(MapProjection p, IReadOnlyList<TeeSet> tees, float floor)
     {
-        var placed = new List<SKPoint>();
-        foreach (var t in a.TeeSets.GroupBy(t => t.Tee).Select(g => g.Last()))
+        var placed = new List<(TeeSet Tee, SKPoint At)>();
+        foreach (var t in tees.GroupBy(t => t.Tee).Select(g => g.Last()))
         {
             var c = p.Map(t.Tee);
             var at = new SKPoint(c.X + 10, c.Y + 3);
-            while (placed.Any(q => Math.Abs(q.Y - at.Y) < 11 && Math.Abs(q.X - at.X) < 60)) at.Y += 11;
-            placed.Add(at);
+            while (placed.Any(q => Math.Abs(q.At.Y - at.Y) < 11 && Math.Abs(q.At.X - at.X) < 60)) at.Y += 11;
+            placed.Add((t, at));
+        }
+        float over = Math.Max(0, placed.Max(q => q.At.Y) - floor);
+        return placed.Select(q => (q.Tee, new SKPoint(q.At.X, q.At.Y - over))).ToList();
+    }
+
+    void DrawTeeLabels(SKCanvas canvas, MapProjection p, HoleAnalysis a)
+    {
+        foreach (var (t, at) in TeeLabelPlaces(p, a.TeeSets, _layer.Compact ? _rect.Bottom - 4 : float.MaxValue))
+        {
             int ft = (int)Math.Round(t.ElevationFt);
             Label(canvas, t.Name, at.X, at.Y, 8.5f, _bold, Ink, SKTextAlign.Left, halo: true);
             float w = Measure(t.Name + " ", 8.5f, _bold);
@@ -789,6 +924,11 @@ public sealed class YardagePageRenderer : IDisposable
 /// <summary>Which way the hole plays on a yardage map: up the page (the yardage book) or left to right (strategy sheets and the Strategy tab).</summary>
 public enum MapOrientation { PlayUp, PlayRight }
 
+public enum CompactLabelKind { Aim, Hazard, Width, Spot }
+
+/// <summary>A number's place on a small map: which of the hole's aim points, hazards, widths or spots it is, where it is drawn from and the box it fills.</summary>
+public sealed record CompactLabel(CompactLabelKind Kind, int Index, SKPoint At, SKRect Box, bool Right = false);
+
 /// <summary>What the yardage map layer draws beyond the surfaces; the yardage page uses the defaults.</summary>
 public sealed record MapLayerOptions
 {
@@ -797,6 +937,8 @@ public sealed record MapLayerOptions
     /// <summary>A north arrow in the map's top-left corner (the yardage page has its own in the header).</summary>
     public bool NorthArrow { get; init; }
     public double Padding { get; init; } = 1.0;
+    /// <summary>For a small map (the pocket book): every number is given a place clear of the others. The yardage page keeps its own rules.</summary>
+    public bool Compact { get; init; }
 }
 
 /// <summary>
