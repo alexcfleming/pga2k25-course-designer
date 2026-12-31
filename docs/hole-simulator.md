@@ -435,9 +435,9 @@ On the sample courses little changes, because few trees stand in play: on Murray
 - **Map.** The yardage book's map turned so play runs left to right, with each line's tee-to-landing stick, landing zone, approach leg to the pin and letter chip. The best line is drawn heavier.
   - A zone is the smallest area holding 80% of the line's finishes. With fewer than 150 finishes it falls back to an ellipse, dashed.
   - Line colours: A blue, B orange, C grey dashed.
-- **Does the strategy hold?** Every pin in the default conditions, run in the background once the bar's result is up. The conditions are Power Drive calm, in the prevailing wind and across the year from the bar's tee, and Normal calm one tee forward. Without a wind rose only the calm columns show.
+- **Does the strategy hold?** Every pin in the default conditions, when you press **Grade every condition**. Opening the page grades only the bar's pin (8.6.0; before, every pin followed by itself). Changing the bar's pin, player or wind with the page open grades the new choice. The conditions are Power Drive calm, in the prevailing wind and across the year from the bar's tee, and Normal calm one tee forward. Without a wind rose only the calm columns show.
   - Each cell shows the tee shot's type and flag, coloured green (choice), orange (single line), sand (one line) or grey (forgiving). The bar's pin is outlined.
-  - **Grade every condition** adds the game's H wind blowing toward each of its eight directions for the bar's pin.
+  - **Grade every condition** also adds the game's H wind blowing toward each of its eight directions for the bar's pin.
 - **Caching.** Results are kept by save, hole, tee, pin, player, wind and assumptions, so going back to a pin or condition is instant. A new save clears them, and a waiting save blocks a run.
 - **Actions.** **Send findings to Record** (below). **See lines in 3D** shows each line's finishes in its colour. **Save picture** writes `Hole Sim/HNN strategy P{pin}.png`.
 - **Strategy sheet.** **Build strategy sheet** writes a one-page PDF for the hole, Power Drive from the back tee and Normal one tee forward, every pin; **Build wind version** does the same in a wind. Tick boxes add the Fried Egg sheet and a set of 3D pictures. **Built sheets** lists what each hole has, with a button to open it. See [Strategy sheet](strategy-sheet.md).

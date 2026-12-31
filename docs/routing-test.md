@@ -7,7 +7,7 @@ Quick routing (called Routing test before 7.0) lives only in Studio: no product 
 ## Using it
 
 1. Pick **Tools > Quick routing** on the map. A second toolbar row and the Quick routing card appear.
-2. Pick **Par 3**, **Par 4** or **Par 5**. Press on the map where the tee goes, drag toward the green and let go. A plain click drops the arrow pointing north. Every arrow starts straight. The par stays picked, so you can drop several in a row; click it again to stop.
+2. Pick **Par 3**, **Par 4** or **Par 5**. Press on the map where the tee goes, drag toward the green and let go. A plain click drops the arrow pointing north. Every arrow starts straight. The par clears after one arrow (8.6.0), so further clicks on the map don't add more holes; pick a par again for the next one.
 3. Click an arrow to select it. It shows a dashed circle at the end of each leg.
    - **Move:** drag one of its legs or its numbered badge.
    - **Aim:** drag the first circle (the end of the leg off the tee), or use **↺ 15°** / **↻ 15°**. The whole hole turns.

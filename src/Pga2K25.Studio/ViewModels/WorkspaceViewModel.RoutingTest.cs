@@ -213,6 +213,7 @@ public partial class WorkspaceViewModel
         };
         _routing.Add(arrow);
         _selectedArrow = arrow;
+        SetRoutingTool(0);   // one arrow a pick, so the next click on the map selects instead of adding another hole
         SaveRouting();
     }
 

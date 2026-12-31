@@ -293,6 +293,7 @@ public partial class HoleSimViewModel : ObservableObject
         ClearResults();
         UpdateContext();
         RenderReadBackMap();
+        RegradeStrategy();
     }
 
     void SelectPlayer(string id)
@@ -305,6 +306,7 @@ public partial class HoleSimViewModel : ObservableObject
         if (_model is not null) RefreshShotSteps();
         ClearResults();
         UpdateContext();
+        RegradeStrategy();
     }
 
     /// <summary>Re-reads the hole from the loaded course (another hole, tee or surface treatment). Results depending on it are cleared.</summary>

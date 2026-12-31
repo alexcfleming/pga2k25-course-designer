@@ -24,7 +24,7 @@ The yardage book's page is unchanged pixel for pixel (`StrategyMapTests`).
 - A fourth flag, **One line, not single**: one line, with the next play under 0.30 behind. The spec's three flags called this case a choice.
 - Angle credit is shown against the best line, so the hole's own difficulty cancels.
 - Findings go to Record from a button, as in the mockup, and that same send saves `strategy types.json`.
-- The tab grades the bar's pin and condition first, then fills the grid in the background.
+- The tab grades the bar's pin and condition first, then fills the grid in the background. (Changed in 8.6.0: the grid waits for **Grade every condition**.)
 
 ## Open
 

@@ -260,6 +260,12 @@ NEW IN 8.6.0
   Click one to see it large, go round the set with the arrow keys, copy it
   or show its file. In Built sheets, "Show pictures" opens a set the same
   way.
+- Strategy opens faster: it grades only the pin you have chosen. Press
+  "Grade every condition" for every pin, the prevailing wind, the year and
+  the game's wind each way. A strategy sheet still works out every pin by
+  itself.
+- Quick routing: a par button clears after one arrow, so further clicks on
+  the map no longer add more holes. Pick a par again for the next one.
 - Fixed: on some computers the 3D pictures and both Save MP4 buttons (the
   drone and overhead playthroughs) stopped with "Microsoft Edge didn't
   open its control port". Studio now makes them in its own built-in
