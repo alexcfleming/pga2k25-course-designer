@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|holland|aerial|plaque|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|holland|aerial|plaque|fairwayframe|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -466,6 +466,20 @@ The course as a round bronze plaque set in granite, with the scorecard round its
 - **Lettering:** the course's name as large as it goes without covering anything; the designer credit over the year (this year, or `--year`), only when there is a credit. Lora (`fonts/lora`).
 - **Not from the file:** the metal, its weathering and scratches, and the stone.
 - **Left off:** place lines and coordinates, ponds and creeks, paths, the wind rose, a scale and the club logo.
+
+## FairwayFrame
+
+The course on warm parchment, its dunes softly shaded and fading into bare paper, with the scorecard below (`MapThemeKind.FairwayFrame`, `FairwayFrameRenderer.cs`, `FairwayFrameRenderer.Land.cs` and `FairwayFrameRenderer.Sheet.cs`, CLI `--theme fairwayframe`). Every page prints "Inspired by FairwayFrame". Everything is drawn from the course file; none of the original artwork is used.
+
+- **Page:** 18 × 24 in, always upright. PNG at 300 dpi (5400 × 7200 px, about 34 MB). The PDF carries the ground as a JPEG with the golf and lettering as vectors, about 2 MB. The map turns to draw the course as large as it can, with north never more than a quarter turn from up; `--north-up` stops it turning. `--landscape`, `--portrait` and `--waste` have no effect.
+- **Land:** the course's own ground, lit from the page's upper left with its heights exaggerated so gentle dunes show. It is full strength near the golf and fades out between about 40 and 135 m from it. Sea is drawn in slate with a shoreline.
+- **Golf:** olive fairways with fine mowing lines, darker greens, stippled bunkers, slate ponds and creeks, and faint paths. A dashed line runs from each back tee to the green. The file has tee spots, not outlines, so the tee pads are a stand-in size. Practice greens are left off.
+- **Planting:** trees and bushes near the golf run together into faint patches, not single trees.
+- **Numbers:** in a disc behind each back tee, moved aside to keep clear of the golf and each other. One that had to stand off is tied to its tee by a thin line.
+- **Under the name:** the place from the Place card, then the designer credit; blank with neither.
+- **Scorecard:** par, the longest tees, the shortest tees when there is more than one set, and the handicap (HCP), which comes from [Course difficulty](studio.md), not from the course file. The first build of a save plays every hole for it, which takes several minutes; later builds reuse the result. If it can't be worked out, the line is left off.
+- **Lettering:** Lora (`fonts/lora`) for the name and credits, Inter (`fonts/homeprint`) for the rest. The compass takes the corner of the map with the most room.
+- **Left off:** the club logo, a scale, the wind rose, course rating and slope.
 
 ## Illustrated landscape
 

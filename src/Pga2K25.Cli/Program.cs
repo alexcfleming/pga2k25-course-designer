@@ -107,7 +107,7 @@ const string Usage = """
       fringe and lighting. Yardages from the back tees. --limits overrides any ReadinessLimits
       value; --holes adds the per-hole table; --macdonald the Macdonald score line by line; --json writes the whole report
     pga2k25 calibrate <file.course> <captures.json> [--hardness 0.85] [--blur 1.0]
-    pga2k25 scorecard <file.course> [-o <dir>] [--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|holland|both|all, or a comma list] [--title TEXT] [--year N] [--no-coast] [--landscape|--portrait]
+    pga2k25 scorecard <file.course> [-o <dir>] [--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|holland|plaque|fairwayframe|both|all, or a comma list] [--title TEXT] [--year N] [--no-coast] [--landscape|--portrait]
                       [--north-up] [--waste] [--raw-bunkers] [--no-paths]
                       [--pdf] [--credit "NAME"] [--subtitle "TEXT"]
 
@@ -1768,6 +1768,7 @@ static int Scorecard(string path, string[] rest)
                     "holland" or "holland-print" => [MapThemeKind.HollandPrint],
                     "aerial" => [MapThemeKind.Aerial],
                     "compassplaque" or "compass-plaque" or "plaque" => [MapThemeKind.CompassPlaque],
+                    "fairwayframe" or "fairway-frame" => [MapThemeKind.FairwayFrame],
                     "strantz" or "strantzstyle" or "strantz-style" => [MapThemeKind.StrantzStyle],
                     "illustrated" => [MapThemeKind.Illustrated],
                     "plansheet" or "plan-sheet" or "plan" or "rgd1" or "rgd-style-1" => [MapThemeKind.PlanSheet],
@@ -1808,7 +1809,7 @@ static int Scorecard(string path, string[] rest)
     }
     if (regionShape is not null) options = options with { Watermark = CliRegion(path, regionShape, regionSeed, regionKm) };
     themes = themes.ToList();
-    if (themes.Contains(MapThemeKind.ClubMap) && options.StrokeIndex is null)
+    if (themes.Any(MapTheme.PrintsHandicaps) && options.StrokeIndex is null)
         options = options with { StrokeIndex = Pga2K25.HoleSim.CourseDifficulty.TryStrokeIndex(path, outDir, new SyncProgress(Console.WriteLine)) };
     ScorecardMapBuilder.Build(path, outDir, options, themes, pdf, log: new SyncProgress(Console.WriteLine));
     return 0;

@@ -55,6 +55,7 @@ sealed class ScorecardSheet : IDisposable
         MapThemeKind.HollandPrint => HollandPrint(new(course, layers, options), scale),
         MapThemeKind.Aerial => Aerial(new(course, layers, options), scale),
         MapThemeKind.CompassPlaque => CompassPlaque(new(course, layers, options), scale),
+        MapThemeKind.FairwayFrame => FairwayFrame(new(course, layers, options), scale),
         MapThemeKind.OcmStyle => OcmStyle(new(course, layers, options), scale),
         MapThemeKind.HurdzanStyle => HurdzanStyle(new(course, layers, options), scale),
         MapThemeKind.Print1974 => Print1974(new(course, layers, options), scale),
@@ -196,6 +197,15 @@ sealed class ScorecardSheet : IDisposable
         DrawPdf = c => r.Draw(c, scale, jpegArt: true),
         Draw = c => r.Draw(c, scale),
         Summary = $"Compass Plaque: north up, {r.LandformNote()}",
+    };
+
+    /// <summary>18 × 24 in portrait: vector golf and lettering over a picture of the ground; the PDF carries the picture as a JPEG.</summary>
+    static ScorecardSheet FairwayFrame(FairwayFrameRenderer r, float scale) => new()
+    {
+        Renderer = r, Page = r.Page, Scale = scale, PdfTitle = "FairwayFrame", PdfRasterDpi = 300,
+        DrawPdf = c => r.Draw(c, scale, jpegArt: true),
+        Draw = c => r.Draw(c, scale),
+        Summary = $"FairwayFrame: rotated {r.Projection.RotationDegrees:0}°{(r.HasSea ? ", with the sea" : "")}",
     };
 
     /// <summary>17 × 11 in landscape, with a vector PDF.</summary>

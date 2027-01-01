@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood, SitePlan, CooreCrenshaw, SanIsidro, HomeCoursePrints, HollandPrint, Aerial, CompassPlaque }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood, SitePlan, CooreCrenshaw, SanIsidro, HomeCoursePrints, HollandPrint, Aerial, CompassPlaque, FairwayFrame }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -221,6 +221,12 @@ public sealed record MapTheme
     /// </summary>
     public static MapTheme CompassPlaque { get; } = Vintage with { Kind = MapThemeKind.CompassPlaque, Name = "Compass Plaque" };
 
+    /// <summary>
+    /// FairwayFrame: softly shaded land fading into parchment, muted golf, and the scorecard below, inspired by FairwayFrame's
+    /// course prints, drawn by its own <see cref="FairwayFrameRenderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme FairwayFrame { get; } = Vintage with { Kind = MapThemeKind.FairwayFrame, Name = "FairwayFrame" };
+
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
     public static MapTheme Illustrated { get; } = Vintage with { Kind = MapThemeKind.Illustrated, Name = "Illustrated", Landscape = true };
 
@@ -344,6 +350,9 @@ public sealed record MapTheme
         Background = SKColor.Parse("#1d3f9e"), Ink = SKColor.Parse("#eef3ff"), MutedInk = SKColor.Parse("#c9d6f5"),
     };
 
+    /// <summary>True for a style with a hole handicap line, which needs the Course difficulty play-out first (<see cref="ScorecardMapOptions.StrokeIndex"/>).</summary>
+    public static bool PrintsHandicaps(MapThemeKind kind) => kind is MapThemeKind.ClubMap or MapThemeKind.FairwayFrame;
+
     public static MapTheme For(MapThemeKind kind) => kind switch
     {
         MapThemeKind.Thompson => Thompson,
@@ -373,6 +382,7 @@ public sealed record MapTheme
         MapThemeKind.HollandPrint => HollandPrint,
         MapThemeKind.Aerial => Aerial,
         MapThemeKind.CompassPlaque => CompassPlaque,
+        MapThemeKind.FairwayFrame => FairwayFrame,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,
