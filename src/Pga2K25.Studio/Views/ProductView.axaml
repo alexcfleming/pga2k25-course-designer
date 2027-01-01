@@ -129,9 +129,23 @@
             <Button Content="‹ All styles" Command="{Binding ShowAllStylesCommand}" Background="Transparent" BorderThickness="0"
                     Foreground="{StaticResource Accent}" ToolTip.Tip="Every style by its picture (Esc)"/>
             <TextBlock Text="/" Classes="muted" VerticalAlignment="Center"/>
-            <TextBlock Text="{Binding OpenGroup.Name, FallbackValue=''}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding OpenGroup.TileName, FallbackValue=''}" FontWeight="SemiBold" VerticalAlignment="Center"/>
           </StackPanel>
         </DockPanel>
+      </Border>
+      <!-- A merged style's built versions -->
+      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding ShowVersions}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="Version" Classes="muted small" VerticalAlignment="Center"/>
+          <ItemsControl ItemsSource="{Binding Versions}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:OpenVersionViewModel">
+                <Button Classes="pill" Classes.selected="{Binding IsCurrent}" Content="{Binding Label}" Command="{Binding OpenCommand}" MinHeight="30"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
       </Border>
       <ListBox DockPanel.Dock="Left" Width="214" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}"
                IsVisible="{Binding ManyPages}" Background="{StaticResource Ground}" BorderThickness="0">
@@ -190,16 +204,29 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:StyleTileViewModel">
-                <Border Classes="styletile" Classes.ticked="{Binding Choice.IsChecked, FallbackValue=False}" Width="209">
+                <Border Classes="styletile" Classes.ticked="{Binding IsTicked}" Width="209">
                   <StackPanel Spacing="4">
                     <Button Padding="0" BorderThickness="0" Background="{StaticResource Tint}" CornerRadius="6" ClipToBounds="True" Height="144" HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}">
                       <Panel>
-                        <Image Source="{Binding Sample}" Stretch="UniformToFill" IsVisible="{Binding !IsBuilt}"/>
-                        <Image Source="{Binding Own.Thumbnail, FallbackValue={x:Null}}" Stretch="UniformToFill" IsVisible="{Binding IsBuilt}"/>
+                        <Image Source="{Binding Sample}" Stretch="UniformToFill" IsVisible="{Binding !ShowsOwn}"/>
+                        <Image Source="{Binding Own.Thumbnail, FallbackValue={x:Null}}" Stretch="UniformToFill" IsVisible="{Binding ShowsOwn}"/>
                       </Panel>
                     </Button>
-                    <CheckBox Content="{Binding Name}" IsChecked="{Binding Choice.IsChecked}" FontWeight="Medium" MinHeight="26" IsVisible="{Binding Choice, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsTicked}" FontWeight="Medium" MinHeight="26" IsVisible="{Binding HasChoice}"/>
+                    <ItemsControl ItemsSource="{Binding Versions}" IsVisible="{Binding HasVersions}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="3" LineSpacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:StyleVersionViewModel">
+                          <ToggleButton Classes="pill" IsChecked="{Binding Choice.IsChecked}" MinHeight="24" Padding="6,0" FontSize="11">
+                            <StackPanel Orientation="Horizontal" Spacing="3">
+                              <Path Data="M0,4 L2.5,6.5 L7,1" Stroke="{StaticResource AccentInk}" StrokeThickness="1.5" VerticalAlignment="Center" IsVisible="{Binding Choice.IsChecked, FallbackValue=False}"/>
+                              <TextBlock Text="{Binding Label}"/>
+                            </StackPanel>
+                          </ToggleButton>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <TextBlock Text="{Binding NoteText}" Classes="muted small" MinHeight="17" TextTrimming="CharacterEllipsis"/>
                   </StackPanel>
                 </Border>

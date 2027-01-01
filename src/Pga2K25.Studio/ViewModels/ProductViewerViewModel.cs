@@ -35,6 +35,10 @@ public partial class ProductViewerViewModel : ObservableObject
     /// <summary>The gallery's cards, newest build first; empty for a product with one look.</summary>
     public ObservableCollection<StyleGroupViewModel> Groups { get; } = [];
 
+    /// <summary>The open style's built versions (Modern: with land, night), to switch between; empty unless there are two or more.</summary>
+    public ObservableCollection<OpenVersionViewModel> Versions { get; } = [];
+    public bool ShowVersions => OpenGroup is not null && Versions.Count > 1;
+
     /// <summary>The open style's page in each other style (the same hole), for switching style without losing the hole.</summary>
     public ObservableCollection<OtherStyleViewModel> OtherStyles { get; } = [];
 
@@ -61,7 +65,7 @@ public partial class ProductViewerViewModel : ObservableObject
     public bool ShowNumbers => OpenGroup is not null && Pages.Count > 1;
     public bool ShowOthers => ShowNumbers && OtherStyles.Count > 0;
     public bool HasPdf => IsGrouped ? OpenGroup?.Style.Pdf is not null : _pdfs.Count > 0;
-    public string OpenPdfLabel => OpenGroup is { } g ? $"Open {g.Name} PDF" : Product.DocumentLabel is { } d ? $"Open {d}" : "Open PDF";
+    public string OpenPdfLabel => OpenGroup is { } g ? $"Open {g.TileName} PDF" : Product.DocumentLabel is { } d ? $"Open {d}" : "Open PDF";
 
     /// <summary>The product's PDF laid out to print and fold, once built.</summary>
     string? PrintPdfPath => Product.PrintPdf is { } p && Path.Combine(_place.Dir, string.Format(p.File, _place.Stem)) is var path && File.Exists(path) ? path : null;
@@ -70,12 +74,12 @@ public partial class ProductViewerViewModel : ObservableObject
 
     public bool HasPrevGroup => OpenGroup is { } g && Groups.IndexOf(g) > 0;
     public bool HasNextGroup => OpenGroup is { } g && Groups.IndexOf(g) < Groups.Count - 1;
-    public string PrevGroupLabel => HasPrevGroup ? $"‹ {Groups[Groups.IndexOf(OpenGroup!) - 1].Name}" : "";
-    public string NextGroupLabel => HasNextGroup ? $"{Groups[Groups.IndexOf(OpenGroup!) + 1].Name} ›" : "";
+    public string PrevGroupLabel => HasPrevGroup ? $"‹ {Groups[Groups.IndexOf(OpenGroup!) - 1].Title}" : "";
+    public string NextGroupLabel => HasNextGroup ? $"{Groups[Groups.IndexOf(OpenGroup!) + 1].Title} ›" : "";
     public string OthersLabel => SelectedPage is { } p ? $"{p.Title} in other styles:" : "";
 
     /// <summary>The toolbar's bold text: the product in the gallery, "product · style" in a style, else the page.</summary>
-    public string Heading => OpenGroup is { } g ? $"{Name} · {g.Name}" : ShowGallery ? $"{Tiles.Count} styles" : HasDocument ? Name : SelectedPage?.Title ?? "";
+    public string Heading => OpenGroup is { } g ? $"{Name} · {g.Title}" : ShowGallery ? $"{Tiles.Count} styles" : HasDocument ? Name : SelectedPage?.Title ?? "";
 
     /// <summary>The toolbar's grey text.</summary>
     public string Summary
@@ -149,14 +153,15 @@ public partial class ProductViewerViewModel : ObservableObject
         if (built.Count > 0)
         {
             for (int i = 0; i < built.Count; i++)
-                Groups.Add(new StyleGroupViewModel(built[i], newest: i == 0 && built.Count > 1, Open, PickPage));
+                Groups.Add(new StyleGroupViewModel(product, built[i], newest: i == 0 && built.Count > 1, Open, PickPage));
             _pageCount = built.Sum(s => s.Pages.Count);
             LoadThumbnails(Groups.Select(g => g.Cover), CoverWidth);
         }
         if (product.StyleNames.Count > 0)
         {
             var groups = Groups.ToDictionary(g => g.Name);
-            Tiles = product.StyleNames.Select(n => new StyleTileViewModel(product, n, Styles.FirstOrDefault(c => c.Label == n), groups.GetValueOrDefault(n), Open)).ToList();
+            Tiles = product.StyleTiles.Select(t => new StyleTileViewModel(product, t,
+                t.Versions.Select(v => new StyleVersionViewModel(product, v, Styles.FirstOrDefault(c => c.Label == v.Style), groups.GetValueOrDefault(v.Style))).ToList(), Open)).ToList();
             TicksChanged();
         }
         else
@@ -194,6 +199,12 @@ public partial class ProductViewerViewModel : ObservableObject
         Pages.Clear();
         foreach (var page in group.Pages) Pages.Add(page);
         OpenGroup = group;
+        Versions.Clear();
+        if (Tiles.FirstOrDefault(t => t.Versions.Any(v => v.Group == group)) is { } tile)
+        {
+            tile.Show(group);
+            foreach (var v in tile.Versions.Where(v => v.Group is not null)) Versions.Add(new OpenVersionViewModel(v.Label, v.Group!, v.Group == group, Open));
+        }
         LoadThumbnails(group.Pages, ThumbWidth);
         SelectedPage = Pages.Count == 0 ? null : Pages[Math.Min(at, Pages.Count - 1)];
         RaiseLayout();
@@ -220,6 +231,7 @@ public partial class ProductViewerViewModel : ObservableObject
         Pages.Clear();
         SelectedPage = null;
         OtherStyles.Clear();
+        Versions.Clear();
         var old = Image;
         Image = null;
         old?.Dispose();
@@ -255,7 +267,7 @@ public partial class ProductViewerViewModel : ObservableObject
 
     void RaiseLayout()
     {
-        foreach (var name in new[] { nameof(ShowGallery), nameof(ShowPage), nameof(HasPages), nameof(ManyPages), nameof(ShowNumbers), nameof(ShowOthers),
+        foreach (var name in new[] { nameof(ShowGallery), nameof(ShowPage), nameof(HasPages), nameof(ManyPages), nameof(ShowNumbers), nameof(ShowOthers), nameof(ShowVersions),
                      nameof(HasPdf), nameof(NotBuilt), nameof(ShowsBuild), nameof(BuildLeads), nameof(OpenPdfLabel), nameof(HasPrevGroup), nameof(HasNextGroup), nameof(PrevGroupLabel), nameof(NextGroupLabel),
                      nameof(Heading), nameof(Summary), nameof(OthersLabel) })
             OnPropertyChanged(name);
@@ -353,7 +365,8 @@ public partial class ProductViewerViewModel : ObservableObject
             if (ticked == 0) return "Tick a style to build";
             if (_toBuild.Count == 0) return ticked == 1 ? "Rebuild it" : $"Rebuild all {ticked}";
             string kind = _toBuild.Any(t => Groups.Any(g => g.Name == t)) ? "" : "new ";
-            return $"Build {_toBuild.Count} {kind}style{(_toBuild.Count == 1 ? "" : "s")}";
+            string noun = Product.Merged.Count > 0 ? "map" : "style";   // two versions of one style are two maps
+            return $"Build {_toBuild.Count} {kind}{noun}{(_toBuild.Count == 1 ? "" : "s")}";
         }
     }
 
@@ -367,7 +380,7 @@ public partial class ProductViewerViewModel : ObservableObject
         if (HasGallery)
         {
             _toBuild = Products.StylesToBuild(Product, _place, _saved, Ticked);
-            foreach (var t in Tiles) t.Note(_toBuild.Contains(t.Name));
+            foreach (var t in Tiles) t.Note(_toBuild);
         }
         foreach (var name in new[] { nameof(HasTicks), nameof(TickedText), nameof(BuildLabel) }) OnPropertyChanged(name);
     }
@@ -384,39 +397,87 @@ public partial class ProductViewerViewModel : ObservableObject
 }
 
 /// <summary>
-/// One style in the gallery: a picture of it (this course's own first page once built, else the sample that comes with
-/// Studio), its tick, and whether it is built.
+/// One tile in the gallery: a style's picture (this course's own first page once built, else the sample that comes with
+/// Studio), its tick, and whether it is built. A merged style has a button per version under its name; several can be
+/// ticked, and the picture follows the last one chosen.
 /// </summary>
 public partial class StyleTileViewModel : ObservableObject
 {
     static readonly Dictionary<string, Bitmap?> Samples = [];
-    readonly StyleGroupViewModel? _group;
+    readonly Action<StyleGroupViewModel> _open;
+    IReadOnlyCollection<string> _toBuild = [];
 
     public string Name { get; }
-    public StyleChoiceViewModel? Choice { get; }
-    public Bitmap? Sample { get; }
-    public PageItemViewModel? Own => _group?.Cover;
-    public bool IsBuilt => _group is not null;
+    public IReadOnlyList<StyleVersionViewModel> Versions { get; }
+    public bool HasVersions => Versions.Count > 1;
+    /// <summary>The version in the picture.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Sample), nameof(Own), nameof(ShowsOwn), nameof(Tip))] private StyleVersionViewModel _shown;
+    public Bitmap? Sample => SampleOf(Shown.SampleFile);
+    public PageItemViewModel? Own => Shown.Group?.Cover;
+    public bool ShowsOwn => Shown.Group is not null;
+    /// <summary>True when any version is built.</summary>
+    public bool IsBuilt => Opens is not null;
+    /// <summary>What a click on the picture opens: the version shown, else the newest one built.</summary>
+    StyleGroupViewModel? Opens => Shown.Group ?? Versions.Select(v => v.Group).OfType<StyleGroupViewModel>().MaxBy(g => g.Style.Built);
     [ObservableProperty] private string _noteText = "";
     public IRelayCommand OpenCommand { get; }
-    public string Tip => IsBuilt ? $"See {Name}'s pages" : $"Tick {Name}";
+    public string Tip => Opens is { } g ? $"See {g.Title}'s pages" : $"Tick {Name}";
 
-    public StyleTileViewModel(ProductDefinition product, string name, StyleChoiceViewModel? choice, StyleGroupViewModel? group, Action<StyleGroupViewModel> open)
+    public bool HasChoice => Versions.Any(v => v.Choice is not null);
+    /// <summary>Ticked while any version is: ticking takes the version in the picture, unticking clears them all.</summary>
+    public bool IsTicked
     {
-        Name = name;
-        Choice = choice;
-        _group = group;
-        Sample = SampleOf(SampleName(product, name));
-        OpenCommand = new RelayCommand(() =>
+        get => Versions.Any(v => v.Choice?.IsChecked == true);
+        set
         {
-            if (_group is { } g) open(g);
-            else if (Choice is { } c) c.IsChecked = !c.IsChecked;
-        });
-        Note(false);
+            if (value == IsTicked) return;
+            if (value) Shown.Choice?.IsChecked = true;
+            else foreach (var v in Versions) v.Choice?.IsChecked = false;
+        }
     }
 
-    public void Note(bool toBuild) =>
-        NoteText = _group is { } g ? (toBuild ? $"Built {g.BuiltText}, before the last save" : $"Built {g.BuiltText}") : Choice?.IsChecked == true ? "Ticked, not built" : "";
+    public StyleTileViewModel(ProductDefinition product, MergedStyle style, IReadOnlyList<StyleVersionViewModel> versions, Action<StyleGroupViewModel> open)
+    {
+        Name = style.Name;
+        Versions = versions;
+        _open = open;
+        // To start with: a ticked version that is built, a ticked one, the newest built, else the first.
+        _shown = versions.FirstOrDefault(v => v.Choice?.IsChecked == true && v.Group is not null) ?? versions.FirstOrDefault(v => v.Choice?.IsChecked == true)
+            ?? versions.Where(v => v.Group is not null).MaxBy(v => v.Group!.Style.Built) ?? versions[0];
+        foreach (var v in versions.Where(v => v.Choice is not null))
+            v.Choice!.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(StyleChoiceViewModel.IsChecked)) return;
+                if (v.Choice.IsChecked) Shown = v;
+                else if (Shown == v) Shown = Versions.LastOrDefault(x => x.Choice?.IsChecked == true) ?? v;
+                OnPropertyChanged(nameof(IsTicked));
+                Note(_toBuild);
+            };
+        OpenCommand = new RelayCommand(() =>
+        {
+            if (Opens is { } g) _open(g);
+            else IsTicked = !IsTicked;
+        });
+        Note([]);
+    }
+
+    /// <summary>Puts a built version in the picture, when its pages are opened.</summary>
+    public void Show(StyleGroupViewModel group)
+    {
+        Shown = Versions.FirstOrDefault(v => v.Group == group) ?? Shown;
+        Note(_toBuild);
+    }
+
+    /// <summary>The grey line: what is ticked but not built yet, else when the version shown was built.</summary>
+    public void Note(IReadOnlyCollection<string> toBuild)
+    {
+        _toBuild = toBuild;
+        var waiting = Versions.Where(v => v.Choice?.IsChecked == true && v.Group is null).ToList();
+        if (waiting.Count > 0)
+            NoteText = !HasVersions ? "Ticked, not built" : waiting.Count == 1 ? $"{waiting[0].Label} ticked, not built" : $"{waiting.Count} versions ticked, not built";
+        else
+            NoteText = Opens is { } g ? $"Built {g.BuiltText}" + (toBuild.Contains(g.Name) ? ", before the last save" : "") : "";
+    }
 
     /// <summary>The sample's file name, without its folder: "map-ocm-style.jpg", "hole-coore-crenshaw.jpg".</summary>
     public static string SampleName(ProductDefinition product, string style)
@@ -442,6 +503,10 @@ public partial class StyleGroupViewModel : ObservableObject
 {
     public ProductStyle Style { get; }
     public string Name => Style.Name;
+    /// <summary>The name on screen: "Modern, night" for a version of a merged style.</summary>
+    public string Title { get; }
+    /// <summary>The gallery tile it belongs to: "Modern".</summary>
+    public string TileName { get; }
     public bool IsNewest { get; }
     public string BuiltText => Style.Built.ToString("d MMM HH:mm");
     public string Detail => (Style.Pages.Count > 1 ? $"{Style.Pages.Count} pages · " : "") + $"built {BuiltText}";
@@ -450,9 +515,11 @@ public partial class StyleGroupViewModel : ObservableObject
     public PageItemViewModel Cover { get; }
     public IRelayCommand OpenCommand { get; }
 
-    public StyleGroupViewModel(ProductStyle style, bool newest, Action<StyleGroupViewModel> open, Action<PageItemViewModel> pick)
+    public StyleGroupViewModel(ProductDefinition product, ProductStyle style, bool newest, Action<StyleGroupViewModel> open, Action<PageItemViewModel> pick)
     {
         Style = style;
+        Title = product.TitleOf(style.Name);
+        TileName = product.StyleTiles.First(t => t.Versions.Any(v => v.Style == style.Name)).Name;
         IsNewest = newest;
         Pages = style.Pages.Select(p => new PageItemViewModel(p, pick)).ToList();
         Cover = new PageItemViewModel(style.Pages[0], _ => open(this));
@@ -460,12 +527,29 @@ public partial class StyleGroupViewModel : ObservableObject
     }
 }
 
+/// <summary>One version of a style on its tile: its button's words, its tick, and its pages when built.</summary>
+public sealed class StyleVersionViewModel(ProductDefinition product, StyleVersion version, StyleChoiceViewModel? choice, StyleGroupViewModel? group)
+{
+    public string Label => version.Label;
+    public StyleChoiceViewModel? Choice => choice;
+    public StyleGroupViewModel? Group => group;
+    public string SampleFile { get; } = StyleTileViewModel.SampleName(product, version.Style);
+}
+
+/// <summary>A button above an open style's page that turns to another built version of it.</summary>
+public sealed class OpenVersionViewModel(string label, StyleGroupViewModel group, bool current, Action<StyleGroupViewModel> open)
+{
+    public string Label => label;
+    public bool IsCurrent => current;
+    public IRelayCommand OpenCommand { get; } = new RelayCommand(() => open(group));
+}
+
 /// <summary>One thumbnail in the "in other styles" row: clicking it opens that style on the same page.</summary>
 public sealed class OtherStyleViewModel(StyleGroupViewModel group, PageItemViewModel page, Action<StyleGroupViewModel> open)
 {
     public StyleGroupViewModel Group { get; } = group;
     public PageItemViewModel Page { get; } = page;
-    public string Name => Group.Name;
+    public string Name => Group.Title;
     public IRelayCommand OpenCommand { get; } = new RelayCommand(() => open(group));
 }
 

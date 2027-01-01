@@ -617,6 +617,60 @@ public class StudioTests
     }
 
     [Fact]
+    public void MergedScorecardStyles_ShareATile_AndKeepTheirOwnTicksAndFiles()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"studio-merged-{Guid.NewGuid():N}");
+        var place = new ProductPlace(root, "Test Course");
+        Directory.CreateDirectory(root);
+        var product = Products.All.Single(p => p.Name == "Scorecard map");
+        // Every style is on just one tile, and the five merged ones are on two.
+        Assert.Equal(product.StyleNames.Order(), product.StyleTiles.SelectMany(t => t.Versions.Select(v => v.Style)).Order());
+        Assert.Equal(product.StyleNames.Count - 3, product.StyleTiles.Count);
+        // Maps built and ticks saved by an earlier Studio.
+        foreach (var f in new[] { "Modern Illustrated", "Night" }) File.WriteAllBytes(Path.Combine(root, $"Test Course - Scorecard Map ({f}).png"), [0]);
+        var extras = System.Text.Json.JsonSerializer.Deserialize<CourseExtras>("""{ "ScorecardThemes": ["Illustrated", "Night"] }""")!;
+        try
+        {
+            var kinds = Enum.GetValues<Pga2K25.Maps.MapThemeKind>();
+            var choices = kinds.Select(k => new Pga2K25.Studio.ViewModels.StyleChoiceViewModel(Pga2K25.Maps.MapTheme.For(k).Name, extras.ScorecardThemeKinds().Contains(k),
+                on => { extras.SetScorecardTheme(k, on); return true; })).ToList();
+            var vm = new Pga2K25.Studio.ViewModels.ProductViewerViewModel(product, place, () => Task.CompletedTask, choices);
+            var vintage = vm.Tiles.Single(t => t.Name == "Vintage");
+            var modern = vm.Tiles.Single(t => t.Name == "Modern");
+            Assert.DoesNotContain(vm.Tiles, t => t.Name is "Illustrated" or "Night" or "Modern Illustrated");
+            Assert.Equal(["Plain", "With land", "Night"], modern.Versions.Select(v => v.Label));
+            Assert.True(vintage.IsTicked && modern.IsTicked);
+            Assert.Equal("With land", vintage.Shown.Label);
+            Assert.Equal("Night", modern.Shown.Label);          // ticked and built
+            Assert.Equal("With land ticked, not built", vintage.NoteText);
+
+            modern.Versions[0].Choice!.IsChecked = true;        // the picture follows the last choice
+            Assert.Equal("Plain", modern.Shown.Label);
+            Assert.False(modern.ShowsOwn);
+            Assert.Equal(["Modern", "Illustrated", "Night"], extras.ScorecardThemes);
+            Assert.Equal("3 ticked", vm.TickedText);
+
+            modern.IsTicked = false;                            // unticking the style clears its versions
+            Assert.Equal(["Illustrated"], extras.ScorecardThemes);
+            vintage.Versions[1].Choice!.IsChecked = false;
+            Assert.False(vintage.IsTicked);
+            vintage.IsTicked = true;                            // ticking it takes the version in the picture
+            Assert.Equal(["Illustrated"], extras.ScorecardThemes);
+
+            modern.OpenCommand.Execute(null);                   // a built version opens, with the other one beside it
+            Assert.Equal("Modern", vm.OpenGroup?.TileName);
+            Assert.True(vm.ShowVersions);
+            Assert.Equal(["With land", "Night"], vm.Versions.Select(v => v.Label));
+            vm.Versions.Single(v => !v.IsCurrent).OpenCommand.Execute(null);
+            Assert.True(vm.ShowVersions);
+            Assert.Single(vm.Versions, v => v.IsCurrent);
+            vm.ShowAllStylesCommand.Execute(null);
+            Assert.False(vm.ShowVersions);
+        }
+        finally { DeleteWhenFree(root); }
+    }
+
+    [Fact]
     public void ProductViewer_WithOneStyleBuilt_StillShowsTheRest_AndOneLookProductsKeepTheirPages()
     {
         string root = Path.Combine(Path.GetTempPath(), $"studio-onestyle-{Guid.NewGuid():N}");
@@ -629,7 +683,7 @@ public class StudioTests
             var map = new Pga2K25.Studio.ViewModels.ProductViewerViewModel(Products.All.Single(p => p.Name == "Scorecard map"), place, () => Task.CompletedTask);
             Assert.True(map.ShowGallery);
             map.Tiles.Single(t => t.IsBuilt).OpenCommand.Execute(null);
-            Assert.Equal("Scorecard map · Night", map.Heading);
+            Assert.Equal("Scorecard map · Modern, night", map.Heading);
             Assert.False(map.ShowNumbers);                      // one page: no page buttons
 
             var greens = new Pga2K25.Studio.ViewModels.ProductViewerViewModel(Products.All.Single(p => p.Name == "Greens book"), place, () => Task.CompletedTask);
