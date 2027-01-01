@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 8.7.0
+COURSE DESIGNER STUDIO - release 8.8.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -253,6 +253,24 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 8.8.0
+- A new scorecard map style, FairwayFrame (inspired by FairwayFrame): your
+  course on warm parchment, its dunes softly shaded and fading into bare
+  paper, with numbered holes and the scorecard below. 18 x 24 in, upright,
+  PNG and PDF. Its handicap row comes from Course difficulty, so the first
+  build of a saved course takes several minutes longer. Later builds reuse
+  the result.
+- The scorecard map page is shorter, with no look taken out. Vintage and
+  Illustrated now share one Vintage tile (Plain, With land). Modern, Modern
+  Night and Modern Illustrated share one Modern tile (Plain, With land,
+  Night). Tick as many versions as you like. The drawings and file names
+  are the same, and your earlier ticks and built maps carry over.
+- A course saved by a newer version of the game is now named as such in
+  the Library, and the card says the course file is unchanged. Before, it
+  could open with trees or surfaces missing and no warning.
+Not checked yet: these changes have not been tried by hand on Windows, and
+FairwayFrame has not been tried on a real course with ponds or creeks.
 
 NEW IN 8.7.0
 - The hole design simulator has a shorter menu, with nothing taken out.
