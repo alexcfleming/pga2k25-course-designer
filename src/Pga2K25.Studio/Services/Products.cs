@@ -215,8 +215,8 @@ public static class Products
                 c.Log.Report(NoScorecardStyles);
                 return null;
             }
-            // The Club Map prints a hole handicap column, ranked by the Course difficulty play-out.
-            if (styles.Contains(MapThemeKind.ClubMap))
+            // The Club Map and FairwayFrame print a hole handicap, ranked by the Course difficulty play-out.
+            if (styles.Any(MapTheme.PrintsHandicaps))
                 options = options with { StrokeIndex = Pga2K25.HoleSim.CourseDifficulty.TryStrokeIndex(c.CoursePath, c.OutputDir, c.Log, c.Cancel) };
             return ScorecardMapBuilder.Build(c.CoursePath, c.OutputDir, options, styles, pdf: true, log: c.Log)
                 .Files.FirstOrDefault();
