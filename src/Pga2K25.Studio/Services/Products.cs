@@ -36,11 +36,32 @@ public sealed record ProductDefinition(string Name, string FileSuffix, Func<Buil
     public IReadOnlyList<string> StyleNames { get; init; } = [];
 
     /// <summary>
+    /// Styles that are one drawing in several versions (Modern: plain, with the land, at night). They share a tile in the
+    /// gallery, in the place of the first; each keeps its own name in <see cref="StyleNames"/>, tick and files.
+    /// </summary>
+    public IReadOnlyList<MergedStyle> Merged { get; init; } = [];
+
+    /// <summary>The gallery's tiles in menu order: each style, with the versions of a merged one together.</summary>
+    public IReadOnlyList<MergedStyle> StyleTiles => StyleNames
+        .Select(n => Merged.FirstOrDefault(m => m.Versions.Any(v => v.Style == n)) ?? new MergedStyle(n, [new(n, "")]))
+        .DistinctBy(m => m.Name).ToList();
+
+    /// <summary>What a style is called on screen: "Modern, night" for a version of a merged one, else its own name.</summary>
+    public string TitleOf(string style) =>
+        Merged.FirstOrDefault(m => m.Versions.Any(v => v.Style == style)) is { } m ? $"{m.Name}, {m.Versions.First(v => v.Style == style).Label.ToLowerInvariant()}" : style;
+
+    /// <summary>
     /// For a product that is a text document rather than pages (the course book): what its open button calls it. Its
     /// file is the first of <see cref="Pdfs"/>, and the viewer shows its text. Null for a product with pages.
     /// </summary>
     public string? DocumentLabel { get; init; }
 }
+
+/// <summary>One tile of the style gallery: its name and its versions, one for most styles.</summary>
+public sealed record MergedStyle(string Name, IReadOnlyList<StyleVersion> Versions);
+
+/// <summary>A version of a merged style: the style it builds (<see cref="ProductDefinition.StyleNames"/>) and its button's words.</summary>
+public sealed record StyleVersion(string Style, string Label);
 
 public sealed record BuildContext(string CoursePath, string OutputDir, StudioSettings Settings, CourseExtras Extras, IProgress<string> Log)
 {
@@ -227,6 +248,11 @@ public static class Products
             Pdfs = ScorecardFiles(".pdf"),
             CantBuild = x => x.ScorecardThemeKinds().Count == 0 ? NoScorecardStyles : null,
             StyleNames = ScorecardNames,
+            Merged =
+            [
+                new(MapTheme.Vintage.Name, [new(MapTheme.Vintage.Name, "Plain"), new(MapTheme.Illustrated.Name, "With land")]),
+                new(MapTheme.Modern.Name, [new(MapTheme.Modern.Name, "Plain"), new(MapTheme.ModernIllustrated.Name, "With land"), new(MapTheme.Night.Name, "Night")]),
+            ],
         },
     ];
 

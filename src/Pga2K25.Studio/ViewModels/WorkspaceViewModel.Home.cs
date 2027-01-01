@@ -101,8 +101,9 @@ public partial class WorkspaceViewModel
     {
         if (p.StyleNames.Count > 0)
         {
-            int done = Products.StylesOf(p, _place).Count;
-            return done > 0 ? $"{done} of {p.StyleNames.Count} styles" : "";
+            var built = Products.StylesOf(p, _place).Select(s => s.Name).ToHashSet();
+            int done = p.StyleTiles.Count(t => t.Versions.Any(v => built.Contains(v.Style)));
+            return done > 0 ? $"{done} of {p.StyleTiles.Count} styles" : "";
         }
         if (_states[p.Name] == ProductState.NotBuilt) return p.InBuildAll ? "" : "takes a few minutes";
         if (p.DocumentLabel is not null) return "Text";
@@ -181,10 +182,10 @@ public sealed record NextStep(ProductState Dot, string Title, string Detail, str
             steps.Add(new(ProductState.NotBuilt, missing.Count == 1 ? $"{missing[0]} isn't built yet" : $"{missing.Count} products aren't built yet",
                 missing.Count == 1 ? "" : string.Join(", ", missing) + ".", missing.Count == 1 ? "Build it" : $"Build these {missing.Count}", "", missing));
         // The two kinds of artwork share a page in the menu, so with neither picked they share a row.
-        var unpicked = Products.All.Where(p => p.StyleNames.Count > 0 && !Can(p) && x.States[p.Name] == ProductState.NotBuilt).OrderByDescending(p => p.StyleNames.Count).ToList();
+        var unpicked = Products.All.Where(p => p.StyleNames.Count > 0 && !Can(p) && x.States[p.Name] == ProductState.NotBuilt).OrderByDescending(p => p.StyleTiles.Count).ToList();
         if (unpicked.Count > 0)
             steps.Add(new(ProductState.NotBuilt, $"No {string.Join(" or ", unpicked.Select(p => p.Name.ToLowerInvariant().TrimEnd('s')))} styles picked",
-                (unpicked.Count == 1 ? $"{unpicked[0].StyleNames.Count} styles" : string.Join(" and ", unpicked.Select(p => $"{p.StyleNames.Count} {p.Name.Split(' ')[^1].TrimEnd('s')} styles"))) + " to choose from.",
+                (unpicked.Count == 1 ? $"{unpicked[0].StyleTiles.Count} styles" : string.Join(" and ", unpicked.Select(p => $"{p.StyleTiles.Count} {p.Name.Split(' ')[^1].TrimEnd('s')} styles"))) + " to choose from.",
                 "Pick styles", unpicked[0].Name, []));
         return steps;
     }
