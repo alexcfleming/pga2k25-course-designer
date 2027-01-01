@@ -297,7 +297,7 @@ public class StudioTests
         (string, ProductState)[] none = [("Scorecard map", ProductState.NotBuilt), ("Hole illustrations", ProductState.NotBuilt)];
         var row = NextStep.For(Home(new CourseExtras(), states: none))[^1];
         Assert.Equal("No scorecard map or hole illustration styles picked", row.Title);
-        Assert.Equal($"{Products.ScorecardNames.Count} map styles and {Products.IllustrationNames.Count} illustration styles to choose from.", row.Detail);
+        Assert.Equal($"{Products.All.Single(p => p.Name == "Scorecard map").StyleTiles.Count} map styles and {Products.IllustrationNames.Count} illustration styles to choose from.", row.Detail);
         Assert.Equal("Scorecard map", row.Section);
         var one = NextStep.For(Home(new CourseExtras(), states: none[1]))[^1];
         Assert.Equal("No hole illustration styles picked", one.Title);
