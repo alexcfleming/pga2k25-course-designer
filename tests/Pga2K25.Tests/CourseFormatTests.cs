@@ -52,7 +52,7 @@ public class CourseFormatTests
         desc["version"] = CourseModel.NewestKnownSchema + 1;
         desc.Remove("placedObjects4");   // what a renamed list looks like: it used to read as a course with no trees
 
-        Assert.Throws<NotSupportedException>(() => CourseModel.From(desc));
+        Assert.Throws<NewerCourseException>(() => CourseModel.From(desc));
     }
 
     [Trait("Speed", "Slow")]

@@ -8,7 +8,7 @@ public enum CourseKind { Routed, InProgress, Blank }
 /// <summary>What the library shows about one course file, read without touching it.</summary>
 public sealed record CourseEntry(
     string Path, string Name, CourseKind Kind, int Holes, int Par, int Yards, DateTime Saved, byte[]? Thumbnail, string? Error = null,
-    string Id = "");
+    string Id = "", bool Newer = false);
 
 public static class CourseLibrary
 {
@@ -54,7 +54,7 @@ public static class CourseLibrary
         }
         catch (Exception ex)
         {
-            return new CourseEntry(path, System.IO.Path.GetFileNameWithoutExtension(path), CourseKind.Blank, 0, 0, 0, saved, null, ex.Message);
+            return new CourseEntry(path, System.IO.Path.GetFileNameWithoutExtension(path), CourseKind.Blank, 0, 0, 0, saved, null, ex.Message, Newer: ex is NewerCourseException);
         }
     }
 

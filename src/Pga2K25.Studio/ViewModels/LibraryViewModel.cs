@@ -202,9 +202,11 @@ public partial class CourseCardViewModel : ObservableObject
     {
         CourseKind.InProgress => Brush.Parse("#1E4A70"), CourseKind.Blank => Brush.Parse("#56605A"), _ => Brush.Parse("#1F4D30"),
     };
-    public string Meta => Entry.Error is not null ? "Could not read this file"
-        : Entry.Holes == 0 ? "Blank plot · no holes yet"
-        : $"{Entry.Holes} holes · par {Entry.Par} · {Entry.Yards:N0} yds";
+    public string Meta => MetaOf(Entry);
+    public static string MetaOf(CourseEntry entry) => entry.Newer ? "Saved by a newer version of the game"
+        : entry.Error is not null ? "Could not read this file"
+        : entry.Holes == 0 ? "Blank plot · no holes yet"
+        : $"{entry.Holes} holes · par {entry.Par} · {entry.Yards:N0} yds";
     public string Saved => Entry.Saved.ToString("d MMM");
     public IReadOnlyList<string> Built { get; }
     public bool HasNote => Entry.Error is not null;
