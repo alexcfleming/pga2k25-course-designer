@@ -33,6 +33,28 @@ public class CourseFormatTests
         Assert.Equal("-Infinity", y.GetValue<string>());
     }
 
+    /// <summary>A newer game's file can keep every 2K25 marker, so the save version has to be looked at too.</summary>
+    [Theory]
+    [InlineData(CourseModel.NewestKnownSchema, GameVersion.PGA2K25)]
+    [InlineData(CourseModel.NewestKnownSchema + 1, GameVersion.Unknown)]
+    public void DetectVersion_KnowsOnlySaveVersionsStudioHasRead(int schema, GameVersion expected)
+    {
+        var desc = (System.Text.Json.Nodes.JsonObject)CourseFile.Load(Path.Combine(TestPaths.RepoRoot, "samples", "fixtures", "clean.course")).Description.DeepClone();
+        desc["version"] = schema;
+
+        Assert.Equal(expected, CourseModel.DetectVersion(desc));
+    }
+
+    [Fact]
+    public void ReadModel_RefusesANewerSaveThatKeepsThe2K25Markers()
+    {
+        var desc = (System.Text.Json.Nodes.JsonObject)CourseFile.Load(Path.Combine(TestPaths.RepoRoot, "samples", "fixtures", "clean.course")).Description.DeepClone();
+        desc["version"] = CourseModel.NewestKnownSchema + 1;
+        desc.Remove("placedObjects4");   // what a renamed list looks like: it used to read as a course with no trees
+
+        Assert.Throws<NotSupportedException>(() => CourseModel.From(desc));
+    }
+
     [Trait("Speed", "Slow")]
     [Theory]
     [MemberData(nameof(SampleCourses))]

@@ -554,8 +554,13 @@ public sealed class CourseModel
 
     public Atmosphere? Atmosphere { get; init; }
 
+    /// <summary>The newest save version (<c>version</c> in the description) this reader has been checked against.</summary>
+    public const int NewestKnownSchema = 49;
+
     public static GameVersion DetectVersion(JsonObject desc)
     {
+        // A newer game or patch may keep these markers while moving other lists, which would read as missing trees or surfaces.
+        if (Num(desc["version"]) > NewestKnownSchema) return GameVersion.Unknown;
         if (desc.ContainsKey("useV43AltSurfaceSplineScale") && desc.ContainsKey("holes3")) return GameVersion.PGA2K25;
         if (desc.ContainsKey("useV30Rough") && desc.ContainsKey("holes2")) return GameVersion.PGA2K23;
         if (desc.ContainsKey("useV19DetailPlacement") && desc.ContainsKey("holes")) return GameVersion.PGA2K21;
