@@ -15,6 +15,11 @@ public readonly record struct Vec2(double X, double Z)
     public static double Distance(Vec2 a, Vec2 b) => (a - b).Length;
 }
 
+/// <summary>The course was saved by a newer game version than this reader has been checked against.</summary>
+public sealed class NewerCourseException() : NotSupportedException(
+    "This version of Studio can't read it yet, so it stays closed rather than show you the wrong thing. "
+    + "Your course file hasn't been changed. Look for a newer Studio.");
+
 public enum GameVersion { Unknown = -1, PGA2K21 = 19, PGA2K23 = 23, PGA2K25 = 25 }
 
 /// <param name="Route">Waypoints: [0] route start (usually, not always, the back tee), [^1] green anchor. A waypoint on top of
@@ -554,8 +559,15 @@ public sealed class CourseModel
 
     public Atmosphere? Atmosphere { get; init; }
 
+    /// <summary>The newest save version (<c>version</c> in the description) this reader has been checked against.</summary>
+    public const int NewestKnownSchema = 49;
+
+    static bool IsNewer(JsonObject desc) => Num(desc["version"]) > NewestKnownSchema;
+
     public static GameVersion DetectVersion(JsonObject desc)
     {
+        // A newer game or patch may keep these markers while moving other lists, which would read as missing trees or surfaces.
+        if (IsNewer(desc)) return GameVersion.Unknown;
         if (desc.ContainsKey("useV43AltSurfaceSplineScale") && desc.ContainsKey("holes3")) return GameVersion.PGA2K25;
         if (desc.ContainsKey("useV30Rough") && desc.ContainsKey("holes2")) return GameVersion.PGA2K23;
         if (desc.ContainsKey("useV19DetailPlacement") && desc.ContainsKey("holes")) return GameVersion.PGA2K21;
@@ -565,6 +577,7 @@ public sealed class CourseModel
     /// <param name="plants">The plant list to read trees and bushes by; the shipped one when left out.</param>
     public static CourseModel From(JsonObject desc, PlantBook? plants = null)
     {
+        if (IsNewer(desc)) throw new NewerCourseException();
         var version = DetectVersion(desc);
         if (version != GameVersion.PGA2K25)
             throw new NotSupportedException($"Only native PGA 2K25 courses are supported (detected {version}).");

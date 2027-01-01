@@ -69,7 +69,7 @@ The game generation can be told from marker keys in `CourseDescription`:
 | `useV19DetailPlacement` **and** `holes` present | `19` | PGA 2K21 |
 | otherwise | `-1` | unsupported |
 
-Separately, `CourseDescription.version` is the designer save-schema number (`49` in every sample) and `CourseMetadata.courseVersion` mirrors it.
+Separately, `CourseDescription.version` is the designer save-schema number (`49` in every sample) and `CourseMetadata.courseVersion` mirrors it. A file with a save version above the newest one checked (`CourseModel.NewestKnownSchema`) is reported as unsupported whatever its markers say, because a newer game can keep the markers and move other lists. Raise the constant only after checking real files of the new version.
 
 **Spline coordinate axis differs by generation**: for 2K25 (`25`) spline points use `x`/`z`; older generations stored the second planar coordinate in `y`.
 
