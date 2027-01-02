@@ -8,7 +8,7 @@ Reads your .course files and makes printable products from them:
     (PNG and PDF)
   - Hole sheets: a terrain sketch sheet per hole (PNG and PDF)
   - Greens book: slope and fall of every green, and each green in 3D
-  - Yardage book, scorecard maps (twenty-nine styles) and course cards
+  - Yardage book, scorecard maps (thirty styles) and course cards
     (including a Wind Card when the course has a wind rose)
   - Hole illustrations: a plate per hole in watercolour (after the hole
     plates of Jim Ryan, illustrated by Tyler J. Rae), Coore & Crenshaw

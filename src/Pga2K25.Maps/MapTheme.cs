@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Pga2K25.Maps;
 
-public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood, SitePlan, CooreCrenshaw, SanIsidro, HomeCoursePrints, HollandPrint, Aerial, CompassPlaque, FairwayFrame }
+public enum MapThemeKind { Vintage, Modern, Illustrated, PlanSheet, ModernIllustrated, RoutingPlan, CoursePortrait, TravisSketch, MacKenzieSketch, HanseDesign, GrassingPlan, CuttenMap, Thompson, Night, Gallery, Record, ClubMap, Print1974, FieldGuide, ArtisanPlan, OcmStyle, HurdzanStyle, StrantzStyle, LayeredWood, SitePlan, CooreCrenshaw, SanIsidro, HomeCoursePrints, HollandPrint, Aerial, CompassPlaque, FairwayFrame, HodgeMap }
 
 /// <summary>Colours, strokes and type for a scorecard map style.</summary>
 public sealed record MapTheme
@@ -227,6 +227,12 @@ public sealed record MapTheme
     /// </summary>
     public static MapTheme FairwayFrame { get; } = Vintage with { Kind = MapThemeKind.FairwayFrame, Name = "FairwayFrame" };
 
+    /// <summary>
+    /// Hodge Map: a Victorian engraved plan with a title scroll, named greens and the distances set as a paragraph, after the
+    /// 1875 map of St Andrews Links, drawn by its own <see cref="HodgeMapRenderer"/>. This entry only names it for the style ticks.
+    /// </summary>
+    public static MapTheme HodgeMap { get; } = Vintage with { Kind = MapThemeKind.HodgeMap, Name = "Hodge Map" };
+
     /// <summary>Vintage with the land drawn like an old engraved map: hachured hills, trees, bushes and the sea.</summary>
     public static MapTheme Illustrated { get; } = Vintage with { Kind = MapThemeKind.Illustrated, Name = "Illustrated", Landscape = true };
 
@@ -383,6 +389,7 @@ public sealed record MapTheme
         MapThemeKind.Aerial => Aerial,
         MapThemeKind.CompassPlaque => CompassPlaque,
         MapThemeKind.FairwayFrame => FairwayFrame,
+        MapThemeKind.HodgeMap => HodgeMap,
         MapThemeKind.ModernIllustrated => ModernIllustrated,
         MapThemeKind.Illustrated => Illustrated,
         MapThemeKind.PlanSheet => PlanSheet,

@@ -56,6 +56,7 @@ sealed class ScorecardSheet : IDisposable
         MapThemeKind.Aerial => Aerial(new(course, layers, options), scale),
         MapThemeKind.CompassPlaque => CompassPlaque(new(course, layers, options), scale),
         MapThemeKind.FairwayFrame => FairwayFrame(new(course, layers, options), scale),
+        MapThemeKind.HodgeMap => HodgeMap(new(course, layers, options), scale),
         MapThemeKind.OcmStyle => OcmStyle(new(course, layers, options), scale),
         MapThemeKind.HurdzanStyle => HurdzanStyle(new(course, layers, options), scale),
         MapThemeKind.Print1974 => Print1974(new(course, layers, options), scale),
@@ -206,6 +207,14 @@ sealed class ScorecardSheet : IDisposable
         DrawPdf = c => r.Draw(c, scale, jpegArt: true),
         Draw = c => r.Draw(c, scale),
         Summary = $"FairwayFrame: rotated {r.Projection.RotationDegrees:0}°{(r.HasSea ? ", with the sea" : "")}",
+    };
+
+    static ScorecardSheet HodgeMap(HodgeMapRenderer r, float scale) => new()
+    {
+        Renderer = r, Page = r.Page, Scale = scale, PdfTitle = "Hodge Map", PdfRasterDpi = 300,
+        DrawPdf = c => r.Draw(c, scale, jpegArt: true),
+        Draw = c => r.Draw(c, scale),
+        Summary = $"Hodge Map: rotated {r.Projection.RotationDegrees:0}°{(r.HasSea ? ", with the sea" : "")}",
     };
 
     /// <summary>17 × 11 in landscape, with a vector PDF.</summary>

@@ -8,7 +8,7 @@ dotnet run --project src/Pga2K25.Cli -- scorecard "path/to/course.course" -o out
 
 Options:
 
-- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|holland|aerial|plaque|fairwayframe|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
+- `--theme vintage|modern|illustrated|plansheet|modernillustrated|routingplan|portrait|travis|mackenzie|hanse|rgd2|cutten|thompson|night|gallery|record|club|1974|fieldguide|artisan|ocm|hurdzan|strantz|wood|rgd3|coore|sanisidro|homecourseprints|holland|aerial|plaque|fairwayframe|hodgemap|both|all`, or a comma list such as `vintage,routing-plan` (default `all`; `both` is Vintage and Modern)
 - `--landscape` / `--portrait` (default: landscape, unless portrait draws the course at least 15% larger)
 - `--north-up`: disable auto-rotation
 - `--waste`: draw stippled waste areas (off by default; on desert courses everything off the fairway is waste)
@@ -480,6 +480,22 @@ The course on warm parchment, its dunes softly shaded and fading into bare paper
 - **Scorecard:** par, the longest tees, the shortest tees when there is more than one set, and the handicap (HCP), which comes from [Course difficulty](studio.md), not from the course file. The first build of a save plays every hole for it, which takes several minutes; later builds reuse the result. If it can't be worked out, the line is left off.
 - **Lettering:** Lora (`fonts/lora`) for the name and credits, Inter (`fonts/homeprint`) for the rest. The compass takes the corner of the map with the most room.
 - **Left off:** the club logo, a scale, the wind rose, course rating and slope.
+
+## Hodge Map
+
+A Victorian engraved plan: the course on old buff paper, its greens named, with a title scroll and the distances set out as a paragraph (`MapThemeKind.HodgeMap`, `HodgeMapRenderer.cs` and its `Places`, `Sheet` and `Scroll` parts, CLI `--theme hodgemap`). Every page prints "After the Hodge Map of St Andrews Links, W. & A. K. Johnston, Edinburgh, 1875". Everything is drawn from the course file; none of the original artwork is used.
+
+- **Page:** 18 × 27 in, always upright. PNG at 300 dpi (5400 × 8100 px, about 40 MB). The PDF carries the paper as a JPEG with every line and letter as vectors, about 5 MB. The scroll and the table each take a clear corner, and the map turns to draw the course as large as it can beside them, with north never more than a quarter turn from up; `--north-up` stops it turning. `--landscape`, `--portrait` and `--waste` have no effect.
+- **Golfing ground:** a paler patch round everything mown near play, inside a wandering dotted edge. Fairways are a faint green with no outline. Practice greens are left off.
+- **Lines of play:** from an open ring at the back tee to a dot at the green, dashed for the first nine and dotted after that.
+- **Bunkers:** ochre, hatched on the upper left lip. The smallest are drawn as one round dot, so they still show.
+- **Hillocks:** up to 46 of the rises near play that stand highest above the ground around them (at least 1.5 m), in dotted outline. Any that would run off the map or under the lettering is left out.
+- **Names:** each hole's name by its green and its number by its back tee. Names come from the Holes card; a hole with none is called "Third Hole" and so on, as the original calls some of its own. Names move to the clearest spot near their own green, but on a tight course they can cross a line or a bunker.
+- **Table:** par and yards from the longest tees, going out, coming home and all together, in miles and yards.
+- **Scroll:** the course's name, then "Laid out by" with the designer credit and the place from the Place card; blank with neither.
+- **Also shown:** sea with its coastline, ponds and creeks, paths and roads (unless paths are turned off), single trees within about 95 m of the golfing ground, the clubhouse when Studio can tell which building it is, shelters, a compass and a scale of yards. A tree under a name is left out.
+- **Lettering:** Old Standard (`fonts/sketches`), with Manufacturing Consent and Bowlby One SC (`fonts/hodge`) on the scroll.
+- **Left off:** bushes, the club logo, the wind rose, and the names of bunkers, which the original is known for but the course file doesn't hold.
 
 ## Illustrated landscape
 
