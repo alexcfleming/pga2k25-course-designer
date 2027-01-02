@@ -42,8 +42,8 @@ public class HoleIllustrationTests
         var names = Products.All.Select(p => p.Name).ToList();
         Assert.Equal(names.IndexOf("Yardage book") + 1, names.IndexOf("Hole illustrations"));
         var p = Products.All.Single(x => x.Name == "Hole illustrations");
-        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png", "{0} - Hole Illustrations (Stone Eagle)/*.png", "{0} - Hole Illustrations (Shackelford)/*.png"], p.Pages);
-        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf", "{0} - Hole Illustrations (Trent Jones).pdf", "{0} - Hole Illustrations (Stone Eagle).pdf", "{0} - Hole Illustrations (Shackelford).pdf"], p.Pdfs);
+        Assert.Equal(["{0} - Hole Illustrations/*.png", "{0} - Hole Illustrations (Coore & Crenshaw)/*.png", "{0} - Hole Illustrations (Fried Egg)/*.png", "{0} - Hole Illustrations (Charcoal)/*.png", "{0} - Hole Illustrations (Engraved)/*.png", "{0} - Hole Illustrations (Raynor)/*.png", "{0} - Hole Illustrations (Field Guide)/*.png", "{0} - Hole Illustrations (Oblique)/*.png", "{0} - Hole Illustrations (Trent Jones)/*.png", "{0} - Hole Illustrations (Stone Eagle)/*.png", "{0} - Hole Illustrations (Shackelford)/*.png", "{0} - Hole Illustrations (Hazards Book)/*.png"], p.Pages);
+        Assert.Equal(["{0} - Hole Illustrations.pdf", "{0} - Hole Illustrations (Coore & Crenshaw).pdf", "{0} - Hole Illustrations (Fried Egg).pdf", "{0} - Hole Illustrations (Charcoal).pdf", "{0} - Hole Illustrations (Engraved).pdf", "{0} - Hole Illustrations (Raynor).pdf", "{0} - Hole Illustrations (Field Guide).pdf", "{0} - Hole Illustrations (Oblique).pdf", "{0} - Hole Illustrations (Trent Jones).pdf", "{0} - Hole Illustrations (Stone Eagle).pdf", "{0} - Hole Illustrations (Shackelford).pdf", "{0} - Hole Illustrations (Hazards Book).pdf"], p.Pdfs);
     }
 
     [Trait("Speed", "Slow")]
@@ -190,6 +190,9 @@ public class HoleIllustrationTests
         var sh = new IllustrationOptions { Look = IllustrationLook.Shackelford };
         Assert.Equal(("Hole Illustrations (Shackelford)", "Hole_05 (Shackelford)"), (sh.ProductName, sh.PngName(5)));
         Assert.Equal("Style inspired by Geoff Shackelford's Grounds for Golf, illustrated by Gil Hanse", ShackelfordPlateRenderer.StyleCredit);
+        var hb = new IllustrationOptions { Look = IllustrationLook.HazardsBook };
+        Assert.Equal(("Hole Illustrations (Hazards Book)", "Hole_05 (Hazards Book)"), (hb.ProductName, hb.PngName(5)));
+        Assert.Equal("Inspired by the drawings in Bunkers, Pits & Other Hazards, by Forrest Richardson and Mark Fine", HazardsBookPlateRenderer.StyleCredit);
     }
 
     sealed class LogLines : IProgress<string>
@@ -231,6 +234,7 @@ public class HoleIllustrationTests
         [InlineData(IllustrationLook.TrentJones)]
         [InlineData(IllustrationLook.StoneEagle)]
         [InlineData(IllustrationLook.Shackelford)]
+        [InlineData(IllustrationLook.HazardsBook)]
         public void Green_CoversTheFairwayOutlineUnderIt(IllustrationLook look)
         {
             var a = Analyses[7].Value;
@@ -246,6 +250,7 @@ public class HoleIllustrationTests
                 IllustrationLook.TrentJones => new TrentJonesPlateRenderer(Options with { Look = look }),
                 IllustrationLook.StoneEagle => new StoneEaglePlateRenderer(Options with { Look = look }),
                 IllustrationLook.Shackelford => new ShackelfordPlateRenderer(Options with { Look = look }),
+                IllustrationLook.HazardsBook => new HazardsBookPlateRenderer(Options with { Look = look }),
                 _ => new HoleIllustrationRenderer(Options),
             };
             using var plate = r.Render(a);
@@ -825,7 +830,7 @@ public class HoleIllustrationTests
 
     /// <summary>
     /// Every look draws the hole the right way round: a point on the player's right lands right of the line on the
-    /// Raynor, Field Guide, Trent Jones and Stone Eagle plates, as on the watercolour plate (5.5.0 Raynor plates were mirrored).
+    /// Raynor, Field Guide, Trent Jones, Stone Eagle, Shackelford and Hazards Book plates, as on the watercolour plate (5.5.0 Raynor plates were mirrored).
     /// </summary>
     [Trait("Speed", "Slow")]
     [Fact]
@@ -843,7 +848,8 @@ public class HoleIllustrationTests
         using var jones = new TrentJonesPlateRenderer(Options with { Look = IllustrationLook.TrentJones });
         using var eagle = new StoneEaglePlateRenderer(Options with { Look = IllustrationLook.StoneEagle });
         using var sheet = new ShackelfordPlateRenderer(Options with { Look = IllustrationLook.Shackelford });
-        foreach (IPlateRenderer r in new IPlateRenderer[] { raynor, guide, jones, eagle, sheet })
+        using var pen = new HazardsBookPlateRenderer(Options with { Look = IllustrationLook.HazardsBook });
+        foreach (IPlateRenderer r in new IPlateRenderer[] { raynor, guide, jones, eagle, sheet, pen })
         {
             using var plate = r.Render(a);
             Assert.True(plate.Projection.Page(mid + right).X > plate.Projection.Page(mid).X, $"{r.GetType().Name} draws the hole mirrored");
@@ -1303,10 +1309,10 @@ public class HoleIllustrationTests
             Assert.True(rough.R > turf.R + 12, $"rough {rough}, fairway {turf}");
         }
 
-        static HoleAnalysis With(HoleAnalysis a, IReadOnlyList<List<Vec2>> fairways, IReadOnlyList<List<Vec2>> rough) => new()
+        internal static HoleAnalysis With(HoleAnalysis a, IReadOnlyList<List<Vec2>> fairways, IReadOnlyList<List<Vec2>> rough, IReadOnlyList<List<Vec2>>? bunkers = null) => new()
         {
             Hole = a.Hole, Route = a.Route, BackTee = a.BackTee, Green = a.Green, Forward = a.Forward, RotationDegrees = a.RotationDegrees, Window = a.Window, TeeSets = a.TeeSets,
-            Fairways = fairways, Rough = rough, Greens = a.Greens, GreenOutline = a.GreenOutline, Bunkers = a.Bunkers, Water = a.Water, WaterBodies = a.WaterBodies, Paths = a.Paths,
+            Fairways = fairways, Rough = rough, Greens = a.Greens, GreenOutline = a.GreenOutline, Bunkers = bunkers ?? a.Bunkers, Water = a.Water, WaterBodies = a.WaterBodies, Paths = a.Paths,
             Scrub = a.Scrub, Trees = a.Trees, Rocks = a.Rocks, Vegetation = a.Vegetation, Outcrops = a.Outcrops, Field = a.Field, GreenHeightMetres = a.GreenHeightMetres,
             InPlay = a.InPlay, Foreign = a.Foreign, AimPoints = a.AimPoints, BunkerLabels = a.BunkerLabels, Diagnostics = a.Diagnostics, Widths = a.Widths, Spots = a.Spots,
             GreenDepthYards = a.GreenDepthYards, GreenFrontYards = a.GreenFrontYards, GreenBackYards = a.GreenBackYards,
@@ -1347,6 +1353,149 @@ public class HoleIllustrationTests
                 Assert.EndsWith("Hole Illustrations (Stone Eagle).pdf", result.PdfPath);
                 var png = Assert.Single(result.PngPaths);
                 Assert.EndsWith("Hole_05 (Stone Eagle).png", png);
+                using (var img = SKBitmap.Decode(png)) Assert.Equal((2550, 3300), (img.Width, img.Height));
+                Assert.InRange(new FileInfo(result.PdfPath!).Length, 100_000, 8_000_000);
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
+    }
+
+    // ───────── Hazards Book ─────────
+
+    /// <summary>Its own class so it runs beside the rest of the class (see docs/testing.md).</summary>
+    [Trait("Area", "Products")]
+    public class HazardsBook
+    {
+        static readonly IllustrationOptions Pen = Options with { Look = IllustrationLook.HazardsBook };
+
+        static HoleAnalysis Feature(int hole)
+        {
+            var course = CourseFile.Load(Path.Combine(TestPaths.SamplesDir, "..", "fixtures", "features.course")).ReadModel();
+            return HoleIllustrationBuilder.Analyze(course, CourseLayers.From(course), course.Holes.Single(h => h.Number == hole), Pen, HoleIllustrationBuilder.YardageFor(Pen, new CourseHoles()));
+        }
+
+        /// <summary>The share of the art that is ink, over the pixels under the given world points and 2 px either side.</summary>
+        static double Inked(Plate plate, IEnumerable<Vec2> points)
+        {
+            int on = 0, n = 0;
+            foreach (var p in points.Select(plate.Projection.Pixel))
+                for (int dy = -2; dy <= 2; dy++)
+                    for (int dx = -2; dx <= 2; dx++)
+                    {
+                        int x = (int)p.X + dx, y = (int)p.Y + dy;
+                        if (x < 0 || y < 0 || x >= plate.Art.Width || y >= plate.Art.Height) continue;
+                        n++; if (plate.Darkness(x, y) > 0.5f) on++;
+                    }
+            Assert.True(n > 500, $"only {n} pixels");
+            return (double)on / n;
+        }
+
+        /// <summary>A straight hole with a 30-yard fairway: points so far up it and so far to each side, in yards.</summary>
+        static (HoleAnalysis Hole, Func<double, double, Vec2> At, double Length) Straight(params (double U0, double U1, double V0, double V1)[] bunkers)
+        {
+            var a = Feature(1);
+            var up = (a.Green - a.BackTee).Normalized(); var right = new Vec2(up.Z, -up.X);
+            Vec2 At(double u, double v) => a.BackTee + right * (u * HoleAnalysis.Yard) + up * (v * HoleAnalysis.Yard);
+            double length = Vec2.Distance(a.BackTee, a.Green) / HoleAnalysis.Yard;
+            List<Vec2> Box(double u0, double u1, double v0, double v1) => [At(u0, v0), At(u1, v0), At(u1, v1), At(u0, v1)];
+            return (StoneEagle.With(a, [Box(-15, 15, 90, length - 30)], [], bunkers.Select(b => Box(b.U0, b.U1, b.V0, b.V1)).ToList()), At, length);
+        }
+
+        /// <summary>The rough is stippled, thickest by the mown grass; the fairway is bare paper; two drawings are the same.</summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Plate_IsStippledRoughRoundABareFairway_SameTwice()
+        {
+            var (a, at, length) = Straight();
+            using var r = new HazardsBookPlateRenderer(Pen);
+            using var plate = r.Render(a);
+            IEnumerable<Vec2> Band(double near, double far) =>
+                from v in Enumerable.Range(100, (int)length - 150) from u in new[] { near, (near + far) / 2, far } from side in new[] { -1, 1 } select at(u * side, v);
+            double fairway = Inked(plate, Band(6, 11)), edge = Inked(plate, Band(17, 24)), far = Inked(plate, Band(50, 60));
+            Assert.Equal(0, fairway);
+            Assert.True(edge > 0.05 && edge > far * 2, $"stipple {edge:0.000} by the fairway, {far:0.000} far out");
+            Assert.True(plate.Green.Y < plate.BackTee.Y && plate.Green.Y > HazardsBookPlateRenderer.Frame.Top && plate.BackTee.Y < HazardsBookPlateRenderer.ArtBottom, "the hole runs up the frame");
+            using var again = r.Render(a);
+            Assert.True(SamePixels(plate.Art, again.Art), "two Hazards Book renders of one hole differ");
+        }
+
+        /// <summary>The biggest bunker in play gets the distances: to reach it from the back tee, its depth, and on to the green.</summary>
+        [Fact]
+        public void Measures_TheBiggestBunkerInPlay()
+        {
+            var (a, _, _) = Straight((-5, 5, 110, 118), (-10, 12, 150, 185), (200, 260, 150, 230));   // the last is another part of the ground
+            var m = HazardsBookSheet.Measure(a)!;
+            Assert.False(m.IsGreen);
+            Assert.Equal((150, 35), (m.FromTee, m.Depth));
+            double front = a.Greens.Where(g => Geometry.Contains(g, a.Green)).SelectMany(g => g).Min(p => Vec2.Distance(p, a.BackTee)) / HoleAnalysis.Yard;
+            Assert.InRange(m.ToGreen!.Value, front - 185 - 4, front - 185 + 4);
+        }
+
+        /// <summary>With no bunker in the way of a par 4 or 5 there is nothing to measure; a par 3 measures its green, edge to edge.</summary>
+        [Fact]
+        public void Measures_TheGreenOnlyOnAPar3()
+        {
+            Assert.Null(HazardsBookSheet.Measure(Straight().Hole));
+            var par3 = Analyses[5].Value;
+            var m = HazardsBookSheet.Measure(par3)!;
+            Assert.True(m.IsGreen);
+            Assert.Null(m.ToGreen);
+            Assert.Equal(par3.GreenOutline!.Min(p => Vec2.Distance(p, par3.BackTee)) / HoleAnalysis.Yard, m.FromTee, 1.0);
+            var up = (par3.Green - par3.BackTee).Normalized();
+            var along = par3.GreenOutline!.Select(p => (p - par3.BackTee).X * up.X + (p - par3.BackTee).Z * up.Z).ToList();
+            Assert.Equal((along.Max() - along.Min()) / HoleAnalysis.Yard, m.Depth, 1.0);
+        }
+
+        /// <summary>What is lettered stays inside the frame, clear of the other words, and off the fairway and green.</summary>
+        [Trait("Speed", "Slow")]
+        [Theory]
+        [InlineData(1)]
+        [InlineData(5)]
+        [InlineData(7)]
+        public void Words_StayClear(int hole)
+        {
+            var a = Analyses[hole].Value;
+            using var r = new HazardsBookPlateRenderer(Pen);
+            using var plate = r.Render(a);
+            var words = ((HazardsBookLayout)plate.Projection).Words;
+            Assert.NotEmpty(words);
+            for (int i = 0; i < words.Count; i++)
+            {
+                Assert.True(HazardsBookPlateRenderer.Frame.Contains(words[i].Box), $"{words[i].Text} leaves the frame");
+                for (int j = i + 1; j < words.Count; j++) Assert.False(words[i].Box.IntersectsWith(words[j].Box), $"{words[i].Text} runs into {words[j].Text}");
+                foreach (var turf in a.Fairways.Concat(a.Greens).Where(f => !a.Foreign.Contains(f)))
+                    Assert.DoesNotContain(turf, p => words[i].Box.Contains(plate.Projection.Page(p)));
+            }
+        }
+
+        /// <summary>Water is broken level lines inside an inked shore.</summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Water_IsRuledWithBrokenLines()
+        {
+            var a = Feature(2);
+            using var r = new HazardsBookPlateRenderer(Pen);
+            using var plate = r.Render(a);
+            var pond = Assert.Single(a.WaterBodies)[0];
+            var inside = new List<Vec2>();
+            for (double x = pond.Min(p => p.X); x <= pond.Max(p => p.X); x += 0.5)
+                for (double z = pond.Min(p => p.Z); z <= pond.Max(p => p.Z); z += 0.5)
+                    if (Geometry.Contains(pond, new Vec2(x, z)) && Geometry.DistanceToEdge(pond, new Vec2(x, z)) > 2) inside.Add(new Vec2(x, z));
+            Assert.InRange(Inked(plate, inside), 0.04, 0.4);
+            Assert.True(Inked(plate, pond) > 0.3, "the shore is inked");
+        }
+
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void Build_WritesItsOwnFiles()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), $"illustrations-hazardsbook-{Guid.NewGuid():N}");
+            try
+            {
+                var result = HoleIllustrationBuilder.Build(CassimboPath, dir, Pen, new IllustrationOutputs { Pdf = true, Pngs = true }, [5]);
+                Assert.EndsWith("Hole Illustrations (Hazards Book).pdf", result.PdfPath);
+                var png = Assert.Single(result.PngPaths);
+                Assert.EndsWith("Hole_05 (Hazards Book).png", png);
                 using (var img = SKBitmap.Decode(png)) Assert.Equal((2550, 3300), (img.Width, img.Height));
                 Assert.InRange(new FileInfo(result.PdfPath!).Length, 100_000, 8_000_000);
             }

@@ -30,6 +30,8 @@ public enum IllustrationLook
     StoneEagle,
     /// <summary>Graph paper: the hole inked on 10-yard squares, a contour plan of its green and its key points explained beside it; inspired by Geoff Shackelford's Grounds for Golf, illustrated by Gil Hanse.</summary>
     Shackelford,
+    /// <summary>Black pen on white inside a triple frame: stippled rough round bare fairway, rows of short strokes on banks, broken lines for water; inspired by the drawings in Bunkers, Pits &amp; Other Hazards, by Forrest Richardson and Mark Fine.</summary>
+    HazardsBook,
 }
 
 /// <summary>What the builder needs from a plate style.</summary>

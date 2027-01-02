@@ -64,7 +64,19 @@ public static class HoleIllustrationBuilder
             (behind, beyond) = (75, 90);
             aspect = Math.Max(300, spread + 220) / (length + beyond + behind);
         }
+        if (o.Look == IllustrationLook.HazardsBook)
+        {
+            // Sea and broken ground reach well out to the sides, as far as the page does on a long hole.
+            (behind, beyond) = (75, 90);
+            aspect = Math.Max(480, spread + 420) / (length + beyond + behind);
+        }
         yardage = yardage with { MetresBeyondGreen = beyond, MetresBehindTee = behind, WholeGreen = false };
+        if (o.Look == IllustrationLook.HazardsBook)
+        {
+            var coast = HoleAnalysis.Analyze(course, layers, hole, yardage, aspect, water);
+            coast.SeaLevelMetres = GreensBook.TerrainReplay.DetectSeaLevel(course);
+            return coast;
+        }
         if (o.Look != IllustrationLook.Shackelford) return HoleAnalysis.Analyze(course, layers, hole, yardage, aspect, water);
         // The Shackelford sheet draws the green's own contours, from the greens book's outline and heights.
         var a = HoleAnalysis.Analyze(course, layers, hole, yardage, aspect, water);
@@ -116,6 +128,7 @@ public static class HoleIllustrationBuilder
             IllustrationLook.TrentJones => new TrentJonesPlateRenderer(options, log),
             IllustrationLook.StoneEagle => new StoneEaglePlateRenderer(options, log),
             IllustrationLook.Shackelford => new ShackelfordPlateRenderer(options, log),
+            IllustrationLook.HazardsBook => new HazardsBookPlateRenderer(options, log),
             _ => new HoleIllustrationRenderer(options, log),
         };
         using var renderer = NewRenderer(log);   // draws the PDF, so its fonts go in once
