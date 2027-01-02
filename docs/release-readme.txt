@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 8.8.0
+COURSE DESIGNER STUDIO - release 8.9.0
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -253,6 +253,26 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 8.9.0
+- A new scorecard map style, Hodge Map (after the Hodge Map of St Andrews
+  Links, W. & A. K. Johnston, Edinburgh, 1875): your course as a Victorian
+  engraved plan on old buff paper. A title scroll, a fleur-de-lis compass
+  and a scale of yards, every hole named at its green and numbered at its
+  tee, and the par and yards set out as a table that adds up in miles and
+  yards. 18 x 27 in, PNG and PDF. That makes thirty scorecard map styles.
+- A new hole illustration style, Hazards Book (inspired by the drawings in
+  Bunkers, Pits & Other Hazards, by Forrest Richardson and Mark Fine): each
+  whole hole in black pen and stipple, with its distances. US Letter, PNG
+  and PDF. That makes twelve hole illustration styles.
+- The golf architect William Watson's plan symbols in two hole styles,
+  found from your course's own ground. Trent Jones marks mounds.
+  Shackelford marks grassy hollows with their depth, and swales in the plan
+  of the green. A page with none of them carries no symbols.
+Not checked yet: these changes have not been tried by hand on Windows or
+printed on paper, and Hodge Map has not been tried on a real course with
+ponds or creeks. Distances on Hazards Book pages are straight lines, so a
+figure can differ a little from the yardage book's.
 
 NEW IN 8.8.0
 - A new scorecard map style, FairwayFrame (inspired by FairwayFrame): your
