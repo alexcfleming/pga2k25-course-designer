@@ -1,4 +1,4 @@
-COURSE DESIGNER STUDIO - release 8.9.0
+COURSE DESIGNER STUDIO - release 8.9.1
 Analysis and print products for PGA TOUR 2K25 course designer files.
 By Alex C. Fleming
 
@@ -253,6 +253,16 @@ USING IT
   Building the course cards takes about a minute longer for it.
 - Printed terrain map: build it, open its PDF or its image from Tools >
   Map options.
+
+NEW IN 8.9.1
+- Greens that Studio drew far too steep: on a green levelled many times in
+  small patches, Studio could show a deep trench that isn't there. It now
+  draws such a green at the heights it was levelled to. Every page and
+  view that uses the ground's heights follows. Build a course's products
+  again to see the change.
+Worth knowing: this was found and fixed on one green. Across 12 courses no
+other green changed, and no height has been measured in the game for it
+yet. If a green still looks wrong, check it in the game.
 
 NEW IN 8.9.0
 - A new scorecard map style, Hodge Map (after the Hodge Map of St Andrews
