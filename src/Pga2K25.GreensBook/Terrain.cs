@@ -106,6 +106,17 @@ public sealed record TerrainModelOptions
     public double FlattenSampleMaxMetres { get; init; } = 1;
 
     /// <summary>
+    /// Where several flattens land on untouched ground near each other and agree that the replay is out by about the same
+    /// amount, move the whole area by that amount before they land (part of <see cref="FlattenSamples"/>). The big
+    /// sculpting brushes can leave the ground metres too low or high; each small flatten then only repairs its own patch
+    /// and leaves a false trench between the strokes. Pilolcura green 7: six first strokes within 75 m, all 8.7 to 15.2 ft
+    /// above the replay, and a green with 12.7 ft of fall that the designer confirmed is fairly level in game
+    /// (2027-01-02); with the lift it has 1.4 ft, and the drop behind it stays. No measured height backs the amount itself:
+    /// it is the strokes' own median. Courses whose ground already agrees with the game never meet the conditions.
+    /// </summary>
+    public bool AreaLifts { get; init; } = true;
+
+    /// <summary>
     /// Cut the bunkers below their edges by the designer's bunker depth sliders (<see cref="BunkerCut"/>). Off by
     /// default: the game's distance markers read the ground without the cut, so everything checked against them
     /// keeps the plain replay, and the cut's shape is a judgement, not a measurement.
@@ -183,11 +194,12 @@ public static class TerrainReplay
         int h = (int)Math.Ceiling((max.Z - min.Z + 2 * margin) / cell);
         var field = new Heightfield(origin, cell, w, h);
         var (hard, soft) = Hardness(options);
-        var shifts = options.FlattenSamples ? FlattenShifts(course, options) : null;
+        var replay = options.FlattenSamples ? Prepared(course, options) : null;
+        var shifts = replay?.Shifts;
 
         // The brushes that reach this window, in file order, each with the cells it can touch.
         var brushes = new List<Brush>();
-        var stamps = course.HeightStamps;
+        var stamps = replay?.Stamps ?? course.HeightStamps;
         for (int i = 0; i < stamps.Count; i++)
         {
             var s = stamps[i];
@@ -409,7 +421,22 @@ public static class TerrainReplay
             || p.Z + far < f.Origin.Z || p.Z - far > f.Origin.Z + f.Height * f.Cell;
     }
 
-    static readonly ConditionalWeakTable<CourseModel, ConcurrentDictionary<TerrainModelOptions, Lazy<double[]>>> ShiftCache = new();
+    static readonly ConditionalWeakTable<CourseModel, ConcurrentDictionary<TerrainModelOptions, Lazy<PreparedStamps>>> PreparedCache = new();
+
+    /// <summary>The stamps to replay, any area lifts among them, and each one's shift.</summary>
+    sealed record PreparedStamps(IReadOnlyList<HeightStamp> Stamps, double[] Shifts);
+
+    /// <summary>The index of a stamp that isn't in the file: an area lift.</summary>
+    const int LiftIndex = -1;
+
+    static PreparedStamps Prepared(CourseModel course, TerrainModelOptions options) =>
+        // Only the settings that change the replay matter; the window and cell don't.
+        PreparedCache.GetOrCreateValue(course)
+            .GetOrAdd(options with { CellMetres = 0, BlurSigmaMetres = 0, BunkerDepths = false }, key => new Lazy<PreparedStamps>(() =>
+            {
+                var stamps = key.AreaLifts ? WithAreaLifts(course.HeightStamps, key) : course.HeightStamps;
+                return new PreparedStamps(stamps, ComputeShifts(stamps, key));
+            })).Value;
 
     /// <summary>
     /// For each stamp (by its place in <c>height[]</c>), how far to shift the ground around it before it lands:
@@ -417,23 +444,107 @@ public static class TerrainReplay
     /// course along the whole replay at the stamp centres alone, so every window agrees, whatever it covers.
     /// The gaps ignore the final blur, which only softens.
     /// </summary>
-    public static double[] FlattenShifts(CourseModel course, TerrainModelOptions options) =>
-        // Only the settings that change the replay matter; the window and cell don't.
-        ShiftCache.GetOrCreateValue(course)
-            .GetOrAdd(options with { CellMetres = 0, BlurSigmaMetres = 0, BunkerDepths = false }, key => new Lazy<double[]>(() => ComputeShifts(course, key))).Value;
+    public static double[] FlattenShifts(CourseModel course, TerrainModelOptions options)
+    {
+        var (stamps, shifts) = Prepared(course, options);
+        return stamps.Count == course.HeightStamps.Count ? shifts : [.. shifts.Where((_, i) => stamps[i].Index != LiftIndex)];
+    }
+
+    // What makes an area (TerrainModelOptions.AreaLifts). First strokes: flattens under 30 m with no earlier finishing
+    // flatten (under 100 m) over their centre. An area: four or more within 75 m, every one on the same side of the replay,
+    // the middle one over 1 m out and the rest within half of it. Bigger brushes are sculpting, not finishing.
+    const double FirstStrokeMaxScale = 30, SculptingScale = 100, AreaRadius = 75, AreaMinGap = 1, AreaAgreement = 0.5, AreaMargin = 20;
+    const int AreaMinStrokes = 4;
+
+    /// <summary>
+    /// The stamps with a raise added for each area whose first flattens agree the replay is out
+    /// (<see cref="TerrainModelOptions.AreaLifts"/>): flat over the strokes and a margin, then fading out. It goes in right after
+    /// the last sculpting brush over the area, so heights set there by any later flatten still hold.
+    /// </summary>
+    static IReadOnlyList<HeightStamp> WithAreaLifts(IReadOnlyList<HeightStamp> stamps, TerrainModelOptions options)
+    {
+        var first = FirstStrokes(stamps);
+        if (first.Count < AreaMinStrokes) return stamps;
+        var (hard, soft) = Hardness(options);
+        // Most courses have few first strokes near enough together: only those are worth replaying to.
+        var near = first.ToDictionary(i => i, i => first.Where(j => Vec2.Distance(stamps[i].Position, stamps[j].Position) <= AreaRadius).ToList());
+        var gaps = near.Where(n => n.Value.Count >= AreaMinStrokes).SelectMany(n => n.Value).Distinct().AsParallel()
+            .ToDictionary(i => i, i => stamps[i].Value - GroundBefore(stamps, i, options, hard, soft));
+
+        var lifts = new List<(int At, HeightStamp Lift)>();
+        var used = new HashSet<int>();
+        foreach (var (_, area) in near.Where(n => n.Value.Count >= AreaMinStrokes).OrderByDescending(n => n.Value.Count).ThenBy(n => n.Key))
+        {
+            if (area.Any(used.Contains)) continue;
+            var sorted = area.Select(i => gaps[i]).Order().ToList();
+            double gap = (sorted[(sorted.Count - 1) / 2] + sorted[sorted.Count / 2]) / 2;
+            if (!(Math.Abs(gap) > AreaMinGap) || sorted.Any(g => Math.Abs(g - gap) > AreaAgreement * Math.Abs(gap))) continue;
+            used.UnionWith(area);
+
+            var centre = new Vec2(area.Average(i => stamps[i].Position.X), area.Average(i => stamps[i].Position.Z));
+            double flat = area.Max(i => Vec2.Distance(centre, stamps[i].Position)) + AreaMargin;
+            int at = area.Min();
+            while (at > 0 && !(stamps[at - 1].LongScale >= SculptingScale && Vec2.Distance(centre, stamps[at - 1].Position) < stamps[at - 1].LongScale * 1.5)) at--;
+            lifts.Add((at, new HeightStamp(LiftIndex, 1, BrushShape.HardRound, centre, flat / BrushShape.HardPlateau, 0, gap)));
+        }
+        if (lifts.Count == 0) return stamps;
+        var all = stamps.ToList();
+        foreach (var (at, lift) in lifts.OrderByDescending(l => l.At)) all.Insert(at, lift);
+        return all;
+    }
+
+    /// <summary>The finishing flattens (by place) that landed on ground no earlier finishing flatten had touched.</summary>
+    static List<int> FirstStrokes(IReadOnlyList<HeightStamp> stamps)
+    {
+        const double gridMetres = 32;
+        static int Square(double x) => (int)Math.Floor(x / gridMetres);
+        var grid = new Dictionary<(int, int), List<HeightStamp>>();
+        var first = new List<int>();
+        for (int i = 0; i < stamps.Count; i++)
+        {
+            var s = stamps[i];
+            if (s.Tool != 0 || !(s.Scale > 0) || !double.IsFinite(s.Value) || s.LongScale >= SculptingScale) continue;
+            var here = grid.GetValueOrDefault((Square(s.Position.X), Square(s.Position.Z)));
+            if (s.LongScale < FirstStrokeMaxScale && (here is null || !here.Any(t => Vec2.Distance(t.Position, s.Position) < t.LongScale * 1.4))) first.Add(i);
+            double reach = s.LongScale * 1.4;
+            for (int gz = Square(s.Position.Z - reach); gz <= Square(s.Position.Z + reach); gz++)
+                for (int gx = Square(s.Position.X - reach); gx <= Square(s.Position.X + reach); gx++)
+                {
+                    if (!grid.TryGetValue((gx, gz), out var list)) grid[(gx, gz)] = list = [];
+                    list.Add(s);
+                }
+        }
+        return first;
+    }
+
+    /// <summary>The replayed ground (m) at a stamp's centre just before it lands, with no shifts.</summary>
+    static double GroundBefore(IReadOnlyList<HeightStamp> stamps, int index, TerrainModelOptions options, double hard, double soft)
+    {
+        var p = stamps[index].Position;
+        double ground = 0;
+        for (int i = 0; i < index; i++)
+        {
+            var s = stamps[i];
+            double dx = p.X - s.Position.X, dz = p.Z - s.Position.Z, reach = s.LongScale * 1.5;
+            if (Math.Abs(dx) > reach || Math.Abs(dz) > reach || !Applies(s, options)) continue;
+            var b = Prepare(s, options, hard, soft);
+            double weight = Weight(b, dx, dz);
+            if (weight > 0) ground = Apply(b, ground, weight);
+        }
+        return ground;
+    }
 
     /// <summary>
     /// The ground at each small flatten's centre is the replay of the earlier stamps that reach it. Those are looked
     /// up, not searched for: stamps go on a 32 m grid as they are replayed (the few big ones on a list of their own),
     /// so a flatten only meets its neighbours. Checking every earlier stamp took over a minute on Sangoma's 140,000.
     /// </summary>
-    static double[] ComputeShifts(CourseModel course, TerrainModelOptions options)
+    static double[] ComputeShifts(IReadOnlyList<HeightStamp> stamps, TerrainModelOptions options)
     {
         const double gridMetres = 32, span = 1024, bigMetres = 96;
         const int side = 64;
         static int Square(double x) => Math.Clamp((int)Math.Floor((x + span) / gridMetres), 0, side - 1);
 
-        var stamps = course.HeightStamps;
         var shifts = new double[stamps.Count];
         var brushes = new Brush?[stamps.Count];
         var grid = new List<int>?[side * side];
