@@ -52,6 +52,12 @@ public sealed class ShackelfordLayout : IPlateProjection
     /// <summary>The sheet's lettering, printed as vectors over the drawing.</summary>
     public List<Word> Words { get; } = [];
 
+    /// <summary>The hollows drawn beside the hole, in yards.</summary>
+    public IReadOnlyList<GroundForm> Hollows { get; internal set; } = [];
+
+    /// <summary>The swale marked on the plan of the green; null when the green has none.</summary>
+    public GreenSwale? Swale { get; internal set; }
+
     /// <param name="ground">The hole's turf and bunkers, which must fit on the grid.</param>
     /// <param name="green">The green's outline.</param>
     public ShackelfordLayout(HoleAnalysis a, IReadOnlyList<Vec2> ground, IReadOnlyList<Vec2> green)

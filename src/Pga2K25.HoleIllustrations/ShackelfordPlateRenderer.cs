@@ -57,6 +57,15 @@ public sealed class ShackelfordPlateRenderer : IPlateRenderer
         };
     }
 
+    /// <summary>What William Watson's symbols mean, on a sheet that shows them.</summary>
+    static string Watson(ShackelfordLayout layout) => (layout.Hollows.Count > 0, layout.Swale is not null) switch
+    {
+        (true, true) => "Ticks round a hollow point into it. A double line on the green is a swale. Both after William Watson's symbols.",
+        (true, false) => "Ticks round a hollow point into it, after William Watson's symbol.",
+        (false, true) => "A double line on the green is a swale, after William Watson's symbol.",
+        _ => "",
+    };
+
     public void DrawPage(SKCanvas canvas, string courseName, Plate plate)
     {
         var a = plate.Analysis;
@@ -86,9 +95,11 @@ public sealed class ShackelfordPlateRenderer : IPlateRenderer
         Say(right, 88, courseName, 22, Lettering.Italic, SKTextAlign.Right, fit: 330);
         Say(right, 114, "Hole squares 10 yds", 15, align: SKTextAlign.Right, grey: true);
 
-        Say(left, 1622, "Yards read straight up the page from the back tee; heights are feet from that tee. Form lines every 3 ft; banks are drawn as rows of short strokes.", 12.5f, grey: true, fit: right - left);
-        Say(left, 1639, a.Hole.Par <= 3 ? "\"On\" is yards from the front edge along the line of play."
+        string symbols = Watson(layout); bool more = symbols != "";
+        Say(left, more ? 1617 : 1622, "Yards read straight up the page from the back tee; heights are feet from that tee. Form lines every 3 ft; banks are drawn as rows of short strokes.", 12.5f, grey: true, fit: right - left);
+        Say(left, more ? 1632 : 1639, a.Hole.Par <= 3 ? "\"On\" is yards from the front edge along the line of play."
             : "Upright numbers across the fairway are yards to the middle of the green. Italic numbers by a bunker are the carry from the back tee.", 12.5f, grey: true, fit: right - left);
+        if (more) Say(left, 1647, symbols, 12.5f, grey: true, fit: right - left);
         string credit = string.IsNullOrWhiteSpace(_o.Credit) ? "" : $"Designed by {_o.Credit.Trim()}, {_o.Year}.  ";
         float note = _fonts.Width(Attribution.Text, 13, Lettering.Italic);
         Say(left, 1664, credit + StyleCredit, 13, Lettering.Italic, fit: right - left - note - 20);
