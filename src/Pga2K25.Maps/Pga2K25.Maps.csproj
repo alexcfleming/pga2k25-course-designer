@@ -21,6 +21,7 @@
     <None Include="..\..\assets\fonts\wood\*" Link="fonts\wood\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\assets\fonts\homeprint\*" Link="fonts\homeprint\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\assets\fonts\ptserif\*" Link="fonts\ptserif\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\fonts\hodge\*" Link="fonts\hodge\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>
