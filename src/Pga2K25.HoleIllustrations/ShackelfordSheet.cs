@@ -117,15 +117,19 @@ sealed class ShackelfordSheet : IDisposable
 
     public SKBitmap Draw()
     {
+        Layout.Hollows = GroundForms.Find(_a).Where(h => !h.Mound && (h.FromTurf < 45 || ToLine(h.At, _route) < 25) && h.Ring.Count(OnGround) > h.Ring.Count * 0.95).ToList();
+        Layout.Swale = _a.Green3D is { } g ? GroundForms.Swale(g.Field, g.Outline) : null;
         Ruling();
         _c.Save();
         _c.ClipRect(Layout.PlanAbove ? new SKRect(Layout.Grid.Left, Layout.Plan.Bottom + 44, Layout.Grid.Right, Layout.Grid.Bottom) : new SKRect(Layout.Grid.Left, Layout.Grid.Top, Layout.Plan.Left - 4, Layout.Grid.Bottom));
-        Stipple(); FormLines(); Banks(); Water(); Turf(); Plants(); Rocks();
+        Stipple(); FormLines(); Banks(); Water(); Turf(); Plants(); Rocks(); Hollows();
         foreach (var w in _waste) SandShape(w, Layout.At, _s, 0.35, broken: true);
         foreach (var b in _bunkers) SandShape(b, Layout.At, _s, Geometry.Area(b) > WasteSqYards ? 0.5 : 1);
         Green(); Tees(); Highlights();
         _c.Restore();
-        Plan(); Yardages(); Notes(); Callouts(); SpotHeights();
+        Plan(); Yardages(); Notes();
+        foreach (var p in Layout.Hollows.SelectMany(h => h.Ring).Select(Layout.At)) _taken.Add(SKRect.Create(p.X - 3, p.Y - 3, 6, 6));   // the callouts keep off the rims
+        Callouts(); HollowDepths(); SpotHeights();
         using (var frame = InkLines.Stroke(Ink, 1.6f)) _c.DrawRect(Layout.Grid, frame);
         _c.Flush();
         _art.SetImmutable();   // so the plate's image shares these pixels rather than copying them
@@ -321,7 +325,7 @@ sealed class ShackelfordSheet : IDisposable
         {
             var p = new Vec2(_u0 + _rng.NextDouble() * wide, _v0 + _rng.NextDouble() * tall);
             float far = At(_toTurf, p, 999);
-            if (far <= 0.4 || far > 50 || At(_toHazard, p, 0) < 0.5) continue;
+            if (far <= 0.4 || far > 50 || At(_toHazard, p, 0) < 0.5 || i % 3 > 0 && InHollow(p)) continue;
             double reach = 32 + 9 * Math.Sin(p.X * 0.11 + 1.7 * Math.Sin(p.Z * 0.05)) * Math.Cos(p.Z * 0.08), slope = Slope(p);
             if (far >= reach) continue;
             double density = Math.Pow(1 - far / reach, 1.25) * (0.2 + Math.Clamp((slope - 0.05) / 0.28, 0, 1) * 0.45) * (slope > bank ? 0.25 : 1);
@@ -343,9 +347,54 @@ sealed class ShackelfordSheet : IDisposable
         double cut = BankSlope(); var tees = _a.TeeSets.Select(t => Layout.Yards(t.Tee)).ToList();
         float row = (float)Math.Clamp(_s / 3 / cut * 0.62, 3.2, 6.5);
         using var pen = Dashed(Ink, row, 0.9f, 1.05f, 2.3f);
-        bool Keep(Vec2 p) => Slope(p) > cut && At(_toTurf, p, 999) < 26 && At(_toHazard, p, 0) > 0 && tees.All(t => Vec2.Distance(t, p) > 6)
+        bool Keep(Vec2 p) => !InHollow(p) && Slope(p) > cut && At(_toTurf, p, 999) < 26 && At(_toHazard, p, 0) > 0 && tees.All(t => Vec2.Distance(t, p) > 6)
             && !(Geometry.Contains(_green, p) || Geometry.DistanceToEdge(_green, p) < 2.6);
         Lines(Contours(_ground, 1).SelectMany(l => Runs(l, 1, Keep, 5)), Layout.At, pen);
+    }
+
+    bool OnGround(Vec2 p) => Layout.At(p) is var at && Layout.Grid.Contains(at) && !Layout.Plan.Contains(at);
+    bool InHollow(Vec2 p) => Layout.Hollows.Any(h => Geometry.Contains(h.Ring, p));
+
+    /// <summary>
+    /// William Watson's grassy hollows: ticks pointing down from the rim into the bottom, in place of the banks' strokes.
+    /// The stipple is thinned inside them too (<see cref="Stipple"/>), so the ticks stand out.
+    /// </summary>
+    void Hollows()
+    {
+        using var pen = InkLines.Stroke(Ink, 1.5f); var rng = new Random(_a.Hole.Number + 10);
+        bool Clear(Vec2 p) => At(_toHazard, p, 0) >= 0.8 && !Geometry.Contains(_green, p);
+        foreach (var h in Layout.Hollows)
+            foreach (var rim in Geometry.ResampleClosed(h.Ring, Math.Max(10, (int)(Geometry.Perimeter(h.Ring) / 2.3))))
+            {
+                var up = _ground.Gradient(rim); var inward = (h.At - rim).Normalized();
+                var down = up.Length > 1e-6 ? (inward - up.Normalized()).Normalized() : inward;
+                var end = rim + down * (Math.Min(Math.Clamp(h.Across * 0.124, 3, 5), h.Across * 0.22) * (0.85 + 0.3 * rng.NextDouble()));
+                if (Clear(rim) && Clear(end)) _c.DrawLine(Layout.At(rim), Layout.At(end), pen);
+            }
+    }
+
+    /// <summary>"Hollow" and its depth, lettered in the bottom of each that has the room.</summary>
+    void HollowDepths()
+    {
+        foreach (var h in Layout.Hollows)
+        {
+            string depth = $"{N(h.Feet)} FT DEEP"; var middle = Layout.At(h.At);
+            float w = Math.Max(_fonts.Width("HOLLOW", 13, Lettering.Hand), _fonts.Width(depth, 13, Lettering.Hand));
+            if (h.Across * 0.886 * _s < w + 16) continue;
+            bool Clear(SKRect r) => new[] { (r.Left, r.Top), (r.Right, r.Top), (r.Left, r.Bottom), (r.Right, r.Bottom), (r.MidX, r.MidY) }
+                .Select(q => Layout.YardsAt(q.Item1, q.Item2)).All(y => At(_toHazard, y, 0) > 1 && !Geometry.Contains(_green, y));
+            // The middle, or the nearest clear place up to 40 units from it.
+            for (int k = 0; k < 97; k++)
+            {
+                float r = (k + 11) / 12 * 5, t = k * MathF.PI / 6, x = middle.X + r * MathF.Cos(t), y = middle.Y + r * MathF.Sin(t);
+                var box = SKRect.Create(x - w / 2, y - 14, w, 29);
+                if (!Clear(box) || !Free(box)) continue;
+                using var paper = InkLines.Fill(Paper);
+                _c.DrawRect(SKRect.Create(x - w / 2 - 3, y - 14, w + 6, 30), paper);
+                Write(x, y - 2, "HOLLOW", 13, Lettering.Hand, SKTextAlign.Center); Write(x, y + 12, depth, 13, Lettering.Hand, SKTextAlign.Center);
+                break;
+            }
+        }
     }
 
     void Water()
@@ -599,6 +648,46 @@ sealed class ShackelfordSheet : IDisposable
         return f;
     }
 
+    /// <summary>William Watson's swale on the plan: its two banks, its bottom with an arrow to the low end, and its depth.</summary>
+    void Swale(List<SKPoint> line, SKPath green, List<(SKPoint At, float Room)> points, IEnumerable<SKPoint> numbers)
+    {
+        const float HalfWidth = 10.5f;
+        // A bank beside the line, closing in a little at the high end.
+        List<SKPoint> Beside(float off) => line.Select((p, i) =>
+        {
+            var (a, b) = (line[Math.Max(0, i - 1)], line[Math.Min(line.Count - 1, i + 1)]); float d = off * (i == 0 ? 0.55f : 1) / SKPoint.Distance(a, b);
+            return new SKPoint(p.X - (b.Y - a.Y) * d, p.Y + (b.X - a.X) * d);
+        }).ToList();
+        SKPath Curve(List<SKPoint> q)
+        {
+            using var b = new SKPathBuilder(); b.MoveTo(q[0]);
+            for (int i = 1; i < q.Count - 1; i++) b.QuadTo(q[i].X, q[i].Y, (q[i].X + q[i + 1].X) / 2, (q[i].Y + q[i + 1].Y) / 2);
+            b.LineTo(q[^1]); return b.Detach();
+        }
+        using var bottom = Curve(line); using var left = Curve(Beside(-HalfWidth)); using var right = Curve(Beside(HalfWidth));
+        using var wash = InkLines.Stroke(_hi.WithAlpha(60), HalfWidth * 2); wash.StrokeCap = SKStrokeCap.Butt;
+        using var pen = InkLines.Stroke(Ink, 2.2f);
+        _c.Save(); _c.ClipPath(green, antialias: true);
+        _c.DrawPath(bottom, wash); _c.DrawPath(left, pen); _c.DrawPath(right, pen); _c.DrawPath(bottom, pen);
+        _c.Restore();
+        Arrow(line[^2].X, line[^2].Y, line[^1].X, line[^1].Y, 2.2f, 12);
+
+        // Lettered beside its middle, or the nearest place clear of the swale, the hole locations, the contours' numbers and the green's edge.
+        string depth = $"SWALE {N(Layout.Swale!.Inches)} IN"; float w = _fonts.Width(depth, 15, Lettering.Hand) + 5;
+        var keepOff = points.Select(p => (p.At, Room: 16f)).Concat(numbers.Select(p => (At: p, Room: 14f)))
+            .Concat(line.Zip(line.Skip(1), (a, b) => Enumerable.Range(0, 9).Select(k => new SKPoint(a.X + (b.X - a.X) * k / 8, a.Y + (b.Y - a.Y) * k / 8))).SelectMany(p => p).Select(p => (At: p, Room: HalfWidth + 4))).ToList();
+        var middle = line[line.Count / 2];
+        bool Clear(SKRect r) => new[] { (r.Left, r.Top), (r.Right, r.Top), (r.Left, r.Bottom), (r.Right, r.Bottom) }.All(q => green.Contains(q.Item1, q.Item2))
+            && keepOff.All(p => SKPoint.Distance(p.At, new(Math.Clamp(p.At.X, r.Left, r.Right), Math.Clamp(p.At.Y, r.Top, r.Bottom))) > p.Room);
+        var spots = (from ring in Enumerable.Range(2, 14) from k in Enumerable.Range(0, 24)
+                     let t = k * MathF.PI / 12
+                     select SKRect.Create(middle.X + ring * 8 * MathF.Cos(t) + (MathF.Cos(t) - 1) * w / 2, middle.Y + ring * 8 * MathF.Sin(t) - 9, w, 18)).ToList();
+        var box = spots.Where(Clear).Append(SKRect.Create(middle.X + 14, middle.Y - 28, w, 18)).First();
+        using var white = InkLines.Fill(SKColors.White);
+        _c.DrawRect(box, white);
+        Write(box.Left + 2, box.Top + 14, depth, 15, Lettering.Hand);
+    }
+
     void Plan()
     {
         var box = Layout.Plan; float ft = (float)(Layout.GreenScale * Layout.Square / 10);
@@ -640,6 +729,9 @@ sealed class ShackelfordSheet : IDisposable
         // Contours every 2 in, each sixth inch heavier and lettered.
         var pins = _pins.Select(p => At((p - _middle) * 3)).ToList();
         var busy = pins.Select(p => (At: p, Room: 30f)).Concat(Points.Where(k => Geometry.Contains(_green, k.At)).Select(k => (At: At((k.At - _middle) * 3), Room: 40f))).ToList();
+        var points = busy.ToList(); var numbers = new List<SKPoint>();
+        var swale = Layout.Swale?.Line.Select(p => At((Layout.Yards(p) - _middle) * 3)).ToList() ?? [];
+        for (int i = 1; i < swale.Count; i++) for (float t = 0; t <= 1; t += 0.25f) busy.Add((swale[i - 1] + new SKPoint((swale[i].X - swale[i - 1].X) * t, (swale[i].Y - swale[i - 1].Y) * t), 16));
         using (var fine = InkLines.Stroke(Grey, 0.8f)) using (var heavy = InkLines.Stroke(Ink, 1.5f))
         {
             var surface = f.Values; var on = new bool[surface.Length]; double lo = 0, hi = 0;
@@ -661,7 +753,7 @@ sealed class ShackelfordSheet : IDisposable
                     // The line is broken for its number; the number itself is printed with the words.
                     using (var gap = InkLines.Fill(SKColors.White)) _c.DrawRoundRect(SKRect.Create(at.X - 13, at.Y - 7, 26, 14), 6, 6, gap);
                     Write(at.X, at.Y + 4.5f, level > 0 ? $"+{level}" : N(level), 12.5f, Lettering.Semibold, SKTextAlign.Center, halo: false);
-                    busy.Add((at, 20)); break;
+                    busy.Add((at, 20)); numbers.Add(at); break;
                 }
         }
 
@@ -677,6 +769,7 @@ sealed class ShackelfordSheet : IDisposable
                 float len = (float)Math.Min(34, 9 + fall * 330) / 2, dx = (float)(down.X / fall), dy = -(float)(down.Z / fall);
                 Arrow(at.X - dx * len, at.Y - dy * len, at.X + dx * len, at.Y + dy * len, 1.3f, 7);
             }
+        if (swale.Count > 1) Swale(swale, edge, points, numbers);
         int around = Math.Max(12, (int)(Geometry.Perimeter(rim) / 13));
         var ring = Geometry.ResampleClosed(rim, around * 8);
         for (int i = 0; i < around; i++)

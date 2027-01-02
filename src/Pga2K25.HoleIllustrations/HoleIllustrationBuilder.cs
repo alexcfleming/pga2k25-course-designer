@@ -58,7 +58,7 @@ public static class HoleIllustrationBuilder
         double spread = lateral.Max() - lateral.Min();
         double windowWidth = zone.Width / upm + spread + 20;
         double aspect = windowWidth / (length + beyond + behind);
-        if (o.Look is IllustrationLook.Oblique or IllustrationLook.StoneEagle or IllustrationLook.Shackelford)
+        if (o.Look is IllustrationLook.Oblique or IllustrationLook.TrentJones or IllustrationLook.StoneEagle or IllustrationLook.Shackelford)
         {
             // These looks show ground on all sides of the hole, up to 75 m behind the tee and 90 m past the green.
             (behind, beyond) = (75, 90);

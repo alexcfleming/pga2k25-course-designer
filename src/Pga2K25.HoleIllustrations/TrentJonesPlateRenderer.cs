@@ -17,6 +17,9 @@ public sealed class TrentJonesPlateRenderer : IPlateRenderer
 {
     public const string StyleCredit = "Style inspired by a 1938 brochure sketch by Robert Trent Jones Sr.";
 
+    /// <summary>Added to the style credit on a plate that shows mounds.</summary>
+    public const string MoundCredit = "  Mounds after William Watson's symbol.";
+
     /// <summary>The page: 5.5 × 11 in, in units of 1/100 in.</summary>
     public const float PageW = 550, PageH = 1100;
 
@@ -36,7 +39,7 @@ public sealed class TrentJonesPlateRenderer : IPlateRenderer
     const float BorderInset = 86, ScaleInset = 212;
 
     static readonly SKColor Page = SKColor.Parse("#f7f3ea"), Ink = SKColor.Parse("#1a1517"), Pale = SKColor.Parse("#cdbfae"),
-        Flag = SKColor.Parse("#f1e8da"), Caption = SKColor.Parse("#3a3230");
+        Flag = SKColor.Parse("#f1e8da"), Chalk = SKColor.Parse("#e6dac8"), Caption = SKColor.Parse("#3a3230");
 
     readonly IllustrationOptions _o;
     readonly SKTypeface _hand, _serif, _italic;
@@ -78,6 +81,9 @@ public sealed class TrentJonesPlateRenderer : IPlateRenderer
         public float PixelsPerMetre => (float)(PixelsPerYard / Yd);
         public int Width { get; } = (int)(Strip.Width * R);
         public int Height { get; } = (int)(Strip.Height * R);
+
+        /// <summary>The mounds drawn, in yards right of and along the line.</summary>
+        public IReadOnlyList<GroundForm> Mounds { get; internal set; } = [];
 
         public StripProjection(Vec2 tee, Vec2 green, IEnumerable<Vec2> ground)
         {
@@ -141,7 +147,7 @@ public sealed class TrentJonesPlateRenderer : IPlateRenderer
         string title = string.IsNullOrWhiteSpace(plate.HoleName) ? $"{courseName}, hole {a.Hole.Number}" : $"{courseName}, hole {a.Hole.Number}: {plate.HoleName.Trim()}";
         Fitted(canvas, $"{title}   ·   par {a.Hole.Par}, {a.LengthYards} yards", Strip.Bottom + 24, 16, _serif, ink);
         string credit = string.IsNullOrWhiteSpace(_o.Credit) ? "" : $"Designed by {_o.Credit.Trim()}, {_o.Year}.  ";
-        Fitted(canvas, credit + StyleCredit, Strip.Bottom + 41, 12, _italic, ink);
+        Fitted(canvas, credit + StyleCredit + (plate.Projection is StripProjection { Mounds.Count: > 0 } ? MoundCredit : ""), Strip.Bottom + 41, 12, _italic, ink);
         Fitted(canvas, Attribution.Text, Strip.Bottom + 57, 12, _italic, ink);
     }
 
@@ -372,6 +378,7 @@ public sealed class TrentJonesPlateRenderer : IPlateRenderer
             var words = PlaceWords();
             SlopeStrokes();
             GreenBank();
+            Mounds();
             Edges();
             YardScale();
             DrawLines();
@@ -715,6 +722,68 @@ public sealed class TrentJonesPlateRenderer : IPlateRenderer
                 if (strokes.Count < 3) continue;
                 foreach (var s in strokes) Stroke(s.From, s.To, s.Width, 215, 0.8f);
                 _busy.Add((t.U, t.V, 21)); bunches++;
+            }
+        }
+
+        /// <summary>
+        /// William Watson's rounded mounds: ticks fanning down from a bare top, in chalk on the charcoal and ink on the turf.
+        /// They have their own random numbers, so the rest of the sketch is the same with and without them.
+        /// </summary>
+        void Mounds()
+        {
+            var rng = new Random(_a.Hole.Number * 7 + 10);
+            var drawn = new List<GroundForm>();
+            foreach (var mound in GroundForms.Find(_a).Where(f => f.Mound))
+            {
+                var top = Geometry.ResampleClosed(mound.Ring, Math.Max(11, (int)(Geometry.Perimeter(mound.Ring) / 2.9)));
+                if (top.Count(k => OnStrip(Projection.At(k.X, k.Z))) < top.Count * 0.75) continue;
+                var middle = new Vec2(top.Average(k => k.X), top.Average(k => k.Z));
+                var ticks = top.Select(k => Tick(mound, k, (k - middle).Normalized())).OfType<(SKPoint From, SKPoint To)>()
+                    .Where(t => Open(t.From) && Open(t.To)).ToList();
+                // A mound mostly under a bunker, a green or some lettering would be a few stray ticks.
+                if (ticks.Count < 6 || ticks.Count < top.Count * 0.6) continue;
+                foreach (var (from, to) in ticks) Draw(from, to);
+                drawn.Add(mound);
+            }
+            Projection.Mounds = drawn;
+
+            // Downhill and outward from the edge of the top, until most of the mound's height is lost.
+            (SKPoint, SKPoint)? Tick(GroundForm mound, Vec2 start, Vec2 outward)
+            {
+                double Feet(Vec2 p) => Height(p.X, p.Z) / HoleAnalysis.Foot;
+                double most = Math.Clamp(mound.Across * 0.27, 4.5, 9) * (0.85 + 0.3 * rng.NextDouble()), gone = 0; var at = start;
+                for (; gone < most && Feet(start) - Feet(at) < mound.Feet * 0.6; gone += 0.5)
+                {
+                    var fall = Fall(at.X, at.Z);
+                    at += (new Vec2(fall.U, fall.V) * 0.45 + outward * 0.55).Normalized() * 0.5;
+                }
+                var way = (at - start).Normalized();
+                bool across = way.X * outward.X + way.Z * outward.Z < 0.72;   // it would cross its neighbours
+                return gone < 2.5 || across ? null : (Projection.At(start.X, start.Z), Projection.At(at.X, at.Z));
+            }
+
+            bool OnStrip(SKPoint p) => p.X > 8 && p.X < _axis - 22 && p.Y > 8 && p.Y < _h - 8 && !(p.X > _border - 300 && p.Y < 190);
+
+            // Clear of the bare-paper shapes, rocks, lettering, the hole's number and the scale's.
+            bool Open(SKPoint p)
+            {
+                if (!OnStrip(p) || _taken.Any(t => t.Contains(p)) || _rock[(int)p.Y * _w + (int)p.X] > 0.3f) return false;
+                double mark = Projection.YardsAt(p.X, p.Y).V / 50;
+                if (p.X >= _axis - 95 && Math.Abs(mark - Math.Round(mark)) * 50 * Projection.PixelsPerYard < 45) return false;
+                return new[] { (0, 0), (16, 0), (-16, 0), (0, 16), (0, -16) }.All(k =>
+                    _light[Math.Clamp((int)p.Y + k.Item2, 0, _h - 1) * _w + Math.Clamp((int)p.X + k.Item1, 0, _w - 1)] <= 0.2f);
+            }
+
+            void Draw(SKPoint p, SKPoint q)
+            {
+                var mid = new SKPoint((p.X + q.X) / 2, (p.Y + q.Y) / 2);
+                bool dark = new[] { p, mid, q }.Average(s => { var c = _art.GetPixel((int)s.X, (int)s.Y); return 1 - (c.Red + c.Green + c.Blue) / 765f; }) > 0.46f;
+                using var pen = InkLines.Stroke(dark ? Chalk : Ink, dark ? 5.6f : 5);
+                float bow = (float)(rng.NextDouble() - 0.5) * 6 / SKPoint.Distance(p, q);
+                using var b = new SKPathBuilder();
+                b.MoveTo(p); b.QuadTo(mid.X - (q.Y - p.Y) * bow, mid.Y + (q.X - p.X) * bow, q.X, q.Y);
+                using var line = b.Detach();
+                _c.DrawPath(line, pen);
             }
         }
 
