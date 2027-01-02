@@ -16,8 +16,8 @@ Reads your .course files and makes printable products from them:
     mixed media, Engraved pen hatching, Raynor coloured pencil on
     grid paper, Field Guide topographic maps, Oblique painted views
     from above and beside the tee, Trent Jones charcoal strips, Stone
-    Eagle ink and watercolour or Shackelford gridded sheets with a plan
-    of the green (PNG and PDF)
+    Eagle ink and watercolour, Shackelford gridded sheets with a plan
+    of the green or Hazards Book black pen and stipple (PNG and PDF)
   - Course book: a plain-text book of the course, hole by hole, with
     measured hole facts and your notes
   - Construction estimate: what the course might cost to build as a real

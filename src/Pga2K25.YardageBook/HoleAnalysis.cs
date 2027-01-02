@@ -100,6 +100,9 @@ public sealed class HoleAnalysis
 
     /// <summary>The green's contours for the 3D card (<see cref="YardageOptions.Green3D"/>); null when the card is off.</summary>
     public GreenAnalysis? Green3D { get; set; }
+
+    /// <summary>The height of the sea (m), for the looks that draw the coast; set by those that need it, else null.</summary>
+    public double? SeaLevelMetres { get; set; }
     public required Vec2 BackTee { get; init; }
     public required Vec2 Green { get; init; }
     public required Vec2 Forward { get; init; }                        // unit, back tee → green
